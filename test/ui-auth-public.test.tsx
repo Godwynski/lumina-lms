@@ -133,12 +133,13 @@ describe('B8 — Auth, Landing & Public Pages UI', () => {
     vi.restoreAllMocks();
   });
 
-  it('shows only four one-click demo choices and submits the selected account without a code', async () => {
+  it('shows Microsoft sign-in plus four one-click demo choices and submits the selected account without a code', async () => {
     const demoRequest = vi.fn(async () => Response.json({ ok: true }));
     vi.stubGlobal('fetch', demoRequest);
     try {
       const { container } = await renderClient(<Hero user={null} role={null} showDemo />);
-      const choices = [...container.querySelectorAll('button')];
+      const [microsoft, ...choices] = [...container.querySelectorAll('button')];
+      expect(microsoft).toHaveTextContent('Sign in with Microsoft');
       expect(choices.map((button) => button.textContent)).toEqual([
         'Super Admin', 'Librarian', 'Library Staff', 'Patron',
       ]);

@@ -74,10 +74,9 @@ Cash fine payments and official receipts are handled manually in a physical ledg
 
 ### Capstone evaluation
 
-Set server-only `DEMO_ONLY=true` and `DEMO_PASSWORD` (at least 12 characters) to
-show the four one-click Quick Demo Access buttons. Use a demo-only Supabase
-project with Microsoft Azure and public sign-up disabled. Demo mode also
-disables outbound mail. On the institutional deployment, set `DEMO_SITE_ORIGIN`
+Set server-only `DEMO_PASSWORD` (at least 12 characters) to show the four
+one-click Quick Demo Access buttons next to Microsoft sign-in. No access code
+or extra flag is needed. Optional `DEMO_ONLY=true` also disables outbound mail. On the institutional deployment, set `DEMO_SITE_ORIGIN`
 to the demo deployment's HTTPS origin. On the demo deployment, set
 `DEMO_LANDING_ORIGIN` to the institutional origin so users can click through and
 sign in from the main site.

@@ -109,8 +109,7 @@ export function Hero({ user, role, showDemo = false, demoLoginUrl }: {
 
   return (
     <div className="space-y-5">
-      {!showDemo && (
-        <Button
+      <Button
           type="button"
           size="lg"
           className="h-auto min-h-12 w-full gap-3 whitespace-normal py-3 focus-visible:transition-none"
@@ -124,7 +123,6 @@ export function Hero({ user, role, showDemo = false, demoLoginUrl }: {
           )}
           <span>{isLoading && !loadingEmail ? "Redirecting..." : "Sign in with Microsoft"}</span>
         </Button>
-      )}
 
       {(showDemo || demoLoginUrl) && (
         <div className="space-y-4">

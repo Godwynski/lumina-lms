@@ -1,7 +1,8 @@
 import { DEMO_ACCOUNTS, type DemoAccount } from './accounts.ts';
 
 export function isDemoModeEnabled(): boolean {
-  return process.env.DEMO_ONLY === 'true' && (process.env.DEMO_PASSWORD?.length ?? 0) >= 12;
+  // Shown on every deployment that has a server-side demo password. No env flag or access code.
+  return (process.env.DEMO_PASSWORD?.length ?? 0) >= 12;
 }
 
 export function getDemoLoginUrl() {

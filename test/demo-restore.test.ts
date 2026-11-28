@@ -15,13 +15,7 @@ const submit = (body: unknown) => POST(new Request('http://localhost/api/demo-lo
 
 describe('Quick Demo Access', () => {
   beforeEach(() => {
-    vi.stubEnv('DEMO_ONLY', 'true');
     vi.stubEnv('DEMO_PASSWORD', password);
-    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://demo.supabase.co');
-    vi.stubEnv('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'demo-publishable-key');
-    vi.stubGlobal('fetch', vi.fn(async () => Response.json({
-      disable_signup: true, external: { azure: false },
-    })));
     signIn.mockReset();
     demoLoginRateLimiter.reset();
   });
@@ -36,25 +30,22 @@ describe('Quick Demo Access', () => {
     expect(signIn).toHaveBeenCalledExactlyOnceWith({ email, password });
   });
 
-  it('stays disabled outside demo mode', async () => {
+  it('works with only DEMO_PASSWORD set: no DEMO_ONLY flag, no access code', async () => {
     vi.stubEnv('DEMO_ONLY', '');
+    signIn.mockResolvedValue({ data: { user: { id: 'demo' } }, error: null });
+    expect((await submit({ email })).status).toBe(200);
+    expect(signIn).toHaveBeenCalledExactlyOnceWith({ email, password });
+  });
+
+  it.each(['', 'short-pass'])('stays disabled without a strong server password (%j)', async (value) => {
+    vi.stubEnv('DEMO_PASSWORD', value);
     expect((await submit({ email })).status).toBe(404);
     expect(signIn).not.toHaveBeenCalled();
   });
 
-  it.each([
-    { disable_signup: false, external: { azure: false } },
-    { disable_signup: true, external: { azure: true } },
-  ])('rejects public access if institutional account creation is still enabled', async (settings) => {
-    vi.mocked(fetch).mockResolvedValueOnce(Response.json(settings));
-    expect((await submit({ email })).status).toBe(503);
-    expect(signIn).not.toHaveBeenCalled();
-  });
-
-  it('fails closed when authentication settings cannot be verified', async () => {
-    vi.mocked(fetch).mockRejectedValueOnce(new Error('network'));
-    expect((await submit({ email })).status).toBe(503);
-    expect(signIn).not.toHaveBeenCalled();
+  it('returns 401 when the demo account rejects the password', async () => {
+    signIn.mockResolvedValue({ data: { user: null }, error: { message: 'Invalid login credentials' } });
+    expect((await submit({ email })).status).toBe(401);
   });
 
   it('rejects malformed requests and accounts outside the demo list', async () => {

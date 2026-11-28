@@ -10,25 +10,6 @@ export const dynamic = 'force-dynamic';
 // reset the in-memory window between cases.
 export const demoLoginRateLimiter = createRateLimiter({ limit: 5, windowMs: 60_000 });
 
-async function signupIsDisabled() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  if (!url || !key) return false;
-
-  try {
-    const response = await fetch(new URL('/auth/v1/settings', url), {
-      headers: { apikey: key },
-      cache: 'no-store',
-      signal: AbortSignal.timeout(3000),
-    });
-    if (!response.ok) return false;
-    const settings = await response.json();
-    return settings.disable_signup === true && settings.external?.azure === false;
-  } catch {
-    return false;
-  }
-}
-
 // Signs a demo account in server-side so the password never reaches the browser.
 export async function POST(request: Request) {
   if (!isDemoModeEnabled()) {
@@ -68,10 +49,6 @@ export async function POST(request: Request) {
   const account = typeof email === 'string' ? findDemoAccount(email) : undefined;
   if (!account) {
     return NextResponse.json({ error: 'Unknown demo account. Use one of the listed demo accounts.' }, { status: 400 });
-  }
-
-  if (!(await signupIsDisabled())) {
-    return NextResponse.json({ error: 'Demo sign-in is unavailable.' }, { status: 503 });
   }
 
   const password = process.env.DEMO_PASSWORD;
