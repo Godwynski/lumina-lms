@@ -29,3 +29,11 @@ Every code change in this repository—**major or minor**—MUST add or update a
 ### Verification Commands
 - `npx vitest run --exclude '**/.claude/**'`
 - `npm run typecheck`
+
+## Multi-agent handoff (Claude Code / Codex / Antigravity)
+
+- `HANDOFF.md` (repo root, gitignored) is the shared baton. Read it first when you start.
+- Before you stop (done, blocked, or near your usage limit), overwrite `HANDOFF.md` using its template. Keep it under ~60 lines. Write state, not a transcript.
+- One writer per file set. Parallel agents each get their own git worktree (Orca does this). Only the coordinator edits the root `HANDOFF.md`.
+- Switching CLI mid-task: `catchup fork --into codex|agy|claude` continues your last session in another agent; `catchup fork --into codex --from HANDOFF.md` seeds it from the baton.
+- "Done" means the verification commands above passed. Paste the counts into `HANDOFF.md`.

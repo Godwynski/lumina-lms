@@ -111,3 +111,6 @@ $RECYCLE.BIN/
 *.swp
 *.swo
 *~
+
+# multi-agent baton (per-machine state)
+HANDOFF.md
