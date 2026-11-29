@@ -1,0 +1,599 @@
+<title>Lumina Book Landing</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap">
+<style>
+/* Layout: the live Lumina landing, with the hero turned into a pinned 3D stage on tablet and desktop.
+   Single light theme on purpose: the production site is light-only, and this mirrors its tokens. */
+:root {
+  --bg: hsl(210 20% 98%);
+  --fg: hsl(222 47% 11%);
+  --card: hsl(0 0% 100%);
+  --paper: hsl(42 38% 97%);
+  --paper-edge: hsl(40 22% 88%);
+  --primary: hsl(221 39% 20%);
+  --primary-deep: hsl(221 42% 13%);
+  --primary-fg: hsl(0 0% 100%);
+  --muted: hsl(210 20% 94%);
+  --muted-fg: hsl(215 16% 38%);
+  --border: hsl(214 20% 87%);
+  --coral: hsl(12 76% 61%);
+  --ok: hsl(142 72% 24%);
+  --ink: hsl(222 30% 40%);
+  --font: "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: auto; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.55 var(--font); overflow-x: clip; -webkit-font-smoothing: antialiased; }
+.wrap { width: 100%; max-width: 72rem; margin: 0 auto; padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); }
+a { color: inherit; }
+button { font: inherit; }
+:focus-visible { outline: 2px solid var(--coral); outline-offset: 3px; border-radius: 6px; }
+
+/* ---------- header ---------- */
+header.top { border-bottom: 1px solid var(--border); background: var(--bg); position: relative; z-index: 5; }
+header.top .wrap { height: 56px; display: flex; align-items: center; justify-content: space-between; }
+.brand { display: flex; align-items: center; gap: 12px; font-weight: 800; letter-spacing: -0.04em; font-size: 18px; text-decoration: none; }
+.brand i { width: 28px; height: 28px; border-radius: 8px; background: var(--primary); display: grid; place-items: center; box-shadow: 0 1px 2px hsl(222 47% 11% / .15); }
+.brand i::after { content: ""; width: 12px; height: 9px; border: 2px solid var(--primary-fg); border-top-width: 2px; border-radius: 1px 1px 3px 3px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 10px; font-weight: 700; font-size: 15px; text-decoration: none; border: 1px solid transparent; cursor: pointer; transition: background-color .15s, border-color .15s; }
+.btn-primary { background: var(--primary); color: var(--primary-fg); }
+.btn-primary:hover { background: var(--primary-deep); }
+.btn-ghost { background: var(--card); color: var(--fg); border-color: var(--border); }
+.btn-ghost:hover { border-color: var(--muted-fg); }
+.btn-sm { min-height: 38px; padding: 0 14px; font-size: 14px; }
+.pill { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted-fg); border: 1px solid var(--border); border-radius: 999px; padding: 3px 9px; }
+
+/* ---------- the pinned stage ---------- */
+.track { position: relative; height: 640vh; }
+.stage { position: sticky; top: 0; height: 100vh; height: 100dvh; overflow: hidden; perspective: 1700px; perspective-origin: 50% 45%; }
+.hero-copy { position: absolute; inset: 0; display: flex; align-items: center; pointer-events: none; }
+.hero-copy .inner { pointer-events: auto; max-width: min(34rem, 50%); }
+.hero-copy h1 { margin: 0; font-size: clamp(2.3rem, 4.8vw, 4.1rem); line-height: 1.04; font-weight: 800; letter-spacing: -0.035em; text-wrap: balance; }
+.hero-copy p { margin: 18px 0 0; color: var(--muted-fg); font-size: clamp(1rem, 1.5vw, 1.15rem); max-width: 30rem; text-wrap: pretty; }
+.hero-copy .actions { margin-top: 28px; display: flex; flex-wrap: wrap; gap: 10px; }
+.scroll-hint { margin-top: 22px; display: inline-flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; color: var(--muted-fg); }
+.scroll-hint span { width: 18px; height: 28px; border: 1.5px solid var(--border); border-radius: 10px; position: relative; }
+.scroll-hint span::after { content: ""; position: absolute; left: 50%; top: 6px; width: 3px; height: 6px; margin-left: -1.5px; border-radius: 2px; background: var(--coral); animation: wheel 1.8s ease-in-out infinite; }
+@keyframes wheel { 0%,100% { transform: translateY(0); opacity: 1; } 60% { transform: translateY(8px); opacity: 0; } }
+
+.scene, .cards { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-style: preserve-3d; }
+.anchor, #words, .float, .tilt { position: absolute; left: 0; top: 0; }
+.anchor, #words { transform-style: preserve-3d; }
+.float { transform-style: preserve-3d; animation: bob 6.5s ease-in-out infinite; }
+.paused .float, .paused .scroll-hint span::after { animation-play-state: paused; }
+@keyframes bob { 0%,100% { transform: translate3d(0,0,0); } 50% { transform: translate3d(0,-10px,0); } }
+.tilt { transform-style: preserve-3d; }
+.shadow { position: absolute; width: 300px; height: 60px; left: -150px; top: -30px; border-radius: 50%; background: radial-gradient(closest-side, hsl(222 47% 11% / .28), hsl(222 47% 11% / 0)); }
+
+/* book: W 240, H 330, D 34 (scene px). Faces are flat planes; JS places the moving ones. */
+.book { position: absolute; width: 240px; height: 330px; left: -120px; top: -165px; transform-style: preserve-3d; }
+.face { position: absolute; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.back { inset: 0; transform: translateZ(-17px) rotateY(180deg); background: var(--primary); border-radius: 3px 8px 8px 3px; }
+.spine { width: 34px; height: 330px; left: -17px; top: 0; transform: rotateY(-90deg); background: linear-gradient(90deg, var(--primary-deep), var(--primary) 30%, var(--primary) 70%, var(--primary-deep)); display: grid; place-items: center; }
+.spine b { writing-mode: vertical-rl; transform: rotate(180deg); color: hsl(0 0% 100% / .85); font-size: 9.5px; font-weight: 800; letter-spacing: .32em; white-space: nowrap; }
+.spine b::before { content: ""; display: inline-block; width: 6px; height: 14px; margin-bottom: 14px; background: var(--coral); }
+.edge-fore { width: 24.1px; height: 320px; top: 5px; left: 221.95px; transform: translateZ(-3.45px) rotateY(90deg); background: repeating-linear-gradient(90deg, var(--paper) 0 1.4px, var(--paper-edge) 1.4px 2px); }
+.edge-top { width: 232px; height: 24.1px; left: 2px; top: -7.05px; transform: translateZ(-3.45px) rotateX(90deg); background: repeating-linear-gradient(0deg, var(--paper) 0 1.4px, var(--paper-edge) 1.4px 2px); }
+.edge-bot { width: 232px; height: 24.1px; left: 2px; top: 312.95px; transform: translateZ(-3.45px) rotateX(-90deg); background: repeating-linear-gradient(0deg, var(--paper) 0 1.4px, var(--paper-edge) 1.4px 2px); }
+.pagetop { left: 2px; top: 5px; width: 232px; height: 320px; transform: translateZ(8.6px); }
+.paper { background: var(--paper); border-radius: 1px 4px 4px 1px; box-shadow: inset 10px 0 18px -10px hsl(30 20% 40% / .25); }
+.lines { position: absolute; left: 22px; right: 22px; top: 70px; bottom: 34px; background: repeating-linear-gradient(180deg, hsl(222 20% 80%) 0 3px, transparent 3px 15px); border-radius: 2px; -webkit-mask: linear-gradient(90deg, #000 70%, transparent); mask: linear-gradient(90deg, #000 70%, transparent); }
+.page-head { position: absolute; left: 22px; right: 22px; top: 26px; }
+.page-head i { display: block; height: 9px; width: 70%; background: hsl(222 30% 30%); border-radius: 2px; }
+.page-head i + i { margin-top: 7px; width: 45%; height: 6px; background: hsl(222 15% 70%); }
+.chip-ok { position: absolute; left: 22px; bottom: 14px; font-size: 9px; font-weight: 800; color: var(--ok); letter-spacing: .04em; display: flex; align-items: center; gap: 5px; }
+.chip-ok::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+.ribbon { position: absolute; left: 30px; top: -2px; width: 11px; height: 364px; background: var(--coral); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 96%, 0 100%); }
+.folio { position: absolute; bottom: 12px; right: 18px; font-size: 8px; color: var(--muted-fg); font-variant-numeric: tabular-nums; }
+
+.leaf, .leaf-out, .cover { position: absolute; transform-style: preserve-3d; transform-origin: 0 50%; }
+.leaf { left: 2px; top: 5px; width: 116px; height: 320px; }
+.leaf-out { left: 116px; top: 0; width: 116px; height: 320px; }
+.leaf .face, .leaf-out .face { inset: 0; }
+.leaf .pb, .leaf-out .pb, .cover .ci { transform: rotateY(180deg); }
+.leaf .paper { border-radius: 0; box-shadow: none; }
+.leaf .pf.paper { box-shadow: inset 10px 0 16px -10px hsl(30 20% 40% / .22); }
+.leaf-out .pf.paper, .leaf-out .pb.paper { border-radius: 0 4px 4px 0; }
+.leaf .lines { left: 18px; right: 0; -webkit-mask: none; mask: none; }
+.leaf-out .lines { left: 0; right: 20px; -webkit-mask: linear-gradient(90deg, #000 60%, transparent); mask: linear-gradient(90deg, #000 60%, transparent); }
+.leaf .pb .lines { left: 0; right: 18px; }
+.leaf-out .pb .lines { left: 20px; right: 0; -webkit-mask: linear-gradient(270deg, #000 60%, transparent); mask: linear-gradient(270deg, #000 60%, transparent); }
+.shade { position: absolute; inset: 0; background: linear-gradient(90deg, hsl(222 47% 11% / .55), hsl(222 47% 11% / .15)); opacity: 0; pointer-events: none; }
+
+.cover { inset: 0; }
+.cf { inset: 0; background: var(--primary); border-radius: 2px 8px 8px 2px; overflow: hidden; color: var(--primary-fg); box-shadow: inset 6px 0 0 hsl(221 42% 13% / .6); }
+.cf .frame { position: absolute; inset: 16px 16px 16px 22px; border: 1px solid hsl(0 0% 100% / .22); border-radius: 4px; }
+.cf .mark { position: absolute; left: 38px; top: 40px; width: 10px; height: 34px; background: var(--coral); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%); }
+.cf .title { position: absolute; left: 38px; right: 30px; bottom: 74px; }
+.cf .title b { display: block; font-size: 34px; font-weight: 800; letter-spacing: -0.04em; line-height: 1; }
+.cf .title span { display: block; margin-top: 10px; font-size: 10px; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; opacity: .7; }
+.cf .foot { position: absolute; left: 38px; bottom: 36px; font-size: 9px; letter-spacing: .14em; opacity: .5; font-weight: 700; }
+.gloss { position: absolute; top: -20%; bottom: -20%; left: -100%; width: 300%; background: linear-gradient(105deg, transparent 42%, hsl(0 0% 100% / .2) 49%, hsl(0 0% 100% / .05) 53%, transparent 58%); }
+.ci { inset: 0; background: hsl(221 30% 90%); border-radius: 8px 2px 2px 8px; overflow: hidden; }
+.ci::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(45deg, hsl(221 30% 86%) 0 2px, transparent 2px 9px); }
+.slip { position: absolute; left: 30px; right: 30px; top: 46px; bottom: 60px; background: hsl(48 60% 94%); border-radius: 2px; box-shadow: 0 1px 2px hsl(222 47% 11% / .15); padding: 12px 12px; font-size: 8.5px; color: var(--ink); }
+.slip h4 { margin: 0 0 6px; text-align: center; font-size: 10px; letter-spacing: .26em; color: var(--fg); }
+.slip ol { list-style: none; margin: 0; padding: 0; }
+.slip li { border-top: 1px solid hsl(222 20% 75%); height: 19px; display: flex; align-items: center; font-weight: 800; letter-spacing: .06em; font-variant-numeric: tabular-nums; }
+.slip li.st { color: var(--coral); transform: rotate(-3deg); }
+.slip li.st:nth-child(3) { transform: rotate(2deg) translateX(12px); }
+.slip .lib { position: absolute; left: 0; right: 0; bottom: -26px; text-align: center; font-size: 7.5px; letter-spacing: .2em; font-weight: 800; color: hsl(221 30% 50%); }
+
+.word { position: absolute; left: 0; top: 0; white-space: nowrap; font-weight: 700; color: var(--fg); opacity: 0; will-change: transform, opacity; transform: translate(-50%,-50%); }
+.word.chip { font-size: 13px; padding: 5px 11px; border-radius: 999px; background: var(--card); border: 1px solid var(--border); box-shadow: 0 6px 18px -8px hsl(222 47% 11% / .25); }
+.word.glyph { font-size: 44px; font-weight: 800; color: var(--primary); }
+.word.glyph.c { color: var(--coral); }
+.word.tiny { font-size: 12px; color: var(--muted-fg); font-weight: 600; letter-spacing: .04em; }
+
+/* step cards: own unscaled layer so text stays crisp at every size */
+.cards ol { list-style: none; margin: 0; padding: 0; }
+.eyebrow { position: absolute; left: 0; top: 0; white-space: nowrap; transform: translate(-50%,-50%); opacity: 0; text-align: center; }
+.eyebrow h2 { margin: 0; font-size: clamp(1.5rem, 2.6vw, 2.1rem); font-weight: 800; letter-spacing: -0.03em; }
+.card { --cw: clamp(208px, 25vw, 278px); position: absolute; left: calc(var(--cw) / -2); top: -86px; width: var(--cw); min-height: 172px; padding: 18px 18px 20px; background: var(--card); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 24px 48px -28px hsl(222 47% 11% / .35), 0 2px 4px hsl(222 47% 11% / .05); opacity: 0; will-change: transform, opacity; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+.card .ico { width: 34px; height: 34px; border-radius: 10px; background: var(--muted); display: grid; place-items: center; color: var(--primary); }
+.card .ico svg { width: 18px; height: 18px; }
+.card .n { margin-top: 12px; font-size: 12px; font-weight: 700; color: var(--muted-fg); font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 6px; }
+.card .n::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--coral); }
+.card h3 { margin: 4px 0 0; font-size: 16.5px; line-height: 1.25; font-weight: 800; letter-spacing: -0.015em; }
+.card p { margin: 7px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--muted-fg); }
+
+.caption { position: absolute; left: 50%; bottom: 7vh; width: min(40rem, calc(100% - 40px)); transform: translateX(-50%); text-align: center; opacity: 0; pointer-events: none; }
+.caption h2 { margin: 0; font-size: clamp(1.4rem, 2.6vw, 2.1rem); font-weight: 800; letter-spacing: -0.03em; text-wrap: balance; }
+.caption p { margin: 8px auto 0; color: var(--muted-fg); max-width: 32rem; text-wrap: pretty; }
+.caption.cta { pointer-events: auto; bottom: 4.5vh; }
+.caption.cta .actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 14px; }
+
+/* progress rail */
+.hud { position: fixed; right: max(18px, env(safe-area-inset-right, 0px)); top: 50%; transform: translateY(-50%); z-index: 6; display: flex; flex-direction: column; gap: 2px; opacity: 0; transition: opacity .3s; }
+.hud.on { opacity: 1; }
+.hud button { display: flex; align-items: center; justify-content: flex-end; gap: 10px; background: none; border: 0; padding: 6px 0; cursor: pointer; color: var(--muted-fg); font-size: 12px; font-weight: 700; }
+.hud button span { opacity: 0; transform: translateX(6px); transition: opacity .2s, transform .2s; }
+.hud button i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--muted-fg); transition: background-color .2s, border-color .2s, transform .2s; }
+.hud button.on { color: var(--fg); }
+.hud button.on span, .hud:hover button span { opacity: 1; transform: none; }
+.hud button.on i { background: var(--coral); border-color: var(--coral); transform: scale(1.25); }
+
+/* ---------- static mode: phones and reduced motion ---------- */
+.static .track { height: auto; }
+.static .stage { position: relative; height: auto; overflow: visible; padding-block: 40px 8px; display: flex; flex-direction: column; }
+.static .hero-copy { position: static; display: block; }
+.static .hero-copy .inner { max-width: 36rem; }
+.motion-note { font-size: 14px; margin-top: 18px; padding: 12px 14px; border: 1px dashed var(--border); border-radius: 10px; color: var(--muted-fg); }
+.motion-note button { background: none; border: 0; padding: 0; color: var(--primary); font-weight: 800; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.static .scroll-hint, .static .caption, .static .hud { display: none; }
+.static .scene { position: relative; left: auto; top: auto; height: 300px; width: 100%; order: 2; margin-top: 12px; }
+.static .anchor { left: 50%; top: 52%; }
+.static .scene .word { display: none; }
+.static .cards { position: static; width: 100%; max-width: 72rem; margin-inline: auto; padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); height: auto; order: 3; transform: none; border-top: 1px solid var(--border); margin-top: 8px; padding-top: 32px; }
+.static .eyebrow { position: static; transform: none !important; opacity: 1 !important; text-align: left; white-space: normal; }
+.static .card { position: static; width: auto; min-height: 0; opacity: 1 !important; transform: none !important; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; box-shadow: none; padding: 20px 0; background: none; display: grid; grid-template-columns: 40px 1fr; column-gap: 14px; }
+.static .card .ico { grid-row: span 3; }
+.static .card .n { margin-top: 0; }
+.static .card:last-child { border-bottom: 0; }
+
+/* ---------- below the stage ---------- */
+section.band { border-top: 1px solid var(--border); }
+section.band > .wrap { padding-block: 64px; }
+.band h2 { margin: 0; font-size: clamp(1.5rem, 2.6vw, 1.9rem); font-weight: 800; letter-spacing: -0.03em; }
+.faq { margin: 24px 0 0; border-block: 1px solid var(--border); }
+.faq div { display: grid; gap: 4px; padding: 20px 0; border-top: 1px solid var(--border); }
+.faq div:first-child { border-top: 0; }
+.faq dt { font-weight: 700; }
+.faq dd { margin: 0; color: var(--muted-fg); max-width: 36rem; }
+@media (min-width: 768px) { .faq div { grid-template-columns: 1fr 2fr; gap: 48px; } }
+
+/* plan */
+.plan { background: var(--card); }
+.plan .lede { margin: 10px 0 0; color: var(--muted-fg); max-width: 42rem; }
+.plan h3 { margin: 48px 0 14px; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted-fg); font-weight: 800; }
+.board { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.act { text-align: left; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 14px; cursor: pointer; color: var(--fg); min-width: 0; transition: border-color .15s; }
+.act:hover { border-color: var(--primary); }
+.act .rng { font-size: 11px; font-weight: 700; color: var(--muted-fg); font-variant-numeric: tabular-nums; }
+.act .bar { margin: 8px 0 12px; height: 4px; border-radius: 2px; background: var(--muted); position: relative; overflow: hidden; }
+.act .bar i { position: absolute; top: 0; bottom: 0; background: var(--coral); border-radius: 2px; }
+.act b { display: block; font-size: 15px; letter-spacing: -0.01em; }
+.act p { margin: 4px 0 0; font-size: 13px; color: var(--muted-fg); line-height: 1.45; }
+.tbl { overflow-x: auto; border: 1px solid var(--border); border-radius: 12px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 640px; }
+th, td { text-align: left; padding: 12px 14px; border-top: 1px solid var(--border); vertical-align: top; }
+thead th { border-top: 0; font-size: 12px; color: var(--muted-fg); font-weight: 700; background: var(--bg); }
+tbody th { font-weight: 800; white-space: nowrap; }
+tr.pick th, tr.pick td { background: hsl(12 76% 61% / .07); }
+.tag { display: inline-block; font-size: 11px; font-weight: 800; color: var(--coral); margin-left: 6px; letter-spacing: .04em; }
+.cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; }
+.cols ul, .cols ol { margin: 0; padding-left: 20px; display: grid; gap: 8px; color: var(--fg); }
+.cols li { padding-left: 2px; }
+.cols li span { color: var(--muted-fg); }
+code { font: 600 0.88em ui-monospace, "Cascadia Code", Menlo, monospace; background: var(--muted); padding: 1px 5px; border-radius: 5px; }
+footer { border-top: 1px solid var(--border); }
+footer .wrap { padding-block: 28px; font-size: 13px; color: var(--muted-fg); }
+@media (max-width: 900px) { .board { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cols { grid-template-columns: 1fr; } }
+@media (max-width: 520px) { .board { grid-template-columns: 1fr; } }
+</style>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top"><i aria-hidden="true"></i>LUMINA</a>
+    <div style="display:flex;gap:10px;align-items:center"><span class="pill">Prototype</span><a class="btn btn-primary btn-sm" href="#plan">Sign in</a></div>
+  </div>
+</header>
+
+<main id="top">
+  <div class="track" id="track">
+    <div class="stage" id="stage">
+
+      <div class="hero-copy" id="heroCopy">
+        <div class="wrap">
+          <div class="inner">
+            <h1>STI College Alabang Library</h1>
+            <p>Search the library catalog, reserve a copy for pickup and keep track of what you have borrowed.</p>
+            <div class="actions">
+              <a class="btn btn-primary" href="#plan">Sign in with school account</a>
+              <a class="btn btn-ghost" href="#plan">Try the demo</a>
+            </div>
+            <div class="scroll-hint" aria-hidden="true"><span></span>Scroll to open the book</div>
+            <p class="motion-note" id="motionNote" hidden>Your device has reduced motion turned on, so this is the still version. <button type="button" id="playAnyway">Play the animation anyway</button></p>
+          </div>
+        </div>
+      </div>
+
+      <div class="scene" id="scene" aria-hidden="true">
+       <div class="anchor">
+        <div class="shadow" id="shadow"></div>
+        <div class="float">
+          <div class="tilt" id="tilt">
+            <div class="book" id="book">
+              <div class="face back"></div>
+              <div class="face spine"><b>LUMINA · STI ALABANG</b></div>
+              <div class="face edge-fore"></div>
+              <div class="face edge-top"></div>
+              <div class="face edge-bot"></div>
+              <div class="face pagetop paper">
+                <div class="ribbon"></div>
+                <div class="page-head"><i></i><i></i></div>
+                <div class="lines"></div>
+                <div class="chip-ok">2 OF 3 COPIES IN</div>
+                <div class="folio">7</div>
+              </div>
+              <!-- leaves are cloned by script -->
+              <div class="cover" id="cover">
+                <div class="face cf">
+                  <div class="frame"></div>
+                  <div class="mark"></div>
+                  <div class="title"><b>Lumina</b><span>Library catalog</span></div>
+                  <div class="foot">STI COLLEGE ALABANG</div>
+                  <div class="gloss" id="gloss"></div>
+                  <div class="shade"></div>
+                </div>
+                <div class="face ci">
+                  <div class="slip">
+                    <h4>DATE DUE</h4>
+                    <ol><li class="st">AUG 14</li><li class="st">SEP 02</li><li class="st">OCT 21</li><li></li><li></li><li></li><li></li><li></li><li></li></ol>
+                    <div class="lib">PROPERTY OF THE LIBRARY</div>
+                  </div>
+                  <div class="shade"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div id="words"></div>
+       </div>
+      </div>
+
+      <div class="cards" id="cards">
+        <div class="eyebrow" id="eyebrow"><h2>How borrowing works</h2></div>
+        <ol>
+          <li class="card">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></div>
+            <div class="n">Step 1</div>
+            <h3>Find the title in the catalog</h3>
+            <p>Search by title, author or ISBN. Each book shows copies available and its shelf location.</p>
+          </li>
+          <li class="card">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"/></svg></div>
+            <div class="n">Step 2</div>
+            <h3>Reserve a copy for pickup</h3>
+            <p>A copy that is in is held until the pickup date. If every copy is out, you join the queue.</p>
+          </li>
+          <li class="card">
+            <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 10h4M7 14h7"/></svg></div>
+            <div class="n">Step 3</div>
+            <h3>Borrow and return at the desk</h3>
+            <p>Show the library card on your dashboard. Staff scan it to lend the book; bring it back to return it.</p>
+          </li>
+        </ol>
+      </div>
+
+      <div class="caption" data-in="0.15" data-out="0.37"><h2>Every shelf, one search away.</h2><p>Look up any title by name, author or ISBN.</p></div>
+      <div class="caption" data-in="0.39" data-out="0.57"><h2>Open a book before you walk over.</h2><p>Each record shows how many copies are in and where the book sits on the shelf.</p></div>
+      <div class="caption cta" data-in="0.9" data-out="1.5"><div class="actions"><a class="btn btn-primary" href="#plan">Sign in to reserve</a><a class="btn btn-ghost" href="#faq">Before you sign in</a></div></div>
+    </div>
+  </div>
+
+  <nav class="hud" id="hud" aria-label="Animation chapters"></nav>
+
+  <section class="band" id="faq">
+    <div class="wrap">
+      <h2>Before you sign in</h2>
+      <dl class="faq">
+        <div><dt>Which account do I use?</dt><dd>Your STI College Alabang Microsoft account, the one ending in @alabang.sti.edu.ph.</dd></div>
+        <div><dt>Can I reserve books right after my first sign-in?</dt><dd>Not yet. You complete your profile first, then show your school ID at the library circulation desk so the librarian can activate your account.</dd></div>
+        <div><dt>Where do I check a reservation or a due date?</dt><dd>On your dashboard. Reservations shows Ready for Pickup or your queue position, and Current Borrows shows when each book is due. Past loans are under My Borrowing.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="band plan" id="plan">
+    <div class="wrap">
+      <span class="pill">Build plan</span>
+      <h2 style="margin-top:14px">How this ships without lag</h2>
+      <p class="lede">Tablet and desktop get the pinned 3D book. Phones keep today's layout. Everything you see above is DOM and CSS transforms: no video, no WebGL, no image sequence, about 14 KB of code.</p>
+
+      <h3>Storyboard · click a chapter to jump there</h3>
+      <div class="board" id="board"></div>
+
+      <h3>Approaches compared</h3>
+      <div class="tbl">
+        <table>
+          <thead><tr><th>Approach</th><th>Payload</th><th>Text and theme</th><th>iPad smoothness</th><th>Effort to change</th></tr></thead>
+          <tbody>
+            <tr class="pick"><th>CSS 3D + scroll progress <span class="tag">PICKED</span></th><td>~14 KB, zero assets</td><td>Real, crisp, selectable text. Uses Lumina tokens.</td><td>Compositor-only transforms and opacity. 60 fps on A-series chips.</td><td>Edit copy or timing in one file.</td></tr>
+            <tr><th>Three.js / R3F + GLB book</th><td>600 KB+ library, plus model</td><td>Text baked into textures</td><td>Good on new iPads, drops frames on older ones and low-end laptops</td><td>Needs a 3D model and shader page curl</td></tr>
+            <tr><th>AI video scrubbed by scroll (Higgsfield, Apple-style frames)</th><td>3–10 MB of frames</td><td>Baked pixels, soft text, no dark mode</td><td>Frame decoding stutters on Safari while scrubbing</td><td>Regenerate the clip for every change</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="cols" style="margin-top:48px">
+        <div>
+          <h3 style="margin-top:0">Performance rules used</h3>
+          <ul>
+            <li>Animate only <code>transform</code> and <code>opacity</code>. <span>No layout, no filter, no animated shadows.</span></li>
+            <li>One passive scroll listener; all writes in one <code>requestAnimationFrame</code>. <span>No layout reads per frame.</span></li>
+            <li>Time-based easing toward the scroll target. <span>Gives the smooth-scroll feel without Lenis or GSAP.</span></li>
+            <li>The loop sleeps once motion settles. <span>Idle bob pauses when the stage is off screen.</span></li>
+            <li>Page turns swap stack depth at 90° so the left pile stacks in the correct order. <span>Each leaf is two hinged halves, which gives the curl.</span></li>
+            <li>Under 768 px or with reduced motion, the stage drops to a static open book and a normal list.</li>
+          </ul>
+        </div>
+        <div>
+          <h3 style="margin-top:0">Shipping it into Lumina</h3>
+          <ol>
+            <li><code>components/landing/book-stage.tsx</code> <span>client component, port of this script</span></li>
+            <li><code>book-stage.module.css</code> <span>faces and layout, Lumina tokens</span></li>
+            <li><code>app/page.tsx</code> <span>render it from <code>md</code> up; keep <code>BookArt</code> + <code>ScrollProgress</code> on phones</span></li>
+            <li>Steps stay a real <code>&lt;ol&gt;</code>, so screen readers and search see the same copy</li>
+            <li>Tests: pure <code>frame(s)</code> math (angles, z-order swap, card windows), reduced-motion and phone fallback render tests</li>
+          </ol>
+          <h3>Tools checked</h3>
+          <ul>
+            <li>Higgsfield connector <span>is read-only here (free plan, 10 credits). It can't generate, and a video would be the laggier option anyway.</span></li>
+            <li>No new MCP or skill needed. <span>Framer Motion is already installed but isn't needed for this.</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+<footer><div class="wrap">Lumina LMS · landing prototype · scroll position drives every frame, so scrolling up plays it in reverse.</div></footer>
+
+<script>
+(() => {
+  const $ = (q, r = document) => r.querySelector(q);
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const seg = (s, a, b) => clamp((s - a) / (b - a));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  const out = t => 1 - Math.pow(1 - t, 3);
+  const RAD = Math.PI / 180;
+
+  const W = 240, H = 330, D = 34, N = 6, G = 1.4;
+  const root = document.documentElement;
+  const track = $('#track'), stage = $('#stage'), scene = $('#scene'), book = $('#book'), tilt = $('#tilt');
+  const cover = $('#cover'), gloss = $('#gloss'), shadow = $('#shadow'), heroCopy = $('#heroCopy');
+  const coverShades = cover.querySelectorAll('.shade');
+  const cards = [...document.querySelectorAll('.card')], eyebrow = $('#eyebrow');
+  const captions = [...document.querySelectorAll('.caption')].map(el => ({ el, a: +el.dataset.in, b: +el.dataset.out }));
+
+  // Five leaves, each two hinged halves (inner + outer) so a turning page bends.
+  const pageFace = (cls, folio) => `<div class="face ${cls} paper"><div class="lines"></div>${folio ? `<div class="folio">${folio}</div>` : ''}<div class="shade"></div></div>`;
+  const leaves = [];
+  for (let i = 1; i <= 5; i++) {
+    const leaf = document.createElement('div');
+    leaf.className = 'leaf';
+    leaf.innerHTML = pageFace('pf') + pageFace('pb') + `<div class="leaf-out">${pageFace('pf', 2 * i + 1)}${pageFace('pb', 2 * i)}</div>`;
+    book.insertBefore(leaf, cover);
+    leaves.push({ el: leaf, outer: leaf.querySelector('.leaf-out'), shades: leaf.querySelectorAll('.shade'), k: i });
+  }
+
+  // Words that rise out of the open book. Fixed values so every visit plays the same.
+  const WORDS = [
+    ['Title', 'chip'], ['A', 'glyph'], ['Author', 'chip'], ['ISBN', 'chip'], ['Shelf location', 'chip'], ['¶', 'glyph c'],
+    ['Available', 'chip'], ['call number', 'tiny'], ['Reserve for pickup', 'chip'], ['Z', 'glyph'], ['Queue position', 'chip'],
+    ['Ready for pickup', 'chip'], ['&', 'glyph c'], ['Due date', 'chip'], ['library card', 'tiny'], ['Circulation desk', 'chip'],
+    ['Return', 'chip'], ['My Borrowing', 'chip'], ['Q', 'glyph'], ['fiction · reference · filipiniana', 'tiny']
+  ];
+  const wordsHost = $('#words');
+  const words = WORDS.map(([text, cls], i) => {
+    const el = document.createElement('span');
+    el.className = 'word ' + cls;
+    el.textContent = text;
+    wordsHost.appendChild(el);
+    const side = i % 2 ? 1 : -1;
+    const r1 = ((i * 37) % 17) / 16, r2 = ((i * 53) % 13) / 12, r3 = ((i * 29) % 11) / 10;
+    return { el, dx: side * (60 + r1 * 340), dy: -(150 + r2 * 260), dz: -60 + r3 * 260, rot: side * (6 + r1 * 22) * (i % 3 ? 1 : -1), d: 0.5 + (i / WORDS.length) * 0.24, vis: false };
+  });
+
+  // Chapters (start of each scroll range) for the rail and the storyboard.
+  const ACTS = [
+    { name: 'Intro', at: 0, to: .12, text: 'Closed book floats beside the hero and follows the pointer.' },
+    { name: 'Toss', at: .12, to: .38, text: 'Book is tossed in an arc, spins a full turn and lands face up.' },
+    { name: 'Open', at: .38, to: .56, text: 'Cover swings open on the date-due slip; two pages riffle over.' },
+    { name: 'Steps', at: .56, to: .9, text: 'Words burst from the spine; each page turn lifts a step card out.' },
+    { name: 'Ready', at: .9, to: 1, text: 'Cards settle in a row and the sign-in button comes up.' }
+  ];
+  const hud = $('#hud'), board = $('#board'), motionNote = $('#motionNote');
+  $('#playAnyway').onclick = () => { try { sessionStorage.setItem('lumina-motion', '1'); } catch (e) {} layout(); readTarget(); s = target; frame(s); scrollTo({ top: 0 }); };
+  ACTS.forEach((a, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.innerHTML = `<span>${a.name}</span><i></i>`;
+    b.onclick = () => jump(a.at + (i ? .02 : 0));
+    hud.appendChild(b);
+    const c = document.createElement('button');
+    c.type = 'button';
+    c.className = 'act';
+    c.innerHTML = `<div class="rng">${Math.round(a.at * 100)}–${Math.round(a.to * 100)}% scroll</div><div class="bar"><i style="left:${a.at * 100}%;width:${(a.to - a.at) * 100}%"></i></div><b>${i + 1}. ${a.name}</b><p>${a.text}</p>`;
+    c.onclick = () => jump(a.at + (a.to - a.at) * .7);
+    board.appendChild(c);
+  });
+  const hudBtns = [...hud.children];
+
+  // Stack depth: right pile has the cover on top; once a leaf passes 90° it joins the left pile in reverse order.
+  const zFor = (k, a) => { const zr = D / 2 - k * G, zl = D / 2 - (N - k) * G; return lerp(zr, zl, clamp((-a - 80) / 20)); };
+  const CARD_AT = [.58, .67, .76];
+
+  let L = {}; // layout numbers, refreshed on resize
+  let cine = false;
+  function layout() {
+    const vw = innerWidth, vh = innerHeight;
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let force = location.hash === '#motion';
+    try { force = force || sessionStorage.getItem('lumina-motion') === '1'; } catch (e) {}
+    cine = vw >= 768 && (!reduce || force);
+    motionNote.hidden = !(vw >= 768 && reduce && !force);
+    root.classList.toggle('static', !cine);
+    hud.classList.toggle('on', cine);
+    const cw = cards[0].offsetWidth || 240;
+    L = {
+      vw, vh, cw,
+      k: clamp(Math.min(vw / 1200, vh / 760), .7, 1.3),
+      heroX: vw * (vw >= 1100 ? .23 : .22),
+      trackTop: track.offsetTop,
+      span: Math.max(1, track.offsetHeight - vh),
+      gap: vw < 900 ? 12 : 20
+    };
+    if (!cine) { clearInline(); frame(.565, true); }
+  }
+  function clearInline() {
+    [...cards, eyebrow, heroCopy, ...captions.map(c => c.el)].forEach(el => { el.style.transform = ''; el.style.opacity = ''; el.style.visibility = ''; });
+    scene.style.transform = '';
+  }
+
+  let tx = 0, ty = 0, ptx = 0, pty = 0, lastAct = -1;
+  function frame(s, still) {
+    const toss = seg(s, .12, .38), tE = ease(toss), arc = Math.sin(Math.PI * toss);
+    const open = ease(seg(s, .38, .52));
+    const settle = ease(seg(s, .9, .99));
+
+    // scene: travels from beside the hero copy to centre, rises with the toss, drops when open
+    const sx = still ? 0 : lerp(L.heroX, 0, ease(seg(s, .02, .3)));
+    const sy = still ? 0 : -arc * L.vh * .1 + open * L.vh * .15;
+    const k = (still ? Math.min(.78, (L.vw - 40) / 500) : L.k) * (1 + arc * .1) * (1 - .06 * open) * (1 - .04 * settle);
+    scene.style.transform = `translate3d(${sx}px,${sy}px,0) scale(${k})`;
+
+    const ry = lerp(-32, 360, tE), rx = lerp(12, 52, tE) + settle * 4, rz = lerp(-5, 0, tE) - arc * 12;
+    book.style.transform = `translate3d(${open * W / 2}px,0,0) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg)`;
+    tilt.style.transform = still ? '' : `rotateX(${-ty * 5}deg) rotateY(${tx * 7}deg)`;
+
+    // light sweep across the cover as it spins
+    const turn = ((ry % 360) + 360) % 360;
+    gloss.style.transform = `translate3d(${(turn / 360) * 66 - 33 + tx * 6}%,0,0)`;
+
+    const ca = -178 * open;
+    cover.style.transform = `translateZ(${zFor(0, ca)}px) rotateY(${ca}deg)`;
+    const cs = Math.sin(-ca * RAD) * .35;
+    coverShades.forEach(el => { el.style.opacity = cs; });
+
+    leaves.forEach(lf => {
+      const i = lf.k;
+      const t = i <= 2 ? ease(seg(s, .41 + i * .03, .53 + i * .03)) : ease(seg(s, CARD_AT[i - 3] - .02, CARD_AT[i - 3] + .07));
+      const a = -(178 - 1.2 * i) * t;
+      lf.el.style.transform = `translateZ(${zFor(i, a)}px) rotateY(${a}deg)`;
+      lf.outer.style.transform = `rotateY(${-Math.sin(Math.PI * t) * 26}deg)`;
+      const sh = Math.sin(-a * RAD) * .4;
+      lf.shades.forEach(el => { el.style.opacity = sh; });
+    });
+
+    shadow.style.transform = `translate3d(${0}px,${lerp(H / 2 + 26, H * .3, tE)}px,-30px) scale(${lerp(1, 2, open)},${lerp(1, 1.7, open)})`;
+    shadow.style.opacity = .9 * (1 - .65 * arc);
+
+    if (still) return;
+
+    heroCopy.style.opacity = 1 - seg(s, .015, .1);
+    heroCopy.style.transform = `translate3d(${-ease(seg(s, 0, .12)) * 70}px,0,0)`;
+    heroCopy.style.visibility = s > .12 ? 'hidden' : '';
+
+    words.forEach(w => {
+      const t = seg(s, w.d, w.d + .2);
+      if (t <= 0 || t >= 1) { if (w.vis) { w.el.style.opacity = 0; w.vis = false; } return; }
+      w.vis = true;
+      const e = out(t);
+      w.el.style.transform = `translate(-50%,-50%) translate3d(${w.dx * e}px,${w.dy * e}px,${30 + w.dz * e}px) rotate(${w.rot * e}deg) scale(${.35 + .65 * e})`;
+      w.el.style.opacity = Math.min(t / .12, 1, (1 - t) / .35);
+    });
+
+    // step cards fly up off the right-hand page and settle in a row
+    const bookY = L.vh * .15, rowY = -L.vh * .17;
+    cards.forEach((c, j) => {
+      const t = seg(s, CARD_AT[j], CARD_AT[j] + .13), e = out(t), lift = Math.sin(Math.PI * e);
+      const x = lerp(W * .5 * L.k, (j - 1) * (L.cw + L.gap), e);
+      const y = lerp(bookY, rowY, e) - lift * 30;
+      c.style.transform = `translate3d(${x}px,${y}px,${lift * 170}px) rotateX(${lerp(58, 0, e)}deg) rotateY(${lerp(0, (1 - j) * 9, e)}deg) rotateZ(${lift * (j - 1) * 6}deg) scale(${lerp(.35, 1, e)})`;
+      c.style.opacity = clamp(t * 5);
+    });
+    const ev = seg(s, .6, .68);
+    eyebrow.style.opacity = ev;
+    eyebrow.style.transform = `translate(-50%,-50%) translate3d(0,${rowY - 86 - 48 + (1 - ev) * 16}px,0)`;
+
+    captions.forEach(({ el, a, b }) => {
+      const v = Math.min(seg(s, a, a + .04), 1 - seg(s, b - .04, b));
+      el.style.opacity = v;
+      el.style.transform = `translate3d(-50%,${(1 - v) * 18}px,0)`;
+    });
+
+    let act = 0;
+    ACTS.forEach((a, i) => { if (s >= a.at) act = i; });
+    if (act !== lastAct) { hudBtns.forEach((b, i) => b.classList.toggle('on', i === act)); lastAct = act; }
+  }
+
+  // Loop: ease the drawn progress toward the scroll target, sleep when settled.
+  let s = 0, target = 0, raf = 0, last = 0;
+  const readTarget = () => { target = clamp((scrollY - L.trackTop) / L.span); };
+  function loop(now) {
+    raf = 0;
+    const dt = Math.min(.05, last ? (now - last) / 1000 : .016);
+    last = now;
+    const a = 1 - Math.exp(-dt / .085);
+    s += (target - s) * a;
+    if (Math.abs(target - s) < .0003) s = target;
+    tx += (ptx - tx) * a; ty += (pty - ty) * a;
+    const still = s === target && Math.abs(ptx - tx) < .002 && Math.abs(pty - ty) < .002;
+    frame(s, false);
+    if (!still) raf = requestAnimationFrame(loop); else last = 0;
+  }
+  const kick = () => { if (cine && !raf) raf = requestAnimationFrame(loop); };
+  function jump(p) { scrollTo({ top: L.trackTop + p * L.span, behavior: 'smooth' }); }
+
+  addEventListener('scroll', () => { if (!cine) return; readTarget(); kick(); }, { passive: true });
+  if (matchMedia('(hover: hover)').matches) {
+    addEventListener('pointermove', e => {
+      if (!cine) return;
+      const fade = 1 - seg(s, .5, .6); // pointer tilt fades out once the cards take over
+      ptx = (e.clientX / L.vw - .5) * 2 * fade;
+      pty = (e.clientY / L.vh - .5) * 2 * fade;
+      kick();
+    }, { passive: true });
+  }
+  let rt;
+  addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { layout(); if (cine) { readTarget(); s = target; frame(s); } }, 80); });
+  new IntersectionObserver(([en]) => stage.classList.toggle('paused', !en.isIntersecting)).observe(stage);
+
+  layout();
+  if (cine) { readTarget(); s = target; frame(s); }
+})();
+</script>

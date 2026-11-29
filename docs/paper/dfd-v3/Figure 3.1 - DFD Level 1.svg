@@ -1,0 +1,351 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="466pt" height="748.87pt" viewBox="-14 -14 466 748.87" font-family="Arial, 'Liberation Sans', Helvetica, sans-serif">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#000"/></marker></defs>
+<rect x="-14" y="-14" width="466" height="748.87" fill="#fff"/>
+<g fill="none" stroke="#000" stroke-width="0.9">
+</g>
+<rect x="6.00" y="7.50" width="74.00" height="37.24" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<text x="43.00" y="29.27" font-size="9.0" text-anchor="middle">Librarian</text>
+<line x1="70.00" y1="44.74" x2="80.00" y2="34.74" stroke="#000" stroke-width="0.9"/>
+<rect x="6.00" y="47.74" width="74.00" height="13.35" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<line x1="60.00" y1="47.74" x2="60.00" y2="61.09" stroke="#000" stroke-width="0.9"/>
+<line x1="75.40" y1="47.74" x2="75.40" y2="61.09" stroke="#000" stroke-width="0.9"/>
+<text x="67.70" y="57.57" font-size="9.0" text-anchor="middle" font-weight="bold">D8</text>
+<text x="33.00" y="57.57" font-size="9.0" text-anchor="middle">Audit Trail</text>
+<rect x="6.00" y="64.09" width="74.00" height="77.40" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<text x="43.00" y="105.94" font-size="9.0" text-anchor="middle">Patron</text>
+<line x1="70.00" y1="141.49" x2="80.00" y2="131.49" stroke="#000" stroke-width="0.9"/>
+<rect x="348.00" y="13.17" width="74.00" height="27.16" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<text x="385.00" y="29.90" font-size="9.0" text-anchor="middle">Microsoft 365</text>
+<rect x="348.00" y="43.34" width="74.00" height="22.16" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<text x="385.00" y="57.57" font-size="9.0" text-anchor="middle">Super Admin</text>
+<line x1="412.00" y1="65.50" x2="422.00" y2="55.50" stroke="#000" stroke-width="0.9"/>
+<rect x="348.00" y="68.50" width="74.00" height="27.16" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<line x1="368.00" y1="68.50" x2="368.00" y2="95.66" stroke="#000" stroke-width="0.9"/>
+<line x1="352.60" y1="68.50" x2="352.60" y2="95.66" stroke="#000" stroke-width="0.9"/>
+<text x="360.30" y="85.23" font-size="9.0" text-anchor="middle" font-weight="bold">D1</text>
+<text x="395.00" y="80.05" font-size="9.0" text-anchor="middle">User</text>
+<text x="395.00" y="90.40" font-size="9.0" text-anchor="middle">Accounts</text>
+<rect x="6.00" y="144.49" width="74.00" height="27.16" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<text x="43.00" y="161.22" font-size="9.0" text-anchor="middle">Librarian</text>
+<line x1="70.00" y1="171.65" x2="80.00" y2="161.65" stroke="#000" stroke-width="0.9"/>
+<rect x="6.00" y="174.65" width="74.00" height="67.32" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<text x="43.00" y="211.46" font-size="9.0" text-anchor="middle">Library Staff</text>
+<line x1="70.00" y1="241.97" x2="80.00" y2="231.97" stroke="#000" stroke-width="0.9"/>
+<rect x="348.00" y="116.20" width="74.00" height="37.24" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<text x="385.00" y="132.79" font-size="9.0" text-anchor="middle">Book Metadata</text>
+<text x="385.00" y="143.14" font-size="9.0" text-anchor="middle">Services</text>
+<rect x="348.00" y="156.44" width="74.00" height="27.16" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<line x1="368.00" y1="156.44" x2="368.00" y2="183.60" stroke="#000" stroke-width="0.9"/>
+<line x1="352.60" y1="156.44" x2="352.60" y2="183.60" stroke="#000" stroke-width="0.9"/>
+<text x="360.30" y="173.17" font-size="9.0" text-anchor="middle" font-weight="bold">D2</text>
+<text x="395.00" y="173.17" font-size="9.0" text-anchor="middle">Catalog</text>
+<rect x="348.00" y="186.60" width="74.00" height="13.35" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<line x1="368.00" y1="186.60" x2="368.00" y2="199.95" stroke="#000" stroke-width="0.9"/>
+<line x1="352.60" y1="186.60" x2="352.60" y2="199.95" stroke="#000" stroke-width="0.9"/>
+<text x="360.30" y="196.42" font-size="9.0" text-anchor="middle" font-weight="bold">D8</text>
+<text x="395.00" y="196.42" font-size="9.0" text-anchor="middle">Audit Trail</text>
+<rect x="6.00" y="244.97" width="74.00" height="27.16" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<line x1="60.00" y1="244.97" x2="60.00" y2="272.13" stroke="#000" stroke-width="0.9"/>
+<line x1="75.40" y1="244.97" x2="75.40" y2="272.13" stroke="#000" stroke-width="0.9"/>
+<text x="67.70" y="261.70" font-size="9.0" text-anchor="middle" font-weight="bold">D2</text>
+<text x="33.00" y="261.70" font-size="9.0" text-anchor="middle">Catalog</text>
+<rect x="6.00" y="275.13" width="74.00" height="13.35" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<line x1="60.00" y1="275.13" x2="60.00" y2="288.48" stroke="#000" stroke-width="0.9"/>
+<line x1="75.40" y1="275.13" x2="75.40" y2="288.48" stroke="#000" stroke-width="0.9"/>
+<text x="67.70" y="284.96" font-size="9.0" text-anchor="middle" font-weight="bold">D8</text>
+<text x="33.00" y="284.96" font-size="9.0" text-anchor="middle">Audit Trail</text>
+<rect x="6.00" y="291.48" width="74.00" height="64.51" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<text x="43.00" y="326.88" font-size="9.0" text-anchor="middle">Patron</text>
+<line x1="70.00" y1="355.99" x2="80.00" y2="345.99" stroke="#000" stroke-width="0.9"/>
+<rect x="348.00" y="224.27" width="74.00" height="23.70" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<line x1="368.00" y1="224.27" x2="368.00" y2="247.97" stroke="#000" stroke-width="0.9"/>
+<line x1="352.60" y1="224.27" x2="352.60" y2="247.97" stroke="#000" stroke-width="0.9"/>
+<text x="360.30" y="239.27" font-size="9.0" text-anchor="middle" font-weight="bold">D1</text>
+<text x="395.00" y="234.10" font-size="9.0" text-anchor="middle">User</text>
+<text x="395.00" y="244.45" font-size="9.0" text-anchor="middle">Accounts</text>
+<rect x="348.00" y="250.97" width="74.00" height="27.16" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<line x1="368.00" y1="250.97" x2="368.00" y2="278.13" stroke="#000" stroke-width="0.9"/>
+<line x1="352.60" y1="250.97" x2="352.60" y2="278.13" stroke="#000" stroke-width="0.9"/>
+<text x="360.30" y="267.70" font-size="9.0" text-anchor="middle" font-weight="bold">D4</text>
+<text x="395.00" y="262.53" font-size="9.0" text-anchor="middle">Borrowing</text>
+<text x="395.00" y="272.88" font-size="9.0" text-anchor="middle">Records</text>
+<rect x="348.00" y="281.13" width="74.00" height="71.40" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<line x1="368.00" y1="281.13" x2="368.00" y2="352.53" stroke="#000" stroke-width="0.9"/>
+<line x1="352.60" y1="281.13" x2="352.60" y2="352.53" stroke="#000" stroke-width="0.9"/>
+<text x="360.30" y="319.98" font-size="9.0" text-anchor="middle" font-weight="bold">D7</text>
+<text x="395.00" y="314.81" font-size="9.0" text-anchor="middle">Library</text>
+<text x="395.00" y="325.16" font-size="9.0" text-anchor="middle">Policies</text>
+<rect x="6.00" y="358.99" width="74.00" height="27.16" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<line x1="60.00" y1="358.99" x2="60.00" y2="386.15" stroke="#000" stroke-width="0.9"/>
+<text x="70.00" y="375.72" font-size="9.0" text-anchor="middle" font-weight="bold">D3</text>
+<text x="33.00" y="375.72" font-size="9.0" text-anchor="middle">Reservations</text>
+<rect x="348.00" y="355.53" width="74.00" height="13.35" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<line x1="368.00" y1="355.53" x2="368.00" y2="368.88" stroke="#000" stroke-width="0.9"/>
+<line x1="352.60" y1="355.53" x2="352.60" y2="368.88" stroke="#000" stroke-width="0.9"/>
+<text x="360.30" y="365.36" font-size="9.0" text-anchor="middle" font-weight="bold">D2</text>
+<text x="395.00" y="365.36" font-size="9.0" text-anchor="middle">Catalog</text>
+<rect x="348.00" y="371.88" width="74.00" height="13.35" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<line x1="368.00" y1="371.88" x2="368.00" y2="385.23" stroke="#000" stroke-width="0.9"/>
+<line x1="352.60" y1="371.88" x2="352.60" y2="385.23" stroke="#000" stroke-width="0.9"/>
+<text x="360.30" y="381.71" font-size="9.0" text-anchor="middle" font-weight="bold">D8</text>
+<text x="395.00" y="381.71" font-size="9.0" text-anchor="middle">Audit Trail</text>
+<rect x="6.00" y="410.15" width="74.00" height="13.35" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<text x="43.00" y="419.98" font-size="9.0" text-anchor="middle">Email Service</text>
+<rect x="6.00" y="426.50" width="74.00" height="13.35" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<text x="43.00" y="436.33" font-size="9.0" text-anchor="middle">Patron</text>
+<line x1="73.32" y1="439.85" x2="80.00" y2="433.18" stroke="#000" stroke-width="0.9"/>
+<rect x="6.00" y="442.85" width="74.00" height="13.35" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<text x="43.00" y="452.68" font-size="9.0" text-anchor="middle">Librarian</text>
+<line x1="73.32" y1="456.20" x2="80.00" y2="449.53" stroke="#000" stroke-width="0.9"/>
+<rect x="6.00" y="459.20" width="74.00" height="47.32" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<line x1="60.00" y1="459.20" x2="60.00" y2="506.52" stroke="#000" stroke-width="0.9"/>
+<line x1="75.40" y1="459.20" x2="75.40" y2="506.52" stroke="#000" stroke-width="0.9"/>
+<text x="67.70" y="486.01" font-size="9.0" text-anchor="middle" font-weight="bold">D4</text>
+<text x="33.00" y="480.84" font-size="9.0" text-anchor="middle">Borrowing</text>
+<text x="33.00" y="491.19" font-size="9.0" text-anchor="middle">Records</text>
+<rect x="348.00" y="425.96" width="74.00" height="23.70" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<line x1="368.00" y1="425.96" x2="368.00" y2="449.66" stroke="#000" stroke-width="0.9"/>
+<line x1="352.60" y1="425.96" x2="352.60" y2="449.66" stroke="#000" stroke-width="0.9"/>
+<text x="360.30" y="440.96" font-size="9.0" text-anchor="middle" font-weight="bold">D1</text>
+<text x="395.00" y="435.79" font-size="9.0" text-anchor="middle">User</text>
+<text x="395.00" y="446.14" font-size="9.0" text-anchor="middle">Accounts</text>
+<rect x="348.00" y="452.66" width="74.00" height="27.16" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<line x1="368.00" y1="452.66" x2="368.00" y2="479.82" stroke="#000" stroke-width="0.9"/>
+<text x="358.00" y="469.39" font-size="9.0" text-anchor="middle" font-weight="bold">D6</text>
+<text x="395.00" y="469.39" font-size="9.0" text-anchor="middle">Notifications</text>
+<rect x="348.00" y="482.82" width="74.00" height="60.40" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<line x1="368.00" y1="482.82" x2="368.00" y2="543.22" stroke="#000" stroke-width="0.9"/>
+<line x1="352.60" y1="482.82" x2="352.60" y2="543.22" stroke="#000" stroke-width="0.9"/>
+<text x="360.30" y="516.17" font-size="9.0" text-anchor="middle" font-weight="bold">D7</text>
+<text x="395.00" y="510.99" font-size="9.0" text-anchor="middle">Library</text>
+<text x="395.00" y="521.34" font-size="9.0" text-anchor="middle">Policies</text>
+<rect x="6.00" y="519.52" width="74.00" height="27.16" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<text x="43.00" y="536.25" font-size="9.0" text-anchor="middle">Library Staff</text>
+<line x1="70.00" y1="546.68" x2="80.00" y2="536.68" stroke="#000" stroke-width="0.9"/>
+<rect x="6.00" y="549.68" width="74.00" height="23.70" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<line x1="60.00" y1="549.68" x2="60.00" y2="573.38" stroke="#000" stroke-width="0.9"/>
+<line x1="75.40" y1="549.68" x2="75.40" y2="573.38" stroke="#000" stroke-width="0.9"/>
+<text x="67.70" y="564.68" font-size="9.0" text-anchor="middle" font-weight="bold">D1</text>
+<text x="33.00" y="559.50" font-size="9.0" text-anchor="middle">User</text>
+<text x="33.00" y="569.86" font-size="9.0" text-anchor="middle">Accounts</text>
+<rect x="348.00" y="546.22" width="74.00" height="67.32" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<line x1="368.00" y1="546.22" x2="368.00" y2="613.54" stroke="#000" stroke-width="0.9"/>
+<text x="358.00" y="583.03" font-size="9.0" text-anchor="middle" font-weight="bold">D5</text>
+<text x="395.00" y="583.03" font-size="9.0" text-anchor="middle">Attendance</text>
+<rect x="6.00" y="586.38" width="74.00" height="47.32" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<text x="43.00" y="613.19" font-size="9.0" text-anchor="middle">Librarian</text>
+<line x1="70.00" y1="633.70" x2="80.00" y2="623.70" stroke="#000" stroke-width="0.9"/>
+<rect x="6.00" y="636.70" width="74.00" height="27.16" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<text x="43.00" y="653.43" font-size="9.0" text-anchor="middle">Super Admin</text>
+<line x1="70.00" y1="663.86" x2="80.00" y2="653.86" stroke="#000" stroke-width="0.9"/>
+<rect x="6.00" y="666.86" width="74.00" height="13.35" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<line x1="60.00" y1="666.86" x2="60.00" y2="680.21" stroke="#000" stroke-width="0.9"/>
+<line x1="75.40" y1="666.86" x2="75.40" y2="680.21" stroke="#000" stroke-width="0.9"/>
+<text x="67.70" y="676.69" font-size="9.0" text-anchor="middle" font-weight="bold">D2</text>
+<text x="33.00" y="676.69" font-size="9.0" text-anchor="middle">Catalog</text>
+<rect x="6.00" y="683.21" width="74.00" height="27.16" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<line x1="60.00" y1="683.21" x2="60.00" y2="710.37" stroke="#000" stroke-width="0.9"/>
+<line x1="75.40" y1="683.21" x2="75.40" y2="710.37" stroke="#000" stroke-width="0.9"/>
+<text x="67.70" y="699.94" font-size="9.0" text-anchor="middle" font-weight="bold">D4</text>
+<text x="33.00" y="694.76" font-size="9.0" text-anchor="middle">Borrowing</text>
+<text x="33.00" y="705.12" font-size="9.0" text-anchor="middle">Records</text>
+<rect x="348.00" y="616.54" width="74.00" height="23.70" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<line x1="368.00" y1="616.54" x2="368.00" y2="640.24" stroke="#000" stroke-width="0.9"/>
+<line x1="352.60" y1="616.54" x2="352.60" y2="640.24" stroke="#000" stroke-width="0.9"/>
+<text x="360.30" y="631.54" font-size="9.0" text-anchor="middle" font-weight="bold">D1</text>
+<text x="395.00" y="626.37" font-size="9.0" text-anchor="middle">User</text>
+<text x="395.00" y="636.72" font-size="9.0" text-anchor="middle">Accounts</text>
+<rect x="348.00" y="643.24" width="74.00" height="27.16" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<line x1="368.00" y1="643.24" x2="368.00" y2="670.40" stroke="#000" stroke-width="0.9"/>
+<line x1="352.60" y1="643.24" x2="352.60" y2="670.40" stroke="#000" stroke-width="0.9"/>
+<text x="360.30" y="659.97" font-size="9.0" text-anchor="middle" font-weight="bold">D7</text>
+<text x="395.00" y="654.79" font-size="9.0" text-anchor="middle">Library</text>
+<text x="395.00" y="665.14" font-size="9.0" text-anchor="middle">Policies</text>
+<rect x="348.00" y="673.40" width="74.00" height="27.16" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<line x1="368.00" y1="673.40" x2="368.00" y2="700.56" stroke="#000" stroke-width="0.9"/>
+<line x1="352.60" y1="673.40" x2="352.60" y2="700.56" stroke="#000" stroke-width="0.9"/>
+<text x="360.30" y="690.13" font-size="9.0" text-anchor="middle" font-weight="bold">D8</text>
+<text x="395.00" y="690.13" font-size="9.0" text-anchor="middle">Audit Trail</text>
+<rect x="182.00" y="6.00" width="64.00" height="99.83" rx="6" ry="6" fill="#fff" stroke="#000" stroke-width="1.1700000000000002"/>
+<line x1="182.00" y1="19.00" x2="246.00" y2="19.00" stroke="#000" stroke-width="0.9"/>
+<text x="214.00" y="15.74" font-size="9.0" text-anchor="middle" font-weight="bold">1.0</text>
+<text x="214.00" y="60.39" font-size="9.0" text-anchor="middle">Manage User</text>
+<text x="214.00" y="70.74" font-size="9.0" text-anchor="middle">Accounts</text>
+<path d="M80.00,28.76 L182.00,28.76" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="131.00" y="14.55" font-size="9.0" text-anchor="middle">Account approval and</text>
+<text x="131.00" y="24.90" font-size="9.0" text-anchor="middle">updates</text>
+<path d="M182.00,43.84 L80.00,43.84" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="131.00" y="39.71" font-size="9.0" text-anchor="middle">User list</text>
+<path d="M182.00,59.56 L80.00,59.56" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="131.00" y="55.43" font-size="9.0" text-anchor="middle">Audit entry</text>
+<path d="M80.00,75.27 L182.00,75.27" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="131.00" y="71.14" font-size="9.0" text-anchor="middle">Profile details</text>
+<path d="M182.00,100.43 L80.00,100.43" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="131.00" y="86.22" font-size="9.0" text-anchor="middle">Account status and</text>
+<text x="131.00" y="96.57" font-size="9.0" text-anchor="middle">library card</text>
+<path d="M348.00,24.36 L246.00,24.36" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="297.00" y="20.22" font-size="9.0" text-anchor="middle">Verified identity</text>
+<path d="M246.00,39.44 L348.00,39.44" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="297.00" y="35.30" font-size="9.0" text-anchor="middle">Sign-in request</text>
+<path d="M348.00,64.59 L246.00,64.59" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="297.00" y="50.38" font-size="9.0" text-anchor="middle">Role, permission and</text>
+<text x="297.00" y="60.73" font-size="9.0" text-anchor="middle">annual reset</text>
+<path d="M348.00,79.67 L246.00,79.67" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="297.00" y="75.55" font-size="9.0" text-anchor="middle">Account record</text>
+<path d="M246.00,94.75 L348.00,94.75" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="297.00" y="90.62" font-size="9.0" text-anchor="middle">Updated account</text>
+<rect x="182.00" y="112.83" width="64.00" height="93.48" rx="6" ry="6" fill="#fff" stroke="#000" stroke-width="1.1700000000000002"/>
+<line x1="182.00" y1="125.83" x2="246.00" y2="125.83" stroke="#000" stroke-width="0.9"/>
+<text x="214.00" y="122.57" font-size="9.0" text-anchor="middle" font-weight="bold">2.0</text>
+<text x="214.00" y="164.05" font-size="9.0" text-anchor="middle">Maintain</text>
+<text x="214.00" y="174.40" font-size="9.0" text-anchor="middle">Catalog</text>
+<path d="M80.00,125.51 L182.00,125.51" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="131.00" y="121.38" font-size="9.0" text-anchor="middle">Catalog search</text>
+<path d="M182.00,140.59 L80.00,140.59" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="131.00" y="136.46" font-size="9.0" text-anchor="middle">Book details</text>
+<path d="M80.00,155.67 L182.00,155.67" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="131.00" y="151.54" font-size="9.0" text-anchor="middle">Catalog changes</text>
+<path d="M182.00,170.75 L80.00,170.75" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="131.00" y="166.62" font-size="9.0" text-anchor="middle">Catalog export</text>
+<path d="M80.00,185.83 L182.00,185.83" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="131.00" y="181.70" font-size="9.0" text-anchor="middle">Inventory query</text>
+<path d="M182.00,200.91 L80.00,200.91" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="131.00" y="196.78" font-size="9.0" text-anchor="middle">Inventory list</text>
+<path d="M348.00,137.46 L246.00,137.46" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="297.00" y="123.25" font-size="9.0" text-anchor="middle">Book metadata and</text>
+<text x="297.00" y="133.60" font-size="9.0" text-anchor="middle">cover</text>
+<path d="M246.00,152.54 L348.00,152.54" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="297.00" y="148.41" font-size="9.0" text-anchor="middle">ISBN query</text>
+<path d="M348.00,167.62 L246.00,167.62" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="297.00" y="163.49" font-size="9.0" text-anchor="middle">Catalog record</text>
+<path d="M246.00,182.70 L348.00,182.70" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="297.00" y="178.57" font-size="9.0" text-anchor="middle">Updated catalog</text>
+<path d="M246.00,198.41 L348.00,198.41" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="297.00" y="194.28" font-size="9.0" text-anchor="middle">Audit entry</text>
+<rect x="182.00" y="213.31" width="64.00" height="96.02" rx="6" ry="6" fill="#fff" stroke="#000" stroke-width="1.1700000000000002"/>
+<line x1="182.00" y1="226.31" x2="246.00" y2="226.31" stroke="#000" stroke-width="0.9"/>
+<text x="214.00" y="223.05" font-size="9.0" text-anchor="middle" font-weight="bold">4.0</text>
+<text x="214.00" y="265.80" font-size="9.0" text-anchor="middle">Process</text>
+<text x="214.00" y="276.15" font-size="9.0" text-anchor="middle">Circulation</text>
+<path d="M80.00,225.99 L182.00,225.99" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="131.00" y="221.86" font-size="9.0" text-anchor="middle">Circulation transaction</text>
+<path d="M182.00,241.07 L80.00,241.07" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="131.00" y="236.94" font-size="9.0" text-anchor="middle">Transaction result</text>
+<path d="M80.00,256.15 L182.00,256.15" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="131.00" y="252.02" font-size="9.0" text-anchor="middle">Copy details</text>
+<path d="M182.00,271.23 L80.00,271.23" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="131.00" y="267.10" font-size="9.0" text-anchor="middle">Copy status</text>
+<path d="M182.00,286.95 L80.00,286.95" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="131.00" y="282.82" font-size="9.0" text-anchor="middle">Audit entry</text>
+<path d="M182.00,303.30 L80.00,303.30" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="131.00" y="299.17" font-size="9.0" text-anchor="middle">Loan history and fines</text>
+<path d="M348.00,241.26 L246.00,241.26" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="297.00" y="237.13" font-size="9.0" text-anchor="middle">Borrower status</text>
+<path d="M348.00,262.15 L246.00,262.15" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="297.00" y="258.02" font-size="9.0" text-anchor="middle">Loan record</text>
+<path d="M246.00,277.23 L348.00,277.23" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="297.00" y="273.10" font-size="9.0" text-anchor="middle">New or returned loan</text>
+<path d="M348.00,298.12 L246.00,298.12" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="297.00" y="293.99" font-size="9.0" text-anchor="middle">Loan and fine rules</text>
+<rect x="182.00" y="327.33" width="64.00" height="63.32" rx="6" ry="6" fill="#fff" stroke="#000" stroke-width="1.1700000000000002"/>
+<line x1="182.00" y1="340.33" x2="246.00" y2="340.33" stroke="#000" stroke-width="0.9"/>
+<text x="214.00" y="337.07" font-size="9.0" text-anchor="middle" font-weight="bold">3.0</text>
+<text x="214.00" y="363.47" font-size="9.0" text-anchor="middle">Process</text>
+<text x="214.00" y="373.82" font-size="9.0" text-anchor="middle">Reservations</text>
+<path d="M80.00,340.01 L182.00,340.01" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="131.00" y="335.88" font-size="9.0" text-anchor="middle">Reservation request</text>
+<path d="M182.00,355.09 L80.00,355.09" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="131.00" y="350.96" font-size="9.0" text-anchor="middle">Reservation status</text>
+<path d="M80.00,370.17 L182.00,370.17" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="131.00" y="366.04" font-size="9.0" text-anchor="middle">Reservation queue</text>
+<path d="M182.00,385.25 L80.00,385.25" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="131.00" y="381.12" font-size="9.0" text-anchor="middle">Reservation record</text>
+<path d="M348.00,345.82 L246.00,345.82" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="297.00" y="341.69" font-size="9.0" text-anchor="middle">Hold rules</text>
+<path d="M348.00,367.35 L246.00,367.35" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="297.00" y="363.22" font-size="9.0" text-anchor="middle">Copy availability</text>
+<path d="M246.00,383.70 L348.00,383.70" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="297.00" y="379.57" font-size="9.0" text-anchor="middle">Audit entry</text>
+<rect x="182.00" y="408.65" width="64.00" height="102.37" rx="6" ry="6" fill="#fff" stroke="#000" stroke-width="1.1700000000000002"/>
+<line x1="182.00" y1="421.65" x2="246.00" y2="421.65" stroke="#000" stroke-width="0.9"/>
+<text x="214.00" y="418.39" font-size="9.0" text-anchor="middle" font-weight="bold">6.0</text>
+<text x="214.00" y="464.31" font-size="9.0" text-anchor="middle">Send</text>
+<text x="214.00" y="474.66" font-size="9.0" text-anchor="middle">Notifications</text>
+<path d="M182.00,421.97 L80.00,421.97" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="131.00" y="417.84" font-size="9.0" text-anchor="middle">Reminder email</text>
+<path d="M182.00,438.32 L80.00,438.32" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="131.00" y="434.19" font-size="9.0" text-anchor="middle">Notifications</text>
+<path d="M80.00,454.67 L182.00,454.67" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="131.00" y="450.54" font-size="9.0" text-anchor="middle">Announcement</text>
+<path d="M80.00,480.46 L182.00,480.46" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="131.00" y="466.25" font-size="9.0" text-anchor="middle">Due and overdue</text>
+<text x="131.00" y="476.60" font-size="9.0" text-anchor="middle">loans</text>
+<path d="M182.00,505.62 L80.00,505.62" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="131.00" y="491.41" font-size="9.0" text-anchor="middle">Overdue status and</text>
+<text x="131.00" y="501.76" font-size="9.0" text-anchor="middle">reminder flag</text>
+<path d="M348.00,442.95 L246.00,442.95" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="297.00" y="438.82" font-size="9.0" text-anchor="middle">Recipient email</text>
+<path d="M348.00,463.84 L246.00,463.84" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="297.00" y="459.71" font-size="9.0" text-anchor="middle">Notification list</text>
+<path d="M246.00,478.92 L348.00,478.92" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="297.00" y="474.79" font-size="9.0" text-anchor="middle">Notification</text>
+<path d="M348.00,499.81 L246.00,499.81" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="297.00" y="495.68" font-size="9.0" text-anchor="middle">Reminder days</text>
+<rect x="182.00" y="518.02" width="64.00" height="59.86" rx="6" ry="6" fill="#fff" stroke="#000" stroke-width="1.1700000000000002"/>
+<line x1="182.00" y1="531.02" x2="246.00" y2="531.02" stroke="#000" stroke-width="0.9"/>
+<text x="214.00" y="527.76" font-size="9.0" text-anchor="middle" font-weight="bold">5.0</text>
+<text x="214.00" y="552.42" font-size="9.0" text-anchor="middle">Record</text>
+<text x="214.00" y="562.77" font-size="9.0" text-anchor="middle">Attendance</text>
+<path d="M80.00,530.70 L182.00,530.70" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="131.00" y="526.57" font-size="9.0" text-anchor="middle">Card scan</text>
+<path d="M182.00,545.78 L80.00,545.78" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="131.00" y="541.65" font-size="9.0" text-anchor="middle">Attendance log</text>
+<path d="M80.00,566.67 L182.00,566.67" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="131.00" y="562.54" font-size="9.0" text-anchor="middle">Card owner</text>
+<path d="M348.00,536.51 L246.00,536.51" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="297.00" y="532.38" font-size="9.0" text-anchor="middle">Closing time</text>
+<path d="M348.00,557.40 L246.00,557.40" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="297.00" y="553.27" font-size="9.0" text-anchor="middle">Open visit</text>
+<path d="M246.00,572.48 L348.00,572.48" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="297.00" y="568.35" font-size="9.0" text-anchor="middle">Time in and out</text>
+<rect x="182.00" y="584.88" width="64.00" height="129.99" rx="6" ry="6" fill="#fff" stroke="#000" stroke-width="1.1700000000000002"/>
+<line x1="182.00" y1="597.88" x2="246.00" y2="597.88" stroke="#000" stroke-width="0.9"/>
+<text x="214.00" y="594.62" font-size="9.0" text-anchor="middle" font-weight="bold">7.0</text>
+<text x="214.00" y="649.17" font-size="9.0" text-anchor="middle">Administer</text>
+<text x="214.00" y="659.52" font-size="9.0" text-anchor="middle">Policies and</text>
+<text x="214.00" y="669.88" font-size="9.0" text-anchor="middle">Reports</text>
+<path d="M80.00,607.64 L182.00,607.64" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="131.00" y="593.43" font-size="9.0" text-anchor="middle">Policy settings and</text>
+<text x="131.00" y="603.78" font-size="9.0" text-anchor="middle">report request</text>
+<path d="M182.00,632.80 L80.00,632.80" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="131.00" y="618.59" font-size="9.0" text-anchor="middle">Reports and audit</text>
+<text x="131.00" y="628.94" font-size="9.0" text-anchor="middle">logs</text>
+<path d="M80.00,647.88 L182.00,647.88" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="131.00" y="643.75" font-size="9.0" text-anchor="middle">Archive request</text>
+<path d="M182.00,662.96 L80.00,662.96" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="131.00" y="658.83" font-size="9.0" text-anchor="middle">Archive summary</text>
+<path d="M80.00,678.68 L182.00,678.68" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="131.00" y="674.54" font-size="9.0" text-anchor="middle">Inventory data</text>
+<path d="M80.00,694.39 L182.00,694.39" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="131.00" y="690.26" font-size="9.0" text-anchor="middle">Loan data</text>
+<path d="M182.00,709.47 L80.00,709.47" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="131.00" y="705.34" font-size="9.0" text-anchor="middle">Archived loans</text>
+<path d="M348.00,597.56 L246.00,597.56" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="297.00" y="593.43" font-size="9.0" text-anchor="middle">Attendance data</text>
+<path d="M246.00,612.64 L348.00,612.64" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="297.00" y="608.51" font-size="9.0" text-anchor="middle">Archived attendance</text>
+<path d="M348.00,633.53 L246.00,633.53" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="297.00" y="629.40" font-size="9.0" text-anchor="middle">User data</text>
+<path d="M348.00,654.42 L246.00,654.42" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="297.00" y="650.29" font-size="9.0" text-anchor="middle">Current policies</text>
+<path d="M246.00,669.50 L348.00,669.50" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="297.00" y="665.37" font-size="9.0" text-anchor="middle">Updated policies</text>
+<path d="M348.00,684.58 L246.00,684.58" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="297.00" y="680.45" font-size="9.0" text-anchor="middle">Audit logs</text>
+<path d="M246.00,699.66 L348.00,699.66" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="297.00" y="695.53" font-size="9.0" text-anchor="middle">Audit entry</text>
+<path d="M214.00,309.33 L214.00,327.33" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="247.38" y="321.48" font-size="9.0" text-anchor="middle">Returned copy</text>
+<path d="M214.00,390.65 L214.00,408.65" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="255.40" y="402.80" font-size="9.0" text-anchor="middle">Reservation notice</text>
+</svg>

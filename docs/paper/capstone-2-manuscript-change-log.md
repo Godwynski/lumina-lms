@@ -429,3 +429,106 @@ The tracked changes in `docs/paper/capstone-2-manuscript-revised-tracked.docx`. 
 - **[GUIDE] p1312** ~~Review the transaction details and try the process again.~~ → Verify card/copy details and account status. Overdue/lost items or unpaid fines block borrowing; a Librarian or Super Administrator may override with a recorded reason. Self-checkout is blocked; returns need only the copy.
 - **[GUIDE] p1321** ~~Search books, view book details, reserve books, view active borrows, view borrowing history, view library card, access FAQs, manage profile~~ → Catalog search, automatic holds, My Borrowing (penalties/settlements, Excel/print), My Attendance, digital card, notifications, FAQs, read-only profile details and photo controls
 - **[GUIDE] p1323** ~~Manage catalog inventory (/inventory), circulation desk (/circulation), borrowing logs, attendance logs, analytics, user directory, settings & policies. Super Administrator: All Librarian modules plus exclusive Audit Logs (/audit), multi-format export, and policy configuration. Library Staff: Patron dashboard, personal digital library card, and activity logs, with delegated circulation desk (/circulation) and attendance kiosk (/attendance) access when granted active permissions.~~ → Catalog, Inventory, Circulation Desk, Borrowing Logs, Attendance Logs, Analytics/Report Builder, User Directory, System Policies, and Audit Logs (except Super Administrator actions). Super Administrator: all modules, all accounts/statuses, permission grants, ownership transfer, and lifecycle tools. Active Library Staff: personal modules; manage_inventory grants read-only Inventory and copy QR view/print, manage_circulation grants Circulation Desk/Borrowing Logs, and manage_attendance grants Attendance Logs; Report Builder exposes only permitted attendance/borrowing datasets.
+## v9 (2026-11-29): flowcharts, Figures 3 to 9
+
+Built from v8 with `flowcharts-v9/source/make_v9.py`. All 36 flowchart images replaced inside their existing tracked insertions; no text changed.
+
+- Repeated end connectors, "Show error / cancel", "Show attendance error", "Sign Out" and "Return to dashboard" are drawn once and every path points to it. No crossing lines.
+- Figure 6.2: the two unlabeled continuation circles are replaced by one continuous flow.
+- Figure 6.4: reference corrected from "My Borrowing (Figure 6.5)" to "(Figure 6.3)".
+- Figures 4, 5, 6 and 7: note now says "Every path except Log Out ends by returning there."; other notes say "Every" instead of "Each".
+
+## v10 (2026-11-29): Figures 4.5 and 5.5
+
+Built from v9. Removed the one-way "Select action?" decision; selecting a user is now part of the User Directory step. Images replaced inside their tracked insertions.
+
+## v11 (2026-11-29): sidebar module order, Library Staff Inventory removed, captions
+
+Built from v10 with `flowcharts-v11/source/make_v11.py`. Everything is tracked; rejecting all changes in v11 gives the same text as rejecting all in v10.
+
+- Module order in Specific Problem, Specific Objectives, Scope and Functional Requirements now follows the sidebar. Super Administrator and Librarian: Login, Dashboard, Catalog, Circulation Desk, Borrowing Logs, Attendance Logs, Inventory, User Directory, Analytics, System Policies, Audit Logs, Notification, My Profile. Library Staff and Patron were already in order.
+- Library Staff Inventory removed: module in all four sections (old REQ062, REQ063), old Figure 6.1, and the mentions in the Staff login text, Scope introduction, REQ026 (now REQ023), report audience, user guide, roles table and recommendation 3. The interview transcript is unchanged.
+- Functional requirements renumbered 4.1.1 to 4.1.44 and REQ001 to REQ098; references inside the requirements updated.
+- Iterative Development Model is now Figure 1 (own line, captioned). Old Figures 1 to 9 are now 2 to 10. Flowcharts 5.x and 6.x follow the sidebar order. List of Figures and in-text ranges updated.
+- All 35 flowcharts regenerated (`flowcharts-v11`); drawings unchanged except figure references. DFD Level 0 and 1 (`dfd-v3`): Inventory query and Inventory list now belong to the Librarian; balancing checks OK.
+- Table captions 5 to 13 added in the appendices; Tables 3 and 4 use the same spacing as 1 and 2.
+- Manual page breaks that the new order left behind blank or nearly blank pages are deleted (tracked).
+
+## v12 and FINAL (2026-11-29): Library Staff Inventory kept, all changes accepted
+
+v12 is built from v10 with `flowcharts-v12/source/make_v12.py` (same changes as v11, all tracked), except:
+
+- Library Staff Inventory stays, because the system has it. It is placed after Attendance Logs in all four sections (4.1.35) and as Figure 7.6; My Profile is Figure 7.7. Requirements run 4.1.1 to 4.1.45 and REQ001 to REQ100. DFDs keep the Library Staff inventory flows (`dfd-v3`).
+- All manual page breaks inside the module lists are deleted, and module headings stay with their descriptions.
+- Defense labels are unchanged.
+
+`CAPSTONE-2-MANUSCRIPT-FINAL.docx` is v12 with every change accepted (`accept_all.py`); its text is identical to Word's own Accept All. No tracked changes remain.
+
+## v13 (2026-11-29): school template (FT-CRD-191-00) fixes
+
+Built from FINAL with `erd-v13/source/make_v13.py` (page numbers in `pages.json`). 334 tracked changes; rejecting all of them gives FINAL's exact text. Missing content was not written; it is listed in `MISSING-ITEMS.md`.
+
+- Front matter: A4 to Letter, extra blank lines removed, names as Given MI. Family, "Proposal" to "Oral Defense", repeated "TITLE OF RESEARCH:" removed, name and e-mail typos corrected.
+- Page numbers: roman in the front matter (cover unnumbered), Arabic from 1 at Introduction, shown on every page.
+- Table of Contents: template order, all page numbers filled, Transcript of Interview added, List of Notations row removed (no such page). New List of Tables (13). List of Figures numbers updated.
+- Headings: capitals and heading styles per template; body text removed from heading styles; separate Review of Related Literature chapter heading removed; "Objective" to "Objectives"; "APPENDIX G." added to the transcript.
+- References: hanging indent, double spacing, italic titles, sentence case, "Retrieved from" added. The Facunla journal name was completed from its DOI; please confirm it.
+- Figures 2, 2.1 and 2.3: cross-reference labels now say Figure 2 or Figure 2.2. The label was patched on the image (`patch_erd_labels.py`) because the ERD source is not in the repository.
+- Not tracked by Word: footer column widths, the page-number restart at Introduction, bookmarks, and the removed update-fields-on-open setting (it reset every Table of Contents number to 1).
+
+## v14 (2026-11-29): Gantt chart, client name, vitae skills, RRL sources
+
+Built from v13 with `v14/source/make_v14.py`. 455 tracked changes in total (v13's included); rejecting all of them gives FINAL's exact text and page setup.
+
+- Gantt chart: `v14/GANTT CHART.xlsx` as an editable table on its own landscape page. Only the typo "system,product, nd/or" was corrected.
+- Client name: Mr. Ricson M. Ricardo in the Acknowledgements and the interview signature block.
+- Vitae: one SAP row and one JAVA row per proponent. Dadea and Tolentino keep the higher SAP level (Advanced). Resurreccion's SAP and Neri's SAP and JAVA use the level and year the other members list (confirmed by the team).
+- References found and added: Wijaya, Rais, and Rokhmah (2025); Nag (2025). Nag is the source that was cited as "Sujana & Putu, 2025" (those two are authors Nag cites).
+- References corrected: Gito (five authors, pp. 1645-1654), Facunla (pp. 124-130, journal confirmed), Rajee (technical report, Comilla University, not Library Hi Tech News; author names completed), Rahmat, Mulya, and Sari (first author was missing), Gargoles (title says "Student information"). "Vicotorino" is spelled that way in the source.
+- RRL wording changed to match the sources: Wijaya used barcodes, PHP, and Laravel, not QR codes, TypeScript, Tailwind CSS, or PostgreSQL; Facunla used the Technological Acceptance Theory and the Diffusion of Innovation Theory, not TAM; Abdullah studied secondary schools, not a university.
+- Table of Contents, List of Figures, and List of Tables page numbers updated (189 pages).
+
+## v15 (2026-11-29): storyboard
+
+Built from v14 with `v15/source/make_v15.py`. 703 tracked changes in total; rejecting all of them gives FINAL's exact text and page setup. 205 pages.
+
+- New 4.3 Storyboard after REQ100: 26 gray wireframes (Figures 2 to 2.25) in four flows. Each text lists the requirements covered; REQ001 to REQ086 are all covered.
+- Old Figures 2 to 10 are now 3 to 11 (captions, List of Figures, references, and the labels inside the images). The empty Wireframe page is removed.
+- Editable files: `wireframes-v15`, `flowcharts-v15`, `erd-v15`.
+
+## v16 (2026-11-29): prototype screenshots
+
+Built from v15 with `v16/source/make_v16.py`. Rejecting all changes gives FINAL's exact text and page setup. 220 pages.
+
+- Description of Prototype: 26 screenshots of the deployed system (Figures 12 to 12.25). Each text names the matching wireframe. List of Figures and page numbers updated.
+- Screenshots come from `prototype-v16/source/capture.mjs` (read-only; nothing was submitted on the site). The evaluation log-in block is hidden and the word "demo" in the sample records is replaced on screen before each capture.
+- Not captured: Profile Completion and Pending Approval (no pending account exists).
+- System and paper differ: the deployed Analytics page has no Export (.xlsx) or Print (removed in 6c96044), but REQ024, REQ050, the Analytics module text, and Figure 2.21 still show them.
+
+## v17 (2026-11-29): separate Wireframe and Prototype, Analytics corrected
+
+Built from v14 with `v17/source/make_v17.py`; v15 and v16 are superseded. Figures 2 to 10 keep their numbers. Rejecting all changes gives FINAL's exact text and page setup.
+
+- Wireframe page (after the flowcharts, before RESULTS AND DISCUSSION): Wireframe section, Figures 11 to 11.25, then Prototype section on a new page, Figures 12 to 12.25. Neither section refers to the other, so either can be removed.
+- Ready-made files if only one is needed: `-v17-WIREFRAME-ONLY.docx` and `-v17-PROTOTYPE-ONLY.docx` (both use Figures 11 to 11.25).
+- Analytics Excel export and print removed, as in the system: module, objective, and scope texts of the Super Administrator and Librarian, REQ024, REQ050, the reports paragraph, the report table, Figures 5.6 and 6.6, and the Analytics wireframe. Report Builder PDF, Excel, and CSV stay.
+- Editable files: `wireframes-v17`, `flowcharts-v17` (Figures 5.6 and 6.6 only; the rest are in `flowcharts-v12`), `prototype-v16`.
+
+### v17 grouped by role (2026-11-29)
+
+- `-v17-BY-ROLE.docx` (Wireframe and Prototype) and `-v17-PROTOTYPE-ONLY-BY-ROLE.docx`: same as the other v17 files, but the prototype is grouped into Log In, Super Administrator, Librarian, Library Staff, and Patron (37 screens, Figures 12 to 12.36, or 11 to 11.36 in the prototype-only file). Screens that are the same for another role are not repeated. Data and screenshots: `prototype-v17`.
+
+## v18 (2026-11-29): recommended version
+
+Built from v14 with `v18/source/make_v18.py both-role`; same as `-v17-BY-ROLE.docx`, except:
+
+- The Wireframe heading is now Storyboard (Wireframe), matching the term in the school template.
+- Requirements Documentation points to the storyboard (Figures 11 to 11.25), and Description of Prototype points to the prototype screens (Figures 12 to 12.36). Delete the matching sentence if a section is removed.
+
+## v19 (2026-11-30): adviser's notes, earlier changes accepted
+
+Built from v18 with all its tracked changes accepted (`v19/source/v18-accepted.docx`) by `v19/source/make_v19.py`. Only the edits below are tracked; rejecting them gives v18 accepted. `CAPSTONE-2-MANUSCRIPT-v19-CLEAN.docx` is v19 with these accepted too.
+
+- List of Notations: contents row restored (page xi) and the list written (49 terms used in the paper and diagrams).
+- The Iterative Development photo has no caption and no List of Figures entry. Figures start at the ERD: ERD 1 to 1.3, DFD 2 to 2.1, flowcharts 3 to 9, also inside the images.
+- Storyboard (Wireframe) and Prototype screens have plain titles and are out of the List of Figures. Next screens are named, and the two pointing sentences name the sections.

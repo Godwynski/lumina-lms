@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="736pt" height="329.8pt" viewBox="-14 -14 736 329.8" font-family="Arial, 'Liberation Sans', Helvetica, sans-serif">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#000"/></marker></defs>
+<rect x="-14" y="-14" width="736" height="329.8" fill="#fff"/>
+<g fill="none" stroke="#000" stroke-width="0.9">
+</g>
+<rect x="338.00" y="6.00" width="118.00" height="289.80" rx="6" ry="6" fill="#fff" stroke="#000" stroke-width="1.1700000000000002"/>
+<line x1="338.00" y1="23.00" x2="456.00" y2="23.00" stroke="#000" stroke-width="0.9"/>
+<text x="397.00" y="18.10" font-size="10" text-anchor="middle" font-weight="bold">0</text>
+<text x="397.00" y="157.15" font-size="10" text-anchor="middle">Lumina Library</text>
+<text x="397.00" y="168.65" font-size="10" text-anchor="middle">Management System</text>
+<rect x="6.00" y="20.60" width="96.00" height="40.00" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<text x="54.00" y="44.27" font-size="10.5" text-anchor="middle">Patron</text>
+<path d="M102.00,35.60 L338.00,35.60" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="220.00" y="15.50" font-size="10" text-anchor="middle">Profile details, catalog search, reservation</text>
+<text x="220.00" y="27.00" font-size="10" text-anchor="middle">request</text>
+<path d="M338.00,45.60 L102.00,45.60" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="220.00" y="58.10" font-size="10" text-anchor="middle">Account status and library card, book details,</text>
+<text x="220.00" y="69.60" font-size="10" text-anchor="middle">reservation status, loan history and fines,</text>
+<text x="220.00" y="81.10" font-size="10" text-anchor="middle">notifications</text>
+<rect x="6.00" y="105.80" width="96.00" height="40.00" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<text x="54.00" y="129.48" font-size="10.5" text-anchor="middle">Library Staff</text>
+<path d="M102.00,120.80 L338.00,120.80" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="220.00" y="112.50" font-size="10" text-anchor="middle">Inventory query, circulation transaction, card scan</text>
+<path d="M338.00,130.80 L102.00,130.80" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="220.00" y="143.30" font-size="10" text-anchor="middle">Inventory list, transaction result, attendance log</text>
+<rect x="6.00" y="179.60" width="96.00" height="40.00" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<text x="54.00" y="203.28" font-size="10.5" text-anchor="middle">Librarian</text>
+<path d="M102.00,194.60 L338.00,194.60" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="220.00" y="174.50" font-size="10" text-anchor="middle">Account approval and updates, catalog changes,</text>
+<text x="220.00" y="186.00" font-size="10" text-anchor="middle">announcement, policy settings and report request</text>
+<path d="M338.00,204.60 L102.00,204.60" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="220.00" y="217.10" font-size="10" text-anchor="middle">User list, catalog export, reports and audit logs</text>
+<rect x="6.00" y="253.00" width="96.00" height="40.00" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<text x="54.00" y="276.68" font-size="10.5" text-anchor="middle">Super Admin</text>
+<path d="M102.00,268.00 L338.00,268.00" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="220.00" y="247.90" font-size="10" text-anchor="middle">Role, permission and annual reset, archive</text>
+<text x="220.00" y="259.40" font-size="10" text-anchor="middle">request</text>
+<path d="M338.00,278.00 L102.00,278.00" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="220.00" y="290.50" font-size="10" text-anchor="middle">Archive summary</text>
+<rect x="606.00" y="44.70" width="96.00" height="40.00" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<text x="654.00" y="68.38" font-size="10.5" text-anchor="middle">Microsoft 365</text>
+<path d="M456.00,59.70 L606.00,59.70" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="531.00" y="51.40" font-size="10" text-anchor="middle">Sign-in request</text>
+<path d="M606.00,69.70 L456.00,69.70" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="531.00" y="82.20" font-size="10" text-anchor="middle">Verified identity</text>
+<rect x="606.00" y="130.70" width="96.00" height="40.00" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<text x="654.00" y="148.34" font-size="10.5" text-anchor="middle">Book Metadata</text>
+<text x="654.00" y="160.41" font-size="10.5" text-anchor="middle">Services</text>
+<path d="M456.00,145.70 L606.00,145.70" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="531.00" y="137.40" font-size="10" text-anchor="middle">ISBN query</text>
+<path d="M606.00,155.70 L456.00,155.70" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="531.00" y="168.20" font-size="10" text-anchor="middle">Book metadata and cover</text>
+<rect x="606.00" y="216.70" width="96.00" height="40.00" fill="#fff" stroke="#000" stroke-width="0.9"/>
+<text x="654.00" y="240.38" font-size="10.5" text-anchor="middle">Email Service</text>
+<path d="M456.00,231.70 L606.00,231.70" fill="none" stroke="#000" stroke-width="0.9" marker-end="url(#ah)"/>
+<text x="531.00" y="223.40" font-size="10" text-anchor="middle">Reminder email</text>
+</svg>
