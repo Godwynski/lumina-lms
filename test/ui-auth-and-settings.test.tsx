@@ -694,8 +694,10 @@ describe('Auth & Settings UI Components', () => {
 
       // Pick first school-year cutoff -> shows counts, enables Download backup, keeps Archive disabled
       await clickElement(findButtonByText(container, firstOption.label)!);
-      expect(container).toHaveTextContent(`Eligible records before ${firstOption.value}: 8`);
-      expect(container).toHaveTextContent('3 borrowing record(s) · 5 attendance log(s)');
+      expect(container).toHaveTextContent(
+        '8 records will be archived: 3 borrowing records, 5 attendance logs.'
+      );
+      expect(container).toHaveTextContent(`Only finished records before ${firstOption.value}.`);
       expect(downloadBtn).not.toBeDisabled();
       expect(archiveBtn).toBeDisabled();
 
@@ -715,10 +717,17 @@ describe('Auth & Settings UI Components', () => {
       await clickElement(downloadBtn);
       expect(archiveBtn).not.toBeDisabled();
       await clickElement(archiveBtn);
-      expect(document.body).toHaveTextContent('Confirm Record Archive');
-      expect(document.body).toHaveTextContent(secondOption.value);
+      const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
+      expect(dialog.querySelector('h2')).toHaveTextContent('Archive 8 records?');
+      const description = document.getElementById(dialog.getAttribute('aria-describedby')!)!;
+      expect(Array.from(description.querySelectorAll('li')).map((li) => li.textContent)).toEqual([
+        `3 borrowing records and 5 attendance logs from before ${secondOption.value} will move to archive storage.`,
+        'They will disappear from regular screens and reports.',
+        'Your Excel backup has a copy.',
+        'There is no undo button in the app.',
+      ]);
 
-      const confirmBtn = findButtonByText(document.body, 'Confirm Archive')!;
+      const confirmBtn = findButtonByText(dialog, 'Yes, archive 8 records')!;
       await clickElement(confirmBtn);
       expect(fetchSpy).toHaveBeenCalledWith(
         '/api/admin/archive',
@@ -728,7 +737,7 @@ describe('Auth & Settings UI Components', () => {
         })
       );
       expect(mockToastSuccess).toHaveBeenCalledWith(
-        'Archived 3 borrowing record(s) and 5 attendance log(s).'
+        "Archived 8 records. They're no longer in regular screens; your Excel backup has a copy."
       );
 
       // Recent (< 1 year) cutoff rejected inline
@@ -742,6 +751,195 @@ describe('Auth & Settings UI Components', () => {
       createObjectUrlSpy.mockRestore();
       revokeObjectUrlSpy.mockRestore();
       anchorClickSpy.mockRestore();
+    });
+
+    it('ArchiveLogsTool explains the steps, the exclusions, and the backup requirement without the tooltip', async () => {
+      vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
+      const { container } = await renderClient(<ArchiveLogsTool />);
+      const steps = Array.from(container.querySelectorAll('ol > li')).map((li) => li.textContent);
+      expect(steps).toHaveLength(3);
+      expect(steps[0]).toContain('Only finished records before that date are included');
+      expect(steps[1]).toContain('Excel file (Borrowing Records and Attendance sheets)');
+      expect(steps[2]).toContain('kept for audit, not destroyed');
+      expect(container).toHaveTextContent(
+        'Not included: books still borrowed, lost books, unpaid fines, visits with no check-out, and anything newer than 1 year.'
+      );
+      const archiveBtn = findButtonByText(container, 'Archive')!;
+      expect(archiveBtn).toBeDisabled();
+      expect(document.getElementById(archiveBtn.getAttribute('aria-describedby')!)).toHaveTextContent(
+        'A backup is required: Archive unlocks after you download it.'
+      );
+    });
+
+    it('ArchiveLogsTool uses singular wording for one record and keeps the dialog open when archiving fails', async () => {
+      vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:archive-test');
+      vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+      let failPost = true;
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+        if (init?.method === 'POST') {
+          return (failPost
+            ? { ok: false, json: async () => ({ error: 'Archive failed' }) }
+            : { ok: true, json: async () => ({ borrowingCount: 1, attendanceCount: 0 }) }) as Response;
+        }
+        if (String(input).includes('preview=true')) {
+          return {
+            ok: true,
+            json: async () => ({ borrowingCount: 1, attendanceCount: 0, totalCount: 1 }),
+          } as Response;
+        }
+        return { ok: true, blob: async () => new Blob(['xlsx-bytes']) } as Response;
+      });
+      const { container } = await renderClient(<ArchiveLogsTool />);
+      await typeIntoInput(container.querySelector('input[type="date"]') as HTMLInputElement, '2015-01-15');
+      expect(container).toHaveTextContent('1 record will be archived: 1 borrowing record, 0 attendance logs.');
+      await clickElement(findButtonByText(container, 'Download backup'));
+      await clickElement(findButtonByText(container, 'Archive'));
+      await clickElement(findButtonByText(document.body, 'Yes, archive 1 record'));
+      expect(mockToastError).toHaveBeenCalledWith('Archive failed');
+      expect(mockToastSuccess).not.toHaveBeenCalledWith(expect.stringContaining('Archived'));
+      expect(document.body).toHaveTextContent('Archive 1 record?');
+
+      failPost = false;
+      await clickElement(findButtonByText(document.body, 'Yes, archive 1 record'));
+      expect(mockToastSuccess).toHaveBeenCalledWith(
+        "Archived 1 record. It's no longer in regular screens; your Excel backup has a copy."
+      );
+    });
+
+    describe('ArchiveLogsTool school-year shortcuts', () => {
+      const EMPTY_MESSAGE = 'No records old enough to archive yet.';
+
+      function previewResponse(before: string, totalCount: number) {
+        return {
+          ok: true,
+          json: async () => ({ before, borrowingCount: totalCount, attendanceCount: 0, totalCount }),
+        } as Response;
+      }
+
+      function shortcutLabels(container: HTMLElement) {
+        return Array.from(container.querySelectorAll('button'))
+          .map((btn) => btn.textContent ?? '')
+          .filter((text) => text.startsWith('Before SY'));
+      }
+
+      function beforeParam(input: RequestInfo | URL) {
+        return new URL(String(input), 'http://localhost').searchParams.get('before')!;
+      }
+
+      it('shows a checking state, then only shortcuts with records and their counts', async () => {
+        const [first, second, third] = getSchoolYearCutoffOptions();
+        const totals: Record<string, number> = { [first.value]: 42, [second.value]: 1, [third.value]: 0 };
+        let release!: () => void;
+        const gate = new Promise<void>((resolve) => { release = resolve; });
+        const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+          await gate;
+          return previewResponse(beforeParam(input), totals[beforeParam(input)]);
+        });
+
+        const { container } = await renderClient(<ArchiveLogsTool />);
+        expect(container).toHaveTextContent('Checking for old records...');
+        expect(shortcutLabels(container)).toEqual([]);
+        // All three checks start before any of them resolves.
+        expect(fetchSpy.mock.calls.map(([input]) => String(input))).toEqual(
+          [first, second, third].map((o) => `/api/admin/archive?before=${o.value}&preview=true`)
+        );
+
+        await act(async () => { release(); });
+        expect(container).not.toHaveTextContent('Checking for old records...');
+        expect(shortcutLabels(container)).toEqual([
+          `${first.label} · 42 records`,
+          `${second.label} · 1 record`,
+        ]);
+        expect(container).not.toHaveTextContent(EMPTY_MESSAGE);
+      });
+
+      it('shows the empty message and keeps the custom date usable when nothing is eligible', async () => {
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) =>
+          previewResponse(beforeParam(input), 0)
+        );
+        const { container } = await renderClient(<ArchiveLogsTool />);
+        expect(shortcutLabels(container)).toEqual([]);
+        expect(container).toHaveTextContent(EMPTY_MESSAGE);
+
+        const dateInput = container.querySelector('input[type="date"]') as HTMLInputElement;
+        expect(dateInput.value).toBe('');
+        await typeIntoInput(dateInput, '2015-01-15');
+        expect(dateInput.value).toBe('2015-01-15');
+        expect(container).toHaveTextContent('Nothing to archive: no eligible records before 2015-01-15.');
+      });
+
+      it('keeps shortcuts visible without a count when their check fails', async () => {
+        const [first, second, third] = getSchoolYearCutoffOptions();
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+          const before = beforeParam(input);
+          if (before === first.value) throw new Error('network down');
+          if (before === second.value) {
+            return { ok: false, json: async () => ({ error: 'Forbidden' }) } as Response;
+          }
+          return { ok: true, json: async () => ({}) } as Response;
+        });
+        const { container } = await renderClient(<ArchiveLogsTool />);
+        expect(shortcutLabels(container)).toEqual([first.label, second.label, third.label]);
+        expect(container).not.toHaveTextContent(EMPTY_MESSAGE);
+        expect(container.querySelector('[role="alert"]')).toBeNull();
+      });
+
+      it('clears a chosen date when its shortcut turns out to be empty', async () => {
+        const [first] = getSchoolYearCutoffOptions();
+        let release!: () => void;
+        const gate = new Promise<void>((resolve) => { release = resolve; });
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+          await gate;
+          return previewResponse(beforeParam(input), 0);
+        });
+        const { container } = await renderClient(<ArchiveLogsTool />);
+        const dateInput = container.querySelector('input[type="date"]') as HTMLInputElement;
+        await typeIntoInput(dateInput, first.value);
+        expect(dateInput.value).toBe(first.value);
+        await act(async () => { release(); });
+        expect(dateInput.value).toBe('');
+        expect(findButtonByText(container, 'Download backup')).toBeDisabled();
+      });
+
+      it.each(['succeeds', 'fails'])('updates shortcuts correctly when the archive request %s', async (outcome) => {
+        const [first, second, third] = getSchoolYearCutoffOptions();
+        // Cutoffs are cumulative: archiving before `second` also empties `third`.
+        let totals: Record<string, number> = { [first.value]: 10, [second.value]: 4, [third.value]: 2 };
+        vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:archive-test');
+        vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+        vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+        vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+          if (init?.method === 'POST') {
+            if (outcome === 'fails') {
+              return { ok: false, json: async () => ({ error: 'Archive failed' }) } as Response;
+            }
+            totals = { [first.value]: 6, [second.value]: 0, [third.value]: 0 };
+            return { ok: true, json: async () => ({ borrowingCount: 4, attendanceCount: 0 }) } as Response;
+          }
+          if (String(input).includes('preview=true')) {
+            return previewResponse(beforeParam(input), totals[beforeParam(input)]);
+          }
+          return { ok: true, blob: async () => new Blob(['xlsx-bytes']) } as Response;
+        });
+
+        const { container } = await renderClient(<ArchiveLogsTool />);
+        await clickElement(findButtonByText(container, second.label));
+        await clickElement(findButtonByText(container, 'Download backup'));
+        await clickElement(findButtonByText(container, 'Archive'));
+        await clickElement(findButtonByText(document.body, 'Yes, archive 4 records'));
+
+        const dateInput = container.querySelector('input[type="date"]') as HTMLInputElement;
+        if (outcome === 'succeeds') {
+          expect(shortcutLabels(container)).toEqual([`${first.label} · 6 records`]);
+          expect(dateInput.value).toBe('');
+          expect(container).not.toHaveTextContent('Nothing to archive');
+        } else {
+          expect(mockToastError).toHaveBeenCalledWith('Archive failed');
+          expect(shortcutLabels(container)).toHaveLength(3);
+          expect(dateInput.value).toBe(second.value);
+        }
+      });
     });
 
     it('RunMaintenanceTool dispatches POST /api/notifications/maintenance and toasts outcome', async () => {
