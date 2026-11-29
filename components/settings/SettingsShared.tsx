@@ -130,11 +130,19 @@ interface ArchivePreviewCounts {
   totalCount: number;
 }
 
+const countOf = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
+
 export function ArchiveLogsTool() {
   const minCutoff = useMemo(() => getMinArchiveCutoffDate(), []);
   const schoolYearOptions = useMemo(() => getSchoolYearCutoffOptions(), []);
 
   const [cutoffDate, setCutoffDate] = useState("");
+  // null while checking; a null count means that check failed, so the shortcut stays visible.
+  const [shortcuts, setShortcuts] = useState<Array<{
+    label: string;
+    value: string;
+    count: number | null;
+  }> | null>(null);
   const [counts, setCounts] = useState<ArchivePreviewCounts | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [isLoadingCounts, setIsLoadingCounts] = useState(false);
@@ -178,6 +186,40 @@ export function ArchiveLogsTool() {
       }
     }
   }, []);
+
+  const loadShortcuts = React.useCallback(async (signal?: AbortSignal) => {
+    const checked = await Promise.all(
+      schoolYearOptions.map(async (opt) => {
+        try {
+          const res = await fetch(
+            `/api/admin/archive?before=${encodeURIComponent(opt.value)}&preview=true`,
+            { signal }
+          );
+          const data = await res.json();
+          const count: number | null =
+            res.ok && typeof data.totalCount === "number" ? data.totalCount : null;
+          return { ...opt, count };
+        } catch {
+          return { ...opt, count: null };
+        }
+      })
+    );
+    if (signal?.aborted) return;
+
+    const visible = checked.filter((opt) => opt.count === null || opt.count > 0);
+    setShortcuts(visible);
+    setCutoffDate((current) =>
+      checked.some((opt) => opt.value === current) && !visible.some((opt) => opt.value === current)
+        ? ""
+        : current
+    );
+  }, [schoolYearOptions]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadShortcuts(controller.signal);
+    return () => controller.abort();
+  }, [loadShortcuts]);
 
   useEffect(() => {
     setBackupDownloadedFor(null);
@@ -255,12 +297,15 @@ export function ArchiveLogsTool() {
 
       const borrowingCount = Number(data.borrowingCount ?? 0);
       const attendanceCount = Number(data.attendanceCount ?? 0);
+      const archivedCount = borrowingCount + attendanceCount;
       toast.success(
-        `Archived ${borrowingCount} borrowing record(s) and ${attendanceCount} attendance log(s).`
+        `Archived ${countOf(archivedCount, "record")}. ${archivedCount === 1 ? "It's" : "They're"} no longer in regular screens; your Excel backup has a copy.`
       );
       setConfirmOpen(false);
       setBackupDownloadedFor(null);
       await fetchPreviewCounts(parsedCutoff.before);
+      setShortcuts(null);
+      await loadShortcuts();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Archive failed");
     } finally {
@@ -296,29 +341,50 @@ export function ArchiveLogsTool() {
                 </button>
               </TooltipTrigger>
               <TooltipContent side="top" className="text-xs max-w-xs">
-                Exports completed borrowing and attendance records older than 1 year to Excel, then moves them to archive tables. Open loans, lost books, and unsettled fines are preserved.
+                Exports completed borrowing and attendance records older than 1 year to Excel, then moves them to archive tables, where they are kept for audit and not deleted. Open loans, lost books, and unsettled fines are preserved.
               </TooltipContent>
             </Tooltip>
           </div>
-          <p className="text-xs text-muted-foreground">
-            Export and archive completed records strictly before a school-year cutoff (at least 1 year old).
-          </p>
+          <div className="space-y-1.5 text-xs text-muted-foreground">
+            <ol className="list-decimal space-y-1 pl-4">
+              <li>Pick a cutoff date. Only finished records before that date are included, not everything.</li>
+              <li>Download backup: saves those records to an Excel file (Borrowing Records and Attendance sheets).</li>
+              <li>
+                Archive: removes them from the regular borrowing history, attendance and analytics screens, including what borrowers see, and moves them to archive storage. They are kept for audit, not destroyed. Audit Logs stay as they are.
+              </li>
+            </ol>
+            <p>
+              Not included: books still borrowed, lost books, unpaid fines, visits with no check-out, and anything newer than 1 year.
+            </p>
+          </div>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          {schoolYearOptions.map((opt) => (
-            <Button
-              key={opt.value}
-              type="button"
-              variant={cutoffDate === opt.value ? "default" : "outline"}
-              size="sm"
-              className="min-h-11 h-11 sm:min-h-0 sm:h-7 rounded-lg text-[11px]"
-              onClick={() => setCutoffDate(opt.value)}
-            >
-              {opt.label}
-            </Button>
-          ))}
-        </div>
+        {shortcuts === null ? (
+          <p role="status" className="text-xs text-muted-foreground flex items-center gap-1.5">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            <span>Checking for old records...</span>
+          </p>
+        ) : shortcuts.length === 0 ? (
+          <p role="status" className="text-xs text-muted-foreground">
+            No records old enough to archive yet. Shortcuts appear here once there is something to archive.
+          </p>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {shortcuts.map((opt) => (
+              <Button
+                key={opt.value}
+                type="button"
+                variant={cutoffDate === opt.value ? "default" : "outline"}
+                size="sm"
+                className="min-h-11 h-11 sm:min-h-0 sm:h-7 rounded-lg text-[11px]"
+                onClick={() => setCutoffDate(opt.value)}
+              >
+                {opt.label}
+                {opt.count !== null && ` · ${countOf(opt.count, "record")}`}
+              </Button>
+            ))}
+          </div>
+        )}
 
         <div className="flex flex-col sm:flex-row sm:items-end gap-3">
           <div className="space-y-1.5">
@@ -358,6 +424,7 @@ export function ArchiveLogsTool() {
               variant="destructive"
               size="sm"
               disabled={!canArchive}
+              aria-describedby="archive-backup-hint"
               onClick={() => setConfirmOpen(true)}
               className="h-9 rounded-xl text-xs font-medium gap-1.5"
             >
@@ -366,6 +433,10 @@ export function ArchiveLogsTool() {
             </Button>
           </div>
         </div>
+
+        <p id="archive-backup-hint" className="text-xs text-muted-foreground">
+          A backup is required: Archive unlocks after you download it.
+        </p>
 
         {previewError && (
           <p role="alert" className="text-xs text-destructive">
@@ -382,14 +453,18 @@ export function ArchiveLogsTool() {
 
         {!isLoadingCounts && counts && (
           <div className="rounded-xl border border-border/50 bg-background/60 p-3 text-xs space-y-1">
-            <p className="font-medium text-foreground">
-              Eligible records before {counts.before}: {counts.totalCount}
-            </p>
-            <p className="text-muted-foreground">
-              {counts.borrowingCount} borrowing record(s) · {counts.attendanceCount} attendance log(s)
-            </p>
+            {counts.totalCount > 0 && (
+              <>
+                <p className="font-medium text-foreground">
+                  {`${countOf(counts.totalCount, "record")} will be archived: ${countOf(counts.borrowingCount, "borrowing record")}, ${countOf(counts.attendanceCount, "attendance log")}.`}
+                </p>
+                <p className="text-muted-foreground">
+                  Only finished records before {counts.before}. Everything else stays where it is.
+                </p>
+              </>
+            )}
             {counts.totalCount === 0 ? (
-              <p className="text-muted-foreground">No eligible records found before this cutoff.</p>
+              <p className="text-muted-foreground">Nothing to archive: no eligible records before {counts.before}.</p>
             ) : backupDownloadedFor === counts.before ? (
               <p className="text-emerald-600 dark:text-emerald-400 font-medium">
                 Backup downloaded. Archive is now enabled.
@@ -405,11 +480,18 @@ export function ArchiveLogsTool() {
         <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Confirm Record Archive</DialogTitle>
-              <DialogDescription>
-                {counts
-                  ? `Move ${counts.borrowingCount} borrowing record(s) and ${counts.attendanceCount} attendance log(s) strictly before ${counts.before} into the archive tables? Active loans, lost items, and unsettled fines will be preserved.`
-                  : "Confirm archiving eligible historical records."}
+              <DialogTitle>{`Archive ${countOf(counts?.totalCount ?? 0, "record")}?`}</DialogTitle>
+              <DialogDescription asChild>
+                <ul className="list-disc space-y-1 pl-5 text-left">
+                  {counts && (
+                    <li>
+                      {`${countOf(counts.borrowingCount, "borrowing record")} and ${countOf(counts.attendanceCount, "attendance log")} from before ${counts.before} will move to archive storage.`}
+                    </li>
+                  )}
+                  <li>They will disappear from regular screens and reports.</li>
+                  <li>Your Excel backup has a copy.</li>
+                  <li>There is no undo button in the app.</li>
+                </ul>
               </DialogDescription>
             </DialogHeader>
             <DialogFooter>
@@ -429,7 +511,7 @@ export function ArchiveLogsTool() {
                 disabled={isArchiving}
                 onClick={handleConfirmArchive}
               >
-                {isArchiving ? "Archiving..." : "Confirm Archive"}
+                {isArchiving ? "Archiving..." : `Yes, archive ${countOf(counts?.totalCount ?? 0, "record")}`}
               </Button>
             </DialogFooter>
           </DialogContent>
