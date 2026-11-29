@@ -489,9 +489,7 @@ describe('Mobile Layout & Progressive Disclosure Behavioral Tests', () => {
     expect(container).toHaveTextContent('Settlements');
   });
 
-  it('AnalyticsClient mobile overflow menu fires Export (.xlsx) and Print handlers', async () => {
-    const printSpy = vi.fn();
-    vi.stubGlobal('print', printSpy);
+  it('AnalyticsClient toolbar offers Build report without a duplicate export and print menu', async () => {
     mockGetAnalyticsSummary.mockResolvedValue({
       borrowingTrends: [{ label: 'Nov 1', count: 5 }],
       attendanceTrends: [{ label: 'Nov 1', count: 10 }],
@@ -521,31 +519,8 @@ describe('Mobile Layout & Progressive Disclosure Behavioral Tests', () => {
     });
 
     expect(container.querySelector('a[href^="/analytics/reports"]')).toHaveTextContent('Build report');
-    const trigger = container.querySelector('button[aria-label="Analytics report actions"]') as HTMLButtonElement;
-    trigger.focus();
-    await pressKey(trigger, 'Enter');
-    await clickElement(
-      Array.from(document.body.querySelectorAll('[role="menuitem"]')).find((el) =>
-        el.textContent?.includes('Print')
-      ) as HTMLElement
-    );
-    expect(printSpy).toHaveBeenCalledTimes(1);
-
-    await vi.waitFor(() => {
-      expect(trigger).toHaveAttribute('aria-expanded', 'false');
-      expect(document.body.querySelector('[role="menu"]')).toBeNull();
-      expect(trigger).toHaveFocus();
-    });
-    await pressKey(trigger, 'Enter');
-    await vi.waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'true'));
-    const exportAction = Array.from(document.body.querySelectorAll('[role="menuitem"]')).find((el) =>
-      el.textContent?.includes('Export (.xlsx)')
-    );
-    expect(exportAction).toBeInTheDocument();
-    await clickElement(exportAction);
-    await vi.waitFor(() => {
-      expect(mockXlsxWriteFile).toHaveBeenCalled();
-    });
+    expect(container.querySelector('button[aria-haspopup="menu"]')).toBeNull();
+    expect(container).not.toHaveTextContent('Overview actions');
   });
 
   it('UsersContent uses one labeled filter control and keeps its filters when sorting the directory', async () => {

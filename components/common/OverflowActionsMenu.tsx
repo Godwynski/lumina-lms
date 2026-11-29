@@ -23,7 +23,6 @@ export interface OverflowAction {
 interface OverflowActionsMenuProps {
   actions: OverflowAction[];
   label?: string;
-  triggerText?: string;
   className?: string;
   align?: "start" | "center" | "end";
 }
@@ -35,7 +34,6 @@ interface OverflowActionsMenuProps {
 export function OverflowActionsMenu({
   actions,
   label = "More actions",
-  triggerText,
   className,
   align = "end",
 }: OverflowActionsMenuProps) {
@@ -47,16 +45,14 @@ export function OverflowActionsMenu({
         <Button
           type="button"
           variant="outline"
-          size={triggerText ? "default" : "icon"}
+          size="icon"
           aria-label={label}
           className={cn(
-            "app-toolbar-control h-11 shrink-0 border-border/50 bg-background hover:bg-muted/40",
-            !triggerText && "w-11",
+            "app-toolbar-control h-11 w-11 shrink-0 border-border/50 bg-background hover:bg-muted/40",
             className
           )}
         >
           <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-          {triggerText}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align={align} className="min-w-[12rem] rounded-xl p-1.5">

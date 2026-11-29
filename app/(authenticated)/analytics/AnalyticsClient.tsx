@@ -3,14 +3,12 @@
 import { use, useState, useEffect, useTransition, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Clock, BookOpen, Library, FileBarChart, Download, Printer } from 'lucide-react';
+import { Clock, BookOpen, Library, FileBarChart } from 'lucide-react';
 import { TrendChart, CategoryPieChart, PeakHoursBarChart, ChartSkeleton } from './AnalyticsCharts';
 import { getAnalyticsSummary, type AnalyticsSummary, type AnalyticsRange, type AnalyticsSelection } from '@/lib/actions/analytics';
 import { BookDetailModal } from '@/components/catalog/BookDetailModal';
 import { analyticsDates, validateDates, type AnalyticsDates } from '@/lib/analytics-dates';
-import { buildAnalyticsWorkbook } from '@/lib/analytics-export';
 import { Button } from '@/components/ui/button';
-import { OverflowActionsMenu } from '@/components/common/OverflowActionsMenu';
 import { AnalyticsDetailModal } from './AnalyticsDetailModal';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -61,7 +59,6 @@ export function AnalyticsClient({ statsPromise, initialSummaryPromise, initialDa
 
   const [summaryError, setSummaryError] = useState<string | null>(null);
   const [isLoadingSummary, setIsLoadingSummary] = useState(false);
-  const [isExporting, setIsExporting] = useState(false);
   const summaryRequestRef = useRef(0);
   const initialKeyRef = useRef<string | null>(
     initialSummary ? `30d:${dates.from}:${dates.to}` : null
@@ -127,21 +124,6 @@ export function AnalyticsClient({ statsPromise, initialSummaryPromise, initialDa
     };
   }, [debouncedRefresh]);
 
-  const handleExportXlsx = async () => {
-    if (!summary) return;
-    setIsExporting(true);
-    try {
-      const XLSX = await import('xlsx');
-      const workbook = buildAnalyticsWorkbook(XLSX, stats, summary, loadedDates);
-      XLSX.writeFile(workbook, `lumina_analytics_${loadedDates.from}_to_${loadedDates.to}.xlsx`);
-      toast.success('Analytics exported to Excel.');
-    } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : 'Analytics export failed.');
-    } finally {
-      setIsExporting(false);
-    }
-  };
-
   return (
     <div className="space-y-5 animate-in fade-in duration-700">
       <div className="hidden print:block mb-4 border-b pb-2">
@@ -185,25 +167,6 @@ export function AnalyticsClient({ statsPromise, initialSummaryPromise, initialDa
           </details>
         </div>
         <div className="app-toolbar-row">
-          <OverflowActionsMenu
-            label="Analytics report actions"
-            triggerText="Overview actions"
-            actions={[
-              {
-                id: "export-analytics",
-                label: isExporting ? "Exporting..." : "Export (.xlsx)",
-                icon: Download,
-                disabled: !summary || isLoadingSummary || isExporting,
-                onSelect: () => void handleExportXlsx(),
-              },
-              {
-                id: "print-analytics",
-                label: "Print overview",
-                icon: Printer,
-                onSelect: () => window.print(),
-              },
-            ]}
-          />
           <Button asChild className="app-toolbar-control h-11">
             <Link href={`/analytics/reports?from=${dates.from}&to=${dates.to}`}>
               <FileBarChart aria-hidden="true" /> Build report

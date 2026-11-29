@@ -778,24 +778,8 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
       await vi.waitFor(() => expect(document.querySelector('button[aria-label="Edit acquisition for ACC-1"]')).toBeVisible());
       await clickElement(document.querySelector('[role="dialog"] button[aria-label="Close"]'));
 
-      // Export (.xlsx) writes Summary + High Demand workbook and Print invokes window.print()
-      const printSpy = vi.fn();
-      vi.stubGlobal('print', printSpy);
-      mockXlsxWriteFile.mockClear();
-
-      const menu = errRender.container.querySelector('[aria-label="Analytics report actions"]');
-      await pressKey(menu, 'Enter');
-      await clickElement([...document.querySelectorAll('[role="menuitem"]')].find(item => item.textContent?.includes('Export (.xlsx)')));
-      await vi.waitFor(() => {
-        expect(mockXlsxWriteFile).toHaveBeenCalledWith(
-          expect.objectContaining({ SheetNames: ['Summary', 'High Demand'] }),
-          expect.stringMatching(/^lumina_analytics_\d{4}-\d{2}-\d{2}_to_\d{4}-\d{2}-\d{2}\.xlsx$/)
-        );
-      });
-
-      await pressKey(menu, 'Enter');
-      await clickElement([...document.querySelectorAll('[role="menuitem"]')].find(item => item.textContent?.includes('Print overview')));
-      expect(printSpy).toHaveBeenCalledTimes(1);
+      // Exporting and printing live in the report builder only.
+      expect(errRender.container.querySelector('[aria-label="Analytics report actions"]')).toBeNull();
     });
   });
 
