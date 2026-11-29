@@ -82,7 +82,9 @@ to the demo deployment's HTTPS origin. On the demo deployment, set
 sign in from the main site.
 
 Against the explicitly selected Supabase host, run
-`npx ts-node -T scripts/seed-demo.ts <supabase-host>` using the same demo password.
-The script refuses to replace an institutional Super Admin and inserts stable
-fixture records without clearing application tables. Remove the deployment's
+`npx ts-node -T scripts/seed-demo.ts <supabase-host>`. This stops if any account is
+not a demo account, writes a JSON backup to `backups/`, and changes nothing. Add
+`--replace` to delete the catalog and activity (accounts and settings are kept) and
+load about 100 days of consistent demo records. `DEMO_PASSWORD` is only needed when
+one of the four demo accounts does not exist yet. Remove the deployment's
 demo configuration after evaluation and rotate or disable the demo users in Supabase.
