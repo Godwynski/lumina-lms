@@ -790,6 +790,7 @@ export default function HistoryContent({
       />
 
       <FineSettlementDialog
+        allowCondone={userRole === "super_admin" || userRole === "librarian"}
         open={Boolean(pendingAction)}
         onOpenChange={(open) => {
           if (!open) setPendingAction(null);

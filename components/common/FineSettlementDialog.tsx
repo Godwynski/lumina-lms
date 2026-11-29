@@ -24,6 +24,8 @@ interface FineSettlementDialogProps {
   allowReturnOnly?: boolean;
   onReturnOnly?: () => void;
   onResolve: (resolution: FineResolution, remarks: string) => void;
+  /** Only librarians and super admins may condone (waive) a fine. */
+  allowCondone?: boolean;
 }
 
 export function FineSettlementDialog({
@@ -36,6 +38,7 @@ export function FineSettlementDialog({
   allowReturnOnly = false,
   onReturnOnly,
   onResolve,
+  allowCondone = true,
 }: FineSettlementDialogProps) {
   const [remarks, setRemarks] = useState("");
   const [remarkError, setRemarkError] = useState<string | null>(null);
@@ -93,7 +96,7 @@ export function FineSettlementDialog({
             rows={3}
             disabled={isSubmitting}
             aria-invalid={Boolean(remarkError)}
-            placeholder="Optional for Paid; required (at least 5 characters) for Condoned"
+            placeholder={allowCondone ? "Optional for Paid; required (at least 5 characters) for Condoned" : "Optional remarks"}
           />
           {remarkError && (
             <p role="alert" className="text-xs font-medium text-destructive">
@@ -126,15 +129,17 @@ export function FineSettlementDialog({
             )}
           </div>
           <div className="flex flex-wrap sm:flex-nowrap items-center justify-end gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              disabled={isSubmitting}
-              onClick={handleCondoned}
-            >
-              Mark as Condoned
-            </Button>
+            {allowCondone && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={isSubmitting}
+                onClick={handleCondoned}
+              >
+                Mark as Condoned
+              </Button>
+            )}
             <Button
               type="button"
               size="sm"

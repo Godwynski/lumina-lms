@@ -390,8 +390,7 @@ describe('DB Schema, Constraints, Seeds & Triggers', () => {
     expect(firstProfile.rows[0]).toEqual({
       role: 'super_admin',
       status: 'ACTIVE',
-      // auto_set_student_id runs regexp_replace('[^A-Z0-9._-]', '_') before upper(), leaving lowercase letters replaced by '_'
-      student_id: 'FAC-____._________',
+      student_id: 'FAC-HEAD.LIBRARIAN',
       full_name: 'Head Librarian',
     });
     const firstCard = await db.query<{ card_number: string; status: string }>(
@@ -515,6 +514,64 @@ describe('DB Schema, Constraints, Seeds & Triggers', () => {
 
     await db.query(`DELETE FROM public.book_copies WHERE id = $1`, [c2]);
     expect(await getCounts(b1)).toEqual({ total_copies: 0, available_copies: 0 });
+  });
+});
+
+describe('auto_set_student_id: school IDs from sign-up emails', () => {
+  let db: PGlite;
+
+  beforeEach(async () => {
+    db = await bootLuminaDb();
+    // The first sign-up becomes super_admin; create it so the users below are ordinary sign-ups.
+    await insertAuthUser(db, { email: 'first.admin@alabang.sti.edu.ph', fullName: 'First Admin' });
+  });
+
+  afterAll(async () => {
+    if (db) await db.close();
+  });
+
+  async function idOf(id: string): Promise<string | null> {
+    const res = await db.query<{ student_id: string | null }>(`SELECT student_id FROM public.profiles WHERE id = $1`, [id]);
+    return res.rows[0].student_id;
+  }
+
+  it('gives students STU-<number> and staff FAC-<LOCALPART> in uppercase', async () => {
+    const student = await insertAuthUser(db, { email: 'neri.376375@alabang.sti.edu.ph', fullName: 'Neri' });
+    const staff = await insertAuthUser(db, { email: 'ronjo.lauron@alabang.sti.edu.ph', fullName: 'Ronjo Lauron' });
+    expect(await idOf(student)).toBe('STU-376375');
+    expect(await idOf(staff)).toBe('FAC-RONJO.LAURON');
+  });
+
+  it('lets two staff with same-length names both sign up with different IDs', async () => {
+    const a = await insertAuthUser(db, { email: 'ana.cruz@alabang.sti.edu.ph', fullName: 'Ana Cruz' });
+    const b = await insertAuthUser(db, { email: 'ben.dela@alabang.sti.edu.ph', fullName: 'Ben Dela' });
+    expect(await idOf(a)).toBe('FAC-ANA.CRUZ');
+    expect(await idOf(b)).toBe('FAC-BEN.DELA');
+  });
+
+  it('handles an uppercase email the same way', async () => {
+    const id = await insertAuthUser(db, { email: 'Maria.Reyes@ALABANG.STI.EDU.PH', fullName: 'Maria Reyes' });
+    expect(await idOf(id)).toBe('FAC-MARIA.REYES');
+  });
+
+  it('leaves the ID empty instead of failing sign-up when two emails clean to the same ID', async () => {
+    const first = await insertAuthUser(db, { email: 'a+b@alabang.sti.edu.ph', fullName: 'Plus' });
+    const second = await insertAuthUser(db, { email: 'a_b@alabang.sti.edu.ph', fullName: 'Underscore' });
+    expect(await idOf(first)).toBe('FAC-A_B');
+    expect(await idOf(second)).toBeNull();
+    const card = await db.query<{ cnt: number }>(`SELECT count(*)::int AS cnt FROM public.library_cards WHERE user_id = $1`, [second]);
+    expect(card.rows[0].cnt).toBe(1);
+  });
+
+  it('gives no ID to emails outside alabang.sti.edu.ph and keeps an ID that is already set', async () => {
+    await db.query('ALTER TABLE auth.users DISABLE TRIGGER on_auth_user_created');
+    const other = await db.query<{ id: string }>(`INSERT INTO auth.users (email) VALUES ('juan.123456@makati.sti.edu.ph') RETURNING id`);
+    const preset = await db.query<{ id: string }>(`INSERT INTO auth.users (email) VALUES ('pedro.654321@alabang.sti.edu.ph') RETURNING id`);
+    await db.query('ALTER TABLE auth.users ENABLE TRIGGER on_auth_user_created');
+    await db.query(`INSERT INTO public.profiles (id, email) VALUES ($1, 'juan.123456@makati.sti.edu.ph')`, [other.rows[0].id]);
+    await db.query(`INSERT INTO public.profiles (id, email, student_id) VALUES ($1, 'pedro.654321@alabang.sti.edu.ph', 'STU-000001')`, [preset.rows[0].id]);
+    expect(await idOf(other.rows[0].id)).toBeNull();
+    expect(await idOf(preset.rows[0].id)).toBe('STU-000001');
   });
 });
 

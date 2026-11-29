@@ -60,7 +60,7 @@ export function AnnualResetTool() {
   const [isResetting, setIsResetting] = useState(false);
 
   const handleReset = async () => {
-    if (!confirm("This will suspend all patron accounts (students and faculty). Proceed?")) {
+    if (!confirm("This will suspend all student patron accounts. Faculty accounts are not affected. Proceed?")) {
       return;
     }
 
@@ -94,12 +94,12 @@ export function AnnualResetTool() {
                 </button>
               </TooltipTrigger>
               <TooltipContent side="top" className="text-xs max-w-xs">
-                Temporarily freezes patron accounts (students and faculty) at the end of the academic year until their access is renewed.
+                Temporarily freezes student patron accounts at the end of the academic year until their access is renewed. Faculty accounts are not affected.
               </TooltipContent>
             </Tooltip>
           </div>
           <p className="text-xs text-muted-foreground">
-            Suspends all patron accounts (students and faculty) for the new academic year.
+            Suspends all student patron accounts for the new academic year. Faculty accounts stay active.
           </p>
         </div>
         <Tooltip>

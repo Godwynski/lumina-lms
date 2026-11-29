@@ -255,7 +255,7 @@ describe('Circulation & History UI Components', () => {
         },
       });
 
-      const { container } = await renderClient(<CirculationWizard />);
+      const { container } = await renderClient(<CirculationWizard userRole="librarian" />);
 
       // Submit copy QR manually in step 1
       const input = container.querySelector('#circulation-code') as HTMLInputElement;
@@ -314,7 +314,7 @@ describe('Circulation & History UI Components', () => {
         },
       });
 
-      const { container } = await renderClient(<CirculationWizard />);
+      const { container } = await renderClient(<CirculationWizard userRole="librarian" />);
       const input = container.querySelector('#circulation-code') as HTMLInputElement;
       await typeIntoInput(input, 'BOOK-QR-88');
       await submitForm(input.closest('form'));

@@ -186,4 +186,26 @@ describe('B3 Circulation & Fines UI', () => {
     await clickElement(paidBtn);
     expect(onResolve).toHaveBeenCalledWith('PAID', '');
   });
+
+  it('FineSettlementDialog hides Mark as Condoned when allowCondone is false (library staff)', async () => {
+    const onResolve = vi.fn();
+    await renderClient(
+      <FineSettlementDialog
+        open
+        onOpenChange={vi.fn()}
+        title="Penalty Settlement"
+        description="Book is overdue."
+        fineAmount={20}
+        allowCondone={false}
+        onResolve={onResolve}
+      />
+    );
+    const dialog = document.body.querySelector('[role="dialog"]') as HTMLElement;
+    const buttons = Array.from(dialog.querySelectorAll('button')).map((b) => b.textContent ?? '');
+    expect(buttons.some((t) => t.includes('Mark as Condoned'))).toBe(false);
+    expect((dialog.querySelector('textarea') as HTMLTextAreaElement).placeholder).toBe('Optional remarks');
+    const paidBtn = Array.from(dialog.querySelectorAll('button')).find((b) => b.textContent?.includes('Mark as Paid (₱20.00)'));
+    await clickElement(paidBtn as HTMLElement);
+    expect(onResolve).toHaveBeenCalledWith('PAID', '');
+  });
 });

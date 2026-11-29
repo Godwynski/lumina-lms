@@ -154,7 +154,8 @@ describe("Admin API Route Handlers", () => {
 
       expect(res.status).toBe(200);
       expect(body.success).toBe(true);
-      expect(body.message).toMatch(/patron accounts.*students and faculty/i);
+      expect(body.message).toMatch(/student patron accounts/i);
+      expect(body.message).toMatch(/faculty accounts were not changed/i);
       expect(supabase.rpc).toHaveBeenCalledWith("annual_student_reset");
       expect(adminSupabase.from).toHaveBeenCalledWith("audit_logs");
       expect(adminSupabase.getTableBuilder("audit_logs").insert).toHaveBeenCalledWith(

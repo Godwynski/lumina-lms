@@ -617,7 +617,8 @@ describe('Auth & Settings UI Components', () => {
       } as Response);
 
       const { container } = await renderClient(<AnnualResetTool />);
-      expect(container).toHaveTextContent('patron accounts (students and faculty)');
+      expect(container).toHaveTextContent('student patron accounts');
+      expect(container).toHaveTextContent('Faculty accounts stay active');
       const resetBtn = findButtonByText(container, 'Execute Reset')!;
 
       // Cancelled confirmation -> no fetch

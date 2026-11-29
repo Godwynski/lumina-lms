@@ -332,7 +332,10 @@ export const settleBorrowingFine = createSafeAction(
         }
       }
     }),
-  async ({ recordId, mode, resolution, remarks }, { userId }) => {
+  async ({ recordId, mode, resolution, remarks }, { userId, role }) => {
+    if (mode !== "return_only" && resolution === "CONDONED" && role !== "librarian" && role !== "super_admin") {
+      throw new Error("Only librarians and super admins can condone a fine.");
+    }
     const admin = createAdminClient();
     const { data: record, error: fetchError } = await admin
       .from("borrowing_records")

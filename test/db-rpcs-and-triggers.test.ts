@@ -83,6 +83,7 @@ async function bootLuminaDb(): Promise<PGlite> {
   await db.exec(fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261119120000_book_copy_lifecycle.sql'), 'utf8'));
   await db.exec(fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261122120000_profile_status_guard.sql'), 'utf8'));
   await db.exec(fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261127031000_remove_demo_access.sql'), 'utf8'));
+  await db.exec(fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261130120000_staff_ids_annual_reset_schema_sync.sql'), 'utf8'));
   return db;
 }
 
@@ -1620,29 +1621,40 @@ describe('Reservation, Search, Ownership Transfer, Analytics, Bulk & Cron RPCs',
   });
 
   it('annual_student_reset, reactivate_users_bulk, send_bulk_notifications_by_target, get_analytics_summary, and auto_checkout_forgotten_attendance work with proper RBAC', async () => {
-    // annual_student_reset: all patrons, including faculty, are suspended
+    // annual_student_reset: only student patrons are suspended; faculty patrons keep their status
     await expect(
       withRole(db, 'authenticated', librarian.id, (tx) => tx.query(`SELECT public.annual_student_reset()`))
     ).rejects.toThrow(/Unauthorized/);
 
     await db.query("UPDATE public.profiles SET patron_type = 'faculty' WHERE id = $1", [student1.id]);
+    const facultyBefore = await db.query<{ status: string; card_status: string }>(
+      `SELECT p.status, lc.status AS card_status FROM public.profiles p JOIN public.library_cards lc ON lc.user_id = p.id WHERE p.id = $1`,
+      [student1.id]
+    );
     const resetRes = await withRole(db, 'authenticated', admin.id, (tx) =>
       tx.query<{ cnt: number }>(`SELECT public.annual_student_reset() AS cnt`)
     );
-    expect(resetRes.rows[0].cnt).toBe(3); // student1, student2, pendingStudent
+    expect(resetRes.rows[0].cnt).toBe(2); // student2, pendingStudent (student1 is faculty)
 
     const afterReset = await db.query<{ id: string; role: string; status: string; card_status: string }>(
       `SELECT p.id, p.role::text, p.status, lc.status AS card_status
        FROM public.profiles p JOIN public.library_cards lc ON lc.user_id = p.id`
     );
     for (const row of afterReset.rows) {
-      if (row.role === 'patron') {
+      if (row.id === student1.id) {
+        expect(row.status).toBe(facultyBefore.rows[0].status);
+        expect(row.card_status).toBe(facultyBefore.rows[0].card_status);
+        expect(row.status).not.toBe('SUSPENDED');
+      } else if (row.role === 'patron') {
         expect(row.status).toBe('SUSPENDED');
         expect(row.card_status).toBe('SUSPENDED');
       } else {
         expect(row.status).toBe('ACTIVE');
       }
     }
+
+    // Put student1 back as a suspended student so the reactivation checks below start from a reset state.
+    await db.query(`UPDATE public.profiles SET patron_type = 'student', status = 'SUSPENDED' WHERE id = $1`, [student1.id]);
 
     // reactivate_users_bulk: student/SA rejected; librarian only reactivates students; super_admin reactivates any
     await expect(

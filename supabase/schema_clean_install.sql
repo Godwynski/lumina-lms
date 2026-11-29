@@ -576,7 +576,7 @@ BEGIN
   END IF;
 
   -- Only school emails get an ID; anything else stays NULL (staff can set it manually).
-  IF v_domain = 'sti.edu.ph' OR v_domain LIKE '%.sti.edu.ph' THEN
+  IF v_domain = 'alabang.sti.edu.ph' THEN
     -- Try to extract 6+ digit sequence (student number)
     v_digit_match := (regexp_match(v_local_part, '(\d{6,})'))[1];
 
@@ -590,8 +590,14 @@ BEGIN
   END IF;
 
   -- Sanitize and assign
+  -- Uppercase first, then sanitize, so letters are kept (FAC-RONJO.LAURON, not FAC-_____).
   IF v_student_id IS NOT NULL THEN
-    NEW.student_id := upper(regexp_replace(v_student_id, '[^A-Z0-9._\-]', '_', 'g'));
+    v_student_id := regexp_replace(upper(v_student_id), '[^A-Z0-9._\-]', '_', 'g');
+    -- Two emails can clean to the same ID. Sign-up must never fail: leave it NULL for staff to set.
+    IF EXISTS (SELECT 1 FROM public.profiles WHERE student_id = v_student_id AND id IS DISTINCT FROM NEW.id) THEN
+      v_student_id := NULL;
+    END IF;
+    NEW.student_id := v_student_id;
   END IF;
 
   RETURN NEW;
@@ -1479,7 +1485,7 @@ BEGIN
   WITH updated_profiles AS (
     UPDATE public.profiles
     SET status = 'SUSPENDED', updated_at = NOW()
-    WHERE role = 'patron'
+    WHERE role = 'patron' AND patron_type = 'student'
     RETURNING id
   )
   SELECT count(*)::integer INTO v_count FROM updated_profiles;
@@ -1488,12 +1494,13 @@ BEGIN
   SET status = 'SUSPENDED', updated_at = NOW()
   FROM public.profiles p
   WHERE lc.user_id = p.id
-    AND p.role = 'patron';
+    AND p.role = 'patron'
+    AND p.patron_type = 'student';
 
   RETURN v_count;
 END;
 $$;
-COMMENT ON FUNCTION public.annual_student_reset() IS 'Suspends all patron accounts, including students and faculty.';
+COMMENT ON FUNCTION public.annual_student_reset() IS 'Suspends student patron accounts and their library cards. Faculty accounts are not affected.';
 
 -- WP6 #10: Archive eligible completed borrowing_records and attendance rows older than p_before
 CREATE OR REPLACE FUNCTION public.archive_old_logs(p_before DATE)

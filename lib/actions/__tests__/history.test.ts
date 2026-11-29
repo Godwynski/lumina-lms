@@ -721,6 +721,49 @@ describe('history server actions', () => {
         null
       );
     });
+
+    it('lets only librarians and super admins condone; library staff can still mark a fine paid', async () => {
+      const returnedLate = {
+        id: VALID_RECORD_ID,
+        book_copy_id: 'copy-1',
+        due_date: '2026-06-01T00:00:00Z',
+        returned_at: '2026-06-05T00:00:00Z',
+        status: 'RETURNED',
+        fine_amount: 40,
+        fine_settled_at: null,
+      };
+      adminMock.setTableResponse('borrowing_records', returnedLate);
+      adminMock.setTableResponse('system_settings', { value: '5' });
+
+      // Library staff with circulation permission: condoning is refused before any lookup
+      mockGetMe.mockResolvedValueOnce(makeStaffContext(supaMock.client, { role: 'library_staff' }));
+      const staffCondone = await settleBorrowingFine({
+        recordId: VALID_RECORD_ID,
+        mode: 'settle',
+        resolution: 'CONDONED',
+        remarks: 'Valid waiver reason',
+      });
+      expect(staffCondone.success).toBe(false);
+      expect(staffCondone.error).toBe('Only librarians and super admins can condone a fine.');
+
+      // Library staff can still record an in-person payment
+      mockGetMe.mockResolvedValueOnce(makeStaffContext(supaMock.client, { role: 'library_staff' }));
+      const staffPaid = await settleBorrowingFine({ recordId: VALID_RECORD_ID, mode: 'settle', resolution: 'PAID' });
+      expect(staffPaid.success).toBe(true);
+      expect((staffPaid.data as { fine_resolution?: string } | undefined)?.fine_resolution).toBe('PAID');
+
+      // Super admin may condone
+      adminMock.setTableResponse('borrowing_records', returnedLate);
+      mockGetMe.mockResolvedValueOnce(makeStaffContext(supaMock.client, { role: 'super_admin' }));
+      const saCondone = await settleBorrowingFine({
+        recordId: VALID_RECORD_ID,
+        mode: 'settle',
+        resolution: 'CONDONED',
+        remarks: 'Waived by the head librarian',
+      });
+      expect(saCondone.success).toBe(true);
+      expect((saCondone.data as { fine_resolution?: string } | undefined)?.fine_resolution).toBe('CONDONED');
+    });
   });
 
   describe('sort', () => {

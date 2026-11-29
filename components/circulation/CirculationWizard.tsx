@@ -355,6 +355,7 @@ export function CirculationWizard({ userRole }: CirculationWizardProps = {}) {
               </div>
 
               <FineSettlementDialog
+                allowCondone={canOverrideBlock}
                 open={isSettleModalOpen}
                 onOpenChange={setIsSettleModalOpen}
                 title="Overdue Penalty Settlement"
@@ -364,7 +365,9 @@ export function CirculationWizard({ userRole }: CirculationWizardProps = {}) {
                     <span className="font-bold text-destructive tabular-nums">
                       ₱{Number(pendingReturn?.fineAmount ?? 0).toFixed(2)}
                     </span>
-                    . Mark as Paid, Mark as Condoned, or return unpaid (Receivable) to settle later from Borrowing Logs.
+                    {canOverrideBlock
+                      ? '. Mark as Paid, Mark as Condoned, or return unpaid (Receivable) to settle later from Borrowing Logs.'
+                      : '. Mark as Paid, or return unpaid (Receivable) to settle later from Borrowing Logs.'}
                   </>
                 }
                 fineAmount={Number(pendingReturn?.fineAmount ?? 0)}
