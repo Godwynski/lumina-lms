@@ -42,7 +42,7 @@ const QUESTIONS = [
   },
   {
     q: "Where do I check a reservation or a due date?",
-    a: "On your dashboard. Reservations shows Ready for Pickup or your queue position, and Current Borrows shows when each book is due. Past loans are under My Borrowing.",
+    a: "On your dashboard. Reservations shows Ready for Pickup or your queue position, and Current Borrows shows when each book is due. Past borrows are under My Borrowing.",
   },
 ];
 

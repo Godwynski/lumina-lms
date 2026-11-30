@@ -483,7 +483,7 @@ describe('P1 Server Data & Caching Optimizations', () => {
     expect(container).toHaveTextContent('Dune');
     expect(container).toHaveTextContent('Frank Herbert');
     expect(container).toHaveTextContent('Visits10Check-ins in selected period');
-    expect(container).toHaveTextContent('Loans issued5Loans in selected period');
+    expect(container).toHaveTextContent('Books borrowed5Checkouts in selected period');
     expect(container).toHaveTextContent('Inventory520Physical copies in collection');
     // Only the 1 server RPC call ran — no extra client round-trip after hydration!
     const rpcCallsBeforeSwitch = serverSupa.rpc.mock.calls.filter(

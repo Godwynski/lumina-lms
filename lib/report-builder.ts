@@ -12,10 +12,10 @@ export const REPORT_DATASETS = {
   },
   borrowing: {
     label: "Borrowing",
-    metrics: { loans: "Loans issued", returns: "Returns", records: "Borrowing records" },
+    metrics: { borrows: "Books borrowed", returns: "Returns", records: "Borrowing records" },
     columns: { title: "Book title", author: "Author", borrowed_at: "Borrowed", due_date: "Due", returned_at: "Returned", status: "Status", full_name: "Borrower", student_id: "Patron ID", email: "Email", qr_string: "Copy QR", fine_amount: "Fine amount (PHP)", fine_resolution: "Fine resolution", fine_settled_at: "Settled", fine_remarks: "Fine remarks" },
     defaults: ["title", "borrowed_at", "due_date", "returned_at", "status"],
-    filters: { all: "All loans", ACTIVE: "Active", OVERDUE: "Overdue & receivables", RETURNED: "Returned", SETTLED: "Settled", PAID: "Fine paid", CONDONED: "Fine condoned" },
+    filters: { all: "All borrows", ACTIVE: "Active", OVERDUE: "Overdue & receivables", RETURNED: "Returned", SETTLED: "Settled", PAID: "Fine paid", CONDONED: "Fine condoned" },
     search: "Book, borrower, or copy QR",
   },
   inventory: {
@@ -43,7 +43,9 @@ export const REPORT_SECTION_LIMIT = 8;
 export const REPORT_PREVIEW_ROWS = 8;
 
 const datasets = z.enum(["attendance", "borrowing", "inventory", "users"]);
-const metrics = z.enum(["visits", "visitors", "loans", "returns", "titles", "copies", "available", "registrations", "records"]);
+// Templates saved before the rename still say "loans".
+const metrics = z.preprocess((value) => value === "loans" ? "borrows" : value,
+  z.enum(["visits", "visitors", "borrows", "returns", "titles", "copies", "available", "registrations", "records"]));
 const groups = z.enum(["day", "week", "month", "year", "category", "location"]);
 const display = z.enum(["line", "bar", "table"]);
 const dates = z.object({ from: z.iso.date(), to: z.iso.date() }).refine(({ from, to }) =>

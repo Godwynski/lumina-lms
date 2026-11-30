@@ -920,7 +920,7 @@ describe('history server actions', () => {
   describe('getBorrowerDetails (P4-HIS-002)', () => {
     const BORROWER = '22222222-2222-4222-8222-222222222222';
 
-    it('returns contact fields, card number and a loan summary for circulation staff', async () => {
+    it('returns contact fields, card number and a borrowing summary for circulation staff', async () => {
       const past = new Date(Date.now() - 3 * 864e5).toISOString();
       const future = new Date(Date.now() + 3 * 864e5).toISOString();
       supaMock.setTableResponse('profiles', { phone: '0917', department: 'BSIT' });
@@ -934,7 +934,7 @@ describe('history server actions', () => {
       const res = await getBorrowerDetails({ userId: BORROWER });
       expect(res).toEqual({
         success: true,
-        data: { phone: '0917', department: 'BSIT', cardNumber: 'LIB-001', activeLoans: 2, overdueLoans: 1, unpaidFines: 25 },
+        data: { phone: '0917', department: 'BSIT', cardNumber: 'LIB-001', activeBorrows: 2, overdueBorrows: 1, unpaidFines: 25 },
       });
       expect(supaMock.getTableBuilder('borrowing_records').eq).toHaveBeenCalledWith('user_id', BORROWER);
     });

@@ -2,15 +2,15 @@ import { createHash } from 'node:crypto';
 import { DEMO_ACCOUNTS } from './accounts.ts';
 import { DEMO_BOOKS, DEMO_CATEGORIES } from './catalog.ts';
 
-// Builds demo data by replaying library days under the app's own rules: 14-day loans, 5 books,
-// 3 reservations, 3-day holds, PHP 5 per late day, no borrowing with an overdue loan or unpaid fine.
+// Builds demo data by replaying library days under the app's own rules: 14-day borrows, 5 books,
+// 3 reservations, 3-day holds, PHP 5 per late day, no borrowing with an overdue borrow or unpaid fine.
 // The same time always gives the same data, so reports and records agree with each other.
 
 const DAY = 86_400_000;
 const MINUTE = 60_000;
 const MANILA = 8 * 3_600_000;
-export const LOAN_DAYS = 14;
-export const MAX_LOANS = 5;
+export const BORROW_DAYS = 14;
+export const MAX_BORROWS = 5;
 export const MAX_RESERVATIONS = 3;
 export const HOLD_DAYS = 3;
 export const FINE_PER_DAY = 5;
@@ -89,7 +89,7 @@ const isSunday = (day: number) => new Date(day * DAY).getUTCDay() === 0;
 const at = (day: number, minutes: number) => day * DAY - MANILA + minutes * MINUTE;
 const manilaDate = (time: number) => new Date(time).toLocaleDateString('en-US', { timeZone: 'Asia/Manila' });
 
-type Loan = {
+type Borrow = {
   id: string; user_id: string; book_copy_id: string; processed_by: string; borrowed_at: string; due_date: string;
   returned_at: string | null; returned_by: string | null; status: 'ACTIVE' | 'OVERDUE' | 'RETURNED';
   fine_amount: number | null; fine_resolution: 'PAID' | 'CONDONED' | null; fine_settled_at: string | null;
@@ -159,7 +159,7 @@ export function buildDemoFixtures(ids: DemoIds, now: Date) {
   const bookOf = (copyId: string) => copyById.get(copyId)!.book_id;
   const freeCopy = (bookId: string) => copies.find((copy) => copy.book_id === bookId && copy.status === 'AVAILABLE');
 
-  const loans: Loan[] = [];
+  const borrows: Borrow[] = [];
   const returnDay = new Map<string, number>();
   const reservations: Reservation[] = [];
   const attendance: Visit[] = [];
@@ -173,21 +173,21 @@ export function buildDemoFixtures(ids: DemoIds, now: Date) {
       is_read: time < end - 4 * DAY, metadata, created_at: iso(time), updated_at: iso(time),
     });
   }
-  function audit(actor: string, time: number, loan: Loan, action: 'checkout' | 'return', reason: string, extra: Record<string, unknown> = {}) {
+  function audit(actor: string, time: number, borrow: Borrow, action: 'checkout' | 'return', reason: string, extra: Record<string, unknown> = {}) {
     const checkingOut = action === 'checkout';
     auditLogs.push({
       id: fixtureId('audit', auditLogs.length), admin_id: actor, action, reason,
-      entity_type: checkingOut ? 'borrowing_record' : 'book_copy', entity_id: checkingOut ? loan.id : loan.book_copy_id,
-      details: { student_user_id: loan.user_id, studentName: nameOf.get(loan.user_id), bookTitle: titleOf(bookOf(loan.book_copy_id)), ...extra },
+      entity_type: checkingOut ? 'borrowing_record' : 'book_copy', entity_id: checkingOut ? borrow.id : borrow.book_copy_id,
+      details: { student_user_id: borrow.user_id, studentName: nameOf.get(borrow.user_id), bookTitle: titleOf(bookOf(borrow.book_copy_id)), ...extra },
       old_value: checkingOut ? null : { status: 'BORROWED' }, new_value: { status: checkingOut ? 'ACTIVE' : 'RETURNED' }, created_at: iso(time),
     });
   }
-  const openLoans = (user: string) => loans.filter((loan) => loan.user_id === user && !loan.returned_at);
+  const openBorrows = (user: string) => borrows.filter((borrow) => borrow.user_id === user && !borrow.returned_at);
   const openReservations = (user: string) => reservations.filter((row) => row.user_id === user && (row.status === 'ACTIVE' || row.status === 'READY'));
-  const owesFine = (loan: Loan) => Boolean(loan.returned_at && loan.fine_amount && !loan.fine_settled_at);
-  const isBlocked = (user: string, time: number) => loans.some((loan) => loan.user_id === user
-    && (owesFine(loan) || (!loan.returned_at && Date.parse(loan.due_date) < time)));
-  const hasTitle = (user: string, bookId: string) => openLoans(user).some((loan) => bookOf(loan.book_copy_id) === bookId)
+  const owesFine = (borrow: Borrow) => Boolean(borrow.returned_at && borrow.fine_amount && !borrow.fine_settled_at);
+  const isBlocked = (user: string, time: number) => borrows.some((borrow) => borrow.user_id === user
+    && (owesFine(borrow) || (!borrow.returned_at && Date.parse(borrow.due_date) < time)));
+  const hasTitle = (user: string, bookId: string) => openBorrows(user).some((borrow) => bookOf(borrow.book_copy_id) === bookId)
     || openReservations(user).some((row) => row.book_id === bookId);
 
   function compressQueue(bookId: string) {
@@ -216,35 +216,35 @@ export function buildDemoFixtures(ids: DemoIds, now: Date) {
   function checkout(user: string, copyId: string, time: number, actor: string) {
     copyById.get(copyId)!.status = 'BORROWED';
     const roll = random();
-    const keptDays = isForgetful(user, time) ? 60 : isDebtor(user, time) ? LOAN_DAYS + 3 : user === demoPatron ? 4 + Math.floor(random() * 5) : roll < 0.82 ? 4 + Math.floor(random() * 9) : roll < 0.94 ? LOAN_DAYS + 1 + Math.floor(random() * 5) : 40;
-    const loan: Loan = {
-      id: fixtureId('loan', loans.length), user_id: user, book_copy_id: copyId, processed_by: actor,
-      borrowed_at: iso(time), due_date: iso(time + LOAN_DAYS * DAY), returned_at: null, returned_by: null, status: 'ACTIVE',
+    const keptDays = isForgetful(user, time) ? 60 : isDebtor(user, time) ? BORROW_DAYS + 3 : user === demoPatron ? 4 + Math.floor(random() * 5) : roll < 0.82 ? 4 + Math.floor(random() * 9) : roll < 0.94 ? BORROW_DAYS + 1 + Math.floor(random() * 5) : 40;
+    const borrow: Borrow = {
+      id: fixtureId('borrow', borrows.length), user_id: user, book_copy_id: copyId, processed_by: actor,
+      borrowed_at: iso(time), due_date: iso(time + BORROW_DAYS * DAY), returned_at: null, returned_by: null, status: 'ACTIVE',
       fine_amount: null, fine_resolution: null, fine_settled_at: null, fine_settled_by: null, fine_remarks: null,
       // Always set, so the nightly job never emails these invented addresses.
       reminder_sent: true, overdue_notified: true, created_at: iso(time),
     };
-    loans.push(loan);
-    returnDay.set(loan.id, manilaDay(time) + keptDays);
-    audit(actor, time, loan, 'checkout', `Checked out book '${titleOf(bookOf(copyId))}' to ${nameOf.get(user)}`);
+    borrows.push(borrow);
+    returnDay.set(borrow.id, manilaDay(time) + keptDays);
+    audit(actor, time, borrow, 'checkout', `Checked out book '${titleOf(bookOf(copyId))}' to ${nameOf.get(user)}`);
   }
-  function settle(loan: Loan, time: number, actor: string, resolution: 'PAID' | 'CONDONED') {
-    Object.assign(loan, {
+  function settle(borrow: Borrow, time: number, actor: string, resolution: 'PAID' | 'CONDONED') {
+    Object.assign(borrow, {
       fine_resolution: resolution, fine_settled_at: iso(time), fine_settled_by: actor,
       fine_remarks: resolution === 'CONDONED' ? 'Excused with a medical certificate' : null,
     });
   }
-  function giveBack(loan: Loan, time: number, actor: string) {
-    const due = Date.parse(loan.due_date);
+  function giveBack(borrow: Borrow, time: number, actor: string) {
+    const due = Date.parse(borrow.due_date);
     const lateDays = time > due ? Math.max(1, manilaDay(time) - manilaDay(due)) : 0;
-    Object.assign(loan, { status: 'RETURNED', returned_at: iso(time), returned_by: actor, fine_amount: lateDays * FINE_PER_DAY });
+    Object.assign(borrow, { status: 'RETURNED', returned_at: iso(time), returned_by: actor, fine_amount: lateDays * FINE_PER_DAY });
     const roll = random();
-    if (lateDays && roll < 0.75 && !isDebtor(loan.user_id, time)) settle(loan, time, actor, roll < 0.15 || !loans.some((row) => row.fine_resolution) ? 'CONDONED' : 'PAID');
-    const title = titleOf(bookOf(loan.book_copy_id));
-    audit(actor, time, loan, 'return', `Returned book '${title}' from ${nameOf.get(loan.user_id)}`,
-      { fineAmount: loan.fine_amount, fineSettled: Boolean(loan.fine_resolution) });
-    notify(loan.user_id, time, 'Book Returned', `You have successfully returned "${title}". Thank you!`, 'CIRCULATION', 'medium', { bookTitle: title });
-    releaseCopy(loan.book_copy_id, time);
+    if (lateDays && roll < 0.75 && !isDebtor(borrow.user_id, time)) settle(borrow, time, actor, roll < 0.15 || !borrows.some((row) => row.fine_resolution) ? 'CONDONED' : 'PAID');
+    const title = titleOf(bookOf(borrow.book_copy_id));
+    audit(actor, time, borrow, 'return', `Returned book '${title}' from ${nameOf.get(borrow.user_id)}`,
+      { fineAmount: borrow.fine_amount, fineSettled: Boolean(borrow.fine_resolution) });
+    notify(borrow.user_id, time, 'Book Returned', `You have successfully returned "${title}". Thank you!`, 'CIRCULATION', 'medium', { bookTitle: title });
+    releaseCopy(borrow.book_copy_id, time);
   }
   function reserve(user: string, bookId: string, time: number) {
     const copy = freeCopy(bookId);
@@ -275,7 +275,7 @@ export function buildDemoFixtures(ids: DemoIds, now: Date) {
     expireHolds(Math.min(at(day, OPEN), end));
     const visits = activePatrons.filter((user) => {
       if (user === demoPatron && day >= weekBefore) return day === weekBefore || day === lastFullDay;
-      const errand = openLoans(user).some((loan) => returnDay.get(loan.id)! <= day)
+      const errand = openBorrows(user).some((borrow) => returnDay.get(borrow.id)! <= day)
         || openReservations(user).some((row) => row.status === 'READY' && random() < 0.6);
       return errand || random() < (new Date(day * DAY).getUTCDay() === 6 ? 0.15 : 0.35);
     }).map((user) => {
@@ -299,12 +299,12 @@ export function buildDemoFixtures(ids: DemoIds, now: Date) {
       let clock = arrive;
       const tick = () => (clock += 3 * MINUTE);
 
-      for (const loan of loans.filter((row) => row.user_id === user && owesFine(row))) if (random() < 0.15 && !isDebtor(user, arrive)) settle(loan, tick(), actor, 'PAID');
-      for (const loan of openLoans(user).filter((row) => returnDay.get(row.id)! <= day)) giveBack(loan, tick(), actor);
+      for (const borrow of borrows.filter((row) => row.user_id === user && owesFine(row))) if (random() < 0.15 && !isDebtor(user, arrive)) settle(borrow, tick(), actor, 'PAID');
+      for (const borrow of openBorrows(user).filter((row) => returnDay.get(row.id)! <= day)) giveBack(borrow, tick(), actor);
       if (isBlocked(user, leave)) continue;
 
       for (const hold of openReservations(user).filter((row) => row.status === 'READY')) {
-        if (openLoans(user).length >= MAX_LOANS || Date.parse(hold.hold_expires_at!) < clock + 3 * MINUTE) continue;
+        if (openBorrows(user).length >= MAX_BORROWS || Date.parse(hold.hold_expires_at!) < clock + 3 * MINUTE) continue;
         hold.status = 'FULFILLED';
         hold.fulfilled_at = iso(tick());
         checkout(user, hold.copy_id!, clock, actor);
@@ -312,14 +312,14 @@ export function buildDemoFixtures(ids: DemoIds, now: Date) {
       if (user === demoPatron && day === weekBefore) {
         // Returned on the last full day, so the demo patron always has an unread notice.
         const book = books.find((row) => freeCopy(row.id) && !hasTitle(user, row.id))!;
-        if (openLoans(user).length < MAX_LOANS) checkout(user, freeCopy(book.id)!.id, tick(), actor);
-        returnDay.set(openLoans(user)[0].id, lastFullDay);
+        if (openBorrows(user).length < MAX_BORROWS) checkout(user, freeCopy(book.id)!.id, tick(), actor);
+        returnDay.set(openBorrows(user)[0].id, lastFullDay);
         continue;
       }
       if (user === demoPatron && day === lastFullDay) {
-        // The demo patron always ends with two loans and one hold to show.
+        // The demo patron always ends with two borrows and one hold to show.
         const picks = books.filter((book) => freeCopy(book.id) && !hasTitle(user, book.id)).slice(0, 3);
-        for (const book of picks.slice(0, Math.max(0, 2 - openLoans(user).length))) checkout(user, freeCopy(book.id)!.id, tick(), actor);
+        for (const book of picks.slice(0, Math.max(0, 2 - openBorrows(user).length))) checkout(user, freeCopy(book.id)!.id, tick(), actor);
         if (openReservations(user).length < MAX_RESERVATIONS) reserve(user, picks[2].id, tick());
         continue;
       }
@@ -327,7 +327,7 @@ export function buildDemoFixtures(ids: DemoIds, now: Date) {
       const bookId = wantedBook(clock);
       if (intent < 0.5 && !hasTitle(user, bookId)) {
         const copy = freeCopy(bookId);
-        if (copy && intent < 0.43 && openLoans(user).length < 4) checkout(user, copy.id, tick(), actor);
+        if (copy && intent < 0.43 && openBorrows(user).length < 4) checkout(user, copy.id, tick(), actor);
         else if (openReservations(user).length < MAX_RESERVATIONS) reserve(user, bookId, tick());
       }
       const waiting = openReservations(user).find((row) => row.status === 'ACTIVE' && Date.parse(row.reserved_at) < arrive - 6 * DAY);
@@ -336,16 +336,16 @@ export function buildDemoFixtures(ids: DemoIds, now: Date) {
   }
   expireHolds(end);
 
-  for (const loan of loans) {
-    const due = Date.parse(loan.due_date);
-    if (!loan.returned_at && due < end) loan.status = 'OVERDUE';
-    const title = titleOf(bookOf(loan.book_copy_id));
-    const stillOut = (time: number) => !loan.returned_at || Date.parse(loan.returned_at) > time;
-    if (stillOut(due - DAY)) notify(loan.user_id, due - DAY, 'Reminder: Book Due Soon',
-      `Your borrowed book "${title}" is due on ${manilaDate(due)}. Please return it to avoid fines.`, 'DUE_SOON', 'medium', { bookTitle: title, dueDate: loan.due_date });
-    if (stillOut(due + DAY)) notify(loan.user_id, due + DAY, 'URGENT: Book Overdue',
+  for (const borrow of borrows) {
+    const due = Date.parse(borrow.due_date);
+    if (!borrow.returned_at && due < end) borrow.status = 'OVERDUE';
+    const title = titleOf(bookOf(borrow.book_copy_id));
+    const stillOut = (time: number) => !borrow.returned_at || Date.parse(borrow.returned_at) > time;
+    if (stillOut(due - DAY)) notify(borrow.user_id, due - DAY, 'Reminder: Book Due Soon',
+      `Your borrowed book "${title}" is due on ${manilaDate(due)}. Please return it to avoid fines.`, 'DUE_SOON', 'medium', { bookTitle: title, dueDate: borrow.due_date });
+    if (stillOut(due + DAY)) notify(borrow.user_id, due + DAY, 'URGENT: Book Overdue',
       `Your borrowed book "${title}" was due on ${manilaDate(due)} and is now 1 day overdue. Please return it immediately to the Main Library circulation desk.`,
-      'OVERDUE', 'high', { bookTitle: title, dueDate: loan.due_date, overdueDays: 1 });
+      'OVERDUE', 'high', { bookTitle: title, dueDate: borrow.due_date, overdueDays: 1 });
   }
-  return { categories, books, copies, loans, reservations, attendance, notifications, auditLogs };
+  return { categories, books, copies, borrows, reservations, attendance, notifications, auditLogs };
 }

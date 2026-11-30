@@ -412,9 +412,9 @@ describe('Admin & Policies UI Components', () => {
           isOpen={true}
           onClose={onClose}
           onConfirm={onConfirm}
-          changedKeys={['loan_period_days', 'academic_programs', 'student_faq_list']}
+          changedKeys={['borrow_period_days', 'academic_programs', 'student_faq_list']}
           initialValues={{
-            loan_period_days: '14',
+            borrow_period_days: '14',
             academic_programs: JSON.stringify(['BSCS', 'BSIT']),
             student_faq_list: JSON.stringify([
               { question: 'Q1', answer: 'A1' },
@@ -422,7 +422,7 @@ describe('Admin & Policies UI Components', () => {
             ]),
           }}
           formData={{
-            loan_period_days: '21',
+            borrow_period_days: '21',
             academic_programs: JSON.stringify(['BSCS', 'BSIS']),
             student_faq_list: JSON.stringify([
               { question: 'Q2', answer: 'A2' },
@@ -451,12 +451,12 @@ describe('Admin & Policies UI Components', () => {
       expect(document.body).toHaveTextContent('1 chars min');
       expect(confirmBtn).toBeDisabled();
 
-      await typeIntoInput(textarea, 'Extending loan period for midterms');
+      await typeIntoInput(textarea, 'Extending borrow period for midterms');
       expect(document.body).toHaveTextContent('Validated');
       expect(confirmBtn).not.toBeDisabled();
 
       await clickElement(confirmBtn);
-      expect(onConfirm).toHaveBeenCalledWith('Extending loan period for midterms');
+      expect(onConfirm).toHaveBeenCalledWith('Extending borrow period for midterms');
 
       await clickElement(findButtonByText(document.body, 'Cancel'));
       expect(onClose).toHaveBeenCalledTimes(1);
@@ -468,9 +468,9 @@ describe('Admin & Policies UI Components', () => {
           isOpen={true}
           onClose={vi.fn()}
           onConfirm={vi.fn()}
-          changedKeys={['loan_period_days']}
-          initialValues={{ loan_period_days: '14' }}
-          formData={{ loan_period_days: '15' }}
+          changedKeys={['borrow_period_days']}
+          initialValues={{ borrow_period_days: '14' }}
+          formData={{ borrow_period_days: '15' }}
           loading={true}
         />
       );
@@ -503,7 +503,7 @@ describe('Admin & Policies UI Components', () => {
   // ───────────────────────────────────────────────────────────────────────────
   describe('PolicyLayout', () => {
     const baseSettings: PolicySetting[] = [
-      { id: 'set-1', key: 'loan_period_days', value: '14', description: 'Loan days', updated_at: '2026-01-01T00:00:00Z' },
+      { id: 'set-1', key: 'borrow_period_days', value: '14', description: 'Borrowing days', updated_at: '2026-01-01T00:00:00Z' },
       { id: 'set-2', key: 'hold_expiry_days', value: '7', description: 'Hold days', updated_at: '2026-01-01T00:00:00Z' },
     ];
     const sampleCategories: Category[] = [
@@ -584,10 +584,10 @@ describe('Admin & Policies UI Components', () => {
         />
       );
 
-      const loanInput = handle.container.querySelector(
+      const borrowInput = handle.container.querySelector(
         'input[aria-label="Borrowing Duration (days)"]'
       ) as HTMLInputElement;
-      await typeIntoInput(loanInput, '21');
+      await typeIntoInput(borrowInput, '21');
 
       expect(handle.container).toHaveTextContent('1 unsaved changes');
 
@@ -602,7 +602,7 @@ describe('Admin & Policies UI Components', () => {
       expect(document.body).toHaveTextContent('Review Updates');
 
       const reasonTextarea = document.body.querySelector('textarea') as HTMLTextAreaElement;
-      await typeIntoInput(reasonTextarea, 'Adjusting standard term loan duration');
+      await typeIntoInput(reasonTextarea, 'Adjusting standard term borrowing duration');
       await clickElement(findButtonByText(document.body, 'Confirm & Commit'));
 
       expect(fetchMock).toHaveBeenCalledWith(
@@ -610,11 +610,11 @@ describe('Admin & Policies UI Components', () => {
         expect.objectContaining({
           method: 'POST',
           body: JSON.stringify({
-            key: 'loan_period_days',
+            key: 'borrow_period_days',
             value: '21',
             description:
               'The number of days a student is allowed to keep a borrowed book before it is marked overdue.',
-            reason: 'Adjusting standard term loan duration',
+            reason: 'Adjusting standard term borrowing duration',
           }),
         })
       );
@@ -632,16 +632,16 @@ describe('Admin & Policies UI Components', () => {
         />
       );
 
-      const loanInput = handle.container.querySelector(
+      const borrowInput = handle.container.querySelector(
         'input[aria-label="Borrowing Duration (days)"]'
       ) as HTMLInputElement;
-      await typeIntoInput(loanInput, '21');
+      await typeIntoInput(borrowInput, '21');
 
-      // Server pushes new value for loan_period_days while user has local edit
+      // Server pushes new value for borrow_period_days while user has local edit
       await handle.rerender(
         <PolicyLayout
           settings={[
-            { id: 'set-1', key: 'loan_period_days', value: '10', description: 'Loan days', updated_at: '2026-01-02T00:00:00Z' },
+            { id: 'set-1', key: 'borrow_period_days', value: '10', description: 'Borrowing days', updated_at: '2026-01-02T00:00:00Z' },
           ]}
           canEdit={true}
           role="admin"
@@ -1439,7 +1439,7 @@ describe('Admin & Policies UI Components', () => {
               loading={false}
             />
             <PolicyField
-              policyKey="loan_period_days"
+              policyKey="borrow_period_days"
               value="14"
               initialValue="14"
               onChange={onChange}
@@ -1473,7 +1473,7 @@ describe('Admin & Policies UI Components', () => {
 
       const layoutHandle = await renderClient(
         <PolicyLayout
-          settings={[{ id: 's1', key: 'loan_period_days', value: '14', description: '', updated_at: '' }]}
+          settings={[{ id: 's1', key: 'borrow_period_days', value: '14', description: '', updated_at: '' }]}
           canEdit={true}
           role="super_admin"
           categoriesPromise={Promise.resolve([{ id: 'c1', name: 'Fiction', slug: 'fiction', is_active: true }])}
@@ -1493,16 +1493,16 @@ describe('Admin & Policies UI Components', () => {
       await clickElement(findButtonByText(document.body, 'Discard & Move'));
       expect(mockToastSuccess).toHaveBeenCalledWith('Changes discarded');
 
-      // Go back to Circulation, edit loan_period_days, simulate conflict, choose "Use their value"
+      // Go back to Circulation, edit borrow_period_days, simulate conflict, choose "Use their value"
       await clickElement(findButtonByText(layoutHandle.container, 'Circulation'));
-      const loanInput = layoutHandle.container.querySelector(
+      const borrowInput = layoutHandle.container.querySelector(
         'input[aria-label="Borrowing Duration (days)"]'
       ) as HTMLInputElement;
-      await typeIntoInput(loanInput, '25');
+      await typeIntoInput(borrowInput, '25');
 
       await layoutHandle.rerender(
         <PolicyLayout
-          settings={[{ id: 's1', key: 'loan_period_days', value: '10', description: '', updated_at: '' }]}
+          settings={[{ id: 's1', key: 'borrow_period_days', value: '10', description: '', updated_at: '' }]}
           canEdit={true}
           role="super_admin"
           categoriesPromise={Promise.resolve([{ id: 'c1', name: 'Fiction', slug: 'fiction', is_active: true }])}
@@ -1513,7 +1513,7 @@ describe('Admin & Policies UI Components', () => {
       expect(layoutHandle.container).not.toHaveTextContent('unsaved changes');
 
       // Make another edit and test failed commit toast
-      await typeIntoInput(loanInput, '28');
+      await typeIntoInput(borrowInput, '28');
       await clickElement(findButtonByText(layoutHandle.container, 'Review Changes'));
       await typeIntoInput(document.body.querySelector('textarea') as HTMLTextAreaElement, 'Test commit failure reason');
       await clickElement(findButtonByText(document.body, 'Confirm & Commit'));

@@ -91,7 +91,8 @@ export async function getDashboardStats({
         supabase
           .from('borrowing_records')
           .select('id', { count: 'exact', head: true })
-          .eq('status', 'ACTIVE')
+          // Overdue copies are still out, so they count as active borrows.
+          .in('status', ['ACTIVE', 'OVERDUE'])
           .then(res => ({ count: res.count ?? 0 }))
       ),
       { count: 0 }

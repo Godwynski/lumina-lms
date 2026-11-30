@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEMO_ACCOUNTS } from '@/lib/demo/accounts';
 import {
-  buildDemoFixtures, DEMO_PATRONS, FINE_PER_DAY, HOLD_DAYS, LOAN_DAYS, manilaDay, MAX_LOANS, MAX_RESERVATIONS,
+  buildDemoFixtures, DEMO_PATRONS, FINE_PER_DAY, HOLD_DAYS, BORROW_DAYS, manilaDay, MAX_BORROWS, MAX_RESERVATIONS,
 } from '@/lib/demo/fixtures';
 import { assertDemoOnly } from '@/lib/demo/load';
 
@@ -43,13 +43,13 @@ describe.each(moments)('demo fixtures generated at %s', (moment) => {
 
   it('records nothing in the future and nothing before the copy existed', () => {
     const past = [
-      ...data.loans.flatMap((row) => [row.borrowed_at, row.returned_at, row.fine_settled_at]),
+      ...data.borrows.flatMap((row) => [row.borrowed_at, row.returned_at, row.fine_settled_at]),
       ...data.reservations.flatMap((row) => [row.reserved_at, row.fulfilled_at]),
       ...data.attendance.flatMap((row) => [row.check_in_at, row.check_out_at]),
       ...data.notifications.map((row) => row.created_at), ...data.auditLogs.map((row) => row.created_at),
     ];
     for (const value of past) if (value) expect(time(value)).toBeLessThanOrEqual(now.getTime());
-    for (const loan of data.loans) expect(time(copies.get(loan.book_copy_id)!.created_at)).toBeLessThan(time(loan.borrowed_at));
+    for (const borrow of data.borrows) expect(time(copies.get(borrow.book_copy_id)!.created_at)).toBeLessThan(time(borrow.borrowed_at));
   });
 
   it('keeps visits inside opening hours, closed on Sundays, one at a time, and tied to circulation', () => {
@@ -65,44 +65,44 @@ describe.each(moments)('demo fixtures generated at %s', (moment) => {
       const days = visitsOf(user).map((row) => manilaDay(time(row.check_in_at)));
       expect(new Set(days).size).toBe(days.length);
     }
-    for (const loan of data.loans) {
-      expect(duringVisit(loan.user_id, loan.borrowed_at)).toBe(true);
-      if (loan.returned_at) expect(duringVisit(loan.user_id, loan.returned_at)).toBe(true);
-      if (loan.fine_settled_at) expect(duringVisit(loan.user_id, loan.fine_settled_at)).toBe(true);
+    for (const borrow of data.borrows) {
+      expect(duringVisit(borrow.user_id, borrow.borrowed_at)).toBe(true);
+      if (borrow.returned_at) expect(duringVisit(borrow.user_id, borrow.returned_at)).toBe(true);
+      if (borrow.fine_settled_at) expect(duringVisit(borrow.user_id, borrow.fine_settled_at)).toBe(true);
     }
     for (const row of data.reservations) expect(duringVisit(row.user_id, row.reserved_at)).toBe(true);
   });
 
-  it('follows the loan period, fine rate, borrowing limit and one borrower per copy', () => {
-    for (const loan of data.loans) {
-      expect(time(loan.due_date) - time(loan.borrowed_at)).toBe(LOAN_DAYS * DAY);
-      const late = loan.returned_at !== null && time(loan.returned_at) > time(loan.due_date);
-      if (loan.returned_at) {
-        expect(loan.status).toBe('RETURNED');
-        expect(loan.fine_amount).toBe(late ? Math.max(1, manilaDay(time(loan.returned_at)) - manilaDay(time(loan.due_date))) * FINE_PER_DAY : 0);
+  it('follows the borrow period, fine rate, borrowing limit and one borrower per copy', () => {
+    for (const borrow of data.borrows) {
+      expect(time(borrow.due_date) - time(borrow.borrowed_at)).toBe(BORROW_DAYS * DAY);
+      const late = borrow.returned_at !== null && time(borrow.returned_at) > time(borrow.due_date);
+      if (borrow.returned_at) {
+        expect(borrow.status).toBe('RETURNED');
+        expect(borrow.fine_amount).toBe(late ? Math.max(1, manilaDay(time(borrow.returned_at)) - manilaDay(time(borrow.due_date))) * FINE_PER_DAY : 0);
       } else {
-        expect(loan.status).toBe(time(loan.due_date) < now.getTime() ? 'OVERDUE' : 'ACTIVE');
-        expect(loan.fine_amount).toBeNull();
+        expect(borrow.status).toBe(time(borrow.due_date) < now.getTime() ? 'OVERDUE' : 'ACTIVE');
+        expect(borrow.fine_amount).toBeNull();
       }
-      expect(loan.fine_settled_at === null).toBe(loan.fine_resolution === null);
-      if (loan.fine_resolution) expect(late).toBe(true);
-      const sameCopy = data.loans.filter((other) => other.book_copy_id === loan.book_copy_id && other !== loan);
+      expect(borrow.fine_settled_at === null).toBe(borrow.fine_resolution === null);
+      if (borrow.fine_resolution) expect(late).toBe(true);
+      const sameCopy = data.borrows.filter((other) => other.book_copy_id === borrow.book_copy_id && other !== borrow);
       for (const other of sameCopy) {
-        expect(time(other.borrowed_at) >= time(loan.returned_at ?? '2100-01-01') || time(loan.borrowed_at) >= time(other.returned_at ?? '2100-01-01')).toBe(true);
+        expect(time(other.borrowed_at) >= time(borrow.returned_at ?? '2100-01-01') || time(borrow.borrowed_at) >= time(other.returned_at ?? '2100-01-01')).toBe(true);
       }
-      const mine = data.loans.filter((other) => other.user_id === loan.user_id && other !== loan && time(other.borrowed_at) <= time(loan.borrowed_at));
-      const heldThen = mine.filter((other) => !other.returned_at || time(other.returned_at) > time(loan.borrowed_at));
-      expect(heldThen.length).toBeLessThan(MAX_LOANS);
-      expect(heldThen.some((other) => time(other.due_date) < time(loan.borrowed_at))).toBe(false);
-      const unpaid = mine.filter((other) => other.returned_at && time(other.returned_at) <= time(loan.borrowed_at) && other.fine_amount
-        && (!other.fine_settled_at || time(other.fine_settled_at) > time(loan.borrowed_at)));
+      const mine = data.borrows.filter((other) => other.user_id === borrow.user_id && other !== borrow && time(other.borrowed_at) <= time(borrow.borrowed_at));
+      const heldThen = mine.filter((other) => !other.returned_at || time(other.returned_at) > time(borrow.borrowed_at));
+      expect(heldThen.length).toBeLessThan(MAX_BORROWS);
+      expect(heldThen.some((other) => time(other.due_date) < time(borrow.borrowed_at))).toBe(false);
+      const unpaid = mine.filter((other) => other.returned_at && time(other.returned_at) <= time(borrow.borrowed_at) && other.fine_amount
+        && (!other.fine_settled_at || time(other.fine_settled_at) > time(borrow.borrowed_at)));
       expect(unpaid).toEqual([]);
     }
   });
 
-  it('matches every copy status to its open loan or ready hold', () => {
+  it('matches every copy status to its open borrow or ready hold', () => {
     for (const copy of data.copies) {
-      const out = data.loans.filter((loan) => loan.book_copy_id === copy.id && !loan.returned_at);
+      const out = data.borrows.filter((borrow) => borrow.book_copy_id === copy.id && !borrow.returned_at);
       const held = data.reservations.filter((row) => row.copy_id === copy.id && row.status === 'READY');
       expect([out.length, held.length]).toEqual([copy.status === 'BORROWED' ? 1 : 0, copy.status === 'RESERVED' ? 1 : 0]);
     }
@@ -131,35 +131,35 @@ describe.each(moments)('demo fixtures generated at %s', (moment) => {
   });
 
   it('logs every checkout and return exactly once, against the same staff member', () => {
-    for (const loan of data.loans) {
-      const checkout = data.auditLogs.filter((row) => row.action === 'checkout' && row.entity_id === loan.id);
-      expect(checkout.map((row) => [row.admin_id, row.created_at])).toEqual([[loan.processed_by, loan.borrowed_at]]);
-      if (!loan.returned_at) continue;
-      const returned = data.auditLogs.filter((row) => row.action === 'return' && row.entity_id === loan.book_copy_id && row.created_at === loan.returned_at);
-      expect(returned.map((row) => row.admin_id)).toEqual([loan.returned_by]);
+    for (const borrow of data.borrows) {
+      const checkout = data.auditLogs.filter((row) => row.action === 'checkout' && row.entity_id === borrow.id);
+      expect(checkout.map((row) => [row.admin_id, row.created_at])).toEqual([[borrow.processed_by, borrow.borrowed_at]]);
+      if (!borrow.returned_at) continue;
+      const returned = data.auditLogs.filter((row) => row.action === 'return' && row.entity_id === borrow.book_copy_id && row.created_at === borrow.returned_at);
+      expect(returned.map((row) => row.admin_id)).toEqual([borrow.returned_by]);
     }
-    expect(data.auditLogs.length).toBe(data.loans.length + data.loans.filter((loan) => loan.returned_at).length);
+    expect(data.auditLogs.length).toBe(data.borrows.length + data.borrows.filter((borrow) => borrow.returned_at).length);
   });
 
   it('never triggers real email and leaves pending applicants without activity', () => {
-    for (const loan of data.loans) expect([loan.reminder_sent, loan.overdue_notified]).toEqual([true, true]);
+    for (const borrow of data.borrows) expect([borrow.reminder_sent, borrow.overdue_notified]).toEqual([true, true]);
     const pending = ids.patrons.filter((_, index) => index > 0 && DEMO_PATRONS[index - 1].status === 'PENDING');
     expect(pending.length).toBe(2);
-    for (const rows of [data.loans, data.reservations, data.attendance, data.notifications]) {
+    for (const rows of [data.borrows, data.reservations, data.attendance, data.notifications]) {
       expect(rows.filter((row) => pending.includes(row.user_id))).toEqual([]);
     }
   });
 
   it('leaves something to show in every part of a demo', () => {
-    const paolo = data.loans.filter((loan) => loan.user_id === 'paolo');
-    expect(paolo.filter((loan) => loan.status === 'ACTIVE').length).toBeGreaterThanOrEqual(2);
-    expect(paolo.filter((loan) => loan.status === 'OVERDUE' || loan.fine_amount)).toEqual([]);
+    const paolo = data.borrows.filter((borrow) => borrow.user_id === 'paolo');
+    expect(paolo.filter((borrow) => borrow.status === 'ACTIVE').length).toBeGreaterThanOrEqual(2);
+    expect(paolo.filter((borrow) => borrow.status === 'OVERDUE' || borrow.fine_amount)).toEqual([]);
     expect(data.reservations.some((row) => row.user_id === 'paolo' && row.status === 'READY')).toBe(true);
     expect(data.notifications.some((row) => row.user_id === 'paolo' && !row.is_read)).toBe(true);
-    expect(data.loans.some((loan) => loan.status === 'OVERDUE')).toBe(true);
-    expect(data.loans.some((loan) => loan.fine_amount && !loan.fine_settled_at)).toBe(true);
-    expect(data.loans.some((loan) => loan.fine_resolution === 'PAID')).toBe(true);
-    expect(data.loans.some((loan) => loan.fine_resolution === 'CONDONED')).toBe(true);
+    expect(data.borrows.some((borrow) => borrow.status === 'OVERDUE')).toBe(true);
+    expect(data.borrows.some((borrow) => borrow.fine_amount && !borrow.fine_settled_at)).toBe(true);
+    expect(data.borrows.some((borrow) => borrow.fine_resolution === 'PAID')).toBe(true);
+    expect(data.borrows.some((borrow) => borrow.fine_resolution === 'CONDONED')).toBe(true);
     for (const status of ['READY', 'ACTIVE', 'FULFILLED', 'EXPIRED', 'CANCELLED']) {
       expect(data.reservations.some((row) => row.status === status)).toBe(true);
     }

@@ -13,7 +13,7 @@ export async function getBookAvailabilityStatus(bookId: string) {
   const { data: authData } = await supabase.auth.getUser();
   const user = authData?.user;
 
-  // 1. Earliest due date for this book (an RPC, since RLS hides other students' loans)
+  // 1. Earliest due date for this book (an RPC, since RLS hides other students' borrows)
   const { data: nextDue, error } = await supabase.rpc('get_next_due_date', { p_book_id: bookId });
   let nextAvailableDate: string | null = !error && nextDue ? (nextDue as string) : null;
 
@@ -46,7 +46,7 @@ export async function getBookAvailabilityStatus(bookId: string) {
     }
   }
 
-  // 3. Copies in repair or lost: not on loan, so no return will free them (P3-CAT-019)
+  // 3. Copies in repair or lost: not borrowed, so no return will free them (P3-CAT-019)
   const { count: outOfService } = await supabase
     .from('book_copies')
     .select('id', { count: 'exact', head: true })

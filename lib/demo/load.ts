@@ -35,7 +35,7 @@ export async function replaceDemoData(store: DemoStore, ids: DemoIds, now: Date)
   const realId = new Map(data.copies.map((copy, index) => [copy.id, created[index]]));
   await store.updateCopies(data.copies.map(({ id, status, condition, created_at }) => ({ id: realId.get(id)!, status, condition, created_at })));
 
-  await store.insert('borrowing_records', data.loans.map((row) => ({ ...row, book_copy_id: realId.get(row.book_copy_id) })));
+  await store.insert('borrowing_records', data.borrows.map((row) => ({ ...row, book_copy_id: realId.get(row.book_copy_id) })));
   await store.insert('reservations', data.reservations.map((row) => ({ ...row, copy_id: row.copy_id && realId.get(row.copy_id) })));
   await store.insert('attendance', data.attendance);
   await store.insert('notifications', data.notifications);

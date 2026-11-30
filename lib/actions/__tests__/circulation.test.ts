@@ -494,7 +494,7 @@ describe('circulation server actions', () => {
       expect(adminMock.rpc).not.toHaveBeenCalled();
     });
 
-    it('counts an unreturned LOST loan as overdue, but not one already returned', async () => {
+    it('counts an unreturned LOST borrow as overdue, but not one already returned', async () => {
       supaMock.setTableResponse('library_cards', { user_id: 'student-1' });
       supaMock.setTableResponse('profiles', { status: 'ACTIVE', full_name: 'Maria Clara' });
       const future = new Date(Date.now() + 5 * 86_400_000).toISOString();
@@ -532,7 +532,7 @@ describe('circulation server actions', () => {
       expect(adminMock.rpc).toHaveBeenLastCalledWith('process_qr_return', expect.objectContaining({ p_book_qr: 'NOPE' }));
     });
 
-    it('detects OVERDUE status, past-due ACTIVE loans, receivable fines, and clean patrons in resolveScan', async () => {
+    it('detects OVERDUE status, past-due ACTIVE borrows, receivable fines, and clean patrons in resolveScan', async () => {
       const now = Date.now();
       const threeDaysAgo = new Date(now - 3 * 86_400_000).toISOString();
       const twoDaysAgo = new Date(now - 2 * 86_400_000).toISOString();

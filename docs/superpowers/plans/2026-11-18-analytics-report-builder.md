@@ -12,7 +12,7 @@
 | Dataset | Time basis | Chart examples | Detail examples |
 | --- | --- | --- | --- |
 | Attendance | Check-in date | Visits, distinct visitors | Check-in, check-out, patron, status |
-| Borrowing | Loan, return, or settlement date | Loans and returns | Title, due date, status, fine resolution |
+| Borrowing | Borrow, return, or settlement date | Borrows and returns | Title, due date, status, fine resolution |
 | Books and inventory | Current catalog snapshot | Titles, total copies, available copies by category or location | Title, ISBN, location, available and total copies |
 | Users | Account creation date | Registrations | Name, email, role, account status |
 

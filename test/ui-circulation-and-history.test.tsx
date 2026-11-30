@@ -65,7 +65,7 @@ vi.mock('@/lib/actions/history', () => ({
   exportBorrowingHistory: (...args: unknown[]) => mockExportBorrowingHistory(...args),
   getBorrowerDetails: async () => ({
     success: true,
-    data: { phone: '0917-555-0101', department: 'BSIT', cardNumber: 'LIB-2024-0001', activeLoans: 2, overdueLoans: 1, unpaidFines: 35 },
+    data: { phone: '0917-555-0101', department: 'BSIT', cardNumber: 'LIB-2024-0001', activeBorrows: 2, overdueBorrows: 1, unpaidFines: 35 },
   }),
 }));
 
@@ -550,11 +550,11 @@ describe('Circulation & History UI Components', () => {
         expect(animate).toHaveBeenCalledTimes(3);
         expect(cancel).toHaveBeenCalledTimes(2);
 
-        mockReturnBook.mockResolvedValueOnce({ success: false, error: 'Item is not on loan' });
+        mockReturnBook.mockResolvedValueOnce({ success: false, error: 'Item is not borrowed' });
         const invalidInput = handle.container.querySelector<HTMLInputElement>('#circulation-code')!;
         await typeIntoInput(invalidInput, 'INVALID-QR');
         await submitForm(invalidInput.closest('form'));
-        expect(mockToastError).toHaveBeenCalledWith('Item is not on loan');
+        expect(mockToastError).toHaveBeenCalledWith('Item is not borrowed');
         expect(returnButton).toHaveAttribute('aria-pressed', 'true');
         expect(invalidInput).toHaveValue('INVALID-QR');
         expect(handle.container.querySelector('footer')).toBeNull();
@@ -823,7 +823,7 @@ describe('Circulation & History UI Components', () => {
       expect(headers).toContain('Status');
     });
 
-    it('shows Receivable badge + Return & Penalty Settlement dialog for unreturned overdue loans with Mark as Paid, Mark as Condoned, and Return Only', async () => {
+    it('shows Receivable badge + Return & Penalty Settlement dialog for unreturned overdue borrows with Mark as Paid, Mark as Condoned, and Return Only', async () => {
       const record = makeRecord({ id: 'rec-accruing', returned_at: null, fine_amount: 50, fine_settled_at: null });
       const { container } = await renderHistory({ records: [record] });
 
@@ -857,7 +857,7 @@ describe('Circulation & History UI Components', () => {
       expect(mockRouterRefresh).toHaveBeenCalledTimes(2);
     });
 
-    it('shows Receivable badge + settlement dialog with Paid / Condoned validation on click for returned unpaid loans', async () => {
+    it('shows Receivable badge + settlement dialog with Paid / Condoned validation on click for returned unpaid borrows', async () => {
       const record = makeRecord({
         id: 'rec-unpaid',
         status: 'OVERDUE',
@@ -1091,7 +1091,7 @@ describe('Circulation & History UI Components', () => {
       await clickElement(borrowerBtn);
       expect(document.body).toHaveTextContent('2024-0001');
       await act(async () => { await Promise.resolve(); });
-      // Card number, phone, department and loan summary (P4-HIS-002)
+      // Card number, phone, department and borrowing summary (P4-HIS-002)
       expect(document.body).toHaveTextContent('LIB-2024-0001');
       expect(document.body).toHaveTextContent('0917-555-0101');
       expect(document.body).toHaveTextContent('BSIT');

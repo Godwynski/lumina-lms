@@ -310,7 +310,7 @@ export function AdminManagementContent({
       await fetchData();
       toast.success('Status updated');
     } catch (err) {
-      // The server explains refusals (e.g. "This copy is on loan. Use Return first.").
+      // The server explains refusals (e.g. "This copy is borrowed. Use Return first.").
       toast.error(err instanceof Error && err.message ? err.message : 'Status update failed');
     }
   };

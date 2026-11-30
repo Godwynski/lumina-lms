@@ -69,6 +69,8 @@ const SUPABASE_PRELUDE = `
 
 type DbRole = 'anon' | 'authenticated' | 'service_role';
 
+const RENAME_LOAN_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261130140000_rename_loan_to_borrow.sql'), 'utf8');
+
 async function bootLuminaDb(): Promise<PGlite> {
   const db = new PGlite({ extensions: { pg_trgm, uuid_ossp } });
   await db.exec(SUPABASE_PRELUDE);
@@ -84,6 +86,7 @@ async function bootLuminaDb(): Promise<PGlite> {
   await db.exec(fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261122120000_profile_status_guard.sql'), 'utf8'));
   await db.exec(fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261127031000_remove_demo_access.sql'), 'utf8'));
   await db.exec(fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261130120000_staff_ids_annual_reset_schema_sync.sql'), 'utf8'));
+  await db.exec(RENAME_LOAN_SQL);
   return db;
 }
 
@@ -253,29 +256,29 @@ describe('Book copy acquisition and disposition', () => {
       const staff = await createUser(db, { email: 'copy-lib@alabang.sti.edu.ph', fullName: 'Librarian', role: 'librarian', status: 'ACTIVE' });
       const borrower = await createUser(db, { email: 'copy.111111@alabang.sti.edu.ph', fullName: 'Borrower', status: 'ACTIVE', cardStatus: 'ACTIVE' });
       const waiter = await createUser(db, { email: 'copy.222222@alabang.sti.edu.ph', fullName: 'Waiter', status: 'ACTIVE', cardStatus: 'ACTIVE' });
-      const { bookId, copies: [loaned, sellable] } = await createBookWithCopies(db, { title: 'Circulation', copyStatuses: ['AVAILABLE', 'MAINTENANCE'] });
+      const { bookId, copies: [borrowed, sellable] } = await createBookWithCopies(db, { title: 'Circulation', copyStatuses: ['AVAILABLE', 'MAINTENANCE'] });
       const change = (copyId: string, status: string, saleAmount?: string) => db.query<{ result: { queueWaiting: boolean } }>(
         'select public.change_book_copy_lifecycle($1, $2, $3::jsonb) as result',
         [staff.id, copyId, JSON.stringify({ status, occurredOn: libraryDate(), saleAmount })]);
       const checkout = (qr: string, key: string) => db.query<{ result: {ok: boolean; code?: string} }>(
         'select public.process_qr_checkout($1,$2,$3,$4,false) as result', [staff.id, borrower.cardNumber, qr, key]);
-      expect((await checkout(loaned.qr, 'lifecycle-first-loan')).rows[0].result.ok).toBe(true);
+      expect((await checkout(borrowed.qr, 'lifecycle-first-borrow')).rows[0].result.ok).toBe(true);
       await expect(db.query('select public.change_book_copy_lifecycle($1,$2,$3::jsonb)',
-        [staff.id, loaned.id, JSON.stringify({ status: 'LOST', occurredOn: '2024-01-01' })])).rejects.toThrow(/latest loss or loan activity/i);
-      await expect(change(loaned.id, 'SOLD', '15')).rejects.toThrow(/return or recover/i);
+        [staff.id, borrowed.id, JSON.stringify({ status: 'LOST', occurredOn: '2024-01-01' })])).rejects.toThrow(/latest loss or borrowing activity/i);
+      await expect(change(borrowed.id, 'SOLD', '15')).rejects.toThrow(/return or recover/i);
       expect((await withRole(db, 'authenticated', waiter.id, tx =>
         tx.query<{ result: { status: string } }>('select public.create_reservation_atomic($1,$2) as result', [waiter.id, bookId]))).rows[0].result.status).toBe('ACTIVE');
-      expect((await change(loaned.id, 'LOST')).rows[0].result.queueWaiting).toBe(true);
-      expect((await db.query('select status, returned_at from public.borrowing_records where book_copy_id=$1', [loaned.id])).rows)
+      expect((await change(borrowed.id, 'LOST')).rows[0].result.queueWaiting).toBe(true);
+      expect((await db.query('select status, returned_at from public.borrowing_records where book_copy_id=$1', [borrowed.id])).rows)
         .toEqual([{ status: 'LOST', returned_at: null }]);
       await expect(change(sellable.id, 'SOLD', '15')).rejects.toThrow(/last copy/i);
       const returned = await db.query<{ result: { ok: boolean } }>(
-        'select public.process_qr_return($1,$2,$3,false) as result', [staff.id, loaned.qr, 'lifecycle-return']);
+        'select public.process_qr_return($1,$2,$3,false) as result', [staff.id, borrowed.qr, 'lifecycle-return']);
       expect(returned.rows[0].result.ok).toBe(true);
-      expect((await db.query('select status from public.book_copies where id=$1', [loaned.id])).rows).toEqual([{ status: 'RESERVED' }]);
-      expect((await db.query('select last_lost_on::text from public.book_copy_lifecycle where copy_id=$1', [loaned.id])).rows)
+      expect((await db.query('select status from public.book_copies where id=$1', [borrowed.id])).rows).toEqual([{ status: 'RESERVED' }]);
+      expect((await db.query('select last_lost_on::text from public.book_copy_lifecycle where copy_id=$1', [borrowed.id])).rows)
         .toEqual([{ last_lost_on: libraryDate() }]);
-      await expect(change(loaned.id, 'DONATED_OUT')).rejects.toThrow(/on hold/i);
+      await expect(change(borrowed.id, 'DONATED_OUT')).rejects.toThrow(/on hold/i);
       await change(sellable.id, 'SOLD', '15');
       expect((await checkout(sellable.qr, 'lifecycle-retired-scan')).rows[0].result.ok).toBe(false);
     } finally {
@@ -492,14 +495,14 @@ describe('Circulation RPCs: process_qr_checkout, process_qr_return & release_cop
     expect((await db.query(`SELECT id FROM public.borrowing_records`)).rows).toHaveLength(1);
   });
 
-  it('process_qr_checkout enforces borrow limit (including OVERDUE loans), non-ACTIVE card/profile, and non-AVAILABLE copies', async () => {
+  it('process_qr_checkout enforces borrow limit (including OVERDUE borrows), non-ACTIVE card/profile, and non-AVAILABLE copies', async () => {
     await db.query(`UPDATE public.system_settings SET value = '2' WHERE key = 'max_borrow_limit'`);
     const { copies } = await createBookWithCopies(db, {
       title: 'Concurrency Book',
       copyStatuses: ['AVAILABLE', 'AVAILABLE', 'AVAILABLE', 'MAINTENANCE', 'LOST'],
     });
 
-    // 1 active + 1 overdue + 1 returned = 2 active loans toward limit
+    // 1 active + 1 overdue + 1 returned = 2 active borrows toward limit
     await db.query(
       `INSERT INTO public.borrowing_records (user_id, book_copy_id, due_date, status)
        VALUES ($1, $2, NOW() + interval '5 days', 'ACTIVE')`,
@@ -522,7 +525,7 @@ describe('Circulation RPCs: process_qr_checkout, process_qr_return & release_cop
     );
     expect(limitRes.rows[0].res).toMatchObject({ ok: false, code: 'LIMIT_EXCEEDED' });
 
-    // Non-AVAILABLE copy checks (for student2 who has 0 loans)
+    // Non-AVAILABLE copy checks (for student2 who has 0 borrows)
     const maintRes = await db.query<{ res: Record<string, unknown> }>(
       `SELECT public.process_qr_checkout($1, $2, $3, NULL, false) AS res`,
       [librarian.id, student2.cardNumber, copies[3].qr]
@@ -606,12 +609,44 @@ describe('Circulation RPCs: process_qr_checkout, process_qr_return & release_cop
     expect(rsvRow.rows[0].status).toBe('FULFILLED');
   });
 
-  it('process_qr_checkout accepts all valid loan_period_days and max_borrow_limit policy bounds', async () => {
+  it('the borrow rename keeps the configured value, can run twice, and checkout uses it for the due date', async () => {
+    await db.query(`UPDATE public.system_settings SET key = 'loan_period_days', value = '21' WHERE key = 'borrow_period_days'`);
+    await db.exec(RENAME_LOAN_SQL);
+    await db.exec(RENAME_LOAN_SQL);
+    const settings = await db.query(`SELECT key, value FROM public.system_settings WHERE key LIKE '%period_days'`);
+    expect(settings.rows).toEqual([{ key: 'borrow_period_days', value: '21' }]);
+
+    // If both keys exist, the new one wins and the old one goes away.
+    await db.query(`INSERT INTO public.system_settings (key, value, data_type) VALUES ('loan_period_days', '3', 'number')`);
+    await db.exec(RENAME_LOAN_SQL);
+    expect((await db.query(`SELECT key, value FROM public.system_settings WHERE key LIKE '%period_days'`)).rows)
+      .toEqual([{ key: 'borrow_period_days', value: '21' }]);
+
+    const { copies } = await createBookWithCopies(db, { title: 'Renamed Policy', copyStatuses: ['AVAILABLE'] });
+    await db.query(`SELECT public.process_qr_checkout($1, $2, $3, NULL, false)`, [librarian.id, student1.cardNumber, copies[0].qr]);
+    const due = await db.query<{ days: number }>(
+      `SELECT round(extract(epoch FROM due_date - borrowed_at) / 86400)::int AS days FROM public.borrowing_records WHERE book_copy_id = $1`,
+      [copies[0].id]
+    );
+    expect(due.rows).toEqual([{ days: 21 }]);
+  });
+
+  it('no database object uses the word loan', async () => {
+    const found = await db.query(`
+      SELECT proname AS name FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND prokind = 'f' AND prosrc ILIKE '%loan%'
+      UNION ALL SELECT viewname FROM pg_views WHERE schemaname = 'public' AND definition ILIKE '%loan%'
+      UNION ALL SELECT table_name || '.' || column_name FROM information_schema.columns
+        WHERE table_schema = 'public' AND (table_name ILIKE '%loan%' OR column_name ILIKE '%loan%')
+      UNION ALL SELECT key FROM public.system_settings WHERE key ILIKE '%loan%'`);
+    expect(found.rows).toEqual([]);
+  });
+
+  it('process_qr_checkout accepts all valid borrow_period_days and max_borrow_limit policy bounds', async () => {
     const { copies } = await createBookWithCopies(db, { title: 'Policy Test', copyStatuses: ['AVAILABLE', 'AVAILABLE'] });
 
     for (const days of ['1', '90']) {
-      expect(isValidPolicyValue('loan_period_days', days)).toBe(true);
-      await db.query(`UPDATE public.system_settings SET value = $1 WHERE key = 'loan_period_days'`, [days]);
+      expect(isValidPolicyValue('borrow_period_days', days)).toBe(true);
+      await db.query(`UPDATE public.system_settings SET value = $1 WHERE key = 'borrow_period_days'`, [days]);
       const res = await db.query<{ res: Record<string, unknown> }>(
         `SELECT public.process_qr_checkout($1, $2, $3, NULL, true) AS res`,
         [librarian.id, student1.cardNumber, copies[0].qr]
@@ -1937,7 +1972,7 @@ describe('Reservation, Search, Ownership Transfer, Analytics, Bulk & Cron RPCs',
       )
     ).rows[0].id;
 
-    // Ineligible 2: ACTIVE old loan
+    // Ineligible 2: ACTIVE old borrow
     const brActive = (
       await db.query<{ id: string }>(
         `INSERT INTO public.borrowing_records (user_id, book_copy_id, borrowed_at, due_date, status)
@@ -1946,7 +1981,7 @@ describe('Reservation, Search, Ownership Transfer, Analytics, Bulk & Cron RPCs',
       )
     ).rows[0].id;
 
-    // Ineligible 3: OVERDUE old loan
+    // Ineligible 3: OVERDUE old borrow
     const brOverdue = (
       await db.query<{ id: string }>(
         `INSERT INTO public.borrowing_records (user_id, book_copy_id, borrowed_at, due_date, status)
@@ -1955,7 +1990,7 @@ describe('Reservation, Search, Ownership Transfer, Analytics, Bulk & Cron RPCs',
       )
     ).rows[0].id;
 
-    // Ineligible 4: LOST old loan
+    // Ineligible 4: LOST old borrow
     const brLost = (
       await db.query<{ id: string }>(
         `INSERT INTO public.borrowing_records (user_id, book_copy_id, borrowed_at, due_date, status)
@@ -2080,7 +2115,7 @@ describe('QA circulation fixes (20261117120000)', () => {
       .query<{ res: Record<string, unknown> }>(`SELECT public.process_qr_checkout($1, $2, $3, $4, false) AS res`, [librarian.id, card, qr, key])
       .then((r) => r.rows[0].res);
 
-  const giveLoan = async (userId: string, copyId: string, status: string, dueOffset: string, fine: number | null = null) => {
+  const giveBorrow = async (userId: string, copyId: string, status: string, dueOffset: string, fine: number | null = null) => {
     await db.query(`UPDATE public.book_copies SET status = $2 WHERE id = $1`, [copyId, status === 'LOST' ? 'LOST' : 'BORROWED']);
     await db.query(
       `INSERT INTO public.borrowing_records (user_id, book_copy_id, borrowed_at, due_date, status, fine_amount)
@@ -2115,12 +2150,12 @@ describe('QA circulation fixes (20261117120000)', () => {
     expect((await db.query(`SELECT id FROM public.borrowing_records`)).rows).toHaveLength(0);
   });
 
-  it('blocks reservations for overdue loans, lost loans and unpaid fines, with the checkout wording', async () => {
+  it('blocks reservations for overdue borrows, lost borrows and unpaid fines, with the checkout wording', async () => {
     const { bookId } = await createBookWithCopies(db, { title: 'Wanted' });
     const other = await createBookWithCopies(db, { title: 'Held', copyStatuses: ['AVAILABLE', 'AVAILABLE'] });
 
     // Not yet due: allowed
-    await giveLoan(student1.id, other.copies[0].id, 'ACTIVE', '3 days');
+    await giveBorrow(student1.id, other.copies[0].id, 'ACTIVE', '3 days');
     expect(await reserve(student1.id, bookId)).toMatchObject({ ok: true });
     await db.query(`DELETE FROM public.reservations`);
     await db.query(`UPDATE public.book_copies SET status = 'AVAILABLE' WHERE book_id = $1`, [bookId]);
@@ -2131,15 +2166,15 @@ describe('QA circulation fixes (20261117120000)', () => {
     expect(overdue).toMatchObject({ ok: false, code: 'BORROWING_BLOCKED' });
     expect(overdue.message).toMatch(/^User has 1 overdue book\(s\) and ₱\d+\.00 in unpaid fines\./);
 
-    // LOST loan counts as overdue
-    await giveLoan(student2.id, other.copies[1].id, 'LOST', '5 days', 0);
+    // LOST borrow counts as overdue
+    await giveBorrow(student2.id, other.copies[1].id, 'LOST', '5 days', 0);
     expect(await reserve(student2.id, bookId)).toMatchObject({
       ok: false,
       code: 'BORROWING_BLOCKED',
       message: 'User has 1 overdue book(s). Please return them before borrowing more.',
     });
 
-    // Returned loan with an unsettled fine
+    // Returned borrow with an unsettled fine
     await db.query(`DELETE FROM public.borrowing_records`);
     await db.query(`UPDATE public.book_copies SET status = 'AVAILABLE'`);
     await db.query(
@@ -2189,17 +2224,17 @@ describe('QA circulation fixes (20261117120000)', () => {
     expect(await ret(copies[1].qr)).toMatchObject({ ok: false, code: 'IDEMPOTENCY_CONFLICT' });
   });
 
-  it('scanning a found LOST copy closes the lost loan, computes the overdue fine and frees the copy', async () => {
+  it('scanning a found LOST copy closes the lost borrow, computes the overdue fine and frees the copy', async () => {
     const { copies } = await createBookWithCopies(db, { title: 'Found Book' });
-    await giveLoan(student1.id, copies[0].id, 'LOST', '-3 days');
+    await giveBorrow(student1.id, copies[0].id, 'LOST', '-3 days');
 
     const res = await db.query<{ res: Record<string, unknown> }>(`SELECT public.process_qr_return($1, $2, NULL, false) AS res`, [librarian.id, copies[0].qr]);
     expect(res.rows[0].res).toMatchObject({ ok: true, student_name: 'Juan Dela Cruz', overdue_days: 3, fine_amount: 15 });
 
-    const loan = await db.query<{ status: string; returned: boolean; fine_amount: string }>(
+    const borrow = await db.query<{ status: string; returned: boolean; fine_amount: string }>(
       `SELECT status::text, returned_at IS NOT NULL AS returned, fine_amount::text FROM public.borrowing_records`
     );
-    expect(loan.rows[0]).toEqual({ status: 'RETURNED', returned: true, fine_amount: '15.00' });
+    expect(borrow.rows[0]).toEqual({ status: 'RETURNED', returned: true, fine_amount: '15.00' });
     expect((await db.query<{ status: string }>(`SELECT status FROM public.book_copies WHERE id = $1`, [copies[0].id])).rows[0].status).toBe('AVAILABLE');
   });
 });

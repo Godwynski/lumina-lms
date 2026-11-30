@@ -3,7 +3,7 @@ import { createMockQueryBuilder, createMockSupabaseClient } from "./mocks/supaba
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { buildReport, requestReport } from "@/lib/actions/reports";
-import { createReportSection, reportCsv, type ReportConfig } from "@/lib/report-builder";
+import { createReportSection, reportConfigSchema, reportCsv, type ReportConfig } from "@/lib/report-builder";
 import { buildReportWorkbook } from "@/lib/report-workbook";
 import * as xlsx from "xlsx";
 
@@ -46,6 +46,14 @@ describe("Analytics report builder data", () => {
     expect(db.getTableBuilder("attendance").lt).toHaveBeenCalledWith("check_in_at", "2026-11-03T00:00:00+08:00");
     expect(db.getTableBuilder("attendance").select.mock.calls[0][0]).not.toContain("full_name");
     expect(audit.from).not.toHaveBeenCalled();
+  });
+
+  it("accepts a report template saved before the borrow rename, and still refuses unknown metrics", async () => {
+    const section = createReportSection("borrowing", "b");
+    const saved = (metric: string) => reportConfigSchema.safeParse({ ...config(section), sections: [{ ...section, metric }] });
+    expect(saved("loans").data?.sections[0].metric).toBe("borrows");
+    expect(saved("borrows").data?.sections[0].metric).toBe("borrows");
+    expect(saved("lent").success).toBe(false);
   });
 
   it("uses the return date for return trends and keeps catalog stock outside the period", async () => {

@@ -388,9 +388,9 @@ describe('Accessibility A1 fixes (admin, policies, catalog, inventory)', () => {
         isOpen={true}
         onClose={vi.fn()}
         onConfirm={vi.fn()}
-        changedKeys={['loan_period_days']}
-        initialValues={{ loan_period_days: '14' }}
-        formData={{ loan_period_days: '21' }}
+        changedKeys={['borrow_period_days']}
+        initialValues={{ borrow_period_days: '14' }}
+        formData={{ borrow_period_days: '21' }}
         loading={false}
       />
     );

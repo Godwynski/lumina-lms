@@ -1948,7 +1948,7 @@ const booksToSeed = [
   notifications.push({
     user_id: profileIds.kennethStudent,
     title: 'URGENT: Book Overdue',
-    content: `Your loan for "${bookData[2].title}" is overdue. Please return immediately to avoid penalty points.`,
+    content: `Your borrowed book "${bookData[2].title}" is overdue. Please return immediately to avoid penalty points.`,
     type: 'OVERDUE',
     priority: 'critical',
     is_read: false,
@@ -1957,7 +1957,7 @@ const booksToSeed = [
   notifications.push({
     user_id: profileIds.rhedStudent,
     title: 'URGENT: Book Overdue',
-    content: `Your loan for "${bookData[3].title}" is overdue. Please return to the circulation desk.`,
+    content: `Your borrowed book "${bookData[3].title}" is overdue. Please return to the circulation desk.`,
     type: 'OVERDUE',
     priority: 'critical',
     is_read: false,
@@ -2070,7 +2070,7 @@ const booksToSeed = [
   }).eq('key', 'academic_programs');
 
   await supabase.from('system_settings').update({ value: '5' }).eq('key', 'max_borrow_limit');
-  await supabase.from('system_settings').update({ value: '7' }).eq('key', 'loan_period_days');
+  await supabase.from('system_settings').update({ value: '7' }).eq('key', 'borrow_period_days');
   await supabase.from('system_settings').update({ value: '3' }).eq('key', 'renewal_period_days');
   await supabase.from('system_settings').update({ value: '2' }).eq('key', 'max_renewal_count');
   await supabase.from('system_settings').update({ value: '3' }).eq('key', 'hold_expiry_days');

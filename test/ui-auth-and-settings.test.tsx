@@ -1318,7 +1318,7 @@ describe('Auth & Settings UI Components', () => {
 
   describe('PoliciesSection', () => {
     const baseSettings: PolicySetting[] = [
-      { id: 'set-1', key: 'loan_period_days', value: '14', description: 'Loan days', updated_at: '' },
+      { id: 'set-1', key: 'borrow_period_days', value: '14', description: 'Borrowing days', updated_at: '' },
       { id: 'set-2', key: 'max_borrow_limit', value: '5', description: 'Max borrow', updated_at: '' },
       { id: 'set-3', key: 'overdue_fine_per_day', value: '5', description: 'Fine', updated_at: '' },
       { id: 'set-4', key: 'hold_expiry_days', value: '7', description: 'Hold expiry', updated_at: '' },
@@ -1344,15 +1344,15 @@ describe('Auth & Settings UI Components', () => {
         );
       });
 
-      expect(handle.container).toHaveTextContent(DEFAULT_POLICIES.loan_period_days.label);
+      expect(handle.container).toHaveTextContent(DEFAULT_POLICIES.borrow_period_days.label);
       expect(handle.container).toHaveTextContent('Lifecycle');
 
       // Edit Borrowing Duration from 14 -> 21
       const inputs = Array.from(handle.container.querySelectorAll('input')) as HTMLInputElement[];
-      const loanInput = inputs.find((inp) => inp.value === '14')!;
-      expect(loanInput).toBeDefined();
+      const borrowInput = inputs.find((inp) => inp.value === '14')!;
+      expect(borrowInput).toBeDefined();
 
-      await typeIntoInput(loanInput, '21');
+      await typeIntoInput(borrowInput, '21');
       expect(handle.container).toHaveTextContent('1 unsaved changes');
 
       // Attempting to switch category opens Unsaved Policy Changes dialog
@@ -1367,7 +1367,7 @@ describe('Auth & Settings UI Components', () => {
       expect(commitDialog).toBeInTheDocument();
 
       const reasonTextarea = commitDialog.querySelector('textarea') as HTMLTextAreaElement;
-      await typeIntoInput(reasonTextarea, 'Extend semester loan period');
+      await typeIntoInput(reasonTextarea, 'Extend semester borrow period');
       const confirmBtn = Array.from(commitDialog.querySelectorAll('button')).find((b) =>
         b.textContent?.toLowerCase().includes('confirm') || b.textContent?.toLowerCase().includes('commit') || b.textContent?.toLowerCase().includes('apply')
       )!;
@@ -1433,26 +1433,26 @@ describe('Auth & Settings UI Components', () => {
         );
       });
 
-      const loanInput = Array.from(handle.container.querySelectorAll('input')).find(
+      const borrowInput = Array.from(handle.container.querySelectorAll('input')).find(
         (inp) => (inp as HTMLInputElement).value === '14'
       ) as HTMLInputElement;
 
       // 1. Out-of-range input disables Review Changes
-      await typeIntoInput(loanInput, '20');
-      await typeIntoInput(loanInput, '999');
+      await typeIntoInput(borrowInput, '20');
+      await typeIntoInput(borrowInput, '999');
       expect(findButtonByText(handle.container, 'Review Changes')).toBeDisabled();
 
       // Fix to valid value and Discard
-      await typeIntoInput(loanInput, '21');
+      await typeIntoInput(borrowInput, '21');
       await clickElement(findButtonByText(handle.container, 'Discard'));
       expect(mockToastSuccess).toHaveBeenCalledWith('All unsaved changes discarded');
       expect(handle.container).not.toHaveTextContent('unsaved changes');
 
       // 2. Edit again and Discard & Move to Reservations
-      const refreshedLoanInput = Array.from(handle.container.querySelectorAll('input')).find(
+      const refreshedBorrowInput = Array.from(handle.container.querySelectorAll('input')).find(
         (inp) => (inp as HTMLInputElement).value === '14'
       ) as HTMLInputElement;
-      await typeIntoInput(refreshedLoanInput, '28');
+      await typeIntoInput(refreshedBorrowInput, '28');
       await clickElement(findButtonByText(handle.container, 'Reservations'));
       const unsavedDialog = document.body.querySelector('[role="dialog"]')!;
       await clickElement(findButtonByText(unsavedDialog, 'Discard & Move'));

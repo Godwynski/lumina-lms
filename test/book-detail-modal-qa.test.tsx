@@ -106,7 +106,7 @@ describe('BookDetailModal (student)', () => {
     expect(dialog.querySelector('footer button')).toBeNull();
   });
 
-  it('keeps the waitlist for a title with copies on loan, and shows cancel for an existing hold on a maintenance-only title', async () => {
+  it('keeps the waitlist for a title with borrowed copies, and shows cancel for an existing hold on a maintenance-only title', async () => {
     publicDetails.mockResolvedValue({ book: { ...baseBook, available_copies: 0, total_copies: 2 }, availability: { ...noHold, outOfServiceCount: 1 } });
     await act(async () => root.render(<BookDetailModal bookId="b" open variant="student" onOpenChange={vi.fn()} />));
     expect(document.querySelector('[role="dialog"]')).toHaveTextContent('Join Waitlist');
@@ -132,7 +132,7 @@ describe('Catalog book page', () => {
 });
 
 describe('isOutOfService', () => {
-  it('is true only when nothing is on the shelf or on loan', () => {
+  it('is true only when nothing is on the shelf or borrowed', () => {
     expect(isOutOfService({ available_copies: 0, total_copies: 1 }, { outOfServiceCount: 1 })).toBe(true);
     expect(isOutOfService({ available_copies: 0, total_copies: 2 }, { outOfServiceCount: 1 })).toBe(false);
     expect(isOutOfService({ available_copies: 1, total_copies: 2 }, { outOfServiceCount: 1 })).toBe(false);

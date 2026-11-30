@@ -731,9 +731,9 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
 
       expect(container).toHaveTextContent('Visits10Check-ins in selected period');
       expect([...container.querySelectorAll('h1')].filter(heading => heading.textContent === 'Analytics')).toHaveLength(0);
-      expect(container).toHaveTextContent('Loans issued5Loans in selected period');
+      expect(container).toHaveTextContent('Books borrowed5Checkouts in selected period');
       expect(container).toHaveTextContent('Inventory520Physical copies in collection');
-      expect(container).toHaveTextContent('Active loans14Currently out');
+      expect(container).toHaveTextContent('Active borrows14Currently out');
       expect(container).toHaveTextContent('Dune');
       expect(mockGetAnalyticsSummary).toHaveBeenCalledWith(
         '30d',

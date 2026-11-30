@@ -237,7 +237,7 @@ describe('DB Schema, Constraints, Seeds & Triggers', () => {
     const settings = new Map(res.rows.map((r) => [r.key, r]));
 
     expect(settings.get('max_borrow_limit')).toMatchObject({ value: '5', data_type: 'number' });
-    expect(settings.get('loan_period_days')).toMatchObject({ value: '14', data_type: 'number' });
+    expect(settings.get('borrow_period_days')).toMatchObject({ value: '14', data_type: 'number' });
     expect(settings.get('hold_expiry_days')).toMatchObject({ value: '3', data_type: 'number' });
     expect(DEFAULT_POLICIES.hold_expiry_days.value).toBe('3');
     expect(DEFAULT_POLICIES.hold_expiry_days.example).toBe('Example: 3 days.');
@@ -254,9 +254,9 @@ describe('DB Schema, Constraints, Seeds & Triggers', () => {
     for (const [key, cfg] of Object.entries(DEFAULT_POLICIES)) {
       expect(isValidPolicyValue(key, cfg.value)).toBe(true);
     }
-    expect(isValidPolicyValue('loan_period_days', '1.5')).toBe(false);
-    expect(isValidPolicyValue('loan_period_days', '0')).toBe(false);
-    expect(isValidPolicyValue('loan_period_days', '91')).toBe(false);
+    expect(isValidPolicyValue('borrow_period_days', '1.5')).toBe(false);
+    expect(isValidPolicyValue('borrow_period_days', '0')).toBe(false);
+    expect(isValidPolicyValue('borrow_period_days', '91')).toBe(false);
     expect(isValidPolicyValue('max_borrow_limit', '21')).toBe(false);
     expect(isValidPolicyValue('overdue_fine_per_day', '0')).toBe(true);
     expect(isValidPolicyValue('overdue_fine_per_day', '500')).toBe(true);

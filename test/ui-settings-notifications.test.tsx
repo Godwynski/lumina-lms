@@ -178,7 +178,7 @@ describe('B7 — Settings, Policies, Profile & Notifications UI', () => {
     const { container } = await renderClient(
       <TooltipProvider>
         <PolicyField
-          policyKey="loan_period_days"
+          policyKey="borrow_period_days"
           value="14"
           initialValue="14"
           onChange={vi.fn()}
@@ -189,14 +189,14 @@ describe('B7 — Settings, Policies, Profile & Notifications UI', () => {
     );
 
     expect(container).toHaveTextContent('Borrowing Duration');
-    expect(container).toHaveTextContent(DEFAULT_POLICIES.loan_period_days.description);
-    expect(container.textContent).not.toContain('loan_period_days');
-    expect(container.textContent).not.toContain('LOAN_PERIOD_DAYS');
+    expect(container).toHaveTextContent(DEFAULT_POLICIES.borrow_period_days.description);
+    expect(container.textContent).not.toContain('borrow_period_days');
+    expect(container.textContent).not.toContain('BORROW_PERIOD_DAYS');
   });
 
   it('PolicyLayout uses wrapping category pills on mobile/tablet so categories do not clip', async () => {
     const settings: PolicySetting[] = [
-      { id: 's1', key: 'loan_period_days', value: '14', description: '', updated_at: '' },
+      { id: 's1', key: 'borrow_period_days', value: '14', description: '', updated_at: '' },
     ];
     const categories: Category[] = [
       { id: 'c1', name: 'Science', slug: 'science', is_active: true },

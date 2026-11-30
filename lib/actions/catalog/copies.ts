@@ -135,29 +135,29 @@ const updateRoutineCopyStatus = createSafeAction(
       .single();
     if (currentError || !current) throw new Error(currentError?.message || 'Copy not found');
 
-    // Loans and holds own these copies; changing them here would leave the loan or hold wrong.
+    // Borrows and holds own these copies; changing them here would leave the borrow or hold wrong.
     if (current.status === 'RESERVED') {
       throw new Error('This copy is on hold for a student. Cancel the hold or check it out first.');
     }
     if (current.status === 'BORROWED') {
-      throw new Error('This copy is on loan. Use Return first.');
+      throw new Error('This copy is borrowed. Use Return first.');
     }
     if (current.status === 'SOLD' || current.status === 'DONATED_OUT') {
       throw new Error('This copy has already left circulation.');
     }
 
     if (current.status === 'LOST') {
-      // A found book must go through Return so the lost loan is closed and its fine counted.
-      const { data: openLoans, error: loanLookupError } = await supabase
+      // A found book must go through Return so the lost borrow is closed and its fine counted.
+      const { data: openBorrows, error: borrowLookupError } = await supabase
         .from('borrowing_records')
         .select('id')
         .eq('book_copy_id', id)
         .eq('status', 'LOST')
         .is('returned_at', null)
         .limit(1);
-      if (loanLookupError) throw new Error(loanLookupError.message);
-      if (openLoans?.length) {
-        throw new Error('This copy is still on a lost loan. Scan it at the return desk to close the loan.');
+      if (borrowLookupError) throw new Error(borrowLookupError.message);
+      if (openBorrows?.length) {
+        throw new Error('This copy is still marked lost on an open borrowing record. Scan it at the return desk to close the record.');
       }
     }
 

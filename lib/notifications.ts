@@ -122,7 +122,7 @@ export async function runMaintenanceTasks() {
     results.errors.push(`Reminders error: ${err instanceof Error ? err.message : String(err)}`);
   }
 
-  // 2. Overdue Check (Atomically claim unnotified overdue loans via overdue_notified)
+  // 2. Overdue Check (Atomically claim unnotified overdue borrows via overdue_notified)
   try {
     const { data: overdue, error: overdueError } = await supabaseAdmin
       .from('borrowing_records')

@@ -167,7 +167,7 @@ export const ENTITY_GROUPS: EntityGroup[] = [
         value: "borrowing_record",
         label: "Borrowing Records",
         description: "Front-desk checkouts and return logs",
-        tooltip: "Active: Circulation desk checkouts, returns, and loan tracking."
+        tooltip: "Active: Circulation desk checkouts, returns, and borrow tracking."
       },
       {
         value: "reservation",
@@ -195,7 +195,7 @@ export const ENTITY_GROUPS: EntityGroup[] = [
       {
         value: "policy",
         label: "System Policies",
-        description: "Circulation limits and loan duration rules",
+        description: "Circulation limits and borrowing duration rules",
         tooltip: "Active: System settings, borrow limits, and grace period policies."
       },
       {

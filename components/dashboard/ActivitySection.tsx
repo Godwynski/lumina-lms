@@ -5,6 +5,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { CardButton } from '@/components/ui/card-action';
 import { Badge } from '@/components/ui/badge';
 import Image from 'next/image';
+import Link from 'next/link';
 import { useState } from 'react';
 import { BorrowingRecord } from '@/lib/actions/history';
 import { computeOverdueFine } from '@/lib/fines';
@@ -66,17 +67,17 @@ export function ActivitySection({
             <BookOpen className="h-3.5 w-3.5 text-primary" />
             Current Borrows
           </h2>
-          <a href="/history" className="min-h-11 sm:min-h-0 px-1 sm:px-0 text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 whitespace-nowrap">
+          <Link href="/history" className="min-h-11 sm:min-h-0 px-1 sm:px-0 text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 whitespace-nowrap">
             History <ArrowRight size={12} />
-          </a>
+          </Link>
         </div>
         {activeBorrows.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-10 border border-dashed border-border/40 rounded-xl bg-muted/10 text-muted-foreground">
             <BookOpen size={24} className="mb-2 text-muted-foreground/60" />
             <p className="text-xs font-medium">No active borrows</p>
-            <a href="/student-catalog" className="mt-2 min-h-11 sm:min-h-0 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
+            <Link href="/student-catalog" className="mt-2 min-h-11 sm:min-h-0 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
               Browse catalog <ArrowRight size={12} />
-            </a>
+            </Link>
           </div>
         ) : (
           <div className="grid gap-2 min-w-0">
@@ -134,9 +135,9 @@ export function ActivitySection({
             <Ticket className="h-3.5 w-3.5" />
             Reservations
           </h2>
-          <a href="/student-catalog" className="min-h-11 sm:min-h-0 px-1 sm:px-0 text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 whitespace-nowrap">
+          <Link href="/student-catalog" className="min-h-11 sm:min-h-0 px-1 sm:px-0 text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 whitespace-nowrap">
             Catalog <ArrowRight size={12} />
-          </a>
+          </Link>
         </div>
 
         {reservations.length === 0 ? (
@@ -192,9 +193,9 @@ export function ActivitySection({
             <Clock className="h-3.5 w-3.5 text-primary" />
             Recent Attendance
           </h2>
-          <a href="/attendance" className="min-h-11 sm:min-h-0 px-1 sm:px-0 text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 whitespace-nowrap">
+          <Link href="/attendance" className="min-h-11 sm:min-h-0 px-1 sm:px-0 text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 whitespace-nowrap">
             View all <ArrowRight size={12} />
-          </a>
+          </Link>
         </div>
 
         {attendanceLogs.length === 0 ? (

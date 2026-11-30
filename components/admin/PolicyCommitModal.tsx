@@ -53,8 +53,7 @@ export function PolicyCommitModal({
   const formatKey = (key: string) => 
     key.split('_')
        .map(w => w.charAt(0).toUpperCase() + w.slice(1))
-       .join(' ')
-       .replace("Loan", "Borrow");
+       .join(' ');
 
   const renderDiffDetails = (key: string, oldVal: string, newVal: string) => {
     if (oldVal === newVal) return null;

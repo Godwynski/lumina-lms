@@ -9,7 +9,7 @@ it.each(['librarian', 'library_staff'] as const)('opens details with borrower li
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   const el = document.body.appendChild(document.createElement('div'));
   const root = createRoot(el);
-  const historyPromise = Promise.resolve({ totalCount: 1, records: [{ id: 'loan', book_copy_id: 'copy', user_id: 'borrower', status: 'ACTIVE' as const, borrowed_at: '2026-11-01', due_date: '2026-11-20', returned_at: null, books: { id: 'book-1', title: 'Sample Book', author: 'Author', cover_url: null }, profiles: { id: 'borrower', full_name: 'Sample Borrower', email: 'borrower@school.edu', student_id: 'STU-123' } }] });
+  const historyPromise = Promise.resolve({ totalCount: 1, records: [{ id: 'borrow', book_copy_id: 'copy', user_id: 'borrower', status: 'ACTIVE' as const, borrowed_at: '2026-11-01', due_date: '2026-11-20', returned_at: null, books: { id: 'book-1', title: 'Sample Book', author: 'Author', cover_url: null }, profiles: { id: 'borrower', full_name: 'Sample Borrower', email: 'borrower@school.edu', student_id: 'STU-123' } }] });
   try {
     await act(async () => root.render(<Suspense><HistoryContent historyPromise={historyPromise} page={1} statusFilter="all" searchQuery="" userRole={role} /></Suspense>));
     const book = el.querySelector<HTMLButtonElement>('button[aria-label="View book details: Sample Book"]');

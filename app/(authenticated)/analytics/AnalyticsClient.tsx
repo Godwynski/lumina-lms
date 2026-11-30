@@ -190,10 +190,10 @@ export function AnalyticsClient({ statsPromise, initialSummaryPromise, initialDa
             href: "/attendance"
           },
           { 
-            label: "Loans issued",
+            label: "Books borrowed",
             value: isPeriodCurrent && summary ? summary.borrowingTrends.reduce((total, item) => total + item.count, 0) : "—",
             icon: BookOpen, 
-            desc: "Loans in selected period",
+            desc: "Checkouts in selected period",
             href: "/history?view=logs"
           },
           { 
@@ -204,7 +204,7 @@ export function AnalyticsClient({ statsPromise, initialSummaryPromise, initialDa
             href: "/inventory"
           },
           { 
-            label: "Active loans",
+            label: "Active borrows",
             value: stats.activeBorrows,
             icon: BookOpen,
             desc: "Currently out",

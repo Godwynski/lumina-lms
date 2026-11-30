@@ -17,7 +17,7 @@ export interface BorrowingBlock {
 }
 
 /**
- * Computes borrowing eligibility metrics (overdue loans & unsettled receivable fines)
+ * Computes borrowing eligibility metrics (overdue borrows & unsettled receivable fines)
  * without throwing for overdue/fine blocks. Still throws if profile is missing/inactive.
  */
 async function checkUserBorrowingEligibility(

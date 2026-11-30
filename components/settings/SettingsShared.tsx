@@ -341,7 +341,7 @@ export function ArchiveLogsTool() {
                 </button>
               </TooltipTrigger>
               <TooltipContent side="top" className="text-xs max-w-xs">
-                Exports completed borrowing and attendance records older than 1 year to Excel, then moves them to archive tables, where they are kept for audit and not deleted. Open loans, lost books, and unsettled fines are preserved.
+                Exports completed borrowing and attendance records older than 1 year to Excel, then moves them to archive tables, where they are kept for audit and not deleted. Open borrows, lost books, and unsettled fines are preserved.
               </TooltipContent>
             </Tooltip>
           </div>

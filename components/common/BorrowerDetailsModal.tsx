@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { getBorrowerDetails } from '@/lib/actions/history';
 export type BorrowerSummary = { id: string; full_name: string | null; email: string | null; student_id: string | null };
-type Details = { phone: string | null; department: string | null; cardNumber: string | null; activeLoans: number; overdueLoans: number; unpaidFines: number };
+type Details = { phone: string | null; department: string | null; cardNumber: string | null; activeBorrows: number; overdueBorrows: number; unpaidFines: number };
 export function BorrowerDetailsModal({ borrower, onClose, canOpenProfile, onCloseAutoFocus }: {
   borrower: BorrowerSummary | null; onClose: () => void; canOpenProfile: boolean; onCloseAutoFocus?: (event: Event) => void;
 }) {
@@ -32,7 +32,7 @@ export function BorrowerDetailsModal({ borrower, onClose, canOpenProfile, onClos
         <div><dt className="text-muted-foreground">Phone</dt><dd>{value(d?.phone)}</dd></div>
         <div><dt className="text-muted-foreground">Department</dt><dd>{value(d?.department)}</dd></div>
         {d && <div className="sm:col-span-2"><dt className="text-muted-foreground">Borrowing summary</dt>
-          <dd>{d.activeLoans} active, {d.overdueLoans} overdue, ₱{d.unpaidFines.toFixed(2)} unpaid fines</dd></div>}
+          <dd>{d.activeBorrows} active, {d.overdueBorrows} overdue, ₱{d.unpaidFines.toFixed(2)} unpaid fines</dd></div>}
       </dl>
       {borrower && canOpenProfile && <Link className="text-sm font-medium text-primary underline underline-offset-4" href={`/users/${borrower.id}`}>Open full profile</Link>}
     </DialogContent>

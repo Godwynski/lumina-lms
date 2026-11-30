@@ -55,7 +55,7 @@ describe('Dashboard & Analytics Server Actions', () => {
       serverClientHelper.setRpcResponse(
         [
           {
-            id: 'loan-1',
+            id: 'borrow-1',
             book_copy_id: 'copy-1',
             user_id: 'stu-1',
             status: 'ACTIVE',
@@ -88,7 +88,7 @@ describe('Dashboard & Analytics Server Actions', () => {
         recentBooks,
         activeBorrowsList: [
           expect.objectContaining({
-            id: 'loan-1',
+            id: 'borrow-1',
             status: 'ACTIVE',
             books: expect.objectContaining({ id: 'book-1', title: 'Clean Code' }),
           }),
@@ -150,6 +150,7 @@ describe('Dashboard & Analytics Server Actions', () => {
 
     it('returns full admin metrics for librarian and super_admin', async () => {
       serverClientHelper.auth.getUser.mockResolvedValue({ data: { user: { id: 'lib-1' } }, error: null });
+      const activeBorrows = createMockQueryBuilder(null, null, 34);
       queueTableBuilders(serverClientHelper, {
         profiles: [
           createMockQueryBuilder({ id: 'lib-1', role: 'librarian', status: 'ACTIVE' }, null), // getMe
@@ -157,7 +158,7 @@ describe('Dashboard & Analytics Server Actions', () => {
           createMockQueryBuilder(null, null, 15), // archivedUsers
         ],
         borrowing_records: [
-          createMockQueryBuilder(null, null, 34), // activeBorrows
+          activeBorrows,
           createMockQueryBuilder(null, null, 7), // overdueBorrows
         ],
         book_copies: [createMockQueryBuilder(null, null, 500)],
@@ -184,6 +185,9 @@ describe('Dashboard & Analytics Server Actions', () => {
         overdueBorrows: 7,
         readyHolds: 6,
       });
+      // Overdue copies are still out; returned and lost ones are not.
+      expect(activeBorrows.in).toHaveBeenCalledWith('status', ['ACTIVE', 'OVERDUE']);
+      expect(activeBorrows.eq).not.toHaveBeenCalledWith('status', 'ACTIVE');
     });
 
     it('handles non-abort sub-query failures gracefully via safeWrap, and rethrows AbortError', async () => {
@@ -207,7 +211,7 @@ describe('Dashboard & Analytics Server Actions', () => {
       await expect(getDashboardStats({ role: 'super_admin' })).rejects.toThrow('Request aborted');
     });
 
-    it('requests CURRENT borrows and returns overdue/receivable loans first with computed fine_amount', async () => {
+    it('requests CURRENT borrows and returns overdue/receivable borrows first with computed fine_amount', async () => {
       serverClientHelper.auth.getUser.mockResolvedValue({ data: { user: { id: 'stu-2' } }, error: null });
       serverClientHelper.setTableResponse('profiles', { id: 'stu-2', role: 'patron', status: 'ACTIVE' }, null);
       serverClientHelper.setTableResponse('borrowing_records', null, null, 2);
@@ -217,7 +221,7 @@ describe('Dashboard & Analytics Server Actions', () => {
       serverClientHelper.setRpcResponse(
         [
           {
-            id: 'loan-active',
+            id: 'borrow-active',
             book_copy_id: 'c1',
             user_id: 'stu-2',
             status: 'ACTIVE',
@@ -231,7 +235,7 @@ describe('Dashboard & Analytics Server Actions', () => {
             book_author: 'Author A',
           },
           {
-            id: 'loan-returned-unpaid',
+            id: 'borrow-returned-unpaid',
             book_copy_id: 'c2',
             user_id: 'stu-2',
             status: 'RETURNED',
@@ -246,7 +250,7 @@ describe('Dashboard & Analytics Server Actions', () => {
             book_author: 'Author B',
           },
           {
-            id: 'loan-overdue',
+            id: 'borrow-overdue',
             book_copy_id: 'c3',
             user_id: 'stu-2',
             status: 'OVERDUE',
@@ -271,9 +275,9 @@ describe('Dashboard & Analytics Server Actions', () => {
         expect.objectContaining({ p_user_id: 'stu-2', p_status: 'CURRENT' })
       );
       expect(stats.activeBorrowsList?.map((b) => b.id)).toEqual([
-        'loan-overdue',
-        'loan-returned-unpaid',
-        'loan-active',
+        'borrow-overdue',
+        'borrow-returned-unpaid',
+        'borrow-active',
       ]);
       expect(stats.activeBorrowsList?.[0].fine_amount).toBeGreaterThan(0);
       expect(stats.activeBorrowsList?.[1].fine_amount).toBe(10);

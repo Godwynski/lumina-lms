@@ -646,7 +646,7 @@ describe('Dashboard Components', () => {
     expect(container.textContent).toBe('');
   });
 
-  it('ActivitySection marks a loan due today with a "Due today" badge, distinct from active and overdue (P2-DSH-003)', async () => {
+  it('ActivitySection marks a borrow due today with a "Due today" badge, distinct from active and overdue (P2-DSH-003)', async () => {
     const book = { id: 'b', title: 'T', author: 'A', cover_url: null };
     const make = (id: string, due: Date): BorrowingRecord => ({
       id, book_copy_id: 'c', user_id: 'u', status: 'ACTIVE', borrowed_at: new Date().toISOString(),
@@ -823,7 +823,7 @@ describe('Dashboard Components', () => {
     expect(disabledCancelBtn?.disabled).toBe(true);
   });
 
-  it('ActivitySection computes fine owed dynamically for overdue loans and displays Fine owed for returned receivable loans', async () => {
+  it('ActivitySection computes fine owed dynamically for overdue borrows and displays Fine owed for returned receivable borrows', async () => {
     const borrows: BorrowingRecord[] = [
       {
         id: 'b-overdue-live',
@@ -833,7 +833,7 @@ describe('Dashboard Components', () => {
         borrowed_at: '2026-01-01T00:00:00Z',
         due_date: new Date(Date.now() - 2 * 86_400_000).toISOString(),
         returned_at: null,
-        books: { id: 'book-1', title: 'Overdue Active Loan', author: 'Author', cover_url: null },
+        books: { id: 'book-1', title: 'Overdue Active Borrow', author: 'Author', cover_url: null },
         profiles: null,
       },
       {
@@ -863,7 +863,7 @@ describe('Dashboard Components', () => {
       />
     );
 
-    expect(container.textContent).toContain('Overdue Active Loan');
+    expect(container.textContent).toContain('Overdue Active Borrow');
     expect(container.textContent).toContain('Overdue');
     expect(container.textContent).toContain('₱10.00');
     expect(container.textContent).toContain('Returned With Receivable');
@@ -879,7 +879,7 @@ describe('Dashboard Components', () => {
       <SupportSection
         faqs={[
           { question: 'How many books can I borrow?', answer: 'Up to 3 books.' },
-          { question: 'What is the loan period?', answer: '7 days.' },
+          { question: 'What is the borrow period?', answer: '7 days.' },
         ]}
       />
     );
@@ -1529,7 +1529,7 @@ describe('Layout Components', () => {
     const { container, rerender } = await renderClient(
       <div>
         <NavigationGuard isDirty={false} message="Leave unsaved?" />
-        <a href="/inventory">Go Inventory</a>
+        <a href="/inside">Go Inside</a>
         <a href="#section">Jump Section</a>
         <a href="/outside" target="_blank">
           New Tab
@@ -1537,7 +1537,7 @@ describe('Layout Components', () => {
       </div>
     );
 
-    const invLink = container.querySelector('a[href="/inventory"]') as HTMLAnchorElement;
+    const invLink = container.querySelector('a[href="/inside"]') as HTMLAnchorElement;
     const hashLink = container.querySelector('a[href="#section"]') as HTMLAnchorElement;
     const blankLink = container.querySelector('a[target="_blank"]') as HTMLAnchorElement;
 
@@ -1552,7 +1552,7 @@ describe('Layout Components', () => {
     await rerender(
       <div>
         <NavigationGuard isDirty={true} message="Leave unsaved?" />
-        <a href="/inventory">Go Inventory</a>
+        <a href="/inside">Go Inside</a>
         <a href="#section">Jump Section</a>
         <a href="/outside" target="_blank">
           New Tab
@@ -2611,14 +2611,14 @@ describe('UI Primitives', () => {
         min={0}
         max={100}
         step={5}
-        aria-label="Loan limit"
+        aria-label="Borrow limit"
         onValueChange={onValueChange}
       />
     );
 
     const thumbs = container.querySelectorAll('[data-slot="slider-thumb"]');
     expect(thumbs).toHaveLength(2);
-    expect(thumbs[0].getAttribute('aria-label')).toBe('Loan limit');
+    expect(thumbs[0].getAttribute('aria-label')).toBe('Borrow limit');
 
     await pressKey(thumbs[0], 'ArrowRight');
     expect(onValueChange).toHaveBeenCalledWith([25, 80]);

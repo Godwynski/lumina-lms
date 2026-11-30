@@ -192,11 +192,11 @@ export function UserBorrowingHistorySection({
           page={page}
           pageSize={PAGE_SIZE}
           onPageChange={setPage}
-          itemLabel="loans"
+          itemLabel="borrows"
           emptyState={{
             icon: BookOpen,
             title: "No borrowing history",
-            description: "This patron has no recorded book loans.",
+            description: "This patron has no borrowing records.",
           }}
         />
       </div>

@@ -201,7 +201,7 @@ async function getSection(
   const metricName = (definition.metrics as Record<string, string>)[section.metric];
   const dateLabel = source.date === "returned_at" ? "Return date" :
     source.date === "fine_settled_at" ? "Settlement date" :
-    section.dataset === "attendance" ? "Check-in date" : section.dataset === "users" ? "Registration date" : "Loan date";
+    section.dataset === "attendance" ? "Check-in date" : section.dataset === "users" ? "Registration date" : "Borrow date";
   const range = source.date ? `${dateLabel} · ${period.from} to ${period.to} · Manila time`
     : `Stock as of ${dayFormatter.format(now)} ${timeFormatter.format(now)} Manila time`;
   const status = (definition.filters as Record<string, string>)[section.filter];

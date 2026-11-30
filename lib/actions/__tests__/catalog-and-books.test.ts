@@ -649,18 +649,18 @@ describe('Catalog & Books Server Actions', () => {
       serverClientHelper.setTableResponse('book_copies', { status: 'BORROWED' }, null);
       expect(await updateBookCopyStatus({ id: 'copy-1', status: 'MAINTENANCE' })).toEqual({
         success: false,
-        error: 'This copy is on loan. Use Return first.',
+        error: 'This copy is borrowed. Use Return first.',
       });
 
       serverClientHelper.setTableResponse('book_copies', { status: 'BORROWED' }, null);
       expect(await updateBookCopyStatus({ id: 'copy-1', status: 'AVAILABLE' })).toEqual({
         success: false,
-        error: 'This copy is on loan. Use Return first.',
+        error: 'This copy is borrowed. Use Return first.',
       });
       errSpy.mockRestore();
     });
 
-    it('updateBookCopyStatus allows marking BORROWED copy as LOST and transitions active/overdue loans to LOST', async () => {
+    it('updateBookCopyStatus allows marking BORROWED copy as LOST and transitions active/overdue borrows to LOST', async () => {
       setAuthUser(serverClientHelper, { id: 'lib-1' }, { id: 'lib-1', role: 'librarian', status: 'ACTIVE' });
 
       adminClientHelper.setRpcResponse({ id: 'copy-1', bookId: 'book-1', status: 'LOST', queueWaiting: false }, null, 'change_book_copy_lifecycle');
@@ -710,22 +710,22 @@ describe('Catalog & Books Server Actions', () => {
         expect.any(String), { book_id: 'book-1', copiesCount: 2, copyIds: ['copy-1', 'copy-2'], acquisition }, null, null);
     });
 
-    it('updateBookCopyStatus refuses LOST -> AVAILABLE while a lost loan is open, and allows it once none is', async () => {
+    it('updateBookCopyStatus refuses LOST -> AVAILABLE while a lost borrow is open, and allows it once none is', async () => {
       const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
       setAuthUser(serverClientHelper, { id: 'lib-1' }, { id: 'lib-1', role: 'librarian', status: 'ACTIVE' });
 
       queueTableBuilders(serverClientHelper, 'book_copies', [createMockQueryBuilder({ status: 'LOST' }, null)]);
-      serverClientHelper.setTableResponse('borrowing_records', [{ id: 'loan-1' }], null);
+      serverClientHelper.setTableResponse('borrowing_records', [{ id: 'borrow-1' }], null);
       expect(await updateBookCopyStatus({ id: 'copy-1', status: 'AVAILABLE' })).toEqual({
         success: false,
-        error: 'This copy is still on a lost loan. Scan it at the return desk to close the loan.',
+        error: 'This copy is still marked lost on an open borrowing record. Scan it at the return desk to close the record.',
       });
       expect(adminClientHelper.rpc).not.toHaveBeenCalledWith('recover_book_copy', expect.anything());
-      const loanBuilder = serverClientHelper.getTableBuilder('borrowing_records');
-      expect(loanBuilder.eq).toHaveBeenCalledWith('status', 'LOST');
-      expect(loanBuilder.is).toHaveBeenCalledWith('returned_at', null);
+      const borrowBuilder = serverClientHelper.getTableBuilder('borrowing_records');
+      expect(borrowBuilder.eq).toHaveBeenCalledWith('status', 'LOST');
+      expect(borrowBuilder.is).toHaveBeenCalledWith('returned_at', null);
 
-      // No open loan (e.g. marked lost from the shelf): allowed
+      // No open borrow (e.g. marked lost from the shelf): allowed
       queueTableBuilders(serverClientHelper, 'book_copies', [
         createMockQueryBuilder({ status: 'LOST' }, null),
         createMockQueryBuilder({ id: 'copy-1', book_id: 'book-1', status: 'AVAILABLE' }, null),

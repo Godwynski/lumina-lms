@@ -731,7 +731,7 @@ describe('Admin, Catalog & Attendance UI Components', () => {
       const handle = await renderClient(
         <TooltipProvider>
           <PolicyField
-            policyKey="loan_period_days"
+            policyKey="borrow_period_days"
             value="21"
             initialValue="14"
             onChange={vi.fn()}

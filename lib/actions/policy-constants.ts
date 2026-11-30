@@ -17,7 +17,7 @@ export interface PolicyConfig {
 
 // 8 Core Policy Variables with defaults, categorized and enriched for the UI
 export const DEFAULT_POLICIES: Record<string, PolicyConfig> = {
-  loan_period_days: { 
+  borrow_period_days: { 
     value: "14", 
     label: "Borrowing Duration",
     description: "The number of days a student is allowed to keep a borrowed book before it is marked overdue.",

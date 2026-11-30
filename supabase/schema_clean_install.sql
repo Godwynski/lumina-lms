@@ -308,20 +308,20 @@ WITH linked AS (
       CASE WHEN a.entity_type IN ('profile', 'profiles') THEN a.entity_id::text END,
       a.details->>'student_user_id', a.details->>'targetUserId',
       a.new_value->>'user_id', a.old_value->>'user_id',
-      loan.user_id::text, r.user_id::text, card.user_id::text, legacy_return.user_id::text
+      borrow.user_id::text, r.user_id::text, card.user_id::text, legacy_return.user_id::text
     ) AS subject_student_id,
     COALESCE(c.id::text, a.details->>'book_copy_id', a.new_value->>'book_copy_id', a.old_value->>'book_copy_id') AS subject_copy_id,
     COALESCE(c.qr_string, a.details->>'bookQr', a.new_value->>'qr_string', a.old_value->>'qr_string') AS copy_barcode,
     c.accession_number AS copy_accession
   FROM public.audit_logs a
-  LEFT JOIN public.borrowing_records loan ON a.entity_type IN ('borrowing_record', 'borrowing_records') AND loan.id = a.entity_id
+  LEFT JOIN public.borrowing_records borrow ON a.entity_type IN ('borrowing_record', 'borrowing_records') AND borrow.id = a.entity_id
   LEFT JOIN public.reservations r ON a.entity_type IN ('reservation', 'reservations') AND r.id = a.entity_id
   LEFT JOIN public.library_cards card ON
     (a.entity_type IN ('library_card', 'library_cards') AND card.id = a.entity_id)
     OR card.card_number = a.details->>'studentCardQr'
   LEFT JOIN public.book_copies c ON c.id::text = COALESCE(
     CASE WHEN a.entity_type IN ('book_copy', 'book_copies') THEN a.entity_id::text END,
-    loan.book_copy_id::text, r.copy_id::text, a.details->>'book_copy_id',
+    borrow.book_copy_id::text, r.copy_id::text, a.details->>'book_copy_id',
     a.new_value->>'book_copy_id', a.old_value->>'book_copy_id'
   ) OR (a.entity_id IS NULL AND c.qr_string = a.details->>'bookQr')
   LEFT JOIN LATERAL (
@@ -1021,7 +1021,7 @@ BEGIN
         RETURN jsonb_build_object('ok', false, 'code', 'BOOK_ARCHIVED', 'message', 'This title is archived and cannot be reserved.');
     END IF;
 
-    -- Same borrowing block as checkout: overdue or lost loans and unpaid fines (GAP-033).
+    -- Same borrowing block as checkout: overdue or lost borrows and unpaid fines (GAP-033).
     SELECT COALESCE(MAX(NULLIF(value, '')::NUMERIC), 5) INTO v_fine_rate
     FROM public.system_settings WHERE key = 'overdue_fine_per_day';
 
@@ -1125,8 +1125,8 @@ BEGIN
 END;
 $$;
 
--- Earliest due date among a book's current loans. Returns only the date, so students
--- can see when a copy comes back without reading other people's loan rows.
+-- Earliest due date among a book's current borrows. Returns only the date, so students
+-- can see when a copy comes back without reading other people's borrowing rows.
 CREATE OR REPLACE FUNCTION public.get_next_due_date(p_book_id uuid)
  RETURNS timestamptz
  LANGUAGE sql
@@ -1152,7 +1152,7 @@ DECLARE
   v_copy              RECORD;
   v_active_borrows    INTEGER := 0;
   v_max_borrow_limit  INTEGER;
-  v_loan_days         INTEGER;
+  v_borrow_days         INTEGER;
   v_due_date          TIMESTAMPTZ;
   v_borrowing_id      UUID;
   v_existing          JSONB;
@@ -1208,15 +1208,15 @@ BEGIN
   -- Read policy settings from system_settings
   SELECT
     COALESCE(MAX(CASE WHEN key = 'max_borrow_limit'      THEN value::INTEGER END), 5),
-    COALESCE(MAX(CASE WHEN key = 'loan_period_days'      THEN value::INTEGER END), 14)
-  INTO v_max_borrow_limit, v_loan_days
+    COALESCE(MAX(CASE WHEN key = 'borrow_period_days'      THEN value::INTEGER END), 14)
+  INTO v_max_borrow_limit, v_borrow_days
   FROM public.system_settings
-  WHERE key IN ('max_borrow_limit', 'loan_period_days');
+  WHERE key IN ('max_borrow_limit', 'borrow_period_days');
 
   -- Serialize checkouts per student so two desks can't both pass the limit check
   PERFORM pg_advisory_xact_lock(hashtextextended(v_card.user_id::text, 0));
 
-  -- Check current loan count (overdue loans still count)
+  -- Check current borrow count (overdue borrows still count)
   SELECT COUNT(*) INTO v_active_borrows
   FROM public.borrowing_records
   WHERE user_id = v_card.user_id AND status IN ('ACTIVE', 'OVERDUE');
@@ -1259,7 +1259,7 @@ BEGIN
     RETURN jsonb_build_object('ok', false, 'code', 'COPY_UNAVAILABLE', 'message', 'This copy is not available for checkout.');
   END IF;
 
-  v_due_date := NOW() + make_interval(days => v_loan_days);
+  v_due_date := NOW() + make_interval(days => v_borrow_days);
 
   -- Preview mode: return info without committing
   IF p_preview_only THEN
@@ -2345,7 +2345,7 @@ GRANT EXECUTE ON FUNCTION public.catalog_import_enqueue(uuid, uuid, text, jsonb)
 -- 12. DEFAULT SYSTEM SETTINGS SEED VALUES
 INSERT INTO public.system_settings (key, value, description, data_type) VALUES
 ('max_borrow_limit', '5', 'Max books a student can borrow at once', 'number'),
-('loan_period_days', '14', 'Standard borrowing duration in days', 'number'),
+('borrow_period_days', '14', 'Standard borrowing duration in days', 'number'),
 ('hold_expiry_days', '3', 'Days a student has to pick up a reserved book', 'number'),
 ('overdue_fine_per_day', '5', 'Daily overdue penalty in PHP', 'number'),
 ('library_closing_time', '17:00', 'Daily library closing time (24h HH:MM, Asia/Manila) used to close forgotten check-outs', 'string')
@@ -3114,7 +3114,7 @@ BEGIN
   END IF;
   IF EXISTS (SELECT 1 FROM public.borrowing_records WHERE book_copy_id = p_copy_id
       AND returned_at IS NULL AND status IN ('ACTIVE', 'OVERDUE', 'LOST')) THEN
-    RAISE EXCEPTION 'This copy is still on a loan. Scan it at the return desk to close the loan.';
+    RAISE EXCEPTION 'This copy is still on an open borrowing record. Scan it at the return desk to close the record.';
   END IF;
   RETURN public.release_copy(p_copy_id);
 END;
@@ -3167,7 +3167,7 @@ BEGIN
       SELECT 1 FROM public.borrowing_records WHERE book_copy_id = p_copy_id
         AND (greatest(borrowed_at, returned_at) AT TIME ZONE 'Asia/Manila')::date > v_date
     ) THEN
-      RAISE EXCEPTION 'The event date cannot be before the latest loss or loan activity.';
+      RAISE EXCEPTION 'The event date cannot be before the latest loss or borrowing activity.';
     END IF;
     IF v_status = 'SOLD' AND (v_sale IS NULL OR v_sale !~ '^[0-9]{1,10}(\.[0-9]{1,2})?$') THEN
       RAISE EXCEPTION 'Enter a valid sale amount.';

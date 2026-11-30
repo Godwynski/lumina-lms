@@ -246,8 +246,14 @@ describe('Mobile Layout & Progressive Disclosure Behavioral Tests', () => {
     await clickElement(menuItems[0]);
     expect(onExport).toHaveBeenCalledTimes(1);
 
+    // Selecting an item closes the menu and returns focus on a later tick; reopen after that has settled
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(document.activeElement).toBe(trigger);
+
     // Reopen and close with Escape restores focus to trigger
-    trigger.focus();
     await pressKey(trigger, 'Enter');
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
     const menu = document.body.querySelector('[role="menu"]') as HTMLElement;
