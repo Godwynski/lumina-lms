@@ -33,6 +33,7 @@ export function ReviewStep({
   overdueDays,
 }: ReviewStepProps) {
   const isCheckout = type === 'checkout';
+  const isOverdue = !isCheckout && ((overdueDays ?? 0) > 0 || (fineAmount ?? 0) > 0);
 
   return (
     <div className="space-y-6">
@@ -96,7 +97,7 @@ export function ReviewStep({
                   <Calendar className="h-3.5 w-3.5" />
                   Due date
                 </span>
-                <span className={`font-bold ${isCheckout ? 'text-primary' : 'text-emerald-700 dark:text-emerald-400'}`}>
+                <span className={`font-bold ${isOverdue ? 'text-destructive' : isCheckout ? 'text-primary' : 'text-emerald-700 dark:text-emerald-400'}`}>
                   {dueDate}
                 </span>
               </div>

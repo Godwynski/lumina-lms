@@ -378,6 +378,7 @@ import { AddBookClient } from '@/app/(authenticated)/inventory/add/AddBookClient
 import { StudentCatalogClient } from '@/app/(authenticated)/student-catalog/StudentCatalogClient';
 import { StudentBookDetailClient } from '@/app/(authenticated)/student-catalog/[id]/StudentBookDetailClient';
 import { UsersContent } from '@/app/(authenticated)/users/UsersContent';
+import { createMockQueryBuilder } from './mocks/supabase';
 import UserDetailPage from '@/app/(authenticated)/users/[id]/page';
 import { UserDetailClient } from '@/app/(authenticated)/users/[id]/UserDetailClient';
 import ProtectedLayout from '@/app/(authenticated)/layout';
@@ -1376,6 +1377,28 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
       const loaderEl = (suspenseEl.props as { children: React.ReactElement }).children;
       const LoaderFn = loaderEl.type as (p: { params: Promise<{ id: string }> }) => Promise<unknown>;
       await expect(LoaderFn({ params: Promise.resolve({ id: 'patron-9' }) })).rejects.toThrow('NEXT_REDIRECT:/dashboard');
+    });
+
+    it.each([
+      ['librarian', 'super_admin', false],
+      ['librarian', 'librarian', true],
+      ['librarian', 'patron', true],
+      ['super_admin', 'super_admin', true],
+    ] as const)('%s opening a %s profile by its link: allowed=%s', async (viewer, target, allowed) => {
+      const id = '50929073-d7bc-449c-9a8e-dd7188d3c4d3';
+      const query = createMockQueryBuilder({ id, full_name: 'Target User', role: target, status: 'ACTIVE', library_cards: [] }, null);
+      mockGetMe.mockResolvedValueOnce({
+        user: { id: 'viewer-1' },
+        profile: { id: 'viewer-1', role: viewer, status: 'ACTIVE' },
+        role: viewer,
+        supabase: { from: () => query },
+      });
+      const el = UserDetailPage({ params: Promise.resolve({ id }) });
+      const loaderEl = ((el.props as { children: React.ReactElement }).children.props as { children: React.ReactElement }).children;
+      const LoaderFn = loaderEl.type as (p: { params: Promise<{ id: string }> }) => Promise<React.ReactElement>;
+      const load = LoaderFn({ params: Promise.resolve({ id }) });
+      if (allowed) expect((await load).props).toMatchObject({ currentRole: viewer, initialUser: { role: target } });
+      else await expect(load).rejects.toThrow('NEXT_NOT_FOUND');
     });
   });
 

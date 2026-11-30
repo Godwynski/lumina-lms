@@ -234,6 +234,22 @@ describe('Circulation & History UI Components', () => {
 
       expect(handle.container).not.toHaveTextContent('Overdue Penalty:');
     });
+
+    it.each([
+      ['return with a fine', 'return', 25, 5, true],
+      ['overdue return with no fine rate', 'return', 0, 5, true],
+      ['on-time return', 'return', 0, 0, false],
+      ['return without fine data', 'return', undefined, undefined, false],
+      ['checkout', 'checkout', undefined, undefined, false],
+    ] as const)('shows the due date in red only when overdue: %s', async (_name, type, fineAmount, overdueDays, red) => {
+      const { container } = await renderClient(
+        <ReviewStep type={type} studentName="Juan Dela Cruz" copyCode="COPY-002" bookTitle="Clean Architecture"
+          dueDate="Nov 10, 2026" fineAmount={fineAmount} overdueDays={overdueDays} />
+      );
+      const date = Array.from(container.querySelectorAll('span')).find(el => el.textContent === 'Nov 10, 2026')!;
+      expect(date.classList.contains('text-destructive')).toBe(red);
+      expect(date.classList.contains('text-emerald-700')).toBe(type === 'return' && !red);
+    });
   });
 
   describe('CirculationWizard', () => {

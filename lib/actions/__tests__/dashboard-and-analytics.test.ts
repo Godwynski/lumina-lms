@@ -190,6 +190,35 @@ describe('Dashboard & Analytics Server Actions', () => {
       expect(activeBorrows.eq).not.toHaveBeenCalledWith('status', 'ACTIVE');
     });
 
+    it.each([
+      ['librarian', true],
+      ['super_admin', false],
+    ] as const)('counts the same users the directory lists for %s', async (role, hidesSuperAdmins) => {
+      serverClientHelper.auth.getUser.mockResolvedValue({ data: { user: { id: 'me-1' } }, error: null });
+      const totalUsers = createMockQueryBuilder(null, null, 23);
+      const archivedUsers = createMockQueryBuilder(null, null, 2);
+      queueTableBuilders(serverClientHelper, {
+        profiles: [createMockQueryBuilder({ id: 'me-1', role, status: 'ACTIVE' }, null), totalUsers, archivedUsers],
+        borrowing_records: [createMockQueryBuilder(null, null, 0), createMockQueryBuilder(null, null, 0)],
+        book_copies: [createMockQueryBuilder(null, null, 0)],
+        books: [createMockQueryBuilder(null, null, 0)],
+        library_cards: [createMockQueryBuilder(null, null, 0)],
+        attendance: [createMockQueryBuilder(null, null, 0)],
+        reservations: [createMockQueryBuilder(null, null, 0)],
+      });
+      serverClientHelper.setRpcResponse([], null, 'get_borrowing_history_v2');
+      safeClientHelper.setTableResponse('books', [], null);
+
+      const stats = await getDashboardStats({ role });
+      expect(stats).toMatchObject({ totalUsers: 23, archivedUsers: 2 });
+      expect(totalUsers.neq).toHaveBeenCalledWith('status', 'ARCHIVED');
+      expect(archivedUsers.eq).toHaveBeenCalledWith('status', 'ARCHIVED');
+      for (const query of [totalUsers, archivedUsers]) {
+        if (hidesSuperAdmins) expect(query.neq).toHaveBeenCalledWith('role', 'super_admin');
+        else expect(query.neq).not.toHaveBeenCalledWith('role', 'super_admin');
+      }
+    });
+
     it('handles non-abort sub-query failures gracefully via safeWrap, and rethrows AbortError', async () => {
       serverClientHelper.auth.getUser.mockResolvedValue({ data: { user: { id: 'lib-1' } }, error: null });
       serverClientHelper.setTableResponse('profiles', { id: 'lib-1', role: 'super_admin', status: 'ACTIVE' }, null);

@@ -64,6 +64,12 @@ export async function getDashboardStats({
   const canReviewApprovals = role === 'super_admin' || role === 'librarian';
   const isFullScope = scope === 'full';
 
+  // Same people the User Directory lists: librarians never see super admins.
+  const countVisibleProfiles = () => {
+    const query = supabase.from('profiles').select('id', { count: 'exact', head: true });
+    return role === 'librarian' ? query.neq('role', 'super_admin') : query;
+  };
+
   const safeWrap = async <T>(promise: Promise<T>, defaultValue: T): Promise<T> => {
     try {
       return await promise;
@@ -147,9 +153,8 @@ export async function getDashboardStats({
     canReviewApprovals
       ? safeWrap(
           Promise.resolve(
-            supabase
-              .from('profiles')
-              .select('id', { count: 'exact', head: true })
+            countVisibleProfiles()
+              .neq('status', 'ARCHIVED')
               .then(res => ({ count: res.count ?? 0 }))
           ),
           { count: 0 }
@@ -170,9 +175,7 @@ export async function getDashboardStats({
     isFullScope && canReviewApprovals
       ? safeWrap(
           Promise.resolve(
-            supabase
-              .from('profiles')
-              .select('id', { count: 'exact', head: true })
+            countVisibleProfiles()
               .eq('status', 'ARCHIVED')
               .then(res => ({ count: res.count ?? 0 }))
           ),

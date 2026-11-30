@@ -30,6 +30,8 @@ function buildUserDetailPromise(userId: string) {
     ]);
 
     if (error || !data) notFound();
+    // Same rule as the directory: librarians never see super admin accounts.
+    if (me.role !== "super_admin" && data.role === "super_admin") notFound();
 
     return {
       user: mapProfileToUser(data as Record<string, unknown>),
