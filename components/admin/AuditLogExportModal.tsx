@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -9,6 +9,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Download,
   Loader2,
@@ -17,6 +18,7 @@ import {
   Calendar,
   Layers,
   Settings,
+  ArrowUpDown,
 } from "lucide-react";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -24,12 +26,14 @@ import { cn } from "@/lib/utils";
 interface AuditLogExportModalProps {
   isOpen: boolean;
   onClose: () => void;
+  totalCount?: number;
   currentFilters: {
     query?: string;
     entityType?: string;
     actionType?: string;
     startDate?: string;
     endDate?: string;
+    sort?: "newest" | "oldest";
     bookId?: string;
     studentId?: string;
     copyId?: string;
@@ -41,6 +45,7 @@ const AVAILABLE_COLUMNS = [
   { id: "book_title", label: "Book", desc: "Book involved in the record" },
   { id: "book_isbn", label: "ISBN", desc: "Book identifier" },
   { id: "copy_barcode", label: "Copy barcode", desc: "Physical copy involved" },
+  { id: "copy_accession", label: "Accession Number", desc: "Library accession number of the copy" },
   { id: "student_name", label: "Student", desc: "Student involved, independently of the staff actor" },
   { id: "student_number", label: "Patron ID", desc: "School patron identifier" },
   { id: "created_at", label: "Timestamp", desc: "Date and time of the event" },
@@ -55,16 +60,41 @@ const AVAILABLE_COLUMNS = [
   { id: "details", label: "Meta Details", desc: "Additional raw JSON metadata" },
 ];
 
+function manilaToday(): string {
+  return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
+}
+
+function manilaOffsetDate(daysBack: number): string {
+  const today = manilaToday();
+  const d = new Date(`${today}T12:00:00+08:00`);
+  if (daysBack === -1) d.setUTCDate(1);
+  else d.setUTCDate(d.getUTCDate() - daysBack);
+  return d.toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
+}
+
 export function AuditLogExportModal({
   isOpen,
   onClose,
+  totalCount,
   currentFilters,
 }: AuditLogExportModalProps) {
   const [exportFormat, setExportFormat] = useState<"csv" | "json" | "xlsx">("csv");
   const [selectedColumns, setSelectedColumns] = useState<string[]>(
     AVAILABLE_COLUMNS.map((c) => c.id)
   );
+  const [exportStartDate, setExportStartDate] = useState<string>(currentFilters.startDate || "");
+  const [exportEndDate, setExportEndDate] = useState<string>(currentFilters.endDate || "");
+  const [exportSort, setExportSort] = useState<"newest" | "oldest">(
+    currentFilters.sort || "newest"
+  );
   const [isExporting, setIsExporting] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setExportStartDate(currentFilters.startDate || "");
+    setExportEndDate(currentFilters.endDate || "");
+    setExportSort(currentFilters.sort || "newest");
+  }, [isOpen, currentFilters.startDate, currentFilters.endDate, currentFilters.sort]);
 
   const handleColumnToggle = (columnId: string) => {
     setSelectedColumns((prev) =>
@@ -82,9 +112,53 @@ export function AuditLogExportModal({
     setSelectedColumns([]);
   };
 
+  const handleQuickRange = (days: number | null) => {
+    if (days === null) {
+      setExportStartDate("");
+      setExportEndDate("");
+      return;
+    }
+    setExportStartDate(manilaOffsetDate(days));
+    setExportEndDate(manilaToday());
+  };
+
+  const handleStartDateChange = (val: string) => {
+    setExportStartDate(val);
+    if (val && exportEndDate && val > exportEndDate) {
+      setExportEndDate(val);
+    }
+  };
+
+  const handleEndDateChange = (val: string) => {
+    setExportEndDate(val);
+    if (val && exportStartDate && val < exportStartDate) {
+      setExportStartDate(val);
+    }
+  };
+
+  const datesMatchCurrent =
+    exportStartDate === (currentFilters.startDate || "") &&
+    exportEndDate === (currentFilters.endDate || "");
+
+  const hasAnyActiveFilter = Boolean(
+    currentFilters.bookId ||
+      currentFilters.studentId ||
+      currentFilters.copyId ||
+      currentFilters.userId ||
+      currentFilters.query ||
+      (currentFilters.entityType && currentFilters.entityType !== "all") ||
+      (currentFilters.actionType && currentFilters.actionType !== "all") ||
+      exportStartDate ||
+      exportEndDate
+  );
+
   const handleExportSubmit = async () => {
     if (selectedColumns.length === 0) {
       toast.error("Please select at least one column to export");
+      return;
+    }
+    if (exportStartDate && exportEndDate && exportStartDate > exportEndDate) {
+      toast.error("Start date must precede end date");
       return;
     }
 
@@ -92,6 +166,7 @@ export function AuditLogExportModal({
     try {
       const exportParams = new URLSearchParams({
         format: exportFormat,
+        sort: exportSort,
         columns: selectedColumns.join(","),
         ...(currentFilters.query && { query: currentFilters.query }),
         ...(currentFilters.entityType &&
@@ -102,8 +177,8 @@ export function AuditLogExportModal({
           currentFilters.actionType !== "all" && {
             actionType: currentFilters.actionType,
           }),
-        ...(currentFilters.startDate && { startDate: currentFilters.startDate }),
-        ...(currentFilters.endDate && { endDate: currentFilters.endDate }),
+        ...(exportStartDate && { startDate: exportStartDate }),
+        ...(exportEndDate && { endDate: exportEndDate }),
         ...(currentFilters.bookId && { bookId: currentFilters.bookId }),
         ...(currentFilters.studentId && { studentId: currentFilters.studentId }),
         ...(currentFilters.copyId && { copyId: currentFilters.copyId }),
@@ -132,20 +207,22 @@ export function AuditLogExportModal({
     }
   };
 
+  const todayMax = manilaToday();
+
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="flex max-h-[85vh] flex-col max-w-xl md:max-w-2xl bg-background/95 backdrop-blur-md rounded-2xl border border-border/40 shadow-2xl p-0 overflow-hidden transition-all duration-300">
-        <div className="shrink-0 p-6 pb-4 border-b border-border/20 bg-muted/15">
+      <DialogContent className="flex max-h-[88vh] flex-col max-w-xl md:max-w-2xl bg-background/95 backdrop-blur-md rounded-2xl border border-border/40 shadow-2xl p-0 overflow-hidden transition-all duration-300">
+        <div className="shrink-0 p-5 sm:p-6 pb-4 border-b border-border/20 bg-muted/15">
           <DialogTitle className="text-lg font-black tracking-tight text-foreground flex items-center gap-2">
             <Layers className="h-5 w-5 text-primary" />
             Export Audit Logs
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground mt-1">
-            Configure customizations to download audit logs.
+            Configure format, date range, sort order, and columns to download audit logs.
           </DialogDescription>
         </div>
 
-        <div className="flex-1 min-h-0 p-6 overflow-y-auto">
+        <div className="flex-1 min-h-0 p-5 sm:p-6 overflow-y-auto">
             <div className="space-y-5 animate-in fade-in duration-200">
               
               {/* Format selection */}
@@ -207,6 +284,96 @@ export function AuditLogExportModal({
                       <div className="text-xs text-muted-foreground mt-0.5">Excel workbook</div>
                     </div>
                   </button>
+                </div>
+              </div>
+
+              {/* Date Range & Sort Order */}
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-4 p-4 rounded-2xl bg-muted/10 border border-border/20">
+                <div className="md:col-span-8 space-y-2.5 min-w-0">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
+                      <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                      Date Range (Manila time)
+                    </span>
+                    <div className="flex flex-wrap gap-1.5" aria-label="Quick export date ranges">
+                      {(
+                        [
+                          ["All time", null],
+                          ["Today", 0],
+                          ["Last 7 days", 6],
+                          ["This month", -1],
+                        ] as const
+                      ).map(([label, days]) => (
+                        <button
+                          key={label}
+                          type="button"
+                          onClick={() => handleQuickRange(days)}
+                          className="rounded-lg border border-border/40 bg-background/70 px-2 py-1 text-[11px] font-medium text-muted-foreground hover:bg-muted/40 hover:text-foreground transition-colors"
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div className="min-w-0 space-y-1">
+                      <label htmlFor="export-start-date" className="text-[11px] text-muted-foreground">
+                        From
+                      </label>
+                      <Input
+                        id="export-start-date"
+                        type="date"
+                        value={exportStartDate}
+                        max={exportEndDate || todayMax}
+                        onChange={(e) => handleStartDateChange(e.target.value)}
+                        className="h-9 text-xs min-w-0"
+                      />
+                    </div>
+                    <div className="min-w-0 space-y-1">
+                      <label htmlFor="export-end-date" className="text-[11px] text-muted-foreground">
+                        To
+                      </label>
+                      <Input
+                        id="export-end-date"
+                        type="date"
+                        value={exportEndDate}
+                        min={exportStartDate || undefined}
+                        max={todayMax}
+                        onChange={(e) => handleEndDateChange(e.target.value)}
+                        className="h-9 text-xs min-w-0"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="md:col-span-4 space-y-2.5 min-w-0">
+                  <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
+                    <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
+                    Sort Order
+                  </span>
+                  <div className="grid grid-cols-2 md:grid-cols-1 gap-2">
+                    {(
+                      [
+                        ["newest", "Newest first"],
+                        ["oldest", "Oldest first"],
+                      ] as const
+                    ).map(([value, label]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        aria-pressed={exportSort === value}
+                        onClick={() => setExportSort(value)}
+                        className={cn(
+                          "h-9 rounded-xl border px-3 text-xs font-semibold text-left transition-all",
+                          exportSort === value
+                            ? "bg-primary/[0.06] border-primary text-primary"
+                            : "bg-background/70 border-border/30 text-muted-foreground hover:bg-muted/25 hover:text-foreground"
+                        )}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
 
@@ -278,14 +445,14 @@ export function AuditLogExportModal({
                 {currentFilters.actionType && currentFilters.actionType !== "all" ? (
                   <span className="flex items-center gap-1">Action: <span className="capitalize">{currentFilters.actionType}</span></span>
                 ) : null}
-                {currentFilters.startDate || currentFilters.endDate ? (
+                {exportStartDate || exportEndDate ? (
                   <span className="flex items-center gap-1">
                     <Calendar className="h-3 w-3 inline text-muted-foreground/50" />
-                    {currentFilters.startDate || "..."} to {currentFilters.endDate || "..."}
+                    {exportStartDate || "..."} to {exportEndDate || "..."}
                   </span>
                 ) : null}
                 {(currentFilters.bookId || currentFilters.studentId || currentFilters.copyId || currentFilters.userId) && <span>Selected book, student, copy, and staff filters are included.</span>}
-                {!currentFilters.bookId && !currentFilters.studentId && !currentFilters.copyId && !currentFilters.userId && !currentFilters.query && (!currentFilters.entityType || currentFilters.entityType === "all") && (!currentFilters.actionType || currentFilters.actionType === "all") && !currentFilters.startDate && !currentFilters.endDate ? (
+                {!hasAnyActiveFilter ? (
                   <span className="italic text-muted-foreground">No active filters (downloading entire logs history)</span>
                 ) : null}
               </div>
@@ -293,32 +460,41 @@ export function AuditLogExportModal({
             </div>
         </div>
 
-        <div className="p-6 border-t border-border/10 bg-muted/10 flex items-center justify-end gap-3.5">
-          <Button
-            variant="outline"
-            onClick={onClose}
-            disabled={isExporting}
-            className="rounded-xl border border-border/20 text-xs"
-          >
-            Cancel
-          </Button>
-          <Button
-            onClick={handleExportSubmit}
-            disabled={isExporting || selectedColumns.length === 0}
-            className="rounded-xl font-bold text-xs"
-          >
-            {isExporting ? (
-              <>
-                <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />
-                Downloading...
-              </>
-            ) : (
-              <>
-                <Download className="h-3.5 w-3.5 mr-2" />
-                Download Backup File
-              </>
-            )}
-          </Button>
+        <div className="p-5 sm:p-6 border-t border-border/10 bg-muted/10 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="text-xs text-muted-foreground">
+            {!datesMatchCurrent
+              ? "Custom date range selected"
+              : totalCount !== undefined
+                ? `${totalCount.toLocaleString()} matching records`
+                : `Order: ${exportSort === "newest" ? "Newest first" : "Oldest first"}`}
+          </div>
+          <div className="flex items-center justify-end gap-3">
+            <Button
+              variant="outline"
+              onClick={onClose}
+              disabled={isExporting}
+              className="rounded-xl border border-border/20 text-xs"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleExportSubmit}
+              disabled={isExporting || selectedColumns.length === 0}
+              className="rounded-xl font-bold text-xs"
+            >
+              {isExporting ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />
+                  Downloading...
+                </>
+              ) : (
+                <>
+                  <Download className="h-3.5 w-3.5 mr-2" />
+                  Download Backup File
+                </>
+              )}
+            </Button>
+          </div>
         </div>
       </DialogContent>
     </Dialog>

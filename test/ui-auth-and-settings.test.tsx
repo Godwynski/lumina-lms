@@ -1288,7 +1288,29 @@ describe('Auth & Settings UI Components', () => {
       expect(handle.container).not.toHaveTextContent('Academic Program');
     });
 
-    it('ProfileSection shows the member role and explains how staff access is managed', async () => {
+    it('PersonalInfoForm wraps long institutional email addresses cleanly on small viewports', async () => {
+      const { container } = await renderClient(
+        <PersonalInfoForm
+          role="patron"
+          initialProfile={{
+            full_name: 'Paolo Ian Bautista',
+            student_id: 'STU-20220271',
+            email: 'demo.bautista.20220271@alabang.sti.edu.ph',
+            status: 'ACTIVE',
+          }}
+          addressValue="Cupang"
+          phoneValue="0917"
+          departmentValue="BS Computer Science"
+        />
+      );
+
+      const emailNode = Array.from(container.querySelectorAll('dd')).find((dd) =>
+        dd.textContent?.includes('demo.bautista.20220271@alabang.sti.edu.ph')
+      );
+      expect(emailNode).toHaveClass('break-all');
+    });
+
+    it('ProfileSection uses a responsive full-width grid, shrink-0 side icons, and displays department', async () => {
       const { container } = await renderClient(
         <PreferencesProvider initialPreferences={{ loaded: true }}>
           <ProfileSection
@@ -1298,7 +1320,7 @@ describe('Auth & Settings UI Components', () => {
               avatar_url: null,
               address: 'Admin Bldg',
               phone: '09170001111',
-              department: null,
+              department: 'Library Services',
               status: 'ACTIVE',
               student_id: 'ADMIN-01',
               email: 'admin@lumina.edu',
@@ -1310,9 +1332,17 @@ describe('Auth & Settings UI Components', () => {
       expect(container).toHaveTextContent('Admin User');
       expect(container).toHaveTextContent('Current Membership');
       expect(container).toHaveTextContent('Super Admin');
+      expect(container).toHaveTextContent('Library Services');
       expect(container).toHaveTextContent('Account Access');
       expect(container).toHaveTextContent('Your account credentials and access permissions are managed by the system.');
       expect(container.querySelector('a[href="/security"]')).toBeNull();
+      expect(container.firstElementChild?.className).not.toContain('max-w-3xl');
+      expect(container.querySelector('.xl\\:grid-cols-12')).toBeInTheDocument();
+      const iconContainers = container.querySelectorAll('.h-10.w-10');
+      expect(iconContainers).toHaveLength(2);
+      for (const box of iconContainers) {
+        expect(box).toHaveClass('shrink-0');
+      }
     });
 
   });

@@ -438,11 +438,13 @@ describe("Admin API Route Handlers", () => {
           admin_id: "u1",
           created_at: "2026-03-01T00:00:00.000Z",
           entity_type: "book",
+          entity_id: "book-uuid-1",
           action: "create",
           reason: "=CMD('calc'), \"quoted\"",
           book_title: "Clean Code",
           book_isbn: "9780132350884",
           copy_barcode: "BC-001",
+          copy_accession: "4622",
           student_name: "Jane Doe",
           student_number: "2026-0001",
           old_value: null,
@@ -480,13 +482,13 @@ describe("Admin API Route Handlers", () => {
 
       const customColsRes = await auditLogsExportGet(
         new NextRequest(
-          "http://localhost/api/admin/audit-logs/export?format=csv&columns=book_title,book_isbn,copy_barcode,student_name,student_number"
+          "http://localhost/api/admin/audit-logs/export?format=csv&columns=book_title,book_isbn,copy_barcode,copy_accession,entity_id,student_name,student_number"
         )
       );
       const customColsText = await customColsRes.text();
       expect(customColsRes.status).toBe(200);
-      expect(customColsText).toContain("Book,ISBN,Copy barcode,Student,Patron ID");
-      expect(customColsText).toContain("Clean Code,9780132350884,BC-001,Jane Doe,2026-0001");
+      expect(customColsText).toContain("Book,ISBN,Copy barcode,Accession Number,Entity ID,Student,Patron ID");
+      expect(customColsText).toContain("Clean Code,9780132350884,BC-001,4622,book-uuid-1,Jane Doe,2026-0001");
     });
 
     it("exports JSON and XLSX formats", async () => {

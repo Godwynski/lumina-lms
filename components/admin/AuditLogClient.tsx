@@ -1152,12 +1152,14 @@ export function AuditLogClient() {
         <AuditLogExportModal
           isOpen={isExportOpen}
           onClose={() => setIsExportOpen(false)}
+          totalCount={data?.total}
           currentFilters={{
             query: debouncedSearch,
             entityType,
             actionType,
             startDate,
             endDate,
+            sort,
             bookId,
             studentId,
             copyId,

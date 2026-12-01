@@ -817,44 +817,74 @@ describe('Admin & Policies UI Components', () => {
   // 7. AuditLogExportModal
   // ───────────────────────────────────────────────────────────────────────────
   describe('AuditLogExportModal', () => {
-    it('configures export format & columns, triggers download, and validates empty columns', async () => {
+    it('configures export format, date range, sort order & columns, triggers download, and validates empty columns', async () => {
       const onClose = vi.fn();
 
       await renderClient(
         <AuditLogExportModal
           isOpen={true}
           onClose={onClose}
+          totalCount={1068}
           currentFilters={{ query: 'book', entityType: 'book', startDate: '2026-11-01' }}
         />
       );
 
       expect(document.body).toHaveTextContent('Export Audit Logs');
       expect(document.body).toHaveTextContent('Search: "book"');
-      expect(document.body).toHaveTextContent('Customize Columns (15 / 15)');
+      expect(document.body).toHaveTextContent('1,068 matching records');
+      expect(document.body).toHaveTextContent('Customize Columns (16 / 16)');
       expect(document.body).toHaveTextContent('Copy barcode');
+      expect(document.body).toHaveTextContent('Accession Number');
       expect(document.body).toHaveTextContent('Patron ID');
 
-      // Switch format to Developer JSON
+      // Switch format to Developer JSON and sort order to Oldest first
       await clickElement(findButtonByText(document.body, 'Developer JSON'));
       expect(findButtonByText(document.body, 'Developer JSON')).toHaveAttribute('aria-pressed', 'true');
+      await clickElement(findButtonByText(document.body, 'Oldest first'));
+      expect(findButtonByText(document.body, 'Oldest first')).toHaveAttribute('aria-pressed', 'true');
+
+      // Override end date inside the modal
+      const endInput = document.body.querySelector('#export-end-date') as HTMLInputElement;
+      await act(async () => {
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+        setter?.call(endInput, '2026-11-15');
+        endInput.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      expect(document.body).toHaveTextContent('2026-11-01 to 2026-11-15');
+      expect(document.body).toHaveTextContent('Custom date range selected');
 
       // Clear columns disables Download Backup File; Select All re-enables it
       await clickElement(
         Array.from(document.body.querySelectorAll('button')).find((b) => b.textContent === 'Clear')
       );
-      expect(document.body).toHaveTextContent('Customize Columns (0 / 15)');
+      expect(document.body).toHaveTextContent('Customize Columns (0 / 16)');
       expect(findButtonByText(document.body, 'Download Backup File')).toBeDisabled();
 
       await clickElement(findButtonByText(document.body, 'Select All'));
-      expect(document.body).toHaveTextContent('Customize Columns (15 / 15)');
+      expect(document.body).toHaveTextContent('Customize Columns (16 / 16)');
 
-      const anchorClickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+      let capturedHref = '';
+      const createElementOrig = document.createElement.bind(document);
+      const anchorSpy = vi.spyOn(document, 'createElement').mockImplementation((tagName: string) => {
+        const el = createElementOrig(tagName);
+        if (tagName.toLowerCase() === 'a') {
+          vi.spyOn(el as HTMLAnchorElement, 'click').mockImplementation(() => {
+            capturedHref = (el as HTMLAnchorElement).getAttribute('href') || '';
+          });
+        }
+        return el;
+      });
       vi.useFakeTimers();
 
       await clickElement(findButtonByText(document.body, 'Download Backup File'));
-      expect(anchorClickSpy).toHaveBeenCalledTimes(1);
+      expect(capturedHref).toContain('format=json');
+      expect(capturedHref).toContain('sort=oldest');
+      expect(capturedHref).toContain('startDate=2026-11-01');
+      expect(capturedHref).toContain('endDate=2026-11-15');
+      expect(capturedHref).toContain('copy_accession');
       expect(mockToastSuccess).toHaveBeenCalledWith('Exporting customized JSON logs...');
 
+      anchorSpy.mockRestore();
       await act(async () => {
         vi.advanceTimersByTime(1000);
       });
@@ -1174,7 +1204,7 @@ describe('Admin & Policies UI Components', () => {
 
       const firstCheckbox = document.body.querySelector('input[type="checkbox"]') as HTMLInputElement;
       await clickElement(firstCheckbox);
-      expect(document.body).toHaveTextContent('Customize Columns (14 / 15)');
+      expect(document.body).toHaveTextContent('Customize Columns (15 / 16)');
 
       // Cancel calls onClose
       await clickElement(findButtonByText(document.body, 'Cancel'));

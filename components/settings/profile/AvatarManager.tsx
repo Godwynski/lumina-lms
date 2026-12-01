@@ -129,7 +129,7 @@ export function AvatarManager({ initialAvatarUrl, fullName }: AvatarManagerProps
   };
 
   return (
-    <div className="flex flex-col items-center gap-4 rounded-2xl border border-border/60 bg-muted/20 p-6 w-full sm:w-60 shrink-0 shadow-xs transition-colors hover:bg-muted/30 group/avatar">
+    <div className="flex flex-col items-center gap-4 rounded-2xl border border-border/60 bg-muted/20 p-6 w-full md:w-56 lg:w-60 shrink-0 shadow-xs transition-colors hover:bg-muted/30 group/avatar">
       <div className="relative">
         <Avatar className="h-32 w-32 rounded-2xl border-4 border-background shadow-md transition-transform duration-500 group-hover/avatar:scale-[1.02]">
           <AvatarImage src={avatarUrl || undefined} alt={fullName || "Profile"} className="object-cover" />

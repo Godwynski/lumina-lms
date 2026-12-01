@@ -54,24 +54,24 @@ export function PersonalInfoForm({
   return (
     <TooltipProvider>
       <div className="flex-1 min-w-0 space-y-5">
-        <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-5 divide-y sm:divide-y-0">
-          <div className="space-y-1 sm:col-span-2 pb-4 sm:pb-0 border-b border-border/50 sm:border-b sm:pb-4">
+        <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-5">
+          <div className="space-y-1 min-w-0 sm:col-span-2 pb-4 border-b border-border/50">
             <SummaryTerm>Full Name</SummaryTerm>
             <dd className="text-base font-semibold text-foreground break-words">
               {initialProfile.full_name || "Not Set"}
             </dd>
           </div>
 
-          <div className="space-y-1 pt-3 sm:pt-0">
+          <div className="space-y-1 min-w-0">
             <SummaryTerm tooltip="Official identification number verified by the school administration.">
               Patron ID
             </SummaryTerm>
-            <dd className="text-sm font-mono font-semibold text-primary">
+            <dd className="text-sm font-mono font-semibold text-primary break-words">
               {initialProfile.student_id || "NOT-ASSIGNED"}
             </dd>
           </div>
 
-          <div className="space-y-1 pt-3 sm:pt-0">
+          <div className="space-y-1 min-w-0">
             <SummaryTerm tooltip="Shows whether your library borrowing privileges are currently active or on hold.">
               Account Status
             </SummaryTerm>
@@ -89,23 +89,23 @@ export function PersonalInfoForm({
             </dd>
           </div>
 
-          <div className="space-y-1 pt-3 sm:pt-0 sm:col-span-2">
+          <div className="space-y-1 min-w-0 sm:col-span-2">
             <SummaryTerm tooltip="Your institutional email address used for borrowing and notification emails.">
               Official Email
             </SummaryTerm>
-            <dd className="text-xs sm:text-sm font-medium text-foreground break-words">
+            <dd className="text-xs sm:text-sm font-medium text-foreground break-all sm:break-words">
               {initialProfile.email || "No Email"}
             </dd>
           </div>
 
-          <div className="space-y-1 pt-3 sm:pt-0">
+          <div className="space-y-1 min-w-0">
             <SummaryTerm>Contact Number</SummaryTerm>
             <dd className="text-sm font-medium text-foreground break-words">
               {phoneValue || "Not Set"}
             </dd>
           </div>
 
-          <div className="space-y-1 pt-3 sm:pt-0">
+          <div className="space-y-1 min-w-0">
             <SummaryTerm>Residential Address</SummaryTerm>
             <dd className="text-sm font-medium text-foreground break-words">
               {addressValue || "Not Set"}
@@ -113,7 +113,7 @@ export function PersonalInfoForm({
           </div>
 
           {role === "patron" && initialProfile.patron_type !== "faculty" && (
-            <div className="space-y-1 pt-3 sm:pt-0 sm:col-span-2">
+            <div className="space-y-1 min-w-0 sm:col-span-2">
               <SummaryTerm tooltip="The college degree program or course currently recorded on your student profile.">
                 Academic Program
               </SummaryTerm>
