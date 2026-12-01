@@ -236,6 +236,7 @@ const registeredChannels: Array<{
 }> = [];
 
 const mockCreateClient = vi.fn();
+vi.mock('@/lib/actions/sign-out', () => ({ recordSignOut: async () => {} }));
 vi.mock('@/lib/supabase/client', () => ({
   createClient: () => mockCreateClient(),
 }));

@@ -37,6 +37,7 @@ vi.mock('sonner', () => ({
 }));
 
 const mockCreateBrowserClient = vi.fn();
+vi.mock('@/lib/actions/sign-out', () => ({ recordSignOut: async () => {} }));
 vi.mock('@/lib/supabase/client', () => ({
   createClient: () => mockCreateBrowserClient(),
 }));

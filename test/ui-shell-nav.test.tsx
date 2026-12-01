@@ -100,6 +100,7 @@ vi.mock('next/image', () => ({
 
 const mockSignOut = vi.fn().mockResolvedValue({ error: null });
 
+vi.mock('@/lib/actions/sign-out', () => ({ recordSignOut: async () => {} }));
 vi.mock('@/lib/supabase/client', () => ({
   createClient: () => ({
     auth: { signOut: mockSignOut },
