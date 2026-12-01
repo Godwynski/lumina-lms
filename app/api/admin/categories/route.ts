@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { isAbortError } from "@/lib/error-utils";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { withAuthApi } from "@/lib/api-utils";
-import { logAuditActivity } from "@/lib/audit";
 import { toSlug } from "@/lib/utils";
 import { CategoryCreateSchema } from "@/lib/validations/api";
 
@@ -30,7 +29,7 @@ export const GET = withAuthApi(async (_req, { supabase }) => {
   }
 }, MANAGERS);
 
-export const POST = withAuthApi(async (request, { user, supabase }) => {
+export const POST = withAuthApi(async (request, { supabase }) => {
   try {
     let rawBody: unknown;
     try {
@@ -57,17 +56,6 @@ export const POST = withAuthApi(async (request, { user, supabase }) => {
       .single();
 
     if (error) throw error;
-
-    await logAuditActivity(
-      user.id,
-      "category",
-      data.id,
-      "category_created",
-      `Created book category: ${name}`,
-      { slug, description },
-      null,
-      data
-    );
 
     revalidateTag("categories", "default");
     revalidatePath("/inventory", "page");

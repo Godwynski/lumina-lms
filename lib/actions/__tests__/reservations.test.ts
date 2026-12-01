@@ -232,7 +232,7 @@ describe('reservations server actions', () => {
       expect(mockLogAuditActivity).toHaveBeenCalledWith(
         'student-1',
         'reservation',
-        'system',
+        'res-active-1',
         'cancel',
         'Cancelled reservation for book: book-42',
         { bookId: 'book-42' },

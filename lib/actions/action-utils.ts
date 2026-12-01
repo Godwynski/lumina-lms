@@ -22,6 +22,10 @@ type AuditMetadata = {
   oldValue?: unknown;
   newValue?: unknown;
   entityId?: string | null;
+  /** Overrides the action name for this result. */
+  action?: string;
+  /** The database trigger already wrote the entry with the change. */
+  recorded?: boolean;
 };
 
 type SafeActionOptions = {
@@ -114,16 +118,17 @@ export function createSafeAction<TInput, TOutput>(
       }
 
       // 4. Audit Logging (Optional)
-      if (options.auditAction && options.auditEntity) {
+      if (options.auditAction && options.auditEntity && !auditMeta?.recorded) {
+        // audit_logs.entity_id is a uuid, so "no id" must be null.
         const entityId = auditMeta?.entityId === null
           ? null
-          : auditMeta?.entityId || ((data as Record<string, unknown>)?.id as string | undefined) || "system";
+          : auditMeta?.entityId || ((data as Record<string, unknown> | null)?.id as string | undefined) || null;
         
         await logAuditActivity(
           me.user.id,
           options.auditEntity as AuditEntityType,
           entityId,
-          options.auditAction,
+          auditMeta?.action ?? options.auditAction,
           auditMeta?.reason || `Action ${options.auditAction} performed on ${options.auditEntity}`,
           auditMeta?.details || null,
           auditMeta?.oldValue || null,

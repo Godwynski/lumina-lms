@@ -225,7 +225,7 @@ describe("Auth, Card, Preferences, Upload & User API Routes", () => {
 
   describe("GET /(auth)/confirm", () => {
     it("verifies OTP and redirects to safe next path", async () => {
-      (supabase.auth.verifyOtp as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ error: null });
+      (supabase.auth.verifyOtp as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ data: { user: { id: "user-1" } }, error: null });
 
       await expect(
         authConfirmGet(
@@ -241,7 +241,7 @@ describe("Auth, Card, Preferences, Upload & User API Routes", () => {
     it.each(["https://evil.com", "//evil.com", "/\\evil.com", "/@evil.com"])(
       "blocks open redirect %s and redirects to /dashboard",
       async (unsafeNext) => {
-        (supabase.auth.verifyOtp as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ error: null });
+        (supabase.auth.verifyOtp as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ data: { user: { id: "user-1" } }, error: null });
 
         await expect(
           authConfirmGet(

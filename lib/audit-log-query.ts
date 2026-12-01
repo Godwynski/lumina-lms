@@ -50,7 +50,8 @@ export function auditLogQuery(supabase: SupabaseClient, params: URLSearchParams,
       create: 'action.ilike.create%,action.ilike.insert%,action.ilike.%created',
       update: 'action.ilike.update%,action.ilike.%updated',
       archive: 'action.ilike.archive%,action.ilike.%archived,action.ilike.delete%',
-      login: 'action.ilike.login%,action.ilike.%onboarding%,action.ilike.%role%',
+      export: 'action.ilike.export%,action.eq.report_generated',
+      login: 'action.ilike.login%,action.eq.logout,action.ilike.%onboarding%,action.ilike.%role%',
     };
     query = groups[action] ? query.or(groups[action]) : query.ilike('action', `%${sanitizeFilterInput(action === 'issuance' ? 'issuan' : action)}%`);
   }

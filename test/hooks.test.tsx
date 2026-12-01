@@ -47,6 +47,8 @@ vi.mock('@/lib/actions/circulation', () => ({
 }));
 
 const mockCreateClient = vi.fn();
+const mockRecordSignOut = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/actions/sign-out', () => ({ recordSignOut: mockRecordSignOut }));
 vi.mock('@/lib/supabase/client', () => ({
   createClient: () => mockCreateClient(),
 }));
@@ -693,6 +695,11 @@ describe('Custom Hooks Behavioral Suite', () => {
     it('signs out via Supabase, sets isLoggingOut, and redirects to /', async () => {
       vi.useFakeTimers();
       const signOutMock = vi.fn().mockResolvedValue({ error: null });
+      // The audit entry is written first, and failing to write it does not keep the user signed in.
+      mockRecordSignOut.mockImplementation(async () => {
+        expect(signOutMock).not.toHaveBeenCalled();
+        throw new Error('offline');
+      });
       mockCreateClient.mockReturnValue({
         auth: { signOut: signOutMock },
       });
@@ -720,6 +727,7 @@ describe('Custom Hooks Behavioral Suite', () => {
         await logoutPromise;
       });
 
+      expect(mockRecordSignOut).toHaveBeenCalledTimes(1);
       expect(signOutMock).toHaveBeenCalledTimes(1);
       expect(locationMock.href).toBe('/');
 

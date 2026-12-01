@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { withAuthApi } from '@/lib/api-utils';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { scheduleCatalogImport } from '@/lib/catalog-import-scheduler';
+import { logAuditActivity } from '@/lib/audit';
 
 export const maxDuration = 60;
 const options = { allowedRoles: ['super_admin', 'librarian'] as ('super_admin' | 'librarian')[] };
@@ -33,6 +34,7 @@ export const POST = withAuthApi(async (request, { user, profile }) => {
   if ('retryJobId' in body) {
     const { error } = await client.from('catalog_import_items').update({ status: 'queued', attempts: 0, error: null, lease: null, lease_until: null, next_attempt_at: new Date().toISOString() }).eq('job_id', body.retryJobId).in('status', ['review', 'failed']);
     if (error) throw new Error(error.message);
+    await logAuditActivity(user.id, 'system', null, 'isbn_import_retried', 'Retried the unfinished items of an ISBN import', { jobId: body.retryJobId });
     scheduleCatalogImport();
     return NextResponse.json({ jobId: body.retryJobId });
   }
@@ -42,6 +44,7 @@ export const POST = withAuthApi(async (request, { user, profile }) => {
   const jobId = body.requestId || crypto.randomUUID();
   const { error } = await client.rpc('catalog_import_enqueue', { p_job: jobId, p_actor: user.id, p_label: `ISBN import (${body.isbns.length} copies)`, p_items: [...quantities].map(([isbn, requested_copies]) => ({ isbn, requested_copies, mode: 'create' })) });
   if (error) throw new Error(error.message);
+  await logAuditActivity(user.id, 'system', null, 'isbn_import_started', `Started an ISBN import of ${body.isbns.length} copies`, { jobId, isbns: [...quantities.keys()] });
   scheduleCatalogImport();
   return NextResponse.json({ jobId }, { status: 201 });
 }, options);

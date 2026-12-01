@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import { sendOverdueEmail, sendDueSoonEmail, sendTestEmail } from '@/lib/mail';
 import { withAuthApi } from '@/lib/api-utils';
+import { logAuditActivity } from '@/lib/audit';
 
-export const POST = withAuthApi(async (request, { profile }) => {
+export const POST = withAuthApi(async (request, { profile, user }) => {
   try {
     let body: Record<string, unknown> = {};
     try {
@@ -51,6 +52,7 @@ export const POST = withAuthApi(async (request, { profile }) => {
     }
 
     if (result.success) {
+      await logAuditActivity(user.id, 'system', null, 'test_email_sent', `Sent a test email to ${to}`, { to, type });
       return NextResponse.json({ success: true, message: `Test email sent to ${to}`, messageId: result.messageId });
     } else {
       let errorMessage = result.error instanceof Error

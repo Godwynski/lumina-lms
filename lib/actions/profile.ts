@@ -2,7 +2,6 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
-import { logAuditActivity } from "@/lib/audit";
 
 /**
  * Updates the current user's profile avatar URL.
@@ -47,16 +46,6 @@ export async function updateAvatarUrl(url: string) {
     console.error("Failed to sync static library card assets:", err);
   }
 
-  // Log the activity
-  await logAuditActivity(
-    user.id,
-    "profile",
-    user.id,
-    "avatar_updated",
-    "Updated profile picture.",
-    { avatar_url: url }
-  );
-
   revalidatePath('/profile');
   return { success: true };
 }
@@ -76,7 +65,6 @@ export async function removeAvatar() {
     throw new Error("Failed to remove profile picture.");
   }
 
-  await logAuditActivity(user.id, "profile", user.id, "avatar_removed", "Removed profile picture.", {});
   revalidatePath('/profile');
   return { success: true };
 }

@@ -8,6 +8,7 @@ export type AuditEntityType =
   | "borrowing_record" 
   | "library_card"
   | "reservation"
+  | "attendance"
   | "system"
   | "category"
   | "policy"

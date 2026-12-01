@@ -523,8 +523,8 @@ describe('history server actions', () => {
         'settle_fine',
         'Paid overdue fine (PHP 35.00)',
         null,
-        null,
-        null
+        expect.objectContaining({ fine_settled_at: null, fine_resolution: null }),
+        expect.objectContaining({ fine_amount: 35, fine_resolution: 'PAID', fine_settled_at: expect.any(String) })
       );
     });
 
@@ -644,6 +644,9 @@ describe('history server actions', () => {
         },
       });
       expect(selectBuilder.update).not.toHaveBeenCalled();
+      expect(mockLogAuditActivity).toHaveBeenCalledWith('staff-1', 'borrowing_record', VALID_RECORD_ID, 'return_unpaid_fine',
+        expect.stringContaining('unpaid fine'), null, { status: 'OVERDUE', returned_at: null },
+        { status: 'RETURNED', returned_at: '2026-06-06T00:00:00Z', fine_amount: 30 });
       expect(mockRevalidatePath).toHaveBeenCalledWith('/history');
       expect(mockRevalidatePath).toHaveBeenCalledWith('/circulation');
     });
@@ -729,8 +732,8 @@ describe('history server actions', () => {
         'settle_fine',
         'Condoned overdue fine (PHP 40.00) — Remarks: Medical emergency excused by dean',
         null,
-        null,
-        null
+        expect.objectContaining({ fine_settled_at: null }),
+        expect.objectContaining({ fine_amount: 40, fine_resolution: 'CONDONED', fine_remarks: 'Medical emergency excused by dean' })
       );
     });
 

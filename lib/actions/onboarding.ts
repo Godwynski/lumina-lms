@@ -2,7 +2,6 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
-import { logAuditActivity } from "@/lib/audit";
 import { OnboardingSchema } from "@/lib/validations/api";
 
 export async function getAcademicPrograms() {
@@ -73,15 +72,6 @@ export async function submitOnboarding(formData: {
 
   if (error) throw new Error(error.message);
   if (!updatedProfile) throw new Error('Onboarding already completed');
-
-  await logAuditActivity(
-    user.id,
-    "profile",
-    user.id,
-    "onboarding_completed",
-    "Completed onboarding and profile setup.",
-    { address, phone, patron_type, department: resolvedDepartment }
-  );
 
   revalidatePath('/');
   return { success: true };

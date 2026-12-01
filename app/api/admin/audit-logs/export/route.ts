@@ -7,8 +7,9 @@ import { connection } from "next/server";
 import * as XLSX from "xlsx";
 import { withAuthApi } from "@/lib/api-utils";
 import { toCsv } from "@/lib/csv";
+import { logAuditActivity } from "@/lib/audit";
 
-export const GET = withAuthApi(async (request, { supabase, role }) => {
+export const GET = withAuthApi(async (request, { supabase, role, user }) => {
   await connection();
   try {
     const searchParams = new URL(request.url).searchParams;
@@ -50,6 +51,10 @@ export const GET = withAuthApi(async (request, { supabase, role }) => {
       role === "librarian"
         ? (logs || []).filter(log => !log.admin_id || profilesMap.get(log.admin_id)?.role !== "super_admin")
         : (logs || []);
+
+    await logAuditActivity(user.id, "system", null, "export_audit_logs", `Exported ${visibleLogs.length} audit entries`, {
+      rows: visibleLogs.length, format: formatParam, filters: Object.fromEntries(searchParams),
+    });
 
     const logsWithProfiles = visibleLogs.map(log => ({
       ...log,

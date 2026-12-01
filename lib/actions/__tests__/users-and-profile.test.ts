@@ -295,14 +295,7 @@ describe('Users, Onboarding & Profile Server Actions', () => {
         })
       );
       expect(profileBuilder.eq).toHaveBeenCalledWith('id', 'stu-1');
-      expect(mockLogAuditActivity).toHaveBeenCalledWith(
-        'stu-1',
-        'profile',
-        'stu-1',
-        'onboarding_completed',
-        'Completed onboarding and profile setup.',
-        { address: '456 Elm St', phone: '09181234567', patron_type: 'student', department: 'Computer Science' }
-      );
+      expect(mockLogAuditActivity).not.toHaveBeenCalled(); // recorded by the database trigger
       expect(mockRevalidatePath).toHaveBeenCalledWith('/');
     });
 
@@ -426,14 +419,7 @@ describe('Users, Onboarding & Profile Server Actions', () => {
         fallbackEmail: 'u1@school.edu',
         fallbackAvatarUrl: validUrl,
       });
-      expect(mockLogAuditActivity).toHaveBeenCalledWith(
-        'user-1',
-        'profile',
-        'user-1',
-        'avatar_updated',
-        'Updated profile picture.',
-        { avatar_url: validUrl }
-      );
+      expect(mockLogAuditActivity).not.toHaveBeenCalled(); // recorded by the database trigger
       expect(mockRevalidatePath).toHaveBeenCalledWith('/profile');
     });
 
@@ -464,7 +450,7 @@ describe('Users, Onboarding & Profile Server Actions', () => {
       const builder = serverClientHelper.getTableBuilder('profiles');
       expect(builder.update).toHaveBeenCalledWith(expect.objectContaining({ avatar_url: null }));
       expect(builder.eq).toHaveBeenCalledWith('id', 'user-1');
-      expect(mockLogAuditActivity).toHaveBeenCalledWith('user-1', 'profile', 'user-1', 'avatar_removed', 'Removed profile picture.', {});
+      expect(mockLogAuditActivity).not.toHaveBeenCalled(); // recorded by the database trigger
 
       const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
       serverClientHelper.setTableResponse('profiles', null, { message: 'DB error' });

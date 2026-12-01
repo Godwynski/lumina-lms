@@ -94,6 +94,7 @@ export const addBookCopies = createSafeAction(
     const copyIds = (data as { id: string }[] | null)?.map(copy => copy.id) ?? [];
     
     return [null, {
+      recorded: !firstAccession && !hasCopyAcquisition(acquisition),
       reason: `Added ${copiesCount} copies to book ID: ${bookId}`,
       entityId: copyIds.length === 1 ? copyIds[0] : null,
       details: { book_id: bookId, copiesCount, copyIds, ...(firstAccession ? { accessions } : {}), ...(hasCopyAcquisition(acquisition) ? { acquisition } : {}) }
@@ -136,15 +137,9 @@ export const updateCopyDetails = createSafeAction(
     if (error) throw new Error(error.code === '23505' ? ACCESSION_TAKEN : 'Could not save the copy details.');
 
     refreshBookInventory(before.book_id);
-    return [after, {
-      reason: `Updated copy ${after.accession_number}`,
-      entityId: id,
-      oldValue: before,
-      newValue: after,
-      details: { book_id: before.book_id, book_copy_id: id },
-    }];
+    return after;
   },
-  { auditAction: 'update_copy_details', auditEntity: 'book_copy', allowedRoles: ['super_admin', 'librarian'] },
+  { allowedRoles: ['super_admin', 'librarian'] },
 );
 
 export const recordCopyDisposition = createSafeAction(
@@ -199,7 +194,8 @@ const updateRoutineCopyStatus = createSafeAction(
       }
     }
 
-    if (status === 'AVAILABLE' && current.status !== 'AVAILABLE') {
+    const recovered = status === 'AVAILABLE' && current.status !== 'AVAILABLE';
+    if (recovered) {
       // Gives the copy to the next student in the queue, or puts it back on the shelf.
       const { data: released, error: releaseError } = await createAdminClient().rpc('recover_book_copy', {
         p_copy_id: id, p_expected_status: current.status,
@@ -228,9 +224,11 @@ const updateRoutineCopyStatus = createSafeAction(
     refreshBookInventory(data.book_id);
     
     return [data, {
-      reason: `Changed book copy status to ${status}`,
-      newValue: { status },
-      details: { copyId: id }
+      recorded: !recovered,
+      reason: `Changed book copy status to ${data.status}`,
+      oldValue: { status: current.status },
+      newValue: { status: data.status },
+      details: { book_id: data.book_id, book_copy_id: id }
     }];
   },
   { 

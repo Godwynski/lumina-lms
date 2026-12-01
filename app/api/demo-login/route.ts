@@ -4,6 +4,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { findDemoAccount, isDemoModeEnabled, isLocalDemoEnabled } from '@/lib/demo/config';
 import type { DemoAccount } from '@/lib/demo/accounts';
 import { clientIp, createRateLimiter } from '@/lib/rate-limit';
+import { auditFailedSignIn, auditSignIn } from '@/lib/audit-auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,14 +19,14 @@ async function signInLocalDemo(account: DemoAccount) {
   const admin = createAdminClient();
   const { data: profile, error: profileError } = await admin.from('profiles')
     .select('id,role,status').eq('email', account.email).maybeSingle();
-  if (profileError || !profile || profile.role !== account.role || profile.status !== 'ACTIVE') return false;
+  if (profileError || !profile || profile.role !== account.role || profile.status !== 'ACTIVE') return null;
 
   const { data: link, error: linkError } = await admin.auth.admin.generateLink({ type: 'magiclink', email: account.email });
-  if (linkError || link.user?.id !== profile.id || !link.properties?.hashed_token) return false;
+  if (linkError || link.user?.id !== profile.id || !link.properties?.hashed_token) return null;
 
   const supabase = await createClient();
   const { data, error } = await supabase.auth.verifyOtp({ token_hash: link.properties.hashed_token, type: 'magiclink' });
-  return !error && data.user?.id === profile.id;
+  return !error && data.user?.id === profile.id ? profile.id as string : null;
 }
 
 // Signs a demo account in server-side so credentials never reach the browser.
@@ -77,10 +78,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Unknown demo account. Use one of the listed demo accounts.' }, { status: 400 });
   }
 
-  let signedIn: boolean;
+  let userId: string | null;
   if (localDemo) {
     try {
-      signedIn = await signInLocalDemo(account);
+      userId = await signInLocalDemo(account);
     } catch {
       return NextResponse.json({ error: 'Local demo sign-in is unavailable.' }, { status: 503 });
     }
@@ -89,15 +90,17 @@ export async function POST(request: Request) {
     if (!password) return NextResponse.json({ error: 'Demo is misconfigured' }, { status: 503 });
     const supabase = await createClient();
     const { data, error } = await supabase.auth.signInWithPassword({ email: account.email, password });
-    signedIn = !error && !!data.user;
+    userId = error ? null : data.user?.id ?? null;
   }
-  if (!signedIn) {
+  if (!userId) {
+    await auditFailedSignIn(request, 'demo', `Demo account ${account.email}`);
     return NextResponse.json(
       { error: 'Demo sign-in is unavailable.' },
       { status: 401 },
     );
   }
 
+  await auditSignIn(userId, 'demo');
   if (isForm) return NextResponse.redirect(new URL('/dashboard', requestOrigin), 303);
   return NextResponse.json({ ok: true });
 }

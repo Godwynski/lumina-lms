@@ -516,16 +516,8 @@ describe('Catalog & Books Server Actions', () => {
       expect(mockRevalidateTag).toHaveBeenCalledWith('catalog', 'max');
       expect(mockRevalidateTag).toHaveBeenCalledWith('books', 'max');
       expect(mockRevalidateTag).toHaveBeenCalledWith('public-books', 'max');
-      expect(mockLogAuditActivity).toHaveBeenCalledWith(
-        'lib-1',
-        'book',
-        'book-1',
-        'create',
-        'Created new book: Clean Architecture',
-        { isbn: '978-0134494166' },
-        null,
-        expect.objectContaining({ copies_created: 3 })
-      );
+      // The database trigger records these inserts (test/db-audit-coverage.test.ts); a second entry would repeat them.
+      expect(mockLogAuditActivity).not.toHaveBeenCalled();
       infoSpy.mockRestore();
     });
 
@@ -554,9 +546,8 @@ describe('Catalog & Books Server Actions', () => {
       const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
       setAuthUser(serverClientHelper, { id: 'sa-admin' }, { id: 'sa-admin', role: 'super_admin', status: 'ACTIVE' });
 
-      const oldBookBuilder = createMockQueryBuilder({ id: 'book-1', title: 'Old Title' }, null);
       const updateBookBuilder = createMockQueryBuilder({ id: 'book-1', title: 'New Title' }, null);
-      queueTableBuilders(serverClientHelper, 'books', [oldBookBuilder, updateBookBuilder]);
+      queueTableBuilders(serverClientHelper, 'books', [updateBookBuilder]);
 
       const res = await updateBook({ id: 'book-1', bookData: { title: 'New Title' } });
       expect(res.success).toBe(true);
@@ -566,7 +557,6 @@ describe('Catalog & Books Server Actions', () => {
       expect(mockRevalidateTag).toHaveBeenCalledWith('book-book-1', 'max');
 
       queueTableBuilders(serverClientHelper, 'books', [
-        createMockQueryBuilder({ id: 'book-1', title: 'Old' }, null),
         createMockQueryBuilder(null, { message: 'Update failed' }),
       ]);
       const failRes = await updateBook({ id: 'book-1', bookData: { title: 'Fail' } });
@@ -635,8 +625,7 @@ describe('Catalog & Books Server Actions', () => {
       ]);
       expect(mockRevalidatePath).toHaveBeenCalledWith('/inventory');
       expect(mockRevalidatePath).toHaveBeenCalledWith('/student-catalog/book-1');
-      expect(mockLogAuditActivity).toHaveBeenCalledWith('lib-1', 'book_copy', null, 'create',
-        expect.any(String), { book_id: 'book-1', copiesCount: 2, copyIds: [] }, null, null);
+      expect(mockLogAuditActivity).not.toHaveBeenCalled(); // recorded by the database trigger
 
       const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
       serverClientHelper.setTableResponse('book_copies', null, { message: 'DB err' });
@@ -750,7 +739,7 @@ describe('Catalog & Books Server Actions', () => {
       errSpy.mockRestore();
     });
 
-    it('corrects one copy with old and new values in the audit log, for managers only', async () => {
+    it('corrects one copy, for managers only, leaving the audit entry to the database trigger', async () => {
       const details = { id: 'copy-1', accession_number: '4622', section: 'Reference', location: ' ', call_number: null, author_number: null };
       const before = { book_id: 'book-1', accession_number: '4621', section: null, location: 'A1', call_number: null, author_number: null };
       const after = { ...before, accession_number: '4622', section: 'Reference', location: null };
@@ -762,8 +751,7 @@ describe('Catalog & Books Server Actions', () => {
       queueTableBuilders(serverClientHelper, 'book_copies', [createMockQueryBuilder(before, null), update]);
       expect(await updateCopyDetails(details)).toMatchObject({ success: true });
       expect(update.update).toHaveBeenCalledWith({ accession_number: '4622', section: 'Reference', location: null, call_number: null, author_number: null });
-      expect(mockLogAuditActivity).toHaveBeenCalledWith('lib-1', 'book_copy', 'copy-1', 'update_copy_details',
-        expect.any(String), { book_id: 'book-1', book_copy_id: 'copy-1' }, before, after);
+      expect(mockLogAuditActivity).not.toHaveBeenCalled();
       expect(mockRevalidatePath).toHaveBeenCalledWith('/student-catalog/book-1');
 
       const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -822,6 +810,8 @@ describe('Catalog & Books Server Actions', () => {
       const res = await updateBookCopyStatus({ id: 'copy-1', status: 'AVAILABLE' });
       expect(res.success).toBe(true);
       expect(adminClientHelper.rpc).toHaveBeenCalledWith('recover_book_copy', { p_copy_id: 'copy-1', p_expected_status: 'MAINTENANCE' });
+      expect(mockLogAuditActivity).toHaveBeenCalledWith('lib-1', 'book_copy', 'copy-1', 'update_status', expect.any(String),
+        { book_id: 'book-1', book_copy_id: 'copy-1' }, { status: 'MAINTENANCE' }, { status: 'AVAILABLE' });
 
       // Optimistic lock mismatch when setting MAINTENANCE
       queueTableBuilders(serverClientHelper, 'book_copies', [

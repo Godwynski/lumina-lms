@@ -176,6 +176,12 @@ export const ENTITY_GROUPS: EntityGroup[] = [
         tooltip: "Active: Book reservations, waiting queues, and hold pickups."
       },
       {
+        value: "attendance",
+        label: "Attendance",
+        description: "Check-ins, check-outs, and corrections",
+        tooltip: "Active: Library visits, who scanned them, and automatic check-outs."
+      },
+      {
         value: "library_card",
         label: "Library Cards",
         description: "Digital patron cards and status updates",
@@ -259,9 +265,15 @@ export const ACTION_OPTIONS: ActionOption[] = [
     tooltip: "Active: Activation and issuance of patron library cards."
   },
   {
+    value: "export",
+    label: "Exports",
+    description: "Reports and files downloaded",
+    tooltip: "Active: Catalog, copy, history, audit and report exports."
+  },
+  {
     value: "login",
     label: "Auth & Identity",
-    description: "Sign-ins, onboarding, and role updates",
+    description: "Sign-ins, sign-outs, onboarding, and role updates",
     tooltip: "Active: Account logins, onboarding completions, and role transfers."
   }
 ];

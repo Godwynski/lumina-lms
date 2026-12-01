@@ -118,6 +118,7 @@ export const cancelReservation = createSafeAction(
     revalidatePath('/student-catalog', 'page');
 
     return [{ success: true }, {
+      entityId: reservationId,
       reason: `Cancelled reservation for book: ${reservation.book_id}`,
       oldValue: { status: reservation.status },
       newValue: { status: 'CANCELLED' },

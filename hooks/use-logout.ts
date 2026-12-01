@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { recordSignOut } from "@/lib/actions/sign-out";
 
 export function useLogout() {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -11,6 +12,9 @@ export function useLogout() {
     try {
       setIsLoggingOut(true);
       
+      // A failed audit entry must not keep anyone signed in.
+      await recordSignOut().catch(() => {});
+
       // Sign out from Supabase
       await supabase.auth.signOut();
       

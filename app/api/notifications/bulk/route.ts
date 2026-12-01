@@ -2,8 +2,9 @@ import { sendBulkNotifications } from '@/lib/notifications'
 import { NextResponse } from 'next/server'
 import { BulkNotificationSchema } from '@/lib/validations/api'
 import { withAuthApi } from '@/lib/api-utils'
+import { logAuditActivity } from '@/lib/audit'
 
-export const POST = withAuthApi(async (request, { supabase }) => {
+export const POST = withAuthApi(async (request, { supabase, user }) => {
   try {
     // Parse request body
     let rawBody: unknown;
@@ -40,6 +41,7 @@ export const POST = withAuthApi(async (request, { supabase }) => {
       if (!count) {
         return NextResponse.json({ error: 'No recipients found for notification' }, { status: 400 })
       }
+      await logAuditActivity(user.id, 'system', null, 'announcement_sent', `Sent "${title}" to ${count} people`, { target, title, content, count })
       return NextResponse.json({ success: true, count })
     }
 
@@ -62,7 +64,9 @@ export const POST = withAuthApi(async (request, { supabase }) => {
       return NextResponse.json({ error: 'Failed to send bulk notifications' }, { status: 500 })
     }
 
-    return NextResponse.json({ success: true, count: resolvedUserIds.length })
+    const count = resolvedUserIds.length
+    await logAuditActivity(user.id, 'system', null, 'announcement_sent', `Sent "${title}" to ${count} people`, { userIds: resolvedUserIds, title, content, count })
+    return NextResponse.json({ success: true, count })
   } catch (error: unknown) {
     console.error('Bulk notification error:', error)
     return NextResponse.json({ error: 'Failed to send bulk notifications' }, { status: 500 })

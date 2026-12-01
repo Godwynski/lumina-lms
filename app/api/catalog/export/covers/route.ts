@@ -2,10 +2,11 @@ import { NextResponse } from "next/server";
 import JSZip from "jszip";
 import { withAuthApi } from "@/lib/api-utils";
 import { fetchImage } from "@/lib/fetch-image";
+import { logAuditActivity } from "@/lib/audit";
 
 const PAGE_SIZE = 1000; // PostgREST returns at most 1,000 rows per request
 
-export const GET = withAuthApi(async (_req, { supabase }) => {
+export const GET = withAuthApi(async (_req, { supabase, user }) => {
   try {
     // Fetch all books that have cover URLs
     const books: { title: string; cover_url: string | null; isbn: string | null }[] = [];
@@ -72,6 +73,7 @@ export const GET = withAuthApi(async (_req, { supabase }) => {
 
     const zipBuffer = await zip.generateAsync({ type: "uint8array" });
 
+    await logAuditActivity(user.id, "system", null, "export_covers", `Exported ${booksWithCovers.length} book covers`, { rows: booksWithCovers.length });
     return new Response(zipBuffer as unknown as BodyInit, {
       headers: {
         "Content-Type": "application/zip",

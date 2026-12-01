@@ -93,6 +93,7 @@ export const createBook = createSafeAction(
     revalidateTag('public-books', 'max');
     
     return [finalData, {
+      recorded: !withAcquisition,
       reason: `Created new book: ${bookData.title}`,
       newValue: { ...bookData, copies_created: copiesCount },
       details: { isbn: bookData.isbn, ...(copyIds.length > 0 ? { copyIds } : {}), ...(withAcquisition ? { acquisition } : {}) }
@@ -108,14 +109,7 @@ export const createBook = createSafeAction(
 export const updateBook = createSafeAction(
   z.object({ id: z.string(), bookData: BookSchema.partial() }),
   async ({ id, bookData }, { supabase }) => {
-    // 1. Fetch old data for audit log
-    const { data: oldData } = await supabase
-      .from('books')
-      .select('*')
-      .eq('id', id)
-      .single();
-
-    // 2. Perform update
+    // The audit_books_update trigger records the old and new values.
     const { data, error } = await supabase
       .from('books')
       .update(bookData)
@@ -130,16 +124,9 @@ export const updateBook = createSafeAction(
     revalidateTag('public-books', 'max');
     revalidateTag(`book-${id}`, 'max');
     
-    return [data, {
-      reason: `Updated book: ${data.title}`,
-      oldValue: oldData,
-      newValue: data,
-      details: { updatedFields: Object.keys(bookData) }
-    }];
+    return data;
   },
   { 
-    auditAction: "update", 
-    auditEntity: "book", 
     allowedRoles: ['super_admin', 'librarian']
   }
 );
@@ -187,15 +174,9 @@ export const softDeleteBook = createSafeAction(
     revalidateTag('books', 'max');
     revalidateTag('public-books', 'max');
     
-    return [data, {
-      reason: `Archived book: ${data.title}`,
-      newValue: { is_active: false },
-      oldValue: { is_active: true }
-    }];
+    return data;
   },
   { 
-    auditAction: "archive", 
-    auditEntity: "book", 
     allowedRoles: ['super_admin', 'librarian']
   }
 );
@@ -217,15 +198,9 @@ export const restoreBook = createSafeAction(
     revalidateTag('books', 'max');
     revalidateTag('public-books', 'max');
     
-    return [data, {
-      reason: `Restored book: ${data.title}`,
-      newValue: { is_active: true },
-      oldValue: { is_active: false }
-    }];
+    return data;
   },
   { 
-    auditAction: "restore", 
-    auditEntity: "book", 
     allowedRoles: ['super_admin', 'librarian']
   }
 );

@@ -6,7 +6,7 @@ import { enqueueCatalogEnrichment, type EnrichmentBook } from '@/lib/catalog-imp
 import { scheduleCatalogImport } from '@/lib/catalog-import-scheduler';
 import { logAuditActivity } from '@/lib/audit';
 import { revalidateTag } from 'next/cache';
-import { assertStaffCatalogAccess } from './auth';
+import { assertStaffCatalogAccess, getCatalogStaff } from './auth';
 import { getBookOrdering } from '@/lib/catalog-sort';
 import { assertRole } from '@/lib/auth-helpers';
 import { copyAcquisitionSchema, hasCopyAcquisition, type CopyAcquisition, type CopyLifecycle } from '@/lib/copy-acquisition';
@@ -58,7 +58,7 @@ export interface ExportBooksFilters {
  * honoring any active inventory filters.
  */
 export async function getBooksForExport(filters?: ExportBooksFilters) {
-  const supabase = await assertStaffCatalogAccess();
+  const { supabase, user } = await getCatalogStaff();
   const cleanQuery = filters?.query?.trim();
   const searchFilter = cleanQuery ? await bookSearchFilter(cleanQuery, supabase) : null;
 
@@ -98,8 +98,10 @@ export async function getBooksForExport(filters?: ExportBooksFilters) {
       throw new Error(`Failed to fetch books for export: ${error.message}`);
     }
     books.push(...(data ?? []));
-    if ((data ?? []).length < PAGE_SIZE) return books;
+    if ((data ?? []).length < PAGE_SIZE) break;
   }
+  await logAuditActivity(user.id, 'system', null, 'export_catalog', `Exported ${books.length} titles`, { rows: books.length, filters: filters ?? null });
+  return books;
 }
 
 const MAX_BATCH_SIZE = 500;
@@ -123,7 +125,7 @@ interface CopyRecordExportRow {
 
 /** Staff register with one row per copy, including copies of archived titles. */
 export async function getCopyRecordsForExport() {
-  await assertRole(['librarian', 'super_admin']);
+  const { user } = await assertRole(['librarian', 'super_admin']);
   const supabase = createAdminClient();
   const rows: unknown[][] = [];
   for (let from = 0; ; from += PAGE_SIZE) {
@@ -158,6 +160,7 @@ export async function getCopyRecordsForExport() {
     if (page.length < PAGE_SIZE) break;
   }
 
+  await logAuditActivity(user.id, 'system', null, 'export_copies', `Exported ${rows.length} copy records`, { rows: rows.length });
   return toCsv([
     'Accession number', 'Title', 'Author', 'ISBN', 'Status', 'Acquisition method',
     'Acquisition date', 'Price per copy', 'Disposition date', 'Proceeds', 'Last loss date',
@@ -530,6 +533,7 @@ export async function lookupAndImportISBN(isbn: string) {
       p_items: [{ mode: 'create', isbn: cleanIsbn, requested_copies: 1 }],
     });
     if (error) throw new Error(error.message);
+    await logAuditActivity(authData?.user?.id, 'system', null, 'isbn_import_started', `Started an ISBN import: ${cleanIsbn}`, { jobId, isbns: [cleanIsbn] });
   } catch (error) {
     return { success: false, isbn: cleanIsbn, error: `Could not queue ISBN import: ${error instanceof Error ? error.message : 'Unknown queue error'}` };
   }

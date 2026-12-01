@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { ensureStaticLibraryCardAssets } from "@/lib/library-card-assets.server";
 import { NextResponse } from "next/server";
 import { safeNextPath } from "@/lib/utils";
+import { auditFailedSignIn, auditSignIn } from "@/lib/audit-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -55,6 +56,7 @@ export async function GET(request: Request) {
       } = await supabase.auth.getUser();
 
       if (user) {
+        await auditSignIn(user.id, "microsoft");
         // The profile already exists: the handle_new_user trigger creates it at sign-up
         // and rejects non-school email domains there.
         try {
@@ -75,9 +77,12 @@ export async function GET(request: Request) {
 
     if (error) {
       console.error("[AUTH CALLBACK] Code exchange error:", error);
+      await auditFailedSignIn(request, "callback", error.message);
       return NextResponse.redirect(`${host}/error?error=${encodeURIComponent(error.message)}`);
     }
   }
+
+  if (providerError) await auditFailedSignIn(request, "callback", providerError);
 
   // Supabase reports the sign-up trigger's domain rejection as this generic error.
   if (providerError?.includes("Database error saving new user")) {

@@ -9,6 +9,7 @@ import { isAbortError } from "../error-utils";
 import { createSafeAction } from "./action-utils";
 import { SupabaseClient } from "@supabase/supabase-js";
 import { computeOverdueFine } from "@/lib/fines";
+import { logAuditActivity } from "@/lib/audit";
 
 type BookInfo = {
   id: string;
@@ -301,6 +302,10 @@ export const exportBorrowingHistory = createSafeAction(
       allRecords.push(...next.records);
     }
 
+    await logAuditActivity(userId, "system", null, "export_history", `Exported ${allRecords.length} borrowing records`, {
+      rows: allRecords.length, status, resolution, search, scope: targetUserId ? "personal" : "logs",
+    });
+
     return {
       records: allRecords,
       totalCount: first.totalCount,
@@ -400,7 +405,13 @@ export const settleBorrowingFine = createSafeAction(
       revalidatePath("/dashboard");
       return [
         { id: recordId, fine_amount: snapshotFine ?? 0, fine_settled_at: null as string | null },
-        { entityId: recordId, reason: `Returned overdue book with unpaid fine (PHP ${snapshotFine ?? 0})` },
+        {
+          entityId: recordId,
+          action: "return_unpaid_fine",
+          oldValue: { status: record.status, returned_at: record.returned_at },
+          newValue: { status: "RETURNED", returned_at: returnedAt, fine_amount: snapshotFine ?? 0 },
+          reason: `Returned overdue book with unpaid fine (PHP ${snapshotFine ?? 0})`,
+        },
       ];
     }
 
@@ -454,7 +465,12 @@ export const settleBorrowingFine = createSafeAction(
         fine_remarks: trimmedRemarks,
         fine_settled_by: userId,
       },
-      { entityId: recordId, reason: `${resolutionLabel} overdue fine (PHP ${finalFine.toFixed(2)})${remarkSuffix}` },
+      {
+        entityId: recordId,
+        oldValue: { returned_at: record.returned_at, fine_amount: record.fine_amount, fine_settled_at: null, fine_resolution: null },
+        newValue: { returned_at: returnedAt, fine_amount: finalFine, fine_settled_at: settledAt, fine_resolution: resolution, fine_remarks: trimmedRemarks },
+        reason: `${resolutionLabel} overdue fine (PHP ${finalFine.toFixed(2)})${remarkSuffix}`,
+      },
     ];
   },
   {

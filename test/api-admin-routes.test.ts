@@ -423,7 +423,11 @@ describe("Admin API Route Handlers", () => {
         "System closing",
       ]);
       expect(JSON.stringify(rows)).not.toContain("Super admin secret change");
-      expect(adminSupabase.from).not.toHaveBeenCalled();
+      // The admin client is used only to record the export itself.
+      expect(adminSupabase.from.mock.calls).toEqual([["audit_logs"]]);
+      expect(adminSupabase.getTableBuilder("audit_logs").insert).toHaveBeenCalledWith(expect.objectContaining({
+        admin_id: "lib-1", action: "export_audit_logs", details: { rows: 2, format: "json", filters: { format: "json" } },
+      }));
     });
 
     it("exports CSV with formula-injection neutralization, subject columns, and Manila timestamps", async () => {

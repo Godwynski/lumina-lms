@@ -167,7 +167,7 @@ async function fetchAllEligibleAttendance(
 }
 
 export const GET = withAuthApi(
-  async (request, { supabase }) => {
+  async (request, { supabase, user }) => {
     await connection();
     const searchParams = new URL(request.url).searchParams;
     const parsed = parseArchiveCutoffDate(searchParams.get("before"));
@@ -216,6 +216,8 @@ export const GET = withAuthApi(
       const workbook = buildArchiveWorkbook(XLSX, borrowingRows, attendanceRows);
       const buffer = XLSX.write(workbook, { type: "buffer", bookType: "xlsx" }) as Buffer;
 
+      const rows = borrowingRows.length + attendanceRows.length;
+      await logAuditActivity(user.id, "system", null, "export_archive_backup", `Exported ${rows} records dated before ${parsed.before}`, { rows, before: parsed.before });
       return new NextResponse(new Uint8Array(buffer), {
         headers: {
           "Content-Type":

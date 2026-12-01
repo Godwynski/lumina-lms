@@ -1132,6 +1132,8 @@ describe('Helper Functions, Privilege Revocations & Row-Level Security (RLS)', (
       [student1Id]
     );
 
+    // Keep only the seeded entry: the accounts and rows above were recorded too.
+    await db.exec(`DELETE FROM public.audit_logs WHERE action <> 'seed'`);
     // audit_logs & audit_log_records: anon, student, pending staff & library_staff see 0 rows;
     // librarian sees non-super_admin & system (NULL actor) rows only; super_admin sees all; nobody in authenticated can insert directly; service_role can insert
     expect((await withRole(db, 'anon', null, (tx) => tx.query(`SELECT id FROM public.audit_logs`))).rows).toHaveLength(0);
@@ -1276,6 +1278,7 @@ describe('Helper Functions, Privilege Revocations & Row-Level Security (RLS)', (
     await db.exec(wp9RollbackSql);
     await db.exec(wp4RollbackSql);
     await db.exec(rollbackSql);
+    await db.exec(`DELETE FROM public.audit_logs WHERE action NOT IN ('seed', 'srv', 'lib_op')`);
     expect((await withRole(db, 'authenticated', saId, (tx) => tx.query(`SELECT id FROM public.audit_logs`))).rows).toHaveLength(3);
 
     await db.exec(migrationSql);

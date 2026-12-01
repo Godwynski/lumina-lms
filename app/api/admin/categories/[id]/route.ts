@@ -3,7 +3,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { toSlug } from "@/lib/utils";
 import { CategoryUpdateSchema } from "@/lib/validations/api";
-import { logAuditActivity } from "@/lib/audit";
 import { withAuthApi } from "@/lib/api-utils";
 
 /** Archiving a category still used by active books would hide them from the category filter (P6-POL-015). */
@@ -46,7 +45,7 @@ export const GET = withAuthApi(async (_request, { supabase, params }) => {
   }
 }, { allowedRoles: ["super_admin", "librarian"] });
 
-export const PUT = withAuthApi(async (request, { supabase, user, params }) => {
+export const PUT = withAuthApi(async (request, { supabase, params }) => {
   try {
     let rawBody: unknown;
     try {
@@ -106,17 +105,6 @@ export const PUT = withAuthApi(async (request, { supabase, user, params }) => {
 
     if (error) throw error;
 
-    await logAuditActivity(
-      user.id,
-      "category",
-      id,
-      "category_updated",
-      `Updated book category: ${data.name}`,
-      { updates: body },
-      existing,
-      data
-    );
-
     revalidateTag("categories", "default");
     revalidatePath("/inventory", "page");
     return NextResponse.json(data);
@@ -135,7 +123,7 @@ export const PUT = withAuthApi(async (request, { supabase, user, params }) => {
   }
 }, { allowedRoles: ["super_admin", "librarian"] });
 
-export const DELETE = withAuthApi(async (_request, { supabase, user, params }) => {
+export const DELETE = withAuthApi(async (_request, { supabase, params }) => {
   try {
     const { id } = await params;
 
@@ -148,17 +136,6 @@ export const DELETE = withAuthApi(async (_request, { supabase, user, params }) =
       .eq("id", id);
 
     if (error) throw error;
-
-    await logAuditActivity(
-      user.id,
-      "category",
-      id,
-      "category_archived",
-      `Archived book category ID: ${id}`,
-      null,
-      { is_active: true },
-      { is_active: false }
-    );
 
     revalidateTag("categories", "default");
     revalidatePath("/inventory", "page");
