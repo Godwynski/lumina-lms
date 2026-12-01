@@ -88,6 +88,15 @@ describe("reading the register", () => {
     expect(simple([[1, "T".repeat(500), "X"]]).blocked).toEqual([]);
   });
 
+  it.each([
+    ["005.13'3", "005.13'3", false], ["4.3'75", "004.3'75", false], ["005.7’13", "005.7’13", false], ["658", "658", false],
+    ["321.391.2", "321.391.2", true], ["005.13'", "005.13'", true], ["5519.5", "5519.5", true],
+  ])("reads call number %s as %s", (cell, saved, odd) => {
+    const { title, copy } = find(simple([[1, "T", "A", "", "Reference", cell]]), "1");
+    expect(title!.book.dewey_decimal).toBe(saved);
+    expect(copy!.flags).toEqual(odd ? [`Odd call number: ${cell}`] : []);
+  });
+
   it("does not trust the display format of a call number", () => {
     const sheet = XLSX.utils.aoa_to_sheet([["Accession No.", "Title", "Call No."], [1, "T", 4.22]]);
     sheet.C2.z = "0.0";

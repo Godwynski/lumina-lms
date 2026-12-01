@@ -123,8 +123,11 @@ function parseCopyright(value: string): Pick<RegisterBook, "copyright_text" | "p
   return { copyright_text: bare, published_year: null, odd: !/^n\.?\s?d\.?$/i.test(bare) };
 }
 
+// A Dewey number may carry prime marks, as in 005.13'3.
+const CALL_NUMBER = /^(\d{1,3})(\.\d+(?:['’]\d+)*)?$/;
+
 function padCallNumber(value: string): string {
-  const match = /^(\d{1,3})(\.\d+)?$/.exec(value);
+  const match = CALL_NUMBER.exec(value);
   return match ? match[1].padStart(3, "0") + (match[2] ?? "") : value;
 }
 
@@ -186,7 +189,7 @@ function rowFlags(cells: Cells, section: string, callNumber: string, oddYear: bo
   if (!cells.author) flags.push("No author");
   if (oddYear) flags.push(`Odd copyright year: ${cells.copyright}`);
   const shelvedByNumber = !/fiction|thesis|term paper|periodical/i.test(section) || /non-fil/i.test(section);
-  if (callNumber && shelvedByNumber && !/^\d{3}(\.\d+)?$/.test(callNumber)) flags.push(`Odd call number: ${cells.call_number}`);
+  if (callNumber && shelvedByNumber && !CALL_NUMBER.test(callNumber)) flags.push(`Odd call number: ${cells.call_number}`);
   if (cells.section && !CLASS_NAMES.has(headerKey(cells.section))) flags.push(`Unknown class: ${cells.section}`);
   const editionIsName = /^\p{Lu}[\p{L}'-]+,\s*\p{Lu}/u.test(cells.edition) && !/\d/.test(cells.edition);
   if (editionIsName || /^\d{4}$/.test(cells.edition) || /^\d/.test(cells.section) || /^\d{3}(\.\d+)?$/.test(cells.author_number)) {
