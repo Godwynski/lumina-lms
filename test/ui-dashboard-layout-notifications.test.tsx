@@ -2906,6 +2906,7 @@ describe('Library Card, Pagination & Borrower Modal Components', () => {
       />
     );
     expect(container.textContent).toContain('expired');
+    expect(container.querySelector('img[alt="STI Alabang"]')).toHaveAttribute('src', '/images/sti-alabang-logo.png');
 
     await rerender(
       <DigitalCard
@@ -2919,6 +2920,7 @@ describe('Library Card, Pagination & Borrower Modal Components', () => {
         exportMode={true}
       />
     );
+    expect(container.querySelector('img[alt="STI Alabang"]')).toHaveAttribute('src', '/images/sti-alabang-logo.png');
     expect(container.textContent).toContain('N/A');
     expect(container.textContent).toContain('Librarian');
   });

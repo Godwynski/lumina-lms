@@ -76,6 +76,46 @@ export default function DigitalCard({
   );
 }
 
+const STI_LOGO_SRC = "/images/sti-alabang-logo.png";
+
+function CardBrandLogo({
+  exportMode,
+  responsiveBreakpoint,
+}: {
+  exportMode?: boolean;
+  responsiveBreakpoint: "sm" | "lg";
+}) {
+  return (
+    <div
+      className={cn(
+        "flex items-center justify-center",
+        exportMode
+          ? "px-2 py-1.5"
+          : responsiveBreakpoint === "sm"
+            ? "px-1.5 py-1 sm:px-2 sm:py-1.5"
+            : "px-1.5 py-1 lg:px-2 lg:py-1.5"
+      )}
+    >
+      <Image
+        src={STI_LOGO_SRC}
+        alt="STI Alabang"
+        width={1819}
+        height={1453}
+        className={cn(
+          "w-auto object-contain",
+          exportMode
+            ? "h-[58px]"
+            : responsiveBreakpoint === "sm"
+              ? "h-10 sm:h-[58px]"
+              : "h-10 lg:h-[58px]"
+        )}
+        priority
+        unoptimized
+      />
+    </div>
+  );
+}
+
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return "ID";
@@ -118,18 +158,10 @@ function CardFront({
         style={exportMode ? { width: 560, height: 353 } : undefined}
       >
         <div className={cn(
-          "grid items-stretch border-b border-foreground bg-[#0068b3]",
+          "grid items-stretch border-b border-foreground bg-[#006cb7]",
           exportMode ? "grid-cols-[96px_1fr_auto]" : "grid-cols-[64px_1fr_auto] lg:grid-cols-[96px_1fr_auto]"
         )}>
-          <div className={cn(
-            "flex items-center justify-center border-r border-foreground bg-[#ffdb00]",
-            exportMode ? "p-2" : "p-1 lg:p-2"
-          )}>
-            <div className="text-center leading-none text-[#004b8c]">
-              <p className={cn("font-black", exportMode ? "text-3xl" : "text-lg lg:text-3xl")}>STI</p>
-              <p className={cn("mt-0.5 font-bold tracking-[0.12em]", exportMode ? "text-[10px]" : "text-[8px] lg:text-[10px]")}>ALABANG</p>
-            </div>
-          </div>
+          <CardBrandLogo exportMode={exportMode} responsiveBreakpoint="lg" />
           <div className={cn("flex items-center justify-center px-2", exportMode ? "py-3" : "py-2 lg:py-3")}>
             <h2 className={cn("text-center font-sans font-bold tracking-tight text-white", exportMode ? "text-[26px]" : "text-lg sm:text-xl lg:text-[26px]")}>LIBRARY CARD</h2>
           </div>
@@ -264,18 +296,10 @@ function CardBack({
         style={exportMode ? { width: 560, height: 353 } : undefined}
       >
         <div className={cn(
-          "grid items-stretch border-b border-foreground bg-[#0068b3]",
+          "grid items-stretch border-b border-foreground bg-[#006cb7]",
           exportMode ? "grid-cols-[96px_1fr]" : "grid-cols-[64px_1fr] sm:grid-cols-[96px_1fr]"
         )}>
-          <div className={cn(
-            "flex items-center justify-center border-r border-foreground bg-[#ffdb00]",
-            exportMode ? "p-2" : "p-1 sm:p-2"
-          )}>
-            <div className="text-center leading-none text-[#004b8c]">
-              <p className={cn("font-black", exportMode ? "text-3xl" : "text-lg sm:text-3xl")}>STI</p>
-              <p className={cn("mt-0.5 font-bold tracking-[0.12em]", exportMode ? "text-[10px]" : "text-[7px] sm:text-[10px]")}>ALABANG</p>
-            </div>
-          </div>
+          <CardBrandLogo exportMode={exportMode} responsiveBreakpoint="sm" />
           <div className={cn("flex items-center justify-center px-2", exportMode ? "py-3" : "py-2 sm:py-3")}>
             <h3 className={cn("text-center font-sans font-bold tracking-tight text-white", exportMode ? "text-[26px]" : "text-[clamp(16px,4vw,32px)]")}>LIBRARY CARD</h3>
           </div>

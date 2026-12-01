@@ -1426,6 +1426,9 @@ describe('Circulation & History UI Components', () => {
         />
       );
 
+      const frontLogo = handle.container.querySelector('img[alt="STI Alabang"]');
+      expect(frontLogo).toHaveAttribute('src', '/images/sti-alabang-logo.png');
+      expect(handle.container).not.toHaveTextContent('ALABANG');
       expect(handle.container).toHaveTextContent('Apolinario Mabini');
       expect(handle.container).toHaveTextContent('BS Computer Science');
       expect(handle.container).toHaveTextContent('LIB-0007');
@@ -1451,6 +1454,8 @@ describe('Circulation & History UI Components', () => {
         />
       );
 
+      const backLogo = handle.container.querySelector('img[alt="STI Alabang"]');
+      expect(backLogo).toHaveAttribute('src', '/images/sti-alabang-logo.png');
       expect(handle.container).toHaveTextContent('123 Alabang Rd');
       expect(handle.container).toHaveTextContent('09171234567');
       expect(handle.container).toHaveTextContent('Important Reminders');
