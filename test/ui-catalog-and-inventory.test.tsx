@@ -367,7 +367,12 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       );
       expect(handle.container).toHaveTextContent('Ready for Pickup');
       expect(handle.container).toHaveTextContent('Pick up by');
-      expect(handle.container.firstElementChild).toHaveClass('status-success');
+      const readyBanner = handle.container.firstElementChild as HTMLElement;
+      expect(readyBanner).toHaveClass('border', 'border-border', 'bg-muted/50');
+      expect(readyBanner).not.toHaveClass('status-success');
+      expect(readyBanner.querySelector('[aria-hidden="true"]')).toHaveClass('status-success');
+      expect(readyBanner.querySelector('p:last-child')).toHaveTextContent('Pick up by Sun, Dec 20');
+      expect(readyBanner.querySelector('p:last-child')).toHaveClass('text-muted-foreground');
 
       await handle.rerender(
         <StatusBanner
@@ -1182,12 +1187,16 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       expect(document.body).toHaveTextContent('Ready for Pickup');
       expect(document.body).toHaveTextContent('Pick up by');
 
-      // Cancel reservation flow
       const cancelBtn = findButtonByText(document.body, 'Cancel reservation')!;
+      expect(cancelBtn).toHaveClass('border-input', 'text-foreground');
+      expect(cancelBtn).not.toHaveClass('text-destructive');
       await clickElement(cancelBtn);
       expect(document.body).toHaveTextContent('Cancel Reservation?');
+      expect(mockCancelReservation).not.toHaveBeenCalled();
 
-      await clickElement(findButtonByText(document.body, 'Yes, Cancel'));
+      const confirmCancelBtn = findButtonByText(document.body, 'Yes, Cancel')!;
+      expect(confirmCancelBtn).toHaveClass('bg-destructive', 'text-destructive-foreground');
+      await clickElement(confirmCancelBtn);
       await flushPromises();
 
       expect(mockCancelReservation).toHaveBeenCalledWith('res-99');
@@ -1412,6 +1421,35 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       await flushPromises();
       expect(document.body.querySelector('[role="dialog"]')).toBeInTheDocument();
       expect(mockGetBookPublicDetails).toHaveBeenCalledWith('book-1');
+    });
+
+    it('keeps catalog availability and reservation states in the same card footer', async () => {
+      const { container, rerender } = await renderClient(
+        <AnimationProvider>
+          <StudentBookCard book={makeBook({ title: 'Dusk', section: 'General', available_copies: 0, total_copies: 1 })}
+            reservedInfo={{ status: 'READY', queuePosition: 1, holdExpiresAt: '2026-12-03T17:00:00Z' }} />
+        </AnimationProvider>
+      );
+      const card = container.querySelector('article');
+      const footer = card?.querySelector('footer');
+      expect(card).toHaveClass('border', 'border-input/60', 'hover:border-primary/40');
+      expect(footer).toHaveClass('border-t', 'border-border');
+      expect(footer).toHaveTextContent('0 available / 1 total copies');
+      expect(footer?.firstElementChild).toHaveClass('bg-secondary');
+      expect(footer?.querySelector('button')).toBeNull();
+      const ready = footer?.querySelector('[role="status"]');
+      expect(ready).toHaveTextContent('Ready (Until 4 Dec)');
+      expect(ready).toHaveClass('status-success');
+      expect(ready).not.toHaveClass('animate-pulse');
+      expect(container.querySelector('article > div')).not.toHaveTextContent('Ready');
+      expect(footer).not.toHaveTextContent('General');
+
+      await rerender(
+        <AnimationProvider><StudentBookCard book={makeBook({ available_copies: 0, total_copies: 0 })} /></AnimationProvider>
+      );
+      expect(container.querySelector('article')).toHaveClass('border-input/60');
+      expect(container.querySelector('article > footer')).toHaveTextContent('Unavailable');
+      expect(container.querySelector('article > footer button')).toBeNull();
     });
 
     it('InventoryGrid handles empty state (canManage true/false) and student vs admin grid rendering', async () => {

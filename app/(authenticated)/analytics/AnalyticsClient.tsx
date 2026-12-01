@@ -3,7 +3,7 @@
 import { use, useState, useEffect, useTransition, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Clock, BookOpen, Library, FileBarChart } from 'lucide-react';
+import { ChevronDown, Clock, BookOpen, Library, FileBarChart } from 'lucide-react';
 import { TrendChart, CategoryPieChart, PeakHoursBarChart, ChartSkeleton } from './AnalyticsCharts';
 import { getAnalyticsSummary, type AnalyticsSummary, type AnalyticsRange, type AnalyticsSelection } from '@/lib/actions/analytics';
 import { BookDetailModal } from '@/components/catalog/BookDetailModal';
@@ -50,7 +50,15 @@ export function AnalyticsClient({ statsPromise, initialSummaryPromise, initialDa
   const customRef = useRef<HTMLDetailsElement>(null);
   const [selection, setSelection] = useState<AnalyticsSelection | null>(null);
   const applyDates = (next: AnalyticsDates, preset: AnalyticsRange | 'custom') => {
-    setDates(next); setRange(preset); setSelection(null);
+    setDates(next);
+    setRange(preset);
+    setSelection(null);
+    setDraft(next);
+    setDateError('');
+    if (customRef.current) {
+      customRef.current.open = false;
+      customRef.current.querySelector('summary')?.focus();
+    }
   };
   const [summary, setSummary] = useState<AnalyticsSummary | null>(initialSummary);
   const [isPending, startTransition] = useTransition();
@@ -131,53 +139,48 @@ export function AnalyticsClient({ statsPromise, initialSummaryPromise, initialDa
         <p className="text-xs text-muted-foreground">Date Range: {loadedDates.from} – {loadedDates.to}</p>
       </div>
 
-      <div className="app-toolbar app-toolbar-row justify-between print:hidden">
-        <div className="app-toolbar-segments relative grid flex-1 basis-full grid-cols-4 sm:basis-auto sm:flex-none">
-          {RANGES.map((r) => (
-            <button
-              key={r.value}
-              type="button"
-              aria-pressed={range === r.value}
-              onClick={() => applyDates(analyticsDates(r.value), r.value)}
-              className={cn(
-                "min-h-11 sm:min-h-0 px-1.5 sm:px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap text-center",
-                range === r.value 
-                  ? "bg-foreground text-background shadow-sm" 
-                  : "text-muted-foreground hover:text-foreground hover:bg-muted/70"
-              )}
-            >
-              {r.label}
-            </button>
-          ))}
-          <details ref={customRef} className="sm:relative flex">
-            <summary className={cn("list-none cursor-pointer rounded-lg min-h-11 sm:min-h-0 w-full flex items-center justify-center px-1.5 sm:px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap", range === 'custom' ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground')}>Custom</summary>
-            <form className="absolute right-0 top-full z-30 mt-2 w-[min(16rem,calc(100vw-2rem))] sm:w-64 space-y-3 rounded-xl border border-border bg-background p-4 shadow-lg"
-              onSubmit={(event) => {
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4 print:hidden">
+        <div className="min-w-0">
+          <h2 className="text-lg font-semibold tracking-tight">Library activity</h2>
+          <details ref={customRef} aria-label="Analytics period" className="relative mt-1 w-fit max-w-full">
+            <summary className="flex min-h-9 cursor-pointer list-none items-center gap-2 rounded-md px-2 text-sm text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+              <span>{range === 'custom' ? `${dates.from} – ${dates.to}` : RANGES.find(option => option.value === range)?.label}</span>
+              <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
+            </summary>
+            <div className="absolute left-0 top-full z-30 mt-2 w-[min(18rem,calc(100vw-2rem))] space-y-3 rounded-xl border bg-popover p-3 shadow-md">
+              <div className="grid gap-1">
+                {RANGES.map(option => (
+                  <button key={option.value} type="button" aria-pressed={range === option.value} onClick={() => {
+                    applyDates(analyticsDates(option.value), option.value);
+                  }} className={cn("rounded-md px-2.5 py-2 text-left text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", range === option.value && "bg-muted font-semibold")}>
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+              <form className="space-y-2 border-t pt-3" onSubmit={event => {
                 event.preventDefault();
                 const form = new FormData(event.currentTarget);
                 const chosen = { from: String(form.get('from')), to: String(form.get('to')) };
                 if (!validateDates(chosen)) { setDateError('Choose valid dates in order, within one year.'); return; }
-                setDateError(''); setDraft(chosen); applyDates(chosen, 'custom'); if (customRef.current) customRef.current.open = false;
+                applyDates(chosen, 'custom');
               }}>
-              <label className="block text-xs">From<input type="date" name="from" required value={draft.from} onChange={e => setDraft({ ...draft, from: e.target.value })} className="mt-1 block w-full rounded-md border border-border bg-background p-2 text-sm" /></label>
-              <label className="block text-xs">To<input type="date" name="to" required min={draft.from} value={draft.to} onChange={e => setDraft({ ...draft, to: e.target.value })} className="mt-1 block w-full rounded-md border border-border bg-background p-2 text-sm" /></label>
-              {dateError && <p role="alert" className="text-xs text-destructive">{dateError}</p>}
-              <button type="submit" className="w-full min-h-10 rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground">Apply</button>
-            </form>
+                <p className="text-sm font-medium">Custom range</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="min-w-0 text-xs">From<input type="date" name="from" required value={draft.from} onChange={event => setDraft({ ...draft, from: event.target.value })} className="mt-1 block w-full rounded-md border bg-background p-1.5 text-sm" /></label>
+                  <label className="min-w-0 text-xs">To<input type="date" name="to" required min={draft.from} value={draft.to} onChange={event => setDraft({ ...draft, to: event.target.value })} className="mt-1 block w-full rounded-md border bg-background p-1.5 text-sm" /></label>
+                </div>
+                {dateError && <p role="alert" className="text-xs text-destructive">{dateError}</p>}
+                <Button type="submit" size="sm" variant="outline" className="w-full">Apply dates</Button>
+              </form>
+            </div>
           </details>
         </div>
-        <div className="app-toolbar-row">
-          <Button asChild className="app-toolbar-control h-11">
-            <Link href={`/analytics/reports?from=${dates.from}&to=${dates.to}`}>
-              <FileBarChart aria-hidden="true" /> Build report
-            </Link>
-          </Button>
-        </div>
+        <Button asChild className="app-toolbar-control h-11">
+          <Link href={`/analytics/reports?from=${dates.from}&to=${dates.to}`}>
+            <FileBarChart aria-hidden="true" /> Build report
+          </Link>
+        </Button>
       </div>
-      {range === 'custom' && <div className="flex justify-end gap-3 text-xs text-muted-foreground">
-        <span>{dates.from} – {dates.to}</span>
-        <button type="button" className="underline underline-offset-4" onClick={() => applyDates(analyticsDates('30d'), '30d')}>Reset</button>
-      </div>}
 
       {/* Main Stats Grid */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">

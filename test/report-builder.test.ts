@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMockQueryBuilder, createMockSupabaseClient } from "./mocks/supabase";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -169,5 +169,107 @@ describe("Analytics report builder data", () => {
     expect(report.sections[0].rows).toEqual([["RETURNED", 35], ["OVERDUE", 7]]);
     expect(report.sections[1].rows).toEqual([["RETURNED", 15]]);
     expect(db.getTableBuilder("system_settings").eq).toHaveBeenCalledExactlyOnceWith("key", "overdue_fine_per_day");
+  });
+});
+
+describe("Overdue report snapshot", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-01T04:00:00Z"));
+  });
+  afterEach(() => vi.useRealTimers());
+  const cutoff = "2026-11-01";
+  const due = "2026-10-15T00:00:00Z";
+  const profile = { role: "patron", patron_type: "student", full_name: "Example Student", student_id: "S100", department: "BSIT" };
+  const section = {
+    ...createReportSection("borrowing", "books"), metric: "overdue_books" as const, display: "table" as const,
+    columns: ["title", "full_name", "department"], overdueAsOf: cutoff, overdueStudentsOnly: true, overdueDepartment: " bsit ",
+  };
+  const summary = { ...section, id: "students", metric: "overdue_students" as const };
+
+  it("reconciles the workbook sections from the same rows and uses the Manila cutoff", async () => {
+    db.setTableResponse("borrowing_records", [
+      { id: "1", user_id: "student", due_date: due, returned_at: null, profiles: profile, book_copies: { books: { title: "Still out" } } },
+      { id: "2", user_id: "student", due_date: due, returned_at: "2026-11-01T16:00:00Z", profiles: profile, book_copies: { books: { title: "Returned next day" } } },
+      { id: "3", user_id: "student", due_date: due, returned_at: "2026-11-01T15:59:59Z", profiles: profile },
+      { id: "4", user_id: "student", due_date: "2026-11-01T16:00:00Z", profiles: profile },
+      { id: "5", user_id: "faculty", due_date: due, profiles: { ...profile, patron_type: "faculty" } },
+      { id: "6", user_id: "other", due_date: due, profiles: { ...profile, department: "BSCS" } },
+    ]);
+    const report = await buildReport(config(section, summary), "excel");
+    expect(report.sections[0].rows).toEqual([["Still out", "Example Student", "BSIT"], ["Returned next day", "Example Student", "BSIT"]]);
+    const preview = await buildReport(config(section));
+    expect(preview.sections[0].departmentOptions).toEqual(["BSCS", "BSIT"]);
+    expect(report.sections[1].rows).toEqual([["S100", "Example Student", "BSIT", 2, "2026-10-15 08:00"]]);
+    expect(report.sections[0].scope).toContain("End of 2026-11-01");
+    expect(report.sections[0].scope).toContain("Archived records excluded");
+    expect(db.getTableBuilder("borrowing_records").lt).toHaveBeenCalledWith("due_date", "2026-11-02T00:00:00+08:00");
+    expect(db.from.mock.calls.filter(([table]) => table === "borrowing_records")).toHaveLength(2);
+    expect(buildReportWorkbook(xlsx, report).SheetNames).toEqual(["1. Overdue books", "2. Students and totals"]);
+  });
+
+  it("uses the current time when no cutoff is selected and respects the export sample limit", async () => {
+    const rows = Array.from({ length: 10 }, (_, index) => ({
+      id: String(index), user_id: "student", due_date: due, returned_at: null, profiles: profile,
+    }));
+    db.setTableResponse("borrowing_records", [
+      ...rows, { id: "future", user_id: "student", due_date: "2026-12-01T04:01:00Z", profiles: profile },
+    ]);
+    const request = config({ ...section, overdueAsOf: null }, { ...summary, overdueAsOf: null });
+    const preview = await buildReport(request);
+    const exported = await buildReport(request, "excel");
+    expect(preview.sections[0].rows).toHaveLength(8);
+    expect(preview.sections[0].rowCount).toBe(10);
+    const secondPage = await buildReport(request, "preview", 2);
+    expect(secondPage.sections[0]).toMatchObject({ previewPage: 2, rowCount: 10 });
+    expect(secondPage.sections[0].rows).toHaveLength(2);
+    expect(secondPage.sections[1]).toMatchObject({ previewPage: 1, rowCount: 1 });
+    expect(preview.sections[1].rows[0][3]).toBe(10);
+    expect(exported.sections[0].rows).toHaveLength(10);
+    expect(preview.sections[0].scope).toContain("As of now");
+  });
+
+  it("uses the overdue book search for both sections regardless of their order", async () => {
+    db.setTableResponse("borrowing_records", [
+      { id: "1", user_id: "student", due_date: due, profiles: profile, book_copies: { books: { title: "Practical Botany" } } },
+      { id: "2", user_id: "student", due_date: due, profiles: profile, book_copies: { books: { title: "History" } } },
+    ]);
+    const report = await buildReport(config(summary, { ...section, search: "Botany" }), "excel");
+    expect(report.sections[0].rows[0]?.[3]).toBe(1);
+    expect(report.sections[1].rows).toEqual([["Practical Botany", "Example Student", "BSIT"]]);
+    expect(report.sections.map(result => result.scope)).toEqual([
+      expect.stringContaining("Search “Botany”"),
+      expect.stringContaining("Search “Botany”"),
+    ]);
+
+    const empty = await buildReport(config({ ...section, search: "No such title" }, summary));
+    expect(empty.sections.map(result => result.rowCount)).toEqual([0, 0]);
+  });
+
+  it("rejects a future or invalid cutoff and denies patrons before querying the records", async () => {
+    await expect(buildReport(config({ ...section, overdueAsOf: "2199-01-01" }))).rejects.toThrow(/future/i);
+    await expect(buildReport(config({ ...section, overdueAsOf: "2026-11-31" }))).rejects.toThrow(/valid/i);
+    signIn("patron");
+    await expect(buildReport(config(section))).rejects.toThrow("Forbidden");
+    expect(db.from.mock.calls.some(([table]) => table === "borrowing_records")).toBe(false);
+  });
+});
+
+describe("Report preview pages", () => {
+  it("returns the requested rows, clamps the last page, and exports the full list", async () => {
+    db.setTableResponse("books", Array.from({ length: 18 }, (_, index) => ({
+      id: String(index), title: `Title ${String(index + 1).padStart(2, "0")}`, is_active: true,
+    })));
+    const input = config({ ...createReportSection("inventory", "books"), metric: "records", display: "table", columns: ["title"] });
+    const page = await buildReport(input, "preview", 2);
+    expect(page.sections[0]).toMatchObject({ previewPage: 2, rowCount: 18 });
+    expect(page.sections[0].rows.map(row => row[0])).toEqual(["Title 09", "Title 10", "Title 11", "Title 12", "Title 13", "Title 14", "Title 15", "Title 16"]);
+    expect((await buildReport(input, "preview", 99)).sections[0]).toMatchObject({
+      previewPage: 3, rows: [["Title 17"], ["Title 18"]],
+    });
+    expect((await buildReport(input, "excel", 2)).sections[0].rows).toHaveLength(18);
+    await expect(buildReport(input, "preview", 1.5)).rejects.toThrow("Choose a valid preview page.");
+    signIn("patron");
+    await expect(buildReport(input, "preview", 2)).rejects.toThrow("Forbidden");
   });
 });

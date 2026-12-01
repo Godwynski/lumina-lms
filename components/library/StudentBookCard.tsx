@@ -3,15 +3,10 @@
 import { m } from "framer-motion";
 import Image from "next/image";
 import { useState } from "react";
-import { 
-  BookOpen,
-  Sparkles, 
-  Ticket,
-} from "lucide-react";
+import { BookOpen, Ticket } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Book } from "@/lib/types";
 import { ReserveTitleButton } from "@/components/common/ReserveTitleButton";
-import { cn } from "@/lib/utils";
 import { BookDetailModal } from "@/components/catalog/BookDetailModal";
 
 const DEFAULT_COVER = "/images/default-book-cover.png";
@@ -29,7 +24,6 @@ interface StudentBookCardProps {
 }
 
 export function StudentBookCard({ book, priority, reservedInfo, onReserveSuccess, onCancelSuccess }: StudentBookCardProps) {
-  const isOutOfStock = book.available_copies === 0;
   const isReady = reservedInfo?.status === "READY";
   const [modalOpen, setModalOpen] = useState(false);
   // Derived from the prop so an updated cover shows up; only a failed URL falls back.
@@ -58,7 +52,7 @@ export function StudentBookCard({ book, priority, reservedInfo, onReserveSuccess
       className="group relative h-full"
     >
       <div className="h-full">
-        <div className="relative flex h-full flex-col overflow-hidden rounded-xl border border-border/40 bg-card p-3 shadow-sm transition-all hover:bg-accent/50 hover:border-primary/20 hover:shadow-lg">
+        <article className="relative flex h-full flex-col overflow-hidden rounded-xl border border-input/60 bg-card p-3 shadow-sm transition-all hover:bg-accent/50 hover:border-primary/40 hover:shadow-lg">
           <div className="mb-3 flex items-start gap-3">
             <div className="min-w-0 flex-1">
               <div className="mb-2">
@@ -70,20 +64,12 @@ export function StudentBookCard({ book, priority, reservedInfo, onReserveSuccess
                 <p className="mt-1 truncate text-xs font-semibold text-muted-foreground">by {book.author}</p>
               </div>
 
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex min-h-5 flex-wrap items-center gap-1.5">
                  <span className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">{book.section || "General"}</span>
-                 {reservedInfo && (
-                    <Badge
-                      variant={isReady ? "default" : "outline"}
-                      className={cn(
-                        "shrink-0 text-xs px-1.5 py-0 h-5 gap-1 font-semibold",
-                        isReady
-                          ? "bg-emerald-700 hover:bg-emerald-700 text-white border-transparent"
-                          : "border-primary/30 text-primary bg-primary/5"
-                      )}
-                    >
-                      {isReady ? <Sparkles className="h-2.5 w-2.5" /> : <Ticket className="h-2.5 w-2.5" />}
-                      {isReady ? "Ready" : `#${reservedInfo.queuePosition}`}
+                 {reservedInfo && !isReady && (
+                    <Badge variant="outline" className="h-5 shrink-0 gap-1 border-primary/30 bg-primary/5 px-1.5 py-0 text-xs font-semibold text-primary">
+                      <Ticket className="size-2.5" aria-hidden="true" />
+                      #{reservedInfo.queuePosition}
                     </Badge>
                  )}
               </div>
@@ -115,41 +101,38 @@ export function StudentBookCard({ book, priority, reservedInfo, onReserveSuccess
             </div>
           </div>
 
-          <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border/30 pt-3">
-            <Badge variant={isOutOfStock ? "destructive" : "secondary"} className="rounded-full px-2.5 py-0.5 text-xs font-semibold tracking-tight tabular-nums">
+          <footer className="mt-auto grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 border-t border-border pt-3">
+            <Badge variant="secondary" className="justify-self-start whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold tracking-tight tabular-nums">
               {book.available_copies}<span className="sr-only"> available</span> / {book.total_copies}<span className="sr-only"> total copies</span>
             </Badge>
             
-            <div className="relative z-20">
+            <div className="relative z-20 flex min-h-8 min-w-0 items-center justify-end">
               {book.total_copies === 0 && !reservedInfo ? (
                 <span className="text-xs text-muted-foreground">Unavailable</span>
               ) : <ReserveTitleButton
                 bookId={book.id}
                 isAvailable={book.available_copies > 0}
                 hasExistingReservation={!!reservedInfo}
-                isReady={reservedInfo?.status === "READY"}
+                isReady={isReady}
                 queuePosition={reservedInfo?.queuePosition}
                 holdExpiresAt={reservedInfo?.holdExpiresAt}
                 variant="outline"
                 size="sm"
-                className="h-8 text-xs px-2.5 rounded-lg"
+                className="h-auto min-h-8 max-w-full whitespace-normal rounded-lg px-2.5 py-1 text-center text-xs leading-tight"
                 onReserveSuccess={onReserveSuccess}
               />}
             </div>
-          </div>
+          </footer>
 
           {/* Tactile progress bar at the bottom */}
           <div className="absolute bottom-0 left-0 h-1 w-full bg-muted/20">
             <m.div 
               initial={{ width: 0 }}
               animate={{ width: `${(book.available_copies / (book.total_copies || 1)) * 100}%` }}
-              className={cn(
-                "h-full transition-colors duration-500",
-                isOutOfStock ? "bg-destructive" : "bg-primary group-hover:bg-primary-foreground"
-              )}
+              className="h-full bg-primary"
             />
           </div>
-        </div>
+        </article>
       </div>
 
       <BookDetailModal

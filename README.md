@@ -1,4 +1,4 @@
-﻿# Lumina LMS
+# Lumina LMS
 
 A library book reservation, borrowing, inventory, and QR attendance system for STI College Alabang.
 
@@ -73,6 +73,12 @@ Lumina is a **Restricted / Authenticated OPAC** for patrons (students and facult
 Cash fine payments and official receipts are handled manually in a physical ledger. Lumina computes fines and tracks Receivable, Paid, and Condoned resolutions, but does not provide full digital accounting or receipt issuance. Book purchase price, replacement cost, and donation tracking are not implemented.
 
 ### Capstone evaluation
+
+Run `npm run dev:demo` to use the four Quick Demo Access buttons on localhost.
+The local server binds to `127.0.0.1:3000` and signs in existing demo accounts
+with the configured Supabase service role. The accounts must be active and
+have their fixture roles. No shared demo password is needed for this command.
+The demo roles use the database configured in `.env.local`.
 
 Set server-only `DEMO_PASSWORD` (at least 12 characters) to show the four
 one-click Quick Demo Access buttons next to Microsoft sign-in. No access code

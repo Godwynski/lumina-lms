@@ -2,7 +2,7 @@ import { EnvVarWarning } from "@/components/env-var-warning";
 import { Logo } from "@/components/layout/Logo";
 import { AuthButton } from "@/components/auth/AuthButton";
 import { Hero } from "@/components/hero";
-import { getDemoLoginUrl, isDemoModeEnabled } from "@/lib/demo/config";
+import { getDemoLoginUrl, isDemoModeEnabled, isLocalDemoEnabled } from "@/lib/demo/config";
 import { BookStage } from "@/components/landing/book-stage";
 import { hasEnvVars } from "@/lib/utils";
 import Link from "next/link";
@@ -53,6 +53,7 @@ const container = "mx-auto w-full max-w-6xl px-5 sm:px-8";
 // ran the boundary swap script, which never fires in a throttled or background tab.
 export default async function Home() {
   const me = await getMe();
+  const localDemo = isLocalDemoEnabled();
   if (me?.user) {
     // Blocked patrons stay here (the protected layout shows them the blocked screen); staff always go in.
     const isBlocked = checkAccessBlocked(me.profile as Profile) && me.role === "patron";
@@ -86,7 +87,8 @@ export default async function Home() {
       <BookStage
         title="STI College Alabang Library"
         intro="Search the library catalog, reserve a copy for pickup and keep track of what you have borrowed."
-        actions={<Hero user={me?.user ?? null} role={me?.role ?? null} showDemo={isDemoModeEnabled()} demoLoginUrl={getDemoLoginUrl()} />}
+        actions={<Hero user={me?.user ?? null} role={me?.role ?? null}
+          showDemo={localDemo || isDemoModeEnabled()} demoLoginUrl={localDemo ? undefined : getDemoLoginUrl()} />}
         steps={STEPS}
       />
 

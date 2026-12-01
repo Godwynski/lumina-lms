@@ -127,7 +127,7 @@ function StudentModalContent({
             )}
             {canCancel && (
               <Button variant="outline" disabled={isPending} onClick={() => setCancelDialogOpen(true)}
-                className="min-h-11 text-destructive">
+                className="min-h-11">
                 {isPending ? 'Cancelling…' : 'Cancel reservation'}
               </Button>
             )}

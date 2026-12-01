@@ -745,7 +745,8 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
       await clickElement(findButtonByText(container, 'Dune'));
       expect(mockGetBookAdminDetails).toHaveBeenCalledWith('book-99');
 
-      // Switch range to 7 Days
+      // Open the period picker and choose 7 Days
+      await clickElement(container.querySelector('[aria-label="Analytics period"] > summary'));
       const btn7d = findButtonByText(container, '7 Days');
       await clickElement(btn7d);
       expect(mockGetAnalyticsSummary).toHaveBeenCalledWith(
@@ -2132,8 +2133,9 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
         to: '2026-11-10',
       });
 
-      // Reset custom range
-      await clickElement(findButtonByText(container, 'Reset'));
+      // Reset custom range from the period picker
+      await clickElement(details.querySelector('summary'));
+      await clickElement(findButtonByText(container, '30 Days'));
       expect(container).not.toHaveTextContent('2026-11-01 – 2026-11-10');
 
       // Clicking peak hours bar opens AnalyticsDetailModal

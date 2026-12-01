@@ -5,6 +5,12 @@ export function isDemoModeEnabled(): boolean {
   return (process.env.DEMO_PASSWORD?.length ?? 0) >= 12;
 }
 
+export function isLocalDemoEnabled(): boolean {
+  // Next sets this to the actual dev server origin after binding its socket.
+  return process.env.NODE_ENV === 'development' && process.env.LUMINA_LOCAL_DEMO === '1'
+    && process.env.__NEXT_PRIVATE_ORIGIN === 'http://127.0.0.1:3000';
+}
+
 export function getDemoLoginUrl() {
   const configured = process.env.DEMO_SITE_ORIGIN;
   if (!configured) return undefined;

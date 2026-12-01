@@ -1,0 +1,19 @@
+.viewport {
+  container: catalog / inline-size;
+}
+
+@media screen {
+  .table {
+    display: none;
+  }
+
+  @container catalog (min-width: 48rem) {
+    .compact {
+      display: none;
+    }
+
+    .table {
+      display: table;
+    }
+  }
+}

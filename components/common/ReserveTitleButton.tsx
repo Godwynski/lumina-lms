@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Loader2, Ticket, Gift, CheckCircle2, Bookmark, Clock } from 'lucide-react';
 import { getBookAvailabilityStatus } from '@/lib/actions/reservations';
 import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
 
 interface ReserveTitleButtonProps {
   bookId: string;
@@ -139,17 +140,15 @@ export function ReserveTitleButton({
 
   // If the book is assigned and ready for pickup
   if (isCurrentlyReady) {
-    const dateStr = deadline ? new Date(deadline).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
+    const date = deadline ? new Date(deadline) : null;
+    const dateStr = date && !Number.isNaN(date.getTime())
+      ? date.toLocaleDateString('en-GB', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric' })
+      : '';
     return (
-      <Button
-        disabled
-        variant="outline"
-        size={size}
-        className={`rounded-xl gap-2 font-black border-emerald-300 bg-emerald-50 text-emerald-700 animate-pulse shadow-sm ${className}`}
-      >
-        <Clock className="h-4 w-4" />
-        {dateStr ? `Ready (Until ${dateStr})` : 'Ready for Pickup'}
-      </Button>
+      <span role="status" className={cn('status-success inline-flex min-h-8 max-w-full items-center justify-center gap-1.5 rounded-lg border px-2.5 py-1 text-center text-xs font-semibold leading-tight', className)}>
+        <Clock className="size-3.5 shrink-0" aria-hidden="true" />
+        <span>{dateStr ? `Ready (Until ${dateStr})` : 'Ready for Pickup'}</span>
+      </span>
     );
   }
 

@@ -5,7 +5,7 @@ import { getReportDatasets } from "@/lib/auth/report-access";
 import { logAuditActivity } from "@/lib/audit";
 import { computeOverdueFine } from "@/lib/fines";
 import {
-  REPORT_DATASETS, REPORT_PREVIEW_ROWS, reportConfigSchema,
+  isOverdueReport, REPORT_DATASETS, REPORT_PREVIEW_ROWS, reportConfigSchema, withSharedOverdueScope,
   type ReportCell, type ReportOutput, type ReportResult, type ReportResultSection, type ReportSection,
 } from "@/lib/report-builder";
 
@@ -22,7 +22,7 @@ class ReportError extends Error {}
 const dayFormatter = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit" });
 const timeFormatter = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Manila", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const dateColumns = new Set(["check_in_at", "check_out_at", "borrowed_at", "due_date", "returned_at", "fine_settled_at", "created_at"]);
-const profileColumns = ["full_name", "student_id", "email"];
+const profileColumns = ["full_name", "student_id", "email", "department"];
 
 function shiftDay(day: string, count: number) {
   const date = new Date(day + "T00:00:00Z");
@@ -77,7 +77,7 @@ function sectionSource(section: ReportSection) {
 }
 
 async function fetchRows(
-  session: Session, section: ReportSection, source: ReturnType<typeof sectionSource>, period: DateRange,
+  session: Session, section: ReportSection, source: ReturnType<typeof sectionSource>, period: DateRange, cutoff?: string,
 ) {
   const result: RawRow[] = [];
   let cursor: string | undefined;
@@ -85,6 +85,7 @@ async function fetchRows(
   while (true) {
     let query = session.supabase.from(source.table).select(source.fields).order("id").limit(PAGE_SIZE);
     if (cursor) query = query.gt("id", cursor);
+    if (cutoff) query = query.lt("due_date", cutoff).or(`returned_at.is.null,returned_at.gte.${cutoff}`);
     if (source.date) query = query.gte(source.date, period.from + "T00:00:00+08:00")
       .lt(source.date, until + "T00:00:00+08:00");
     if (section.dataset === "users" && session.role === "librarian") query = query.neq("role", "super_admin");
@@ -193,8 +194,69 @@ function summarize(
   return entries;
 }
 
+function getPreviewWindow(rowCount: number, requestedPage: number) {
+  const page = Math.min(requestedPage, Math.max(1, Math.ceil(rowCount / REPORT_PREVIEW_ROWS)));
+  const start = (page - 1) * REPORT_PREVIEW_ROWS;
+  return { page, start, end: start + REPORT_PREVIEW_ROWS };
+}
+
+function getOverdueSection(
+  section: ReportSection, raw: RawRow[], cutoff: string, historic: boolean, intent: Intent, requestedPage: number,
+): ReportResultSection {
+  const department = section.overdueDepartment?.toLowerCase();
+  const search = section.search.trim().toLowerCase();
+  const cutoffTime = Date.parse(cutoff);
+  const studentsOnly = section.overdueStudentsOnly === true;
+  const departmentOptions = new Set<string>();
+  const entries = raw.flatMap(row => {
+    const due = Date.parse(String(row.due_date));
+    if (!Number.isFinite(due) || due >= cutoffTime || (row.returned_at && Date.parse(String(row.returned_at)) < cutoffTime)) return [];
+    const patron = relation(row.profiles);
+    if (studentsOnly && (patron.role !== "patron" || patron.patron_type !== "student")) return [];
+    const name = typeof patron.department === "string" ? patron.department.trim() : "";
+    if (intent === "preview" && name) departmentOptions.add(name);
+    if (department && name.toLowerCase() !== department) return [];
+    const book = relation(row.book_copies);
+    const entry: Record<string, unknown> = { ...row, ...patron, ...relation(book.books), qr_string: book.qr_string };
+    return matches(entry, section, search) ? [entry] : [];
+  }).sort((a, b) => Date.parse(String(a.due_date)) - Date.parse(String(b.due_date)));
+
+  const people = new Map<unknown, { first: Record<string, unknown>; count: number }>();
+  for (const entry of entries) {
+    const person = people.get(entry.user_id);
+    if (person) person.count++;
+    else people.set(entry.user_id, { first: entry, count: 1 });
+  }
+
+  const books = section.metric === "overdue_books";
+  const title = section.name || (books ? "Overdue books" : studentsOnly ? "Students and totals" : "Borrowers and totals");
+  const columns = REPORT_DATASETS.borrowing.columns as Record<string, string>;
+  const rows = books
+    ? entries.map(row => section.columns.map(column => tableCell(row, column)))
+    : [...people.values()].map(({ first, count }) => [
+      tableCell(first, "student_id"), tableCell(first, "full_name"), tableCell(first, "department"), count, tableCell(first, "due_date"),
+    ]);
+  const scope = [
+    historic ? `End of ${section.overdueAsOf} (Manila time)` : "As of now (Manila time)",
+    studentsOnly ? "Students only" : "All borrowers",
+    section.overdueDepartment ? `Department ${section.overdueDepartment}` : "All departments",
+    search ? `Search “${section.search.trim()}”` : "",
+    "Live logs only · Archived records excluded",
+  ].filter(Boolean).join(" · ");
+  const window = intent === "preview" ? getPreviewWindow(rows.length, requestedPage) : undefined;
+  return {
+    id: section.id, title, scope, display: "table",
+    headers: books ? section.columns.map(column => columns[column])
+      : ["Patron ID", studentsOnly ? "Student" : "Borrower", "Department", "Overdue books", "Oldest due"],
+    rows: window ? rows.slice(window.start, window.end) : rows,
+    ...(window && { previewPage: window.page }),
+    rowCount: rows.length,
+    ...(intent === "preview" && { departmentOptions: [...departmentOptions].sort((a, b) => a.localeCompare(b)) }),
+  };
+}
+
 async function getSection(
-  session: Session, section: ReportSection, period: DateRange, now: Date, intent: Intent, fineRate?: number,
+  session: Session, section: ReportSection, period: DateRange, now: Date, intent: Intent, requestedPage: number, fineRate?: number,
 ): Promise<ReportResultSection> {
   const source = sectionSource(section);
   const definition = REPORT_DATASETS[section.dataset];
@@ -210,13 +272,14 @@ async function getSection(
   const entries = (await fetchRows(session, section, source, period))
     .map(row => reportRow(row, section.dataset, now, fineRate)).filter(row => matches(row, section, search));
   const details = section.metric === "records";
+  const window = details && intent === "preview" ? getPreviewWindow(entries.length, requestedPage) : undefined;
   let rows: ReportCell[][];
   if (details) {
     const key = source.date ?? "title";
     entries.sort((a, b) => source.date
       ? Date.parse(String(b[key])) - Date.parse(String(a[key]))
       : String(a[key] || "").localeCompare(String(b[key] || "")));
-    rows = (intent === "preview" ? entries.slice(0, REPORT_PREVIEW_ROWS) : entries)
+    rows = (window ? entries.slice(window.start, window.end) : entries)
       .map(row => section.columns.map(column => tableCell(row, column)));
   } else {
     rows = summarize(entries, section, source.date, period);
@@ -224,12 +287,13 @@ async function getSection(
   const groupLabel = { day: "Date", week: "Week of (Monday)", month: "Month", year: "Year", category: "Category", location: "Location" }[section.group];
   return {
     id: section.id,
-    title: details ? metricName : `${metricName} by ${section.group}`,
+    title: section.name || (details ? metricName : `${metricName} by ${section.group}`),
     scope: [range, status, coverage, search ? "Search filter applied" : ""].filter(Boolean).join(" · "),
     display: section.display,
     headers: details ? section.columns.map(column => (definition.columns as Record<string, string>)[column]) : [groupLabel, metricName],
     rows,
     rowCount: details ? entries.length : rows.length,
+    ...(window && { previewPage: window.page }),
   };
 }
 
@@ -244,7 +308,7 @@ async function getFineRate(session: Session) {
   return Number.isFinite(rate) ? rate : 5;
 }
 
-export async function buildReport(input: unknown, intent: Intent = "preview"): Promise<ReportResult> {
+export async function buildReport(input: unknown, intent: Intent = "preview", page = 1): Promise<ReportResult> {
   const me = await getMe();
   if (!me) throw new ReportError("Unauthorized");
   const allowed = getReportDatasets(me.role, me.profile);
@@ -255,10 +319,30 @@ export async function buildReport(input: unknown, intent: Intent = "preview"): P
   const config = parsed.data;
   if (config.sections.some(section => !allowed.includes(section.dataset))) throw new ReportError("Forbidden");
   if (intent === "csv" && config.sections.length !== 1) throw new ReportError("Choose one section for CSV.");
+  if (intent === "preview" && (!Number.isSafeInteger(page) || page < 1)) throw new ReportError("Choose a valid preview page.");
   const now = new Date();
+  const today = dayFormatter.format(now);
+  if (config.sections.some(section => isOverdueReport(section) && section.overdueAsOf && section.overdueAsOf > today)) {
+    throw new ReportError("The overdue cutoff cannot be in the future.");
+  }
+  const overdueRows = new Map<string, Promise<RawRow[]>>();
   const fineRate = config.sections.some(includesFines) ? getFineRate(me) : undefined;
-  const sections = await Promise.all(config.sections.map(async section =>
-    getSection(me, section, section.dates ?? config, now, intent, includesFines(section) ? await fineRate : undefined)));
+  const sections = await Promise.all(withSharedOverdueScope(config.sections).map(async section => {
+    if (!isOverdueReport(section)) {
+      return getSection(me, section, section.dates ?? config, now, intent, page, includesFines(section) ? await fineRate : undefined);
+    }
+    const historic = !!section.overdueAsOf && section.overdueAsOf < today;
+    const cutoff = historic ? shiftDay(section.overdueAsOf!, 1) + "T00:00:00+08:00" : now.toISOString();
+    let source = overdueRows.get(cutoff);
+    if (!source) {
+      source = fetchRows(me, section, {
+        table: "borrowing_records", date: null,
+        fields: "id,user_id,borrowed_at,due_date,returned_at,profiles!borrowing_records_user_id_fkey(full_name,student_id,email,department,role,patron_type),book_copies(qr_string,books(title,author))",
+      }, config, cutoff);
+      overdueRows.set(cutoff, source);
+    }
+    return getOverdueSection(section, await source, cutoff, historic, intent, page);
+  }));
   if (intent !== "preview") {
     if (sections.reduce((count, section) => count + section.rowCount, 0) > EXPORT_ROW_LIMIT) {
       throw new ReportError("This report exceeds 40,000 output rows. Narrow the scope or export fewer sections.");
@@ -270,9 +354,9 @@ export async function buildReport(input: unknown, intent: Intent = "preview"): P
   return { title: config.title, sections };
 }
 
-export async function requestReport(input: unknown, intent: Intent = "preview") {
+export async function requestReport(input: unknown, intent: Intent = "preview", page = 1) {
   try {
-    return { success: true as const, report: await buildReport(input, intent) };
+    return { success: true as const, report: await buildReport(input, intent, page) };
   } catch (error) {
     return { success: false as const, error: error instanceof ReportError ? error.message : "Could not build the report. Try again." };
   }

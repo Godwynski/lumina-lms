@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronRight, Sparkles, Ticket } from "lucide-react";
+import { ChevronRight, Ticket } from "lucide-react";
 import { LuminaTable, type LuminaColumn } from "@/components/common/LuminaTable";
 import { Badge } from "@/components/ui/badge";
 import { ReserveTitleButton } from "@/components/common/ReserveTitleButton";
@@ -9,6 +9,7 @@ import { BookDetailModal } from "@/components/catalog/BookDetailModal";
 import { cn, getCategoryName } from "@/lib/utils";
 import type { Book } from "@/lib/types";
 import type { BookSortColumn } from "@/lib/catalog-sort";
+import styles from "./CatalogTable.module.css";
 
 export interface CatalogReservationInfo {
   status: string;
@@ -55,7 +56,7 @@ export function CatalogTable({
           holdExpiresAt={reserved?.holdExpiresAt}
           variant="outline"
           size="sm"
-          className="h-8 gap-1.5 rounded-lg px-2.5 text-xs font-semibold shadow-none hover:scale-100 [&_svg]:size-3.5"
+          className="h-8 gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold shadow-none hover:scale-100 [&_svg]:size-3.5"
           onReserveSuccess={(pos, status, expires) => onReserveSuccess(book.id, pos, status, expires)}
         />
       </div>
@@ -65,7 +66,11 @@ export function CatalogTable({
   const renderCopies = (book: Book) => {
     const total = book.total_copies ?? book.available_copies;
     return (
-      <Badge variant={book.available_copies === 0 ? "destructive" : "secondary"} className="rounded-full px-2.5 py-0.5 text-xs font-semibold tracking-tight tabular-nums whitespace-nowrap">
+      <Badge
+        variant="secondary"
+        className="rounded-full px-2.5 py-0.5 text-xs font-semibold tracking-tight tabular-nums whitespace-nowrap"
+        title={`${book.available_copies} available of ${total} total`}
+      >
         {book.available_copies} / {total}
       </Badge>
     );
@@ -83,7 +88,7 @@ export function CatalogTable({
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {reserved && (
-            <Badge variant="outline" className="h-5 px-1.5 text-xs font-semibold">
+            <Badge variant="outline" className={cn("h-5 px-1.5 text-xs font-semibold", reserved.status === "READY" && "status-success")}>
               {reserved.status === "READY" ? "Ready" : `#${reserved.queuePosition}`}
             </Badge>
           )}
@@ -101,7 +106,6 @@ export function CatalogTable({
       mobileMain: true,
       accessor: (book) => {
         const reserved = reservedBooksMap.get(book.id);
-        const isReady = reserved?.status === "READY";
         return (
           <div className="min-w-0 flex items-center gap-2">
             <div className="min-w-0">
@@ -110,18 +114,10 @@ export function CatalogTable({
                 <p className="text-xs text-muted-foreground">{book.section}</p>
               )}
             </div>
-            {reserved && (
-              <Badge
-                variant={isReady ? "default" : "outline"}
-                className={cn(
-                  "shrink-0 text-xs px-1.5 py-0 h-5 gap-1 font-semibold",
-                  isReady
-                    ? "bg-emerald-700 hover:bg-emerald-700 text-white border-transparent"
-                    : "border-primary/30 text-primary bg-primary/5"
-                )}
-              >
-                {isReady ? <Sparkles className="h-2.5 w-2.5" /> : <Ticket className="h-2.5 w-2.5" />}
-                {isReady ? "Ready" : `#${reserved.queuePosition}`}
+            {reserved && reserved.status !== "READY" && (
+              <Badge variant="outline" className="h-5 shrink-0 gap-1 border-primary/30 bg-primary/5 px-1.5 py-0 text-xs font-semibold text-primary">
+                <Ticket className="size-2.5" aria-hidden="true" />
+                #{reserved.queuePosition}
               </Badge>
             )}
           </div>
@@ -148,9 +144,11 @@ export function CatalogTable({
       ),
     },
     {
-      header: "Copies (Avail / Total)",
+      header: "Copies",
       sort: columnSort?.("availability"),
       accessor: renderCopies,
+      headerClassName: "w-px px-3 text-center",
+      className: "px-3 text-center",
     },
     {
       header: "Action",
@@ -165,6 +163,8 @@ export function CatalogTable({
         columns={columns}
         onRowClick={(book) => setSelectedBook(book)}
         renderMobileRow={renderMobileRow}
+        className={styles.viewport}
+        layoutClasses={{ compact: styles.compact, table: styles.table }}
       />
 
       {selectedBook && (

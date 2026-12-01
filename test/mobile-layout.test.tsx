@@ -524,7 +524,13 @@ describe('Mobile Layout & Progressive Disclosure Behavioral Tests', () => {
       await Promise.resolve();
     });
 
-    expect(container.querySelector('a[href^="/analytics/reports"]')).toHaveTextContent('Build report');
+    const reportLinks = container.querySelectorAll('a[href^="/analytics/reports"]');
+    expect(reportLinks).toHaveLength(1);
+    expect(reportLinks[0]).toHaveTextContent('Build report');
+    const period = container.querySelector('[aria-label="Analytics period"]');
+    expect(period).not.toHaveAttribute('open');
+    expect(period?.querySelector('summary')).toHaveTextContent('30 Days');
+    expect(period?.querySelector('button')).not.toBeVisible();
     expect(container.querySelector('button[aria-haspopup="menu"]')).toBeNull();
     expect(container).not.toHaveTextContent('Overview actions');
   });
