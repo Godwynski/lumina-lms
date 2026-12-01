@@ -1,0 +1,135 @@
+// @vitest-environment node
+import * as XLSX from 'xlsx';
+import type { PGlite } from '@electric-sql/pglite';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { mockRegisterSheets } from '@/lib/demo/register';
+import { compareWithSaved, parseRegisterWorkbook, planRegisterBatches, type RegisterParse, type RegisterTitle } from '@/lib/register-import';
+import { bootCleanInstall, pgliteClient } from './helpers/pglite-client';
+
+const state = vi.hoisted(() => ({ client: null as unknown, role: 'librarian', audit: vi.fn() }));
+vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => state.client }));
+vi.mock('@/lib/supabase/server', () => ({ createClient: async () => state.client }));
+vi.mock('next/cache', () => ({ revalidateTag: vi.fn(), revalidatePath: vi.fn(), unstable_cache: (fn: unknown) => fn }));
+vi.mock('@/lib/audit', () => ({ logAuditActivity: (...args: unknown[]) => state.audit(...args) }));
+
+import { getSavedRegisterCopies, importRegisterBatch } from '@/lib/actions/catalog/import-export';
+
+function readMock(titles = 30): RegisterParse {
+  const book = XLSX.utils.book_new();
+  for (const { name, rows } of mockRegisterSheets(titles)) XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet(rows), name);
+  return parseRegisterWorkbook(XLSX, XLSX.read(XLSX.write(book, { type: 'array', bookType: 'xlsx' }), { type: 'array' }))!;
+}
+
+const send = (titles: RegisterTitle[], batch = 1, batches = 1) => importRegisterBatch({ fileName: 'mock.xlsx', batch, batches, titles });
+
+describe('register import on real Postgres', () => {
+  let db: PGlite;
+  let librarian: string;
+  const count = async (table: string) => Number((await db.query<{ n: string }>(`SELECT count(*) AS n FROM public.${table}`)).rows[0].n);
+  const account = async (email: string, role: string) => {
+    const { rows } = await db.query<{ id: string }>(`INSERT INTO auth.users (email, raw_user_meta_data) VALUES ($1, '{"full_name":"T"}') RETURNING id`, [email]);
+    await db.query(`UPDATE public.profiles SET role = $2::public.user_role, status = 'ACTIVE' WHERE id = $1`, [rows[0].id, role]);
+    return rows[0].id;
+  };
+  const importAll = async (parse: RegisterParse) => {
+    const { titles } = compareWithSaved(parse, await getSavedRegisterCopies());
+    const batches = planRegisterBatches(titles, 20);
+    for (const [index, batch] of batches.entries()) {
+      expect(await send(batch, index + 1, batches.length)).toMatchObject({ success: true });
+    }
+    return batches.length;
+  };
+
+  beforeAll(async () => {
+    db = await bootCleanInstall();
+    librarian = await account('lib.123456@alabang.sti.edu.ph', 'librarian');
+  });
+  beforeEach(async () => {
+    await db.exec('DELETE FROM public.book_copies; DELETE FROM public.books; DELETE FROM public.categories;');
+    state.client = pgliteClient(db, librarian);
+    state.audit.mockReset();
+  });
+  afterAll(() => db.close());
+
+  it('saves every importable copy exactly, then changes nothing the second time', async () => {
+    const parse = readMock();
+    const expected = parse.titles.flatMap(({ copies }) => copies);
+    expect(await importAll(parse)).toBeGreaterThan(2);
+    const before = [await count('books'), await count('book_copies')];
+    expect(before).toEqual([parse.titles.length, expected.length]);
+
+    // Each copy reads back as its own row of the register, through its own value or its title's.
+    const { rows } = await db.query<Record<string, string | null>>(`SELECT c.accession_number, coalesce(c.section, b.section) AS section,
+      coalesce(c.location, b.location) AS location, coalesce(c.call_number, b.dewey_decimal) AS call_number, b.total_copies, c.accession_sort
+      FROM public.book_copies c JOIN public.books b ON b.id = c.book_id`);
+    const byNumber = new Map(rows.map((row) => [row.accession_number, row]));
+    for (const copy of expected) {
+      const row = byNumber.get(copy.accession_number)!;
+      for (const field of ['section', 'location', 'call_number'] as const) if (copy[field]) expect(row[field]).toBe(copy[field]);
+    }
+    expect(byNumber.get('90002a')!.accession_sort).toBe(90002);
+    expect((await db.query(`SELECT section, location FROM public.book_copies WHERE accession_number = '90001'`)).rows).toEqual([{ section: null, location: null }]);
+    expect((await db.query(`SELECT name FROM public.categories WHERE name = 'General Works'`)).rows).toHaveLength(1);
+
+    expect(await importAll(readMock())).toBe(0);
+    // Even without the preview check, sending the same batch again saves nothing.
+    expect(await send(planRegisterBatches(parse.titles)[0])).toMatchObject({ success: true, data: { titles: 0, copies: 0 } });
+    expect([await count('books'), await count('book_copies')]).toEqual(before);
+    expect(compareWithSaved(readMock(), await getSavedRegisterCopies())).toMatchObject({ titles: [], alreadySaved: expected.length });
+  });
+
+  it('keeps earlier batches after a failure, saves none of the failed one, and resumes', async () => {
+    const parse = readMock();
+    const batches = planRegisterBatches(parse.titles, 20);
+    expect(await send(batches[0], 1, batches.length)).toMatchObject({ success: true });
+    const afterFirst = [await count('books'), await count('book_copies')];
+
+    const broken = [batches[1][0], { ...batches[1][1], copies: [{ ...batches[1][1].copies[0], accession_number: batches[1][0].copies[0].accession_number }] }];
+    expect(await send(broken, 2, batches.length)).toMatchObject({ success: false, error: expect.stringContaining('Nothing in this batch was saved') });
+    expect([await count('books'), await count('book_copies')]).toEqual(afterFirst);
+
+    await importAll(parse);
+    expect([await count('books'), await count('book_copies')]).toEqual([parse.titles.length, parse.titles.flatMap(({ copies }) => copies).length]);
+  });
+
+  it('adds later copies to the saved title, storing only what differs', async () => {
+    const parse = readMock();
+    const sea = parse.titles.find(({ book }) => book.title === 'Sea Charts' && book.edition === 'Vol. 1')!;
+    await send([{ ...sea, copies: sea.copies.slice(0, 1) }]);
+    await send([{ ...sea, book: { ...sea.book, title: 'SEA CHARTS' }, copies: sea.copies.slice(1) }]);
+    expect(await count('books')).toBe(1);
+    expect((await db.query(`SELECT accession_number, section, location, call_number FROM public.book_copies ORDER BY accession_sort, accession_number`)).rows).toEqual([
+      { accession_number: '90001', section: null, location: null, call_number: null },
+      { accession_number: '90002', section: null, location: null, call_number: null },
+      { accession_number: '90002a', section: 'Filipiniana', location: 'V-A', call_number: null },
+    ]);
+  });
+
+  it('finds saved numbers past the first 1,000 copies and leaves automatic numbers out', async () => {
+    const parse = readMock(600);
+    for (const batch of planRegisterBatches(parse.titles)) expect(await send(batch)).toMatchObject({ success: true });
+    await db.exec(`INSERT INTO public.book_copies (book_id) SELECT id FROM public.books LIMIT 1`);
+    const saved = await getSavedRegisterCopies();
+    expect(saved).toHaveLength(parse.titles.flatMap(({ copies }) => copies).length);
+    expect(saved.length).toBeGreaterThan(1200);
+    expect(saved.some(({ accession_number }) => accession_number.startsWith('ACC-'))).toBe(false);
+  });
+
+  it('writes one audit entry per batch and refuses other roles and bad input', async () => {
+    const { titles } = readMock();
+    await send(titles.slice(0, 3), 1, 1);
+    expect(state.audit).toHaveBeenCalledTimes(1);
+    expect(state.audit.mock.calls[0].slice(0, 6)).toEqual([librarian, 'book', null, 'register_import',
+      'Register import, batch 1 of 1: 3 titles, 6 copies.', expect.objectContaining({
+        fileName: 'mock.xlsx', batch: 1, batches: 1, titles: 3, copies: 6, accessionFrom: '1', accessionTo: '6' })]);
+
+    expect(await importRegisterBatch({ fileName: 'x', batch: 1, batches: 1, titles: [{ book: titles[0].book, copies: [{ ...titles[0].copies[0], accession_number: 'ACC-9' }] }] }))
+      .toMatchObject({ success: false, error: 'Validation failed' });
+    const staff = await account('staff.123457@alabang.sti.edu.ph', 'library_staff');
+    state.client = pgliteClient(db, staff);
+    expect(await send(titles.slice(3, 5))).toMatchObject({ success: false, error: 'Unauthorized access' });
+    await expect(getSavedRegisterCopies()).rejects.toThrow();
+    expect(await count('books')).toBe(3);
+    expect(state.audit).toHaveBeenCalledTimes(1);
+  });
+});

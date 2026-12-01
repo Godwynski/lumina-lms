@@ -30,6 +30,8 @@ import {
   parseImportSheet,
   type ParsedBook,
 } from "@/lib/catalog-import";
+import { parseRegisterWorkbook, type RegisterParse } from "@/lib/register-import";
+import { RegisterImport } from "./RegisterImport";
 export type { ParsedBook };
 
 export const AVAILABLE_BOOK_COLUMNS = [
@@ -153,6 +155,7 @@ export function ModernInventoryClient({
   const [importFile, setImportFile] = useState<File | null>(null);
   const [parsedBooks, setParsedBooks] = useState<ParsedBook[]>([]);
   const [acquisitionErrors, setAcquisitionErrors] = useState<string[]>([]);
+  const [register, setRegister] = useState<RegisterParse | null>(null);
   const [isParsing, setIsParsing] = useState(false);
   const parseIdRef = useRef(0);
   const [isImporting, setIsImporting] = useState(false);
@@ -192,6 +195,7 @@ export function ModernInventoryClient({
     setImportFile(file);
     setParsedBooks([]);
     setAcquisitionErrors([]);
+    setRegister(null);
     setIsParsing(true);
     setImportResults(null);
 
@@ -228,6 +232,15 @@ export function ModernInventoryClient({
             cellDates: true,
             ...(fileType === "csv" ? { raw: true, codepage: 65001 } : {}),
           });
+          const foundRegister = parseRegisterWorkbook(XLSX, workbook);
+          if (foundRegister) {
+            if (foundRegister.totalRows === 0) failParse("The register has no rows below its headings.");
+            else {
+              setRegister(foundRegister);
+              setIsParsing(false);
+            }
+            return;
+          }
           const sheetName = workbook.SheetNames[0];
           const worksheet = workbook.Sheets[sheetName];
           normalized = worksheet ? parseImportSheet(XLSX, worksheet) : [];
@@ -962,13 +975,15 @@ export function ModernInventoryClient({
                           <>
                             <FileSpreadsheet className="h-8 w-8 text-primary mb-3" />
                             <p className="text-sm font-semibold">{importFile.name}</p>
-                            <p className="text-xs text-muted-foreground mt-1">{(importFile.size / 1024).toFixed(1)} KB • {parsedBooks.length} ready rows</p>
+                            <p className="text-xs text-muted-foreground mt-1">{(importFile.size / 1024).toFixed(1)} KB • {register ? register.totalRows.toLocaleString() + " register rows" : parsedBooks.length + " ready rows"}</p>
                             <button
+                              disabled={isImporting}
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setImportFile(null);
                                 setParsedBooks([]);
                                 setAcquisitionErrors([]);
+                                setRegister(null);
                                 setImportResults(null);
                               }}
                               className="relative mt-3 text-xs text-destructive font-bold hover:underline"
@@ -985,6 +1000,15 @@ export function ModernInventoryClient({
                           </>
                         )}
                       </div>
+
+                      {register && importFile && (
+                        <RegisterImport
+                          fileName={importFile.name}
+                          register={register}
+                          onBusyChange={setIsImporting}
+                          onSaved={() => startTransition(() => router.refresh())}
+                        />
+                      )}
 
                       {(parsedBooks.length > 0 || acquisitionErrors.length > 0) && !importResults && (
                         <div className="bg-muted/10 border border-border/10 rounded-2xl p-4 space-y-3">

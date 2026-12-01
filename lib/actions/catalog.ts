@@ -41,6 +41,8 @@ export {
   getBooksForExport,
   getCopyRecordsForExport,
   batchImportBooks,
+  getSavedRegisterCopies,
+  importRegisterBatch,
   lookupAndImportISBN,
 } from './catalog/import-export';
 

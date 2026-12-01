@@ -27,6 +27,18 @@ describe('Copy records import and export', () => {
     signIn('librarian');
   });
 
+  it('does not guess which edition a plain title list means', async () => {
+    const edition = { title: 'Algebra', author: 'Author', isbn: null };
+    server.setTableResponse('books', [{ ...edition, id: 'first' }, { ...edition, id: 'second', isbn: '9780132350884' }]);
+    admin.setRpcResponse({ books: [], copyIds: ['new'] }, null, 'apply_catalog_spreadsheet');
+    const result = await batchImportBooks([
+      { title: 'Algebra', author: 'Author', stock: 1 },
+      { title: 'Algebra', author: 'Author', isbn: '9780132350884', stock: 1 },
+    ], { addCopiesToDuplicates: true });
+    expect(result.logs[0]).toContain('several editions');
+    expect(admin.rpc).toHaveBeenCalledWith('apply_catalog_spreadsheet', { p_books: [], p_copies: [{ book_id: 'second' }] });
+  });
+
   it('keeps dates and prices scoped to the copies requested by each row, with audit and enrichment references', async () => {
     const existing = { id: 'old', title: 'Existing', author: 'Author', isbn: '978-0132350884' };
     const newCopyIds = ['copy-new-1', 'copy-new-2', 'copy-new-3'];

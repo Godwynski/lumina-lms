@@ -11,6 +11,8 @@ import { getBookOrdering } from '@/lib/catalog-sort';
 import { assertRole } from '@/lib/auth-helpers';
 import { copyAcquisitionSchema, hasCopyAcquisition, type CopyAcquisition, type CopyLifecycle } from '@/lib/copy-acquisition';
 import { toCsv } from '@/lib/csv';
+import { createSafeAction } from '@/lib/actions/action-utils';
+import { copyOverrides, registerBatchSchema, registerTitleKey, type SavedCopy } from '@/lib/register-import';
 
 export interface ImportBookRow {
   title?: string;
@@ -201,9 +203,14 @@ export async function batchImportBooks(
   const titleKey = (title: string, author: string) => `${title.trim().toLowerCase()}|||${author.trim().toLowerCase()}`;
   const isbnMap = new Map<string, string | number>();
   const titleAuthorMap = new Map<string, string | number>();
+  const severalEditions = new Set<string>();
   for (const b of existingBooks) {
     if (b.isbn) isbnMap.set(cleanIsbnOf(b.isbn.trim()), b.id);
-    if (b.title && b.author) titleAuthorMap.set(titleKey(b.title, b.author), b.id);
+    if (b.title && b.author) {
+      const key = titleKey(b.title, b.author);
+      if (titleAuthorMap.has(key)) severalEditions.add(key);
+      titleAuthorMap.set(key, b.id);
+    }
   }
 
   const categoryCache = new Map<string, string>(); // lowerCategoryName -> categoryId
@@ -247,7 +254,13 @@ export async function batchImportBooks(
       logs.push(`[${indexStr}] Stock capped at ${MAX_COPIES_PER_ROW} copies (file said ${stock}).`);
     }
 
-    const match = (cleanIsbn ? isbnMap.get(cleanIsbn) : undefined) ?? titleAuthorMap.get(key);
+    const isbnMatch = cleanIsbn ? isbnMap.get(cleanIsbn) : undefined;
+    if (isbnMatch === undefined && severalEditions.has(key)) {
+      duplicateCount++;
+      logs.push(`[${indexStr}] Skipped: several editions of "${title}" by ${author} exist. Add copies from the title's page.`);
+      continue;
+    }
+    const match = isbnMatch ?? titleAuthorMap.get(key);
     if (match !== undefined) {
       if (typeof match === 'string') {
         const existing = existingById.get(match);
@@ -368,6 +381,101 @@ export async function batchImportBooks(
     logs
   };
 }
+
+/** Register accession numbers already in the catalog, so an import can skip them. */
+export async function getSavedRegisterCopies(): Promise<SavedCopy[]> {
+  await assertRole(['librarian', 'super_admin']);
+  const supabase = createAdminClient();
+  const saved: SavedCopy[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from('book_copies')
+      .select('accession_number, books(title, author, edition, copyright_text, published_year)')
+      .not('accession_number', 'ilike', 'ACC-%')
+      .order('id')
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) throw new Error('Could not check which accession numbers are already saved.');
+    const page = data as unknown as { accession_number: string; books: Parameters<typeof registerTitleKey>[0] }[];
+    saved.push(...page.map(({ accession_number, books }) => ({ accession_number, title: books.title, titleKey: registerTitleKey(books) })));
+    if (page.length < PAGE_SIZE) return saved;
+  }
+}
+
+/** Saves one batch of the accession register in a single transaction: all of it, or none of it. */
+export const importRegisterBatch = createSafeAction(
+  registerBatchSchema,
+  async ({ fileName, batch, batches, titles }, { supabase }) => {
+    const existing = new Map<string, { id: string; section: string | null; location: string | null; dewey_decimal: string | null; author_number: string | null }>();
+    for (let from = 0; ; from += PAGE_SIZE) {
+      const { data, error } = await supabase
+        .from('books')
+        .select('id, title, author, edition, copyright_text, published_year, section, location, dewey_decimal, author_number')
+        .order('id')
+        .range(from, from + PAGE_SIZE - 1);
+      if (error) throw new Error('Could not check the titles already in the catalog. Nothing was saved.');
+      for (const book of data) existing.set(registerTitleKey(book), book);
+      if (data.length < PAGE_SIZE) break;
+    }
+
+    const numbers = titles.flatMap(({ copies }) => copies.map((copy) => copy.accession_number));
+    const { data: savedCopies, error: savedError } = await createAdminClient()
+      .from('book_copies')
+      .select('accession_number')
+      .in('accession_number', [...new Set(numbers.flatMap((number) => [number, number.toUpperCase(), number.toLowerCase()]))]);
+    if (savedError) throw new Error('Could not check which accession numbers are already saved. Nothing was saved.');
+    const saved = new Set(savedCopies.map((copy) => String(copy.accession_number).toUpperCase()));
+
+    const { data: categories, error: categoryError } = await supabase.from('categories').select('id, name');
+    if (categoryError) throw new Error('Could not read the categories. Nothing was saved.');
+    const categoryIds = new Map(categories.map(({ id, name }) => [name.trim().toLowerCase(), id]));
+
+    const newBooks: Record<string, unknown>[] = [];
+    const extraCopies: Record<string, unknown>[] = [];
+    for (const { book: { category, ...book }, copies } of titles) {
+      const remaining = copies.filter((copy) => !saved.has(copy.accession_number.toUpperCase()));
+      if (!remaining.length) continue;
+      const match = existing.get(registerTitleKey(book));
+      const rows = remaining.map((copy) => ({ accession_number: copy.accession_number, ...copyOverrides(match ?? book, copy) }));
+      if (match) extraCopies.push(...rows.map((row) => ({ book_id: match.id, ...row })));
+      else {
+        const categoryId = category ? categoryIds.get(category.toLowerCase()) : undefined;
+        newBooks.push({
+          book: { ...book, category_id: categoryId ?? null, is_active: true, tags: [] },
+          ...(category && !categoryId ? { categoryName: category } : {}),
+          copies: rows,
+        });
+      }
+    }
+
+    let applied: { books: { id: string }[]; copyIds: string[] } = { books: [], copyIds: [] };
+    if (newBooks.length || extraCopies.length) {
+      const { data, error } = await createAdminClient().rpc('apply_catalog_spreadsheet', { p_books: newBooks, p_copies: extraCopies });
+      if (error) {
+        logger.error('catalog', 'Register batch failed', { batch, error: error.message });
+        throw new Error(error.code === '23505'
+          ? `Batch ${batch} has an accession number that another copy already uses. Nothing in this batch was saved.`
+          : `Batch ${batch} could not be saved. Nothing in this batch was saved.`);
+      }
+      applied = data;
+      revalidateTag('public-books', 'max');
+      revalidateTag('catalog', 'max');
+      revalidateTag('books', 'max');
+      if (newBooks.some((item) => 'categoryName' in item)) revalidateTag('categories', 'max');
+    }
+
+    const result = { titles: applied.books.length, copies: applied.copyIds.length, skipped: numbers.length - applied.copyIds.length };
+    const sorted = [...numbers].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+    return [result, {
+      reason: `Register import, batch ${batch} of ${batches}: ${result.titles} titles, ${result.copies} copies.`,
+      entityId: null,
+      details: {
+        fileName, batch, batches, ...result, accessionFrom: sorted[0], accessionTo: sorted[sorted.length - 1],
+        bookIds: [...new Set([...applied.books.map(({ id }) => id), ...extraCopies.map(({ book_id }) => book_id)])], copyIds: applied.copyIds,
+      },
+    }];
+  },
+  { auditAction: 'register_import', auditEntity: 'book', allowedRoles: ['super_admin', 'librarian'] },
+);
 
 /** Queues a single ISBN import; metadata, cover and inventory writes run in the durable worker. */
 export async function lookupAndImportISBN(isbn: string) {

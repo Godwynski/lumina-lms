@@ -81,6 +81,7 @@ vi.mock('@/lib/actions/catalog', () => ({
   getBookAdminDetails: (...args: unknown[]) => mockGetBookAdminDetails(...args),
   getBookPublicDetails: (...args: unknown[]) => mockGetBookPublicDetails(...args),
   addBookCopies: (...args: unknown[]) => mockAddBookCopies(...args),
+  getSavedRegisterCopies: async () => [],
   getCategories: (...args: unknown[]) => mockGetCategories(...args),
   getBooksForExport: (...args: unknown[]) => mockGetBooksForExport(...args),
   getCopyRecordsForExport: (...args: unknown[]) => mockGetCopyRecordsForExport(...args),
@@ -1871,6 +1872,18 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       // Invalid JSON syntax
       await uploadFile(new File(['{bad-json'], 'broken.json', { type: 'application/json' }));
       expect(mockToastError).toHaveBeenCalledWith(expect.stringContaining('Error reading file:'));
+
+      // A file with an accession column opens the register import instead of the title list
+      await uploadFile(new File(['Accession No.,Book Title,Author\n4622,Noli Me Tangere,Jose Rizal\n6367a,Noli Me Tangere,Jose Rizal\n'], 'register.csv', { type: 'text/csv' }));
+      await flushPromises(50);
+      expect(document.body).toHaveTextContent('Accession register found');
+      expect(document.body).toHaveTextContent('2 register rows');
+      expect(document.body).not.toHaveTextContent('Dry-Run Preview Summary');
+      expect(findButtonByText(document.body, 'Import 2 copies')).toBeEnabled();
+      await clickElement(findButtonByText(document.body, 'Remove File'));
+      expect(document.body).not.toHaveTextContent('Accession register found');
+      await uploadFile(new File(['Accession No.,Book Title\n'], 'empty.csv', { type: 'text/csv' }));
+      expect(mockToastError).toHaveBeenCalledWith('The register has no rows below its headings.');
 
       // Valid CSV import with Remove File and addCopiesToDuplicates toggle
       const csvText = 'Title,Author,ISBN,Copies\nRefactoring,Martin Fowler,9780201485677,3\n';
