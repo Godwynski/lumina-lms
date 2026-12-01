@@ -59,7 +59,8 @@ async function seedDemo() {
   const db = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 
   const profiles = await readAll(db, 'profiles') as { id: string; email: string | null }[];
-  assertDemoOnly(profiles.map((row) => row.email));
+  const copies = await readAll(db, 'book_copies') as { accession_number: string | null }[];
+  assertDemoOnly(profiles.map((row) => row.email), copies.map((row) => row.accession_number));
   const idOf = new Map(profiles.map((row) => [row.email, row.id]));
   if (DEMO_ACCOUNTS.some((row) => !idOf.has(row.email)) && (!password || password.length < 12)) {
     throw new Error('A demo account is missing. Supply DEMO_PASSWORD of at least 12 characters to create it.');

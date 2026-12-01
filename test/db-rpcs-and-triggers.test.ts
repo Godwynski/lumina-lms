@@ -1,7 +1,7 @@
 // @vitest-environment node
 import fs from 'node:fs';
 import path from 'node:path';
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PGlite } from '@electric-sql/pglite';
 import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
 import { uuid_ossp } from '@electric-sql/pglite/contrib/uuid_ossp';
@@ -71,6 +71,8 @@ type DbRole = 'anon' | 'authenticated' | 'service_role';
 
 const RENAME_LOAN_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261130140000_rename_loan_to_borrow.sql'), 'utf8');
 
+const HOLDINGS_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261202120000_library_holdings.sql'), 'utf8');
+
 async function bootLuminaDb(): Promise<PGlite> {
   const db = new PGlite({ extensions: { pg_trgm, uuid_ossp } });
   await db.exec(SUPABASE_PRELUDE);
@@ -87,6 +89,7 @@ async function bootLuminaDb(): Promise<PGlite> {
   await db.exec(fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261127031000_remove_demo_access.sql'), 'utf8'));
   await db.exec(fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261130120000_staff_ids_annual_reset_schema_sync.sql'), 'utf8'));
   await db.exec(RENAME_LOAN_SQL);
+  await db.exec(HOLDINGS_SQL);
   return db;
 }
 
@@ -2236,5 +2239,88 @@ describe('QA circulation fixes (20261117120000)', () => {
     );
     expect(borrow.rows[0]).toEqual({ status: 'RETURNED', returned: true, fine_amount: '15.00' });
     expect((await db.query<{ status: string }>(`SELECT status FROM public.book_copies WHERE id = $1`, [copies[0].id])).rows[0].status).toBe('AVAILABLE');
+  });
+});
+
+describe('Library holdings (20261202120000)', () => {
+  let db: PGlite;
+  beforeEach(async () => { db = await bootLuminaDb(); });
+  afterEach(async () => { await db.close(); });
+
+  const register = (books: object[], role: DbRole = 'service_role') => withRole(db, role, null, (tx) =>
+    tx.query<{ result: { books: { id: string; copyIds: string[] }[]; copyIds: string[] } }>(
+      'select public.apply_catalog_spreadsheet($1::jsonb, $2::jsonb) as result', [JSON.stringify(books), '[]']));
+  const accounting = {
+    book: { title: 'Mock Accounting', author: 'A. Mock', edition: '2nd', publisher: 'Mock Press', author_number: 'M71a', copyright_text: '1998-99', published_year: 1998, dewey_decimal: "621.382'2", section: 'Reference', location: 'II-B' },
+    copies: [{ accession_number: '4622' }, { accession_number: '4622a', location: 'III-A', call_number: '004.22', section: 'Fiction', author_number: 'M72' }],
+  };
+  const count = async (table: string) => (await db.query<{ n: number }>(`select count(*)::int as n from ${table}`)).rows[0].n;
+
+  it('keeps every register value, with a copy storing only what differs', async () => {
+    await register([accounting]);
+    expect((await db.query(`select title, edition, publisher, author_number, copyright_text, dewey_decimal, section, location, total_copies from public.books`)).rows)
+      .toEqual([{ title: 'Mock Accounting', edition: '2nd', publisher: 'Mock Press', author_number: 'M71a', copyright_text: '1998-99', dewey_decimal: "621.382'2", section: 'Reference', location: 'II-B', total_copies: 2 }]);
+    expect((await db.query(`select accession_number, accession_sort::int as sort, section, location, call_number, author_number from public.book_copies order by accession_number`)).rows).toEqual([
+      { accession_number: '4622', sort: 4622, section: null, location: null, call_number: null, author_number: null },
+      { accession_number: '4622a', sort: 4622, section: 'Fiction', location: 'III-A', call_number: '004.22', author_number: 'M72' },
+    ]);
+  });
+
+  it('rejects a repeated accession number in any letter case, or a bad one, and saves nothing from that batch', async () => {
+    await register([accounting]);
+    for (const number of ['4622', '4622A', '12 34', 'x'.repeat(21)]) {
+      await expect(register([{ book: { title: 'Good', author: 'B' }, copies: [{ accession_number: '1' }] }, { book: { title: 'Bad', author: 'B' }, copies: [{ accession_number: number }] }])).rejects.toThrow();
+    }
+    expect(await count('public.books')).toBe(1);
+    expect(await count('public.book_copies')).toBe(2);
+  });
+
+  it('treats another edition or year as its own title and still refuses the same title twice', async () => {
+    await register([accounting]);
+    const other = (changes: object, accession: string) => [{ book: { ...accounting.book, ...changes }, copies: [{ accession_number: accession }] }];
+    await register(other({ edition: '3rd' }, '10'));
+    await register(other({ copyright_text: null, published_year: 2001 }, '11'));
+    await expect(register(other({ title: ' mock ACCOUNTING ' }, '12'))).rejects.toThrow('matching title');
+    expect(await count('public.books')).toBe(3);
+  });
+
+  it('numbers copies itself when no accession number is given, and sorts 9 before 10', async () => {
+    const { bookId } = await createBookWithCopies(db, { title: 'Plain' });
+    await withRole(db, 'service_role', null, (tx) => tx.query('select * from public.create_book_copy_batch($1::jsonb)',
+      [JSON.stringify([{ book_id: bookId }, { book_id: bookId, accession_number: '10' }, { book_id: bookId, accession_number: '9' }])]));
+    const { rows } = await db.query<{ accession_number: string }>(`select accession_number from public.book_copies where accession_number !~ '^ACC' order by accession_sort`);
+    expect(rows.map((row) => row.accession_number)).toEqual(['9', '10']);
+    expect(await count(`public.book_copies where accession_number ~ '^ACC-[0-9]{5}$'`)).toBe(2);
+  });
+
+  it('finds titles by accession, call number and publisher; visitors cannot search by accession but search still works', async () => {
+    await register([accounting]);
+    const patron = await createUser(db, { email: 'p.123456@alabang.sti.edu.ph', fullName: 'P', status: 'ACTIVE' });
+    const found = (role: DbRole, q: string) => withRole(db, role, role === 'authenticated' ? patron.id : null, async (tx) => (await tx.query('select id from public.search_book_ids($1)', [q])).rows.length);
+    for (const q of ['4622A', 'mock press', "621.382'2", 'accounting']) expect(await found('authenticated', q)).toBe(1);
+    expect(await found('authenticated', '46')).toBe(0);
+    expect(await found('anon', '4622')).toBe(0);
+    expect(await found('anon', 'mock press')).toBe(1);
+  });
+
+  it('does not let visitors or patrons save register rows', async () => {
+    await expect(register([accounting], 'anon')).rejects.toThrow('permission denied');
+    await expect(register([accounting], 'authenticated')).rejects.toThrow('permission denied');
+  });
+
+  it('can run twice, and its rollback restores the earlier schema', async () => {
+    await db.exec(HOLDINGS_SQL);
+    await db.exec(fs.readFileSync(path.resolve(process.cwd(), 'supabase/rollback/20261202_undo_library_holdings.sql'), 'utf8'));
+    expect(await count(`information_schema.columns where table_schema = 'public' and column_name in ('edition', 'accession_sort')`)).toBe(0);
+    await register([{ book: { title: 'Old way', author: 'A' }, acquisitions: [null] }]);
+    expect(await count('public.books')).toBe(1);
+  });
+
+  it('opens the audit records through the id indexes instead of reading every copy', async () => {
+    await db.exec(`insert into public.audit_logs (entity_type, entity_id, action) select 'book_copy', gen_random_uuid(), 'x' from generate_series(1, 500);
+      insert into public.books (title, author) select 'T' || i, 'A' from generate_series(1, 3000) i;
+      insert into public.book_copies (book_id) select id from public.books; analyze;`);
+    const { rows } = await db.query<Record<string, string>>('explain select * from public.audit_log_records order by created_at desc limit 25');
+    expect(rows.map((row) => row['QUERY PLAN']).join('\n')).toContain('book_copies_id_text_idx');
   });
 });

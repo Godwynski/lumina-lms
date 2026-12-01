@@ -17,8 +17,11 @@ export const CLEARED_TABLES = [
   'catalog_import_jobs', 'book_copies', 'books', 'categories',
 ] as const;
 
-/** Stops before any write when the database holds an account that is not a demo one. */
-export function assertDemoOnly(emails: (string | null)[]) {
+/** Stops before any write when the database holds an account, or a register copy, that is not a demo one. */
+export function assertDemoOnly(emails: (string | null)[], accessionNumbers: (string | null)[]) {
+  // Demo copies are always numbered by the database; a register number means real books.
+  const registered = accessionNumbers.filter((number) => number && !/^ACC-\d+$/.test(number));
+  if (registered.length) throw new Error(`${registered.length} copies here have library accession numbers. Nothing was changed.`);
   const real = emails.filter((email) => !email || !/^demo\.[^@]+@alabang\.sti\.edu\.ph$/i.test(email));
   if (real.length) throw new Error(`${real.length} account(s) here are not demo accounts. Nothing was changed.`);
 }

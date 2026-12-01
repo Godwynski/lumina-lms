@@ -54,6 +54,10 @@ CREATE TABLE IF NOT EXISTS public.books (
     dewey_decimal TEXT,
     description TEXT,
     published_year INTEGER,
+    edition TEXT,
+    publisher TEXT,
+    author_number TEXT,
+    copyright_text TEXT,
     search_vector TSVECTOR GENERATED ALWAYS AS (
         setweight(to_tsvector('english', coalesce(title, '')), 'A') ||
         setweight(to_tsvector('english', coalesce(author, '')), 'B') ||
@@ -76,7 +80,14 @@ CREATE TABLE IF NOT EXISTS public.book_copies (
     condition TEXT,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW(),
-    accession_number TEXT UNIQUE DEFAULT ('ACC-'::text || lpad((nextval('public.book_accession_seq'::regclass))::text, 5, '0'::text))
+    accession_number TEXT UNIQUE DEFAULT ('ACC-'::text || lpad((nextval('public.book_accession_seq'::regclass))::text, 5, '0'::text)),
+    -- Empty means "same as the title".
+    section TEXT,
+    location TEXT,
+    call_number TEXT,
+    author_number TEXT,
+    accession_sort BIGINT GENERATED ALWAYS AS (substring(accession_number from '[0-9]{1,12}')::bigint) STORED,
+    CONSTRAINT book_copies_accession_format CHECK (accession_number ~ '^[A-Za-z0-9-]{1,20}$')
 );
 
 -- Profiles Table (Referencing auth.users)
@@ -367,6 +378,13 @@ CREATE INDEX IF NOT EXISTS books_author_id_idx ON public.books (author, id);
 CREATE INDEX IF NOT EXISTS books_available_copies_id_idx ON public.books (available_copies, id);
 CREATE INDEX IF NOT EXISTS books_created_at_id_idx ON public.books (created_at, id);
 CREATE INDEX IF NOT EXISTS book_copies_book_id_idx ON public.book_copies(book_id);
+CREATE INDEX IF NOT EXISTS books_title_key_idx ON public.books (lower(btrim(title)), lower(btrim(author)));
+CREATE INDEX IF NOT EXISTS books_isbn_key_idx ON public.books (upper(regexp_replace(isbn, '[[:space:]-]', '', 'g')));
+-- The audit view joins on ids as text.
+CREATE INDEX IF NOT EXISTS books_id_text_idx ON public.books ((id::text));
+CREATE INDEX IF NOT EXISTS book_copies_id_text_idx ON public.book_copies ((id::text));
+CREATE UNIQUE INDEX IF NOT EXISTS book_copies_accession_key_idx ON public.book_copies (upper(accession_number));
+CREATE INDEX IF NOT EXISTS book_copies_accession_sort_idx ON public.book_copies (accession_sort, accession_number);
 CREATE INDEX IF NOT EXISTS borrowing_records_user_id_idx ON public.borrowing_records(user_id);
 CREATE INDEX IF NOT EXISTS borrowing_records_book_copy_id_idx ON public.borrowing_records(book_copy_id);
 CREATE INDEX IF NOT EXISTS borrowing_records_processed_by_idx ON public.borrowing_records(processed_by);
@@ -2683,12 +2701,17 @@ AS $$
              THEN to_tsquery('english', (SELECT string_agg(w || ':*', ' & ') FROM words))
            END AS v
   ),
+  -- Signed-out visitors cannot read copies, so this is empty for them.
+  accession AS (
+    SELECT c.book_id FROM public.book_copies c, q WHERE q.raw <> '' AND upper(c.accession_number) = upper(q.raw)
+  ),
   matched AS (
     SELECT
       b.id,
       b.title,
       CASE
         WHEN q.isbn_key <> '' AND regexp_replace(lower(coalesce(b.isbn, '')), '[^0-9a-z]', '', 'g') = q.isbn_key THEN 0
+        WHEN b.id IN (SELECT book_id FROM accession) THEN 0
         WHEN lower(b.title) = q.raw THEN 1
         WHEN lower(b.title) LIKE q.esc || '%' THEN 2
         WHEN (tsq.v IS NOT NULL AND to_tsvector('english', coalesce(b.title, '')) @@ tsq.v)
@@ -2702,8 +2725,11 @@ AS $$
     WHERE q.raw <> ''
       AND (
         CASE
-          WHEN length(q.raw) < 3 THEN lower(b.title) LIKE '%' || q.esc || '%'
-          ELSE (tsq.v IS NOT NULL AND b.search_vector @@ tsq.v)
+          WHEN length(q.raw) < 3 THEN lower(b.title) LIKE '%' || q.esc || '%' OR b.id IN (SELECT book_id FROM accession)
+          ELSE b.id IN (SELECT book_id FROM accession)
+            OR lower(coalesce(b.publisher, '')) LIKE '%' || q.esc || '%'
+            OR lower(coalesce(b.dewey_decimal, '')) LIKE q.esc || '%'
+            OR (tsq.v IS NOT NULL AND b.search_vector @@ tsq.v)
             OR lower(b.title) LIKE '%' || q.esc || '%'
             OR lower(coalesce(b.author, '')) LIKE '%' || q.esc || '%'
             OR lower(coalesce(b.isbn, '')) LIKE '%' || q.esc || '%'
@@ -2987,8 +3013,15 @@ DECLARE
   v_copy public.book_copies;
 BEGIN
   FOR v_item IN SELECT value FROM jsonb_array_elements(p_copies) LOOP
-    INSERT INTO public.book_copies AS c (book_id, status)
-    VALUES ((v_item->>'book_id')::uuid, 'AVAILABLE') RETURNING c.* INTO v_copy;
+    IF nullif(v_item->>'accession_number', '') IS NULL THEN
+      INSERT INTO public.book_copies AS c (book_id, status)
+      VALUES ((v_item->>'book_id')::uuid, 'AVAILABLE') RETURNING c.* INTO v_copy;
+    ELSE
+      INSERT INTO public.book_copies AS c (book_id, status, accession_number, section, location, call_number, author_number)
+      VALUES ((v_item->>'book_id')::uuid, 'AVAILABLE', v_item->>'accession_number', nullif(v_item->>'section', ''),
+        nullif(v_item->>'location', ''), nullif(v_item->>'call_number', ''), nullif(v_item->>'author_number', ''))
+      RETURNING c.* INTO v_copy;
+    END IF;
     IF jsonb_typeof(v_item->'acquisition') = 'object' THEN
       PERFORM public.save_book_copy_acquisition(v_copy.id, v_item->'acquisition');
     END IF;
@@ -3006,10 +3039,11 @@ DECLARE
   v_book public.books := jsonb_populate_record(NULL::public.books, p_book);
 BEGIN
   INSERT INTO public.books(title, author, isbn, category_id, cover_url, tags, location, section,
-    is_active, dewey_decimal, description, published_year)
+    is_active, dewey_decimal, description, published_year, edition, publisher, author_number, copyright_text)
   VALUES (v_book.title, v_book.author, v_book.isbn, v_book.category_id, v_book.cover_url,
     coalesce(v_book.tags, '{}'::text[]), v_book.location, v_book.section, coalesce(v_book.is_active, true),
-    v_book.dewey_decimal, v_book.description, v_book.published_year)
+    v_book.dewey_decimal, v_book.description, v_book.published_year, v_book.edition, v_book.publisher,
+    v_book.author_number, v_book.copyright_text)
   RETURNING * INTO v_book;
   RETURN v_book;
 END;
@@ -3062,7 +3096,10 @@ BEGIN
     IF EXISTS (SELECT 1 FROM public.books b WHERE
       (v_isbn <> '' AND upper(regexp_replace(b.isbn, '[[:space:]-]', '', 'g')) = v_isbn)
       OR (lower(btrim(b.title)) = lower(btrim(v_metadata->>'title'))
-        AND lower(btrim(b.author)) = lower(btrim(v_metadata->>'author')))
+        AND lower(btrim(b.author)) = lower(btrim(v_metadata->>'author'))
+        AND lower(btrim(coalesce(b.edition, ''))) = lower(btrim(coalesce(v_metadata->>'edition', '')))
+        AND coalesce(nullif(lower(btrim(b.copyright_text)), ''), b.published_year::text, '')
+          = coalesce(nullif(lower(btrim(v_metadata->>'copyright_text')), ''), v_metadata->>'published_year', ''))
     ) THEN
       RAISE EXCEPTION 'A matching title was added during import. Review the spreadsheet and try again.';
     END IF;
@@ -3086,8 +3123,9 @@ BEGIN
     v_book := public.insert_catalog_book(v_metadata);
     SELECT coalesce(jsonb_agg(created.id), '[]'::jsonb) INTO v_book_copies
     FROM public.create_book_copy_batch((
-      SELECT coalesce(jsonb_agg(jsonb_build_object('book_id', v_book.id, 'acquisition', a.value)), '[]'::jsonb)
-      FROM jsonb_array_elements(v_item->'acquisitions') AS a
+      SELECT coalesce(jsonb_agg(CASE WHEN v_item ? 'copies' THEN a.value || jsonb_build_object('book_id', v_book.id)
+        ELSE jsonb_build_object('book_id', v_book.id, 'acquisition', a.value) END), '[]'::jsonb)
+      FROM jsonb_array_elements(coalesce(v_item->'copies', v_item->'acquisitions')) AS a
     )) AS created;
     v_books := v_books || jsonb_build_array(jsonb_build_object('id', v_book.id, 'title', v_book.title,
       'author', v_book.author, 'isbn', v_book.isbn, 'cover_url', v_book.cover_url, 'copyIds', v_book_copies));

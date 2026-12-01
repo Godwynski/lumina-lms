@@ -173,13 +173,19 @@ describe('demo people', () => {
       const values = [...DEMO_PATRONS, ...DEMO_ACCOUNTS].map((row) => row[key]);
       expect(new Set(values).size).toBe(values.length);
     }
-    expect(() => assertDemoOnly([...DEMO_PATRONS, ...DEMO_ACCOUNTS].map((row) => row.email))).not.toThrow();
+    expect(() => assertDemoOnly([...DEMO_PATRONS, ...DEMO_ACCOUNTS].map((row) => row.email), [])).not.toThrow();
   });
 
   it('refuses a database that holds any account that is not a demo one', () => {
-    expect(() => assertDemoOnly(['demo.aquino@alabang.sti.edu.ph', 'cruz.123456@alabang.sti.edu.ph'])).toThrow('1 account(s)');
-    expect(() => assertDemoOnly(['demo.x@alabang.sti.edu.ph.evil.test'])).toThrow('1 account(s)');
-    expect(() => assertDemoOnly([null])).toThrow('Nothing was changed');
+    expect(() => assertDemoOnly(['demo.aquino@alabang.sti.edu.ph', 'cruz.123456@alabang.sti.edu.ph'], [])).toThrow('1 account(s)');
+    expect(() => assertDemoOnly(['demo.x@alabang.sti.edu.ph.evil.test'], [])).toThrow('1 account(s)');
+    expect(() => assertDemoOnly([null], [])).toThrow('Nothing was changed');
+  });
+
+  it('refuses a database that holds register accession numbers, even with demo accounts only', () => {
+    const emails = DEMO_ACCOUNTS.map((row) => row.email);
+    expect(() => assertDemoOnly(emails, ['ACC-00001', null])).not.toThrow();
+    expect(() => assertDemoOnly(emails, ['ACC-00001', '4622', '6367a'])).toThrow('2 copies');
   });
 
   it('refuses to build with the wrong number of patrons', () => {

@@ -57,6 +57,10 @@ export interface BooksRow {
   dewey_decimal: string | null;
   description: string | null;
   published_year: number | null;
+  edition: string | null;
+  publisher: string | null;
+  author_number: string | null;
+  copyright_text: string | null;
   search_vector?: unknown;
   created_at: string;
   updated_at: string;
@@ -71,6 +75,11 @@ export interface BookCopiesRow {
   created_at: string;
   updated_at: string;
   accession_number: string;
+  accession_sort: number | null;
+  section: string | null;
+  location: string | null;
+  call_number: string | null;
+  author_number: string | null;
 }
 
 export interface ProfilesRow {
