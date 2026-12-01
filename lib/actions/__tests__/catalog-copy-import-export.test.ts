@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockQueryBuilder, createMockSupabaseClient } from '@/test/mocks/supabase';
-import { batchImportBooks, getCopyRecordsForExport } from '@/lib/actions/catalog/import-export';
+import { batchImportBooks, getBooksForExport, getCopyRecordsForExport, getLabelsByAccession } from '@/lib/actions/catalog/import-export';
 
 let server: ReturnType<typeof createMockSupabaseClient>;
 let admin: ReturnType<typeof createMockSupabaseClient>;
@@ -156,7 +156,9 @@ describe('Copy records import and export', () => {
     admin.setTableResponse('book_copies', [
       {
         id: 'copy-1', accession_number: 'ACC-00001', status: 'SOLD',
-        books: { title: '=HYPERLINK("web")', author: 'Doe, Jane', isbn: '123' },
+        section: 'Reference', location: null, call_number: null, author_number: null,
+        books: { title: '=HYPERLINK("web")', author: 'Doe, Jane', isbn: '123', edition: '2nd', publisher: 'Rex', section: 'Filipiniana',
+          dewey_decimal: '004.22', author_number: 'H1', copyright_text: '1998-99', published_year: 1998, location: 'R2' },
         book_copy_lifecycle: {
           acquisition_method: 'PURCHASED', acquired_on: '2025-06-17', purchase_price: 350.5,
           disposition_on: '2025-08-01', sale_amount: 0, last_lost_on: '2025-07-01',
@@ -169,10 +171,54 @@ describe('Copy records import and export', () => {
     ]);
 
     expect((await getCopyRecordsForExport()).split('\n')).toEqual([
-      'Accession number,Title,Author,ISBN,Status,Acquisition method,Acquisition date,Price per copy,Disposition date,Proceeds,Last loss date',
-      'ACC-00001,"\'=HYPERLINK(""web"")","Doe, Jane",123,SOLD,PURCHASED,2025-06-17,350.5,2025-08-01,0,2025-07-01',
-      'ACC-00002,Older Title,,,AVAILABLE,,,,,,',
+      'Accession number,Title,Author,ISBN,Status,Acquisition method,Acquisition date,Price per copy,Disposition date,Proceeds,Last loss date,Edition,Publisher,Section,Call number,Author number,Copyright,Shelf location',
+      'ACC-00001,"\'=HYPERLINK(""web"")","Doe, Jane",123,SOLD,PURCHASED,2025-06-17,350.5,2025-08-01,0,2025-07-01,2nd,Rex,Reference,004.22,H1,1998-99,R2',
+      'ACC-00002,Older Title,,,AVAILABLE,,,,,,,,,,,,,',
     ]);
+  });
+
+  it('exports every title past 1,000, with the same search and shelf filters on each page', async () => {
+    signIn('librarian');
+    const rows = Array.from({ length: 1200 }, (_, i) => ({ id: `b-${i}`, title: `T${i}` }));
+    const query = server.getTableBuilder('books');
+    query.range.mockImplementation((from: number, to: number) => createMockQueryBuilder(rows.slice(from, to + 1)));
+    server.setTableResponse('book_copies', [{ book_id: 'b-7' }]);
+    expect(await getBooksForExport({ query: '4622', section: 'Reference', location: '12-C' })).toHaveLength(1200);
+    expect(query.range.mock.calls).toEqual([[0, 999], [1000, 1999]]);
+    expect(query.or).toHaveBeenCalledTimes(2);
+    expect(query.or).toHaveBeenLastCalledWith(expect.stringContaining('id.eq.b-7'));
+    expect(query.eq).toHaveBeenCalledWith('section', 'Reference');
+    expect(query.ilike).toHaveBeenCalledWith('location', '12-C');
+
+    query.range.mockImplementation((from: number) => from ? createMockQueryBuilder(null, { message: 'boom' }) : createMockQueryBuilder(rows.slice(0, 1000)));
+    await expect(getBooksForExport()).rejects.toThrow('boom');
+  });
+
+  it('finds labels by accession range, at most 200, without mixing automatic and register numbers', async () => {
+    signIn('librarian');
+    const copies = (count: number) => Array.from({ length: count }, (_, i) => ({ qr_string: `QR-${i}`, accession_number: String(4622 + i), books: { title: 'T' } }));
+    server.setTableResponse('book_copies', copies(2));
+    expect(await getLabelsByAccession(' 4622 ', '4623')).toEqual({ success: true, labels: [
+      { qrString: 'QR-0', accessionNumber: '4622', title: 'T' }, { qrString: 'QR-1', accessionNumber: '4623', title: 'T' }] });
+    const query = server.getTableBuilder('book_copies');
+    expect(query.gte).toHaveBeenCalledWith('accession_sort', 4622);
+    expect(query.lte).toHaveBeenCalledWith('accession_sort', 4623);
+    expect(query.not).toHaveBeenCalledWith('accession_number', 'ilike', 'ACC-%');
+    expect(query.not).toHaveBeenCalledWith('status', 'in', '(SOLD,DONATED_OUT,LOST)');
+    await getLabelsByAccession('acc-000001', 'ACC-000009');
+    expect(query.ilike).toHaveBeenCalledWith('accession_number', 'ACC-%');
+
+    for (const [from, to] of [['5', '4'], ['x', '4'], ['', ''], ['ACC-1', '4'], ['1%', '4']]) {
+      expect(await getLabelsByAccession(from, to)).toMatchObject({ success: false, error: expect.stringContaining('first and last') });
+    }
+    server.setTableResponse('book_copies', copies(200));
+    expect(await getLabelsByAccession('1', '9999')).toMatchObject({ success: true });
+    server.setTableResponse('book_copies', copies(201));
+    expect(await getLabelsByAccession('1', '9999')).toMatchObject({ success: false, error: expect.stringContaining('more than 200') });
+    server.setTableResponse('book_copies', null, { message: 'down' });
+    expect(await getLabelsByAccession('1', '2')).toEqual({ success: false, error: 'Could not load the labels.' });
+    signIn('library_staff');
+    await expect(getLabelsByAccession('1', '2')).rejects.toThrow('Access denied');
   });
 
   it('paginates beyond the service row cap and rejects a failed subsequent page', async () => {

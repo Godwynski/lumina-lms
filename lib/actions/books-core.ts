@@ -5,6 +5,7 @@ interface BookSearchParams {
   query?: string;
   categoryId?: string;
   section?: string;
+  location?: string;
   availableOnly?: boolean;
   page?: number;
   pageSize?: number;
@@ -12,6 +13,8 @@ interface BookSearchParams {
   sortBy?: 'relevance' | 'title' | 'author' | 'availability' | 'created_at';
   sortOrder?: 'asc' | 'desc';
   status?: 'ACTIVE' | 'ARCHIVED' | 'ALL';
+  /** Staff only: signed-out visitors cannot read copies. */
+  searchAccessions?: boolean;
 }
 
 /**
@@ -26,6 +29,8 @@ export async function fetchBooksCore(
     query = '',
     categoryId,
     section,
+    location,
+    searchAccessions = false,
     availableOnly = false,
     page = 1,
     pageSize = 20,
@@ -34,7 +39,8 @@ export async function fetchBooksCore(
     status = 'ACTIVE'
   } = params;
 
-  if (sortBy === 'relevance' && query.trim()) {
+  // The ranked search has no shelf filter, so a shelf search uses the plain one below.
+  if (sortBy === 'relevance' && query.trim() && !location) {
     const ranked = await fetchBooksRanked(params, columns, supabase);
     if (ranked) return ranked;
     // Ranking function unavailable: fall back to the regular search below.
@@ -49,17 +55,7 @@ export async function fetchBooksCore(
   if (query) {
     const cleanQuery = query.trim();
     if (cleanQuery) {
-      // Plain case-insensitive substring match. LIKE wildcards and characters
-      // that would break a PostgREST filter become "_" (any single character),
-      // so "Dr. Seuss" still finds "Dr. Seuss" and nothing can inject a filter.
-      const pattern = `%${cleanQuery.replace(/[%_(),.:*\\"]/g, '_')}%`;
-      if (cleanQuery.length < 3) {
-        // 1-2 characters: match titles only, so results aren't flooded by
-        // authors/ISBNs that happen to contain those letters.
-        dbQuery = dbQuery.ilike('title', pattern);
-      } else {
-        dbQuery = dbQuery.or(`title.ilike.${pattern},author.ilike.${pattern},isbn.ilike.${pattern}`);
-      }
+      dbQuery = dbQuery.or(await bookSearchFilter(cleanQuery, searchAccessions ? supabase : null));
     }
   }
   
@@ -72,6 +68,10 @@ export async function fetchBooksCore(
 
   if (section) {
     dbQuery = dbQuery.eq('section', section);
+  }
+
+  if (location) {
+    dbQuery = dbQuery.ilike('location', location.replace(/[\\%_]/g, '\\$&'));
   }
 
   if (availableOnly) {
@@ -95,6 +95,25 @@ export async function fetchBooksCore(
     total: count || 0,
     hasMore: count ? from + (data?.length || 0) < count : false
   };
+}
+
+/** PostgREST filter for a typed search: title, author, ISBN, publisher, call number, and for staff an exact accession number. */
+export async function bookSearchFilter(cleanQuery: string, supabase: ReturnType<typeof createSafeClient> | null): Promise<string> {
+  // Plain case-insensitive substring match. LIKE wildcards and characters
+  // that would break a PostgREST filter become "_" (any single character),
+  // so "Dr. Seuss" still finds "Dr. Seuss" and nothing can inject a filter.
+  const safe = cleanQuery.replace(/[%_(),.:*\\"]/g, '_');
+  const filters = [`title.ilike.%${safe}%`];
+  // 1-2 characters: match titles only, so results aren't flooded by
+  // authors/ISBNs that happen to contain those letters.
+  if (cleanQuery.length >= 3) {
+    filters.push(`author.ilike.%${safe}%`, `isbn.ilike.%${safe}%`, `publisher.ilike.%${safe}%`, `dewey_decimal.ilike.${safe}%`);
+  }
+  if (supabase && /^[A-Za-z0-9-]{1,20}$/.test(cleanQuery)) {
+    const { data } = await supabase.from('book_copies').select('book_id').ilike('accession_number', cleanQuery);
+    for (const { book_id } of data ?? []) filters.push(`id.eq.${book_id}`);
+  }
+  return filters.join(',');
 }
 
 /**
@@ -169,6 +188,16 @@ async function fetchBooksRanked(
     total,
     hasMore: from + rows.length < total,
   };
+}
+
+/** Sections in use, for the filters. Empty when the list cannot be read, so the catalog still opens. */
+export async function fetchSectionsCore(): Promise<string[]> {
+  const { data, error } = await createSafeClient().rpc('book_sections');
+  if (error) {
+    console.warn('[books] book_sections failed:', error.message);
+    return [];
+  }
+  return ((data ?? []) as { section: string }[]).map(({ section }) => section);
 }
 
 /**

@@ -7,6 +7,7 @@ import { ModernInventoryClient } from '@/components/inventory/ModernInventoryCli
 interface CatalogContentProps {
   dataPromise: Promise<{ data: Book[]; count: number }>;
   categories: Category[];
+  sections?: string[];
   page: number;
   q: string;
   stock: string;
@@ -28,7 +29,7 @@ export function CatalogSkeleton() {
   );
 }
 
-export function CatalogContent({ dataPromise, categories, canManage }: CatalogContentProps) {
+export function CatalogContent({ dataPromise, categories, sections, canManage }: CatalogContentProps) {
   const data = use(dataPromise);
 
   const books = data?.data || [];
@@ -39,6 +40,7 @@ export function CatalogContent({ dataPromise, categories, canManage }: CatalogCo
       books={books}
       totalItems={totalCount}
       categories={categories}
+      sections={sections}
       canManage={canManage}
     />
   );

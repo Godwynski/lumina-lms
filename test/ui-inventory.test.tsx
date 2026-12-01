@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { renderClient, cleanupClients, clickElement, typeIntoInput } from './helpers/render';
+import { renderClient, cleanupClients, clickElement, pressKey, typeIntoInput } from './helpers/render';
 
 const mockRouterPush = vi.fn();
 const mockRouterReplace = vi.fn();
@@ -83,6 +83,7 @@ import { QRPrinterModal } from '@/components/qr-printer-modal';
 import { AddBookClient } from '@/app/(authenticated)/inventory/add/AddBookClient';
 import type { Book, Category, ProfileData } from '@/lib/types';
 
+Element.prototype.scrollIntoView ??= () => {};
 if (typeof globalThis.ResizeObserver === 'undefined') {
   globalThis.ResizeObserver = class ResizeObserver {
     observe() {}
@@ -288,6 +289,33 @@ describe('B5 Inventory & Add Book UI', () => {
     mockSearchParams = new URLSearchParams('view=cards&q=Design&sort=constructor');
     await rerender(catalog());
     expect(container.querySelector('[aria-label="Sort books"]')).toHaveTextContent('Best Match');
+  });
+
+  it('filters the student catalog by section, and shows no Section filter when none is recorded', async () => {
+    mockSearchParams = new URLSearchParams('view=table&section=Reference');
+    const props = {
+      booksPromise: Promise.resolve({ books: [makeBook()], total: 1, hasMore: false }),
+      categoriesPromise: Promise.resolve([]), reservationsPromise: Promise.resolve([]),
+      initialFilters: { q: '', page: 1, categoryId: '', section: 'Reference', availableOnly: false, sortBy: 'newest' },
+    } as const;
+    const screenUi = (sectionsPromise: Promise<string[]>) => (
+      <AnimationProvider>
+        <PreferencesProvider initialPreferences={{ catalogView: 'table' }} initialRole="patron">
+          <React.Suspense fallback={<div>Loading</div>}>
+            <StudentCatalogClient {...props} sectionsPromise={sectionsPromise} />
+          </React.Suspense>
+        </PreferencesProvider>
+      </AnimationProvider>
+    );
+    const { container, rerender } = await renderClient(screenUi(Promise.resolve(['Filipiniana', 'Reference'])));
+    const trigger = container.querySelector('[aria-label="Section"]');
+    expect(trigger).toHaveTextContent('Reference');
+    await pressKey(trigger!, 'Enter');
+    await clickElement(Array.from(document.body.querySelectorAll('[role="option"]')).find((item) => item.textContent === 'Filipiniana'));
+    expect(mockRouterReplace.mock.lastCall?.[0]).toContain('section=Filipiniana');
+
+    await rerender(screenUi(Promise.resolve([])));
+    expect(container.querySelector('[aria-label="Section"]')).toBeNull();
   });
 
   it('matches Catalog search styling and keeps Inventory search usable for read-only staff', async () => {

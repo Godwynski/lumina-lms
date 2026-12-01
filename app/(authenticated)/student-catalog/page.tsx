@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import { getPublicBooksCached, getCategoriesCached } from '@/lib/actions/public-catalog';
+import { getPublicBooksCached, getCategoriesCached, getSectionsCached } from '@/lib/actions/public-catalog';
 import { getMyReservations } from '@/lib/actions/reservations';
 import { StudentCatalogClient } from './StudentCatalogClient';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -9,6 +9,7 @@ import { getCatalogPageSize } from '@/lib/catalog-page-size';
 type CatalogSearchParams = {
   q?: string;
   category?: string;
+  section?: string;
   available?: string;
   page?: string;
   perPage?: string | string[];
@@ -61,6 +62,7 @@ async function StudentCatalogLoader({
   const params = await searchParams;
   const q = params.q || '';
   const categoryId = params.category || '';
+  const section = params.section || '';
   const availableOnly = params.available === 'true';
   const page = parseInt(params.page || '1', 10);
   // The Sort dropdown's choice wins; otherwise searches rank by best match.
@@ -68,19 +70,22 @@ async function StudentCatalogLoader({
   const sortBy = parseBookSort(params.sort, hasQuery) ?? (hasQuery ? 'relevance' : 'newest');
   const pageSize = getCatalogPageSize(Array.isArray(params.perPage) ? params.perPage[0] : params.perPage);
 
-  // All three fire concurrently — none are awaited here
-  const booksPromise = getPublicBooksCached(q, categoryId, '', availableOnly, page, pageSize, sortBy);
+  // All of these fire concurrently — none are awaited here
+  const booksPromise = getPublicBooksCached(q, categoryId, section, availableOnly, page, pageSize, sortBy);
   const categoriesPromise = getCategoriesCached();
+  const sectionsPromise = getSectionsCached();
   const reservationsPromise = getMyReservations();
 
   return (
     <StudentCatalogClient
       booksPromise={booksPromise}
       categoriesPromise={categoriesPromise}
+      sectionsPromise={sectionsPromise}
       reservationsPromise={reservationsPromise}
       initialFilters={{
         q,
         categoryId,
+        section,
         availableOnly,
         page,
         sortBy

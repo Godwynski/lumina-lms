@@ -1,5 +1,6 @@
 import { getBooks, getCategories } from '@/lib/actions/catalog';
 import { Suspense } from 'react';
+import { getSectionsCached } from '@/lib/actions/public-catalog';
 import { getMe } from '@/lib/auth-helpers';
 import { isStaff } from '@/lib/auth/permissions';
 import { redirect } from 'next/navigation';
@@ -15,7 +16,7 @@ export const metadata = {
 export default function InventoryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string; q?: string; stock?: string; categoryId?: string; status?: string; sort?: string }>;
+  searchParams: Promise<{ page?: string; q?: string; stock?: string; categoryId?: string; status?: string; sort?: string; section?: string; shelf?: string }>;
 }) {
   return (
     <>
@@ -30,7 +31,7 @@ export default function InventoryPage({
 async function InventoryDataWrapper({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string; q?: string; stock?: string; categoryId?: string; status?: string; sort?: string }>;
+  searchParams: Promise<{ page?: string; q?: string; stock?: string; categoryId?: string; status?: string; sort?: string; section?: string; shelf?: string }>;
 }) {
   const me = await getMe();
   if (!me) {
@@ -56,15 +57,17 @@ async function InventoryDataWrapper({
   const status = (params.status?.toUpperCase() as 'ACTIVE' | 'ARCHIVED' | 'ALL') || 'ACTIVE';
 
   const categoriesPromise = getCategories();
+  const sectionsPromise = getSectionsCached();
   // The Sort dropdown's choice wins; otherwise searches rank by best match.
   const hasQuery = q.trim().length > 0;
   const sort = parseBookSort(params.sort, hasQuery) ?? (hasQuery ? 'relevance' : 'newest');
-  const dataPromise = getBooks(q, categoryId || undefined, page, 12, sort, status);
+  const dataPromise = getBooks(q, categoryId || undefined, page, 12, sort, status, { section: params.section, location: params.shelf });
 
   return (
     <CatalogContent
       dataPromise={dataPromise}
       categories={await categoriesPromise}
+      sections={await sectionsPromise}
       page={page}
       q={q}
       stock={stock}

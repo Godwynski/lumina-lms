@@ -2,6 +2,7 @@
 
 import { z } from 'zod';
 import { createSafeAction } from './action-utils';
+import { accessionNumberSchema } from '@/lib/validations/catalog';
 import { logger } from '@/lib/logger';
 import { logAuditActivity } from '@/lib/audit';
 import { revalidateTag, revalidatePath } from 'next/cache';
@@ -96,14 +97,17 @@ async function checkUserBorrowingEligibility(
   return { overdueCount, receivableTotal };
 }
 
+/** Accession numbers are matched in either letter case; anything else could hold a search wildcard such as * or %. */
+const isAccessionNumber = (value: string) => accessionNumberSchema.safeParse(value).success;
+
 /** Typed entry: staff often key in the accession number printed on the label instead of the QR text. */
 async function toCopyQr(supabase: SupabaseClient, value: string): Promise<string> {
   const trimmed = value.trim();
-  if (/^QR-/i.test(trimmed)) return trimmed;
+  if (/^QR-/i.test(trimmed) || !isAccessionNumber(trimmed)) return trimmed;
   const { data } = await supabase
     .from('book_copies')
     .select('qr_string')
-    .eq('accession_number', trimmed)
+    .ilike('accession_number', trimmed)
     .maybeSingle();
   return data?.qr_string ?? trimmed;
 }
@@ -223,11 +227,11 @@ export const resolveScan = createSafeAction(
         .maybeSingle();
 
       // Typed entry: staff often key in the accession number printed on the label.
-      if (!copy && !copyError) {
+      if (!copy && !copyError && isAccessionNumber(value)) {
         ({ data: copy, error: copyError } = await supabase
           .from('book_copies')
           .select(copySelect)
-          .eq('accession_number', value)
+          .ilike('accession_number', value)
           .maybeSingle());
       }
 

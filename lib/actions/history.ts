@@ -210,6 +210,8 @@ export async function getBorrowingHistory(
           .select("id")
           .in("book_id", bookIds);
         copyIds = matchingCopies?.map((c: { id: string }) => c.id) || [];
+        // shortcut: this fallback sends the IDs in the request address; the usual database search has no such limit.
+        if (copyIds.length > 200) throw new Error("Too many matches. Type more of the title or author, or try again.");
       }
 
       if (userIds.length > 0 && copyIds.length > 0) {

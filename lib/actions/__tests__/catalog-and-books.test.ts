@@ -198,8 +198,8 @@ describe('Catalog & Books Server Actions', () => {
       safeClientHelper.setTableResponse('books', [], null, 0);
       await fetchBooksCore({ query: 'ab' }, '*', safeClientHelper.client as never);
       const builder = safeClientHelper.getTableBuilder('books');
-      expect(builder.ilike).toHaveBeenCalledWith('title', '%ab%');
-      expect(builder.or).not.toHaveBeenCalled();
+      expect(builder.or).toHaveBeenCalledWith('title.ilike.%ab%');
+      expect(safeClientHelper.from).not.toHaveBeenCalledWith('book_copies');
 
       vi.clearAllMocks();
       safeClientHelper = createMockSupabaseClient();
@@ -221,7 +221,7 @@ describe('Catalog & Books Server Actions', () => {
       const b2 = safeClientHelper.getTableBuilder('books');
       expect(b2.eq).toHaveBeenCalledWith('is_active', false);
       expect(b2.or).toHaveBeenCalledWith(
-        'title.ilike.%Dr_ Seuss _100__%,author.ilike.%Dr_ Seuss _100__%,isbn.ilike.%Dr_ Seuss _100__%'
+        'title.ilike.%Dr_ Seuss _100__%,author.ilike.%Dr_ Seuss _100__%,isbn.ilike.%Dr_ Seuss _100__%,publisher.ilike.%Dr_ Seuss _100__%,dewey_decimal.ilike.Dr_ Seuss _100__%'
       );
       expect(b2.in).toHaveBeenCalledWith('category_id', ['cat-1', 'cat-2']);
       expect(b2.eq).toHaveBeenCalledWith('section', 'Fiction');
@@ -441,13 +441,29 @@ describe('Catalog & Books Server Actions', () => {
       const books = serverClientHelper.getTableBuilder('books');
       expect(books.eq).toHaveBeenCalledWith('is_active', false);
       expect(books.in).toHaveBeenCalledWith('category_id', ['category-1']);
-      expect(books.or).toHaveBeenCalledWith('title.ilike.%Clean%,author.ilike.%Clean%,isbn.ilike.%Clean%');
+      expect(books.or).toHaveBeenCalledWith('title.ilike.%Clean%,author.ilike.%Clean%,isbn.ilike.%Clean%,publisher.ilike.%Clean%,dewey_decimal.ilike.Clean%');
       expect(books.order.mock.calls).toEqual([
         ['author', { ascending: false }],
         ['id', { ascending: false }],
       ]);
       expect(books.range).toHaveBeenCalledExactlyOnceWith(1, 1);
       expect(books.order.mock.invocationCallOrder.at(-1)).toBeLessThan(books.range.mock.invocationCallOrder[0]);
+      expect(serverClientHelper.rpc).not.toHaveBeenCalled();
+    });
+
+    it('staff search also finds an exact accession number, and filters by section and shelf', async () => {
+      setAuthUser(serverClientHelper, { id: 'lib-1' }, { id: 'lib-1', role: 'librarian', status: 'ACTIVE' });
+      serverClientHelper.setTableResponse('books', [], null, 0);
+      serverClientHelper.setTableResponse('book_copies', [{ book_id: 'book-9' }]);
+      await getBooks('6367A', undefined, 1, 12, 'title_asc', 'ACTIVE', { section: 'Reference', location: '12_c' });
+      expect(serverClientHelper.getTableBuilder('book_copies').ilike).toHaveBeenCalledWith('accession_number', '6367A');
+      const books = serverClientHelper.getTableBuilder('books');
+      expect(books.or).toHaveBeenCalledWith(expect.stringMatching(/,id\.eq\.book-9$/));
+      expect(books.eq).toHaveBeenCalledWith('section', 'Reference');
+      expect(books.ilike).toHaveBeenCalledWith('location', '12\\_c');
+
+      // Ranked search has no shelf filter, so it is not used with one.
+      await getBooks('6367A', undefined, 1, 12, 'relevance', 'ACTIVE', { location: '12-C' });
       expect(serverClientHelper.rpc).not.toHaveBeenCalled();
     });
 

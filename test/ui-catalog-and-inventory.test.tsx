@@ -1531,6 +1531,17 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       };
     }
 
+    it('filters by section from the Filters panel', async () => {
+      mockSearchParamsString = 'section=Reference&shelf=12-C';
+      const { container } = await renderInventory({ sections: ['Filipiniana', 'Reference'] });
+      await clickElement(container.querySelector('button[aria-label*="Filters"]'));
+      const trigger = document.body.querySelector('[aria-label="Section"]');
+      expect(trigger).toHaveTextContent('Reference');
+      expect(document.body.querySelector('#inventory-shelf')).toHaveValue('12-C');
+      await selectRadixOption(trigger, 'Filipiniana');
+      expect(mockRouterReplace).toHaveBeenLastCalledWith(expect.stringMatching(/section=Filipiniana.*shelf=12-C|shelf=12-C.*section=Filipiniana/), { scroll: false });
+    });
+
     function renderInventory(props: Partial<React.ComponentProps<typeof ModernInventoryClient>> = {}) {
       const canManage = props.canManage ?? true;
       const role = canManage ? 'librarian' : 'patron';
@@ -1579,6 +1590,11 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
 
       await clickElement(findButtonByText(document.body, 'History'));
       expect(mockRouterReplace).toHaveBeenCalledWith(expect.stringContaining('categoryId=cat-2'), { scroll: false });
+
+      const shelf = document.body.querySelector<HTMLInputElement>('#inventory-shelf')!;
+      await typeIntoInput(shelf, ' 12-C ');
+      await submitForm(shelf.closest('form'));
+      expect(mockRouterReplace).toHaveBeenCalledWith(expect.stringContaining('shelf=12-C'), { scroll: false });
 
       await clickElement(findButtonByText(document.body, 'Reset All'));
       expect(mockRouterReplace).toHaveBeenLastCalledWith('?', { scroll: false });

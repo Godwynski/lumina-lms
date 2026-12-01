@@ -2,7 +2,7 @@
 
 import { createSafeClient } from '@/lib/supabase/server';
 import { unstable_cache } from 'next/cache';
-import { fetchBooksCore, fetchCategoriesCore } from './books-core';
+import { fetchBooksCore, fetchCategoriesCore, fetchSectionsCore } from './books-core';
 import { getBookOrdering, normalizeBookSort, type BookSort, type BookSortParam } from '@/lib/catalog-sort';
 
 // Data fetching function for search, intended to be wrapped by cache
@@ -63,6 +63,12 @@ export async function getPublicBookById(id: string) {
   if (error) throw new Error(error.message);
   return data;
 }
+
+export const getSectionsCached = unstable_cache(
+  async () => fetchSectionsCore(),
+  ['public-sections'],
+  { revalidate: 3600, tags: ['public-books'] }
+);
 
 export const getCategoriesCached = unstable_cache(
   getCategories,

@@ -2755,6 +2755,19 @@ $$;
 REVOKE EXECUTE ON FUNCTION public.search_book_ids(text, text, uuid[], text, boolean, integer, integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.search_book_ids(text, text, uuid[], text, boolean, integer, integer) TO anon, authenticated, service_role;
 
+-- Section choices for the catalog filters. Titles only, so signed-out visitors can use it too.
+CREATE OR REPLACE FUNCTION public.book_sections()
+RETURNS TABLE(section text)
+LANGUAGE sql
+STABLE
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+  SELECT DISTINCT b.section FROM public.books b WHERE b.is_active AND btrim(b.section) <> '' ORDER BY 1;
+$$;
+REVOKE EXECUTE ON FUNCTION public.book_sections() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.book_sections() TO anon, authenticated, service_role;
+
 -- Date-scoped analytics and drilldowns
 CREATE OR REPLACE FUNCTION public.get_analytics_summary_window(p_from date, p_to date)
  RETURNS jsonb

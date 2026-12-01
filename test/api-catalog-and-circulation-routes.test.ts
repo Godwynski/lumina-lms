@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import JSZip from "jszip";
 import {
+  createMockQueryBuilder,
   createMockSupabaseClient,
   type MockSupabaseClientHelper,
 } from "./mocks/supabase";
@@ -237,6 +238,20 @@ describe("Catalog, Circulation, Notifications & Cron API Routes", () => {
         "book-covers/the-pragmatic-programmer--2.jpg",
       ]);
       expect(await zipData.file("book-covers/9780132350884-1.png")?.async("string")).toBe("png-bytes");
+    });
+
+    it("reads covers past the first 1,000 titles and fails whole if a later page fails", async () => {
+      setupAuth(supabase, "librarian");
+      const rows = Array.from({ length: 1001 }, (_, i) => ({ title: `T${i}`, isbn: String(i), cover_url: i === 1000 ? "https://cdn.example.com/last.png" : "/local.png" }));
+      const books = supabase.getTableBuilder("books");
+      books.range.mockImplementation((from: number, to: number) => createMockQueryBuilder(rows.slice(from, to + 1)));
+      mockFetchImage.mockResolvedValueOnce({ buffer: Buffer.from("png"), contentType: "image/png" });
+      const res = await exportCoversGet(new Request("http://localhost/api/catalog/export/covers"));
+      expect(res.status).toBe(200);
+      expect(Object.keys((await JSZip.loadAsync(await res.arrayBuffer())).files).some((name) => name.includes("1000"))).toBe(true);
+
+      books.range.mockImplementation((from: number) => from ? createMockQueryBuilder(null, { message: "down" }) : createMockQueryBuilder(rows.slice(0, 1000)));
+      expect((await exportCoversGet(new Request("http://localhost/api/catalog/export/covers"))).status).toBe(500);
     });
 
     it("returns 404 when no HTTP book covers exist and 500 on database error", async () => {

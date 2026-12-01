@@ -20,11 +20,12 @@ export async function getBooks(
   page: number = 1, 
   pageSize: number = 10, 
   sort: string = 'title_asc',
-  status: 'ACTIVE' | 'ARCHIVED' | 'ALL' = 'ACTIVE'
+  status: 'ACTIVE' | 'ARCHIVED' | 'ALL' = 'ACTIVE',
+  place: { section?: string; location?: string } = {}
 ) {
   const supabase = await assertStaffCatalogAccess(true);
   const { books, total } = await fetchBooksCore(
-    { query, categoryId, page, pageSize, status, ...getBookOrdering(sort, Boolean(query.trim())) },
+    { query, categoryId, page, pageSize, status, searchAccessions: true, ...place, ...getBookOrdering(sort, Boolean(query.trim())) },
     '*, categories!left(name)',
     supabase
   );

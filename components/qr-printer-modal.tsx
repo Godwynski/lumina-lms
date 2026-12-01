@@ -10,6 +10,8 @@ import QRCode from 'qrcode';
 interface QRLabel {
   qrString: string;
   accessionNumber?: string | null;
+  /** When the sheet covers several books. */
+  title?: string;
 }
 
 interface QRPrinterModalProps {
@@ -39,9 +41,9 @@ export function QRPrinterModal({ qrString, accessionNumber, labels, bookTitle, t
   const label = (item: QRLabel, bordered: string) => (
     <div key={item.qrString} className={`${bordered} p-4 bg-white text-black flex flex-col items-center justify-center w-[200px] h-[200px] break-inside-avoid`}>
       {dataUrls[item.qrString] && (
-        <img src={dataUrls[item.qrString]} alt={bordered === 'border rounded-lg' ? `QR Code for ${bookTitle}${items.length > 1 ? ` (${item.qrString})` : ''}` : ''} className="w-24 h-24 mb-2" />
+        <img src={dataUrls[item.qrString]} alt={bordered === 'border rounded-lg' ? `QR Code for ${item.title ?? bookTitle}${items.length > 1 ? ` (${item.qrString})` : ''}` : ''} className="w-24 h-24 mb-2" />
       )}
-      <p className="text-xs text-center font-bold break-words w-full px-2 line-clamp-2">{bookTitle}</p>
+      <p className="text-xs text-center font-bold break-words w-full px-2 line-clamp-2">{item.title ?? bookTitle}</p>
       <p className="text-xs text-neutral-700">{item.qrString}</p>
       {item.accessionNumber && <p className="text-xs text-neutral-700">{item.accessionNumber}</p>}
     </div>
@@ -56,11 +58,11 @@ export function QRPrinterModal({ qrString, accessionNumber, labels, bookTitle, t
             {triggerLabel}
           </Button>
         </DialogTrigger>
-        <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
+        <DialogContent className="z-[10000] sm:max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{items.length > 1 ? `Print ${items.length} QR Labels` : 'Print QR Label'}</DialogTitle>
             <DialogDescription>
-              {items.length > 1 ? 'Print one QR label for each copy of this book.' : 'Configure and print a QR code label for this book.'}
+              {items.length > 1 ? `Print one QR label for each copy${items[0].title ? '' : ' of this book'}.` : 'Configure and print a QR code label for this book.'}
             </DialogDescription>
           </DialogHeader>
 

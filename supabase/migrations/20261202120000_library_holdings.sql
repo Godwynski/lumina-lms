@@ -224,3 +224,16 @@ AS $$
   OFFSET greatest(coalesce(p_offset, 0), 0)
   LIMIT least(greatest(coalesce(p_limit, 20), 1), 100);
 $$;
+
+-- Section choices for the catalog filters. Titles only, so signed-out visitors can use it too.
+CREATE OR REPLACE FUNCTION public.book_sections()
+RETURNS TABLE(section text)
+LANGUAGE sql
+STABLE
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+  SELECT DISTINCT b.section FROM public.books b WHERE b.is_active AND btrim(b.section) <> '' ORDER BY 1;
+$$;
+REVOKE EXECUTE ON FUNCTION public.book_sections() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.book_sections() TO anon, authenticated, service_role;

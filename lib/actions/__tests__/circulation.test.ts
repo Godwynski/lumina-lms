@@ -278,6 +278,30 @@ describe('circulation server actions', () => {
       expect(supaMock.from).not.toHaveBeenCalledWith('library_cards');
     });
 
+    it('finds a typed accession number in either letter case and never searches with a wildcard', async () => {
+      supaMock.setTableResponse('library_cards', null);
+      supaMock.setTableResponse('profiles', null);
+      const copies = supaMock.getTableBuilder('book_copies');
+      copies.maybeSingle
+        .mockResolvedValueOnce({ data: null, error: null })
+        .mockResolvedValueOnce({ data: { id: 'copy-7', qr_string: 'QR-7', status: 'AVAILABLE', book_id: 'b', books: { title: 'T' } }, error: null });
+
+      // A short register number is looked up as a whole student ID, never as part of one.
+      expect(await resolveScan({ scanValue: '6367A', expectedType: 'auto' })).toMatchObject({ success: true, data: { type: 'book', data: { qrString: 'QR-7' } } });
+      expect(supaMock.getTableBuilder('profiles').eq).toHaveBeenCalledWith('student_id', '6367A');
+      expect(supaMock.getTableBuilder('profiles').ilike).not.toHaveBeenCalled();
+      expect(copies.ilike).toHaveBeenCalledWith('accession_number', '6367A');
+
+      copies.ilike.mockClear();
+      supaMock.setTableResponse('book_copies', null);
+      for (const scanValue of ['*', '4%', '4_22', '46,22', '4'.repeat(21)]) {
+        expect((await resolveScan({ scanValue, expectedType: 'book' })).success).toBe(false);
+        await checkoutBook({ studentCardQr: 'LIB-1001', bookQr: scanValue, previewOnly: true });
+        await returnBook({ bookQr: scanValue, previewOnly: true });
+      }
+      expect(copies.ilike).not.toHaveBeenCalled();
+    });
+
     it('returns distinct not-found messages for scanned QR vs manual entry', async () => {
       supaMock.setTableResponse('library_cards', null);
       supaMock.setTableResponse('profiles', null);

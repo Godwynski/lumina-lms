@@ -3,20 +3,28 @@ import JSZip from "jszip";
 import { withAuthApi } from "@/lib/api-utils";
 import { fetchImage } from "@/lib/fetch-image";
 
+const PAGE_SIZE = 1000; // PostgREST returns at most 1,000 rows per request
+
 export const GET = withAuthApi(async (_req, { supabase }) => {
   try {
     // Fetch all books that have cover URLs
-    const { data: books, error } = await supabase
-      .from("books")
-      .select("title, cover_url, isbn")
-      .not("cover_url", "is", null);
-
-    if (error) {
-      console.error("Failed to fetch book covers for export:", error);
-      return NextResponse.json({ error: "Failed to export book covers" }, { status: 500 });
+    const books: { title: string; cover_url: string | null; isbn: string | null }[] = [];
+    for (let from = 0; ; from += PAGE_SIZE) {
+      const { data, error } = await supabase
+        .from("books")
+        .select("title, cover_url, isbn")
+        .not("cover_url", "is", null)
+        .order("id")
+        .range(from, from + PAGE_SIZE - 1);
+      if (error) {
+        console.error("Failed to fetch book covers for export:", error);
+        return NextResponse.json({ error: "Failed to export book covers" }, { status: 500 });
+      }
+      books.push(...(data ?? []));
+      if ((data ?? []).length < PAGE_SIZE) break;
     }
 
-    const booksWithCovers = (books || []).filter(b => b.cover_url && b.cover_url.startsWith("http"));
+    const booksWithCovers = books.filter(b => b.cover_url && b.cover_url.startsWith("http"));
 
     if (booksWithCovers.length === 0) {
       return NextResponse.json({ error: "No book covers found to export" }, { status: 404 });

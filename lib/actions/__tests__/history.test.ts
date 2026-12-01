@@ -361,6 +361,18 @@ describe('history server actions', () => {
       expect(res).toEqual({ records: [], totalCount: 0 });
     });
 
+    it('asks for a narrower search when the fallback would match more than 200 copies', async () => {
+      supaMock.setRpcResponse(null, { message: 'rpc failed' }, 'get_borrowing_history_v2');
+      supaMock.setTableResponse('profiles', []);
+      supaMock.setTableResponse('books', [{ id: 'b' }]);
+      supaMock.setTableResponse('borrowing_records', [], null, 0);
+      const copies = (count: number) => Array.from({ length: count }, (_, i) => ({ id: `c${i}` }));
+      supaMock.setTableResponse('book_copies', copies(200));
+      expect(await getBorrowingHistory(null, 1, 10, 'all', 'the')).toEqual({ records: [], totalCount: 0 });
+      supaMock.setTableResponse('book_copies', copies(201));
+      await expect(getBorrowingHistory(null, 1, 10, 'all', 'the')).rejects.toThrow('Too many matches');
+    });
+
     it('uses referencedTable search in fallback when userId is provided', async () => {
       supaMock.setRpcResponse(null, { message: 'rpc failed' }, 'get_borrowing_history_v2');
       supaMock.setTableResponse('borrowing_records', [], null, 0);

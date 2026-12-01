@@ -57,10 +57,12 @@ interface ReservedInfo {
 interface StudentCatalogClientProps {
   booksPromise: Promise<{ books: Book[]; total: number; hasMore: boolean }>;
   categoriesPromise: Promise<CatalogCategory[]>;
+  sectionsPromise?: Promise<string[]>;
   reservationsPromise: Promise<ReservationRow[]>;
   initialFilters: {
     q: string;
     categoryId: string;
+    section?: string;
     availableOnly: boolean;
     page: number;
     sortBy: BookSortParam;
@@ -70,6 +72,7 @@ interface StudentCatalogClientProps {
 export function StudentCatalogClient({ 
   booksPromise, 
   categoriesPromise,
+  sectionsPromise,
   reservationsPromise,
   initialFilters
 }: StudentCatalogClientProps) {
@@ -79,6 +82,7 @@ export function StudentCatalogClient({
   const { preferences, updatePreferences } = usePreferences();
   const initialData = use(booksPromise);
   const categories = use(categoriesPromise);
+  const sections = sectionsPromise ? use(sectionsPromise) : [];
   const reservations = use(reservationsPromise);
 
 
@@ -167,6 +171,7 @@ export function StudentCatalogClient({
   const pageSize = getCatalogPageSize(searchParams.get('perPage'));
 
   const [selectedCategory, setSelectedCategory] = useState(initialFilters.categoryId);
+  const [section, setSection] = useState(initialFilters.section || '');
   const [availableOnly, setAvailableOnly] = useState(initialFilters.availableOnly);
   // An explicit Sort choice wins; otherwise searches show "Best match" first.
   const hasQuery = urlQuery.trim().length > 0;
@@ -201,6 +206,7 @@ export function StudentCatalogClient({
   useEffect(() => {
     setPage(parseInt(searchParams.get('page') || '1', 10));
     setSelectedCategory(searchParams.get('category') || '');
+    setSection(searchParams.get('section') || '');
     setAvailableOnly(searchParams.get('available') === 'true');
   }, [searchParams]);
 
@@ -267,13 +273,26 @@ export function StudentCatalogClient({
 
   const clearFilters = () => {
     setLocalQuery('');
-    updateParams({ q: null, category: null, available: null, sort: null, page: 1 });
+    updateParams({ q: null, category: null, section: null, available: null, sort: null, page: 1 });
   };
 
   const mobileActiveFilterCount =
     (selectedIds.length > 0 ? 1 : 0) +
+    (section ? 1 : 0) +
     (availableOnly ? 1 : 0) +
     (explicitSort ? 1 : 0);
+
+  const sectionSelect = (label: string, className: string) => sections.length > 0 && (
+    <Select value={section || 'all'} onValueChange={(value) => updateParams({ section: value, page: 1 })}>
+      <SelectTrigger aria-label={label} className={cn('app-toolbar-control min-h-11 border-border/50 bg-background', className)}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="all">All Sections</SelectItem>
+        {sections.map((name) => <SelectItem key={name} value={name}>{name}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  );
 
   return (
     <AdminTableShell
@@ -354,6 +373,13 @@ export function StudentCatalogClient({
                       </SelectContent>
                     </Select>
                   </div>
+
+                  {sections.length > 0 && (
+                    <div className="space-y-2.5">
+                      <span className="text-[11px] font-black uppercase tracking-widest text-muted-foreground block">Section</span>
+                      {sectionSelect('Section (mobile)', 'w-full')}
+                    </div>
+                  )}
 
                   <div className="space-y-2.5">
                     <span className="text-[11px] font-black uppercase tracking-widest text-muted-foreground block">Categories</span>
@@ -445,6 +471,8 @@ export function StudentCatalogClient({
               </DropdownMenuContent>
             </DropdownMenu>
 
+            {sectionSelect('Section', 'min-w-36')}
+
             <Button
               type="button"
               variant={availableOnly ? 'secondary' : 'outline'}
@@ -472,7 +500,7 @@ export function StudentCatalogClient({
 
           <ViewModeToggle value={viewMode} onChange={setViewMode} ariaLabel="Catalog view mode" />
 
-          {(selectedCategory || availableOnly || localQuery || explicitSort) && (
+          {(selectedCategory || section || availableOnly || localQuery || explicitSort) && (
             <Button variant="ghost" size="sm" onClick={clearFilters} className="app-toolbar-control hidden px-3 text-muted-foreground lg:inline-flex">
               Reset
             </Button>

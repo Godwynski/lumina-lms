@@ -11,6 +11,7 @@ import { getBookOrdering } from '@/lib/catalog-sort';
 import { assertRole } from '@/lib/auth-helpers';
 import { copyAcquisitionSchema, hasCopyAcquisition, type CopyAcquisition, type CopyLifecycle } from '@/lib/copy-acquisition';
 import { toCsv } from '@/lib/csv';
+import { bookSearchFilter } from '@/lib/actions/books-core';
 import { createSafeAction } from '@/lib/actions/action-utils';
 import { copyOverrides, registerBatchSchema, registerTitleKey, type SavedCopy } from '@/lib/register-import';
 
@@ -47,6 +48,8 @@ export interface ExportBooksFilters {
   query?: string;
   categoryId?: string;
   status?: 'ACTIVE' | 'ARCHIVED' | 'ALL';
+  section?: string;
+  location?: string;
   sort?: string;
 }
 
@@ -56,54 +59,47 @@ export interface ExportBooksFilters {
  */
 export async function getBooksForExport(filters?: ExportBooksFilters) {
   const supabase = await assertStaffCatalogAccess();
-  let dbQuery = supabase
-    .from('books')
-    .select(`
-      id, title, author, isbn, dewey_decimal, description, 
-      published_year, cover_url, tags, location, section, is_active, created_at,
-      total_copies, available_copies,
-      categories(name)
-    `);
+  const cleanQuery = filters?.query?.trim();
+  const searchFilter = cleanQuery ? await bookSearchFilter(cleanQuery, supabase) : null;
 
-  if (filters) {
+  const buildQuery = () => {
+    let dbQuery = supabase
+      .from('books')
+      .select(`
+        id, title, author, isbn, dewey_decimal, description,
+        published_year, cover_url, tags, location, section, is_active, created_at,
+        edition, publisher, author_number, copyright_text,
+        total_copies, available_copies,
+        categories(name)
+      `);
+    if (!filters) return dbQuery.order('title').order('id');
+
     const status = filters.status || 'ACTIVE';
-    if (status !== 'ALL') {
-      dbQuery = dbQuery.eq('is_active', status === 'ACTIVE');
-    }
-
-    const cleanQuery = filters.query?.trim();
-    if (cleanQuery) {
-      const pattern = `%${cleanQuery.replace(/[%_(),.:*\\"]/g, '_')}%`;
-      if (cleanQuery.length < 3) {
-        dbQuery = dbQuery.ilike('title', pattern);
-      } else {
-        dbQuery = dbQuery.or(`title.ilike.${pattern},author.ilike.${pattern},isbn.ilike.${pattern}`);
-      }
-    }
-
+    if (status !== 'ALL') dbQuery = dbQuery.eq('is_active', status === 'ACTIVE');
+    if (searchFilter) dbQuery = dbQuery.or(searchFilter);
+    if (filters.section) dbQuery = dbQuery.eq('section', filters.section);
+    if (filters.location) dbQuery = dbQuery.ilike('location', filters.location.replace(/[\\%_]/g, '\\$&'));
     if (filters.categoryId && filters.categoryId !== 'all') {
       const categoryIds = filters.categoryId.split(',').filter(Boolean);
-      if (categoryIds.length > 0) {
-        dbQuery = dbQuery.in('category_id', categoryIds);
-      }
+      if (categoryIds.length > 0) dbQuery = dbQuery.in('category_id', categoryIds);
     }
 
     const { sortBy, sortOrder } = getBookOrdering(filters.sort || 'title_asc', false);
     const sortColumn = sortBy === 'availability' ? 'available_copies' : sortBy === 'relevance' ? 'title' : sortBy;
     const ascending = sortOrder === 'asc';
-    dbQuery = dbQuery.order(sortColumn, { ascending }).order('id', { ascending });
-  } else {
-    dbQuery = dbQuery.order('title');
+    return dbQuery.order(sortColumn, { ascending }).order('id', { ascending });
+  };
+
+  const books: NonNullable<Awaited<ReturnType<typeof buildQuery>>['data']> = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await buildQuery().range(from, from + PAGE_SIZE - 1);
+    if (error) {
+      logger.error('catalog', 'Failed to fetch books for export', { error: error.message });
+      throw new Error(`Failed to fetch books for export: ${error.message}`);
+    }
+    books.push(...(data ?? []));
+    if ((data ?? []).length < PAGE_SIZE) return books;
   }
-
-  const { data, error } = await dbQuery;
-
-  if (error) {
-    logger.error('catalog', 'Failed to fetch books for export', { error: error.message });
-    throw new Error(`Failed to fetch books for export: ${error.message}`);
-  }
-
-  return data;
 }
 
 const MAX_BATCH_SIZE = 500;
@@ -113,7 +109,15 @@ const PAGE_SIZE = 1000; // PostgREST returns at most 1,000 rows per request
 interface CopyRecordExportRow {
   accession_number: string | null;
   status: string | null;
-  books: { title: string; author: string | null; isbn: string | null } | null;
+  section: string | null;
+  location: string | null;
+  call_number: string | null;
+  author_number: string | null;
+  books: {
+    title: string; author: string | null; isbn: string | null; edition: string | null; publisher: string | null;
+    copyright_text: string | null; published_year: number | null; section: string | null; location: string | null;
+    dewey_decimal: string | null; author_number: string | null;
+  } | null;
   book_copy_lifecycle: CopyLifecycle | null;
 }
 
@@ -126,9 +130,11 @@ export async function getCopyRecordsForExport() {
     const { data, error } = await supabase
       .from('book_copies')
       .select(`
-        accession_number, status, books(title, author, isbn),
+        accession_number, status, section, location, call_number, author_number,
+        books(title, author, isbn, edition, publisher, copyright_text, published_year, section, location, dewey_decimal, author_number),
         book_copy_lifecycle(acquisition_method, acquired_on, purchase_price, disposition_on, sale_amount, last_lost_on)
       `)
+      .order('accession_sort')
       .order('accession_number')
       .order('id')
       .range(from, from + PAGE_SIZE - 1);
@@ -145,6 +151,8 @@ export async function getCopyRecordsForExport() {
         copy.accession_number, book?.title, book?.author, book?.isbn, copy.status,
         lifecycle?.acquisition_method, lifecycle?.acquired_on, lifecycle?.purchase_price,
         lifecycle?.disposition_on, lifecycle?.sale_amount, lifecycle?.last_lost_on,
+        book?.edition, book?.publisher, copy.section ?? book?.section, copy.call_number ?? book?.dewey_decimal,
+        copy.author_number ?? book?.author_number, book?.copyright_text ?? book?.published_year, copy.location ?? book?.location,
       ]);
     }
     if (page.length < PAGE_SIZE) break;
@@ -153,6 +161,7 @@ export async function getCopyRecordsForExport() {
   return toCsv([
     'Accession number', 'Title', 'Author', 'ISBN', 'Status', 'Acquisition method',
     'Acquisition date', 'Price per copy', 'Disposition date', 'Proceeds', 'Last loss date',
+    'Edition', 'Publisher', 'Section', 'Call number', 'Author number', 'Copyright', 'Shelf location',
   ], rows);
 }
 
@@ -379,6 +388,34 @@ export async function batchImportBooks(
     duplicates: duplicateCount,
     ...(enrichmentJobId ? { enrichmentJobId } : {}),
     logs
+  };
+}
+
+const MAX_LABELS = 200;
+
+/** Labels for a range of accession numbers. Copies that have left the library are skipped. */
+export async function getLabelsByAccession(from: string, to: string) {
+  const supabase = await assertStaffCatalogAccess();
+  const pattern = /^(ACC-)?(\d{1,12})$/i;
+  const start = pattern.exec(from.trim());
+  const end = pattern.exec(to.trim());
+  if (!start || !end || Boolean(start[1]) !== Boolean(end[1]) || Number(start[2]) > Number(end[2])) {
+    return { success: false as const, error: 'Enter a first and last accession number, for example 4622 to 4700.' };
+  }
+  let query = supabase
+    .from('book_copies')
+    .select('qr_string, accession_number, books(title)')
+    .gte('accession_sort', Number(start[2]))
+    .lte('accession_sort', Number(end[2]))
+    .not('status', 'in', '(SOLD,DONATED_OUT,LOST)');
+  query = start[1] ? query.ilike('accession_number', 'ACC-%') : query.not('accession_number', 'ilike', 'ACC-%');
+  const { data, error } = await query.order('accession_sort').order('accession_number').limit(MAX_LABELS + 1);
+  if (error) return { success: false as const, error: 'Could not load the labels.' };
+  if (data.length > MAX_LABELS) return { success: false as const, error: `That range has more than ${MAX_LABELS} copies. Print a smaller range.` };
+  const copies = data as unknown as { qr_string: string; accession_number: string; books: { title: string } | null }[];
+  return {
+    success: true as const,
+    labels: copies.map((copy) => ({ qrString: copy.qr_string, accessionNumber: copy.accession_number, title: copy.books?.title ?? '' })),
   };
 }
 

@@ -113,6 +113,7 @@ vi.mock('@/lib/actions/public-catalog', () => ({
   getPublicBookById: (...args: unknown[]) => mockGetPublicBookById(...args),
   getPublicBooksCached: (...args: unknown[]) => mockGetPublicBooksCached(...args),
   getCategoriesCached: (...args: unknown[]) => mockGetCategoriesCached(...args),
+  getSectionsCached: async () => ['Filipiniana', 'Reference'],
 }));
 
 const mockGetAnalyticsSummary = vi.fn();
@@ -1866,6 +1867,7 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
         searchParams: Promise.resolve({
           q: 'clean',
           category: 'cat-1',
+          section: 'Reference',
           available: 'true',
           page: '2',
           perPage: '48',
@@ -1874,7 +1876,7 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
       expect(mockGetPublicBooksCached).toHaveBeenCalledWith(
         'clean',
         'cat-1',
-        '',
+        'Reference',
         true,
         2,
         48,

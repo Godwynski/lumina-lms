@@ -2296,6 +2296,13 @@ describe('Library holdings (20261202120000)', () => {
   it('finds titles by accession, call number and publisher; visitors cannot search by accession but search still works', async () => {
     await register([accounting]);
     const patron = await createUser(db, { email: 'p.123456@alabang.sti.edu.ph', fullName: 'P', status: 'ACTIVE' });
+    await db.exec(`insert into public.books (title, author, section, is_active) values ('S1', 'A', 'Reference', true), ('S2', 'A', 'Reference', true), ('S3', 'A', ' ', true), ('S4', 'A', 'Hidden', false)`);
+    for (const role of ['anon', 'authenticated'] as const) {
+      const sections = await withRole(db, role, role === 'authenticated' ? patron.id : null, async (tx) => (await tx.query<{ section: string }>('select * from public.book_sections()')).rows.map(({ section }) => section));
+      expect(sections.filter((name) => name === 'Reference')).toHaveLength(1);
+      expect(sections).not.toContain('Hidden');
+      expect(sections.every((name) => name.trim())).toBe(true);
+    }
     const found = (role: DbRole, q: string) => withRole(db, role, role === 'authenticated' ? patron.id : null, async (tx) => (await tx.query('select id from public.search_book_ids($1)', [q])).rows.length);
     for (const q of ['4622A', 'mock press', "621.382'2", 'accounting']) expect(await found('authenticated', q)).toBe(1);
     expect(await found('authenticated', '46')).toBe(0);

@@ -1,4 +1,6 @@
 -- Undo 20261202120000_library_holdings.sql. Deletes the new column values, so export them first.
+DROP FUNCTION IF EXISTS public.book_sections();
+
 CREATE OR REPLACE FUNCTION public.create_book_copy_batch(p_copies jsonb)
 RETURNS TABLE(id uuid, book_id uuid, qr_string text, accession_number text)
 LANGUAGE plpgsql

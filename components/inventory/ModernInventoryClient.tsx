@@ -32,15 +32,20 @@ import {
 } from "@/lib/catalog-import";
 import { parseRegisterWorkbook, type RegisterParse } from "@/lib/register-import";
 import { RegisterImport } from "./RegisterImport";
+import { PrintLabelsByAccession } from "./PrintLabelsByAccession";
 export type { ParsedBook };
 
 export const AVAILABLE_BOOK_COLUMNS = [
   { id: "title", label: "Title", desc: "The title of the book" },
   { id: "author", label: "Author", desc: "The author(s) of the book" },
   { id: "isbn", label: "ISBN", desc: "Standard book numbering (ISBN-10 or 13)" },
-  { id: "dewey_decimal", label: "Dewey Decimal", desc: "Dewey Decimal Classification system code" },
+  { id: "dewey_decimal", label: "Call Number", desc: "Dewey Decimal call number" },
+  { id: "author_number", label: "Author Number", desc: "Author number printed after the call number" },
+  { id: "edition", label: "Edition", desc: "Edition or volume" },
+  { id: "publisher", label: "Publisher", desc: "The publisher of the book" },
   { id: "category", label: "Category", desc: "The primary subject category name" },
   { id: "published_year", label: "Published Year", desc: "The year the book was published" },
+  { id: "copyright_text", label: "Copyright", desc: "Copyright when it is not a single year" },
   { id: "location", label: "Location", desc: "Physical shelving room or library code" },
   { id: "section", label: "Section", desc: "Physical shelving cabinet or section code" },
   { id: "tags", label: "Tags", desc: "Tags/subjects linked to the book" },
@@ -63,6 +68,10 @@ export interface ExportBook {
   tags: string[] | null;
   location: string | null;
   section: string | null;
+  edition?: string | null;
+  publisher?: string | null;
+  author_number?: string | null;
+  copyright_text?: string | null;
   is_active: boolean;
   created_at: string;
   total_copies?: number | null;
@@ -71,6 +80,7 @@ export interface ExportBook {
 }
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CompactPagination } from "@/components/ui/compact-pagination";
 import { InventoryGrid } from "./InventoryGrid";
@@ -111,6 +121,7 @@ interface ModernInventoryClientProps {
   books: Book[];
   totalItems: number;
   categories: Category[];
+  sections?: string[];
   canManage?: boolean;
   isStudentView?: boolean;
   reservations?: Reservation[];
@@ -120,6 +131,7 @@ export function ModernInventoryClient({
   books, 
   totalItems, 
   categories, 
+  sections = [],
   canManage = true,
   isStudentView = false,
   reservations = []
@@ -139,6 +151,8 @@ export function ModernInventoryClient({
   const status = (searchParams.get("status")?.toUpperCase() as "ACTIVE" | "ARCHIVED" | "ALL") || "ACTIVE";
   const page = parseInt(searchParams.get("page") || "1", 10);
   const categoryId = searchParams.get("categoryId") || "all";
+  const section = searchParams.get("section") || "";
+  const shelf = searchParams.get("shelf") || "";
   const viewMode = resolveViewMode(searchParams.get("view"), preferences.inventoryView);
 
   const [searchQuery, setSearchQuery] = useState(urlQuery);
@@ -347,13 +361,17 @@ export function ModernInventoryClient({
       if (selectedExportColumns.includes("title")) row['Title'] = b.title;
       if (selectedExportColumns.includes("author")) row['Author'] = b.author;
       if (selectedExportColumns.includes("isbn")) row['ISBN'] = b.isbn || '';
-      if (selectedExportColumns.includes("dewey_decimal")) row['Dewey Decimal'] = b.dewey_decimal || '';
+      if (selectedExportColumns.includes("dewey_decimal")) row['Call Number'] = b.dewey_decimal || '';
+      if (selectedExportColumns.includes("author_number")) row['Author Number'] = b.author_number || '';
+      if (selectedExportColumns.includes("edition")) row['Edition'] = b.edition || '';
+      if (selectedExportColumns.includes("publisher")) row['Publisher'] = b.publisher || '';
       if (selectedExportColumns.includes("category")) {
         row['Category'] = Array.isArray(b.categories) 
           ? b.categories.map((c) => c?.name).filter(Boolean).join(', ') 
           : b.categories?.name || 'Uncategorized';
       }
       if (selectedExportColumns.includes("published_year")) row['Published Year'] = b.published_year || '';
+      if (selectedExportColumns.includes("copyright_text")) row['Copyright'] = b.copyright_text || '';
       if (selectedExportColumns.includes("location")) row['Location'] = b.location || '';
       if (selectedExportColumns.includes("section")) row['Section'] = b.section || '';
       if (selectedExportColumns.includes("tags")) row['Tags'] = Array.isArray(b.tags) ? b.tags.join(', ') : '';
@@ -371,9 +389,11 @@ export function ModernInventoryClient({
       query: urlQuery,
       categoryId,
       status,
+      ...(section ? { section } : {}),
+      ...(shelf ? { location: shelf } : {}),
       sort: sortBy,
     }),
-    [urlQuery, categoryId, status, sortBy]
+    [urlQuery, categoryId, status, section, shelf, sortBy]
   );
 
   const selectedColumnHeaders = AVAILABLE_BOOK_COLUMNS
@@ -388,6 +408,8 @@ export function ModernInventoryClient({
           .map((id) => categories.find((c) => c.id === id)?.name || id)
           .join(", ")}`
       : "Category: All",
+    section ? `Section: ${section}` : null,
+    shelf ? `Shelf: ${shelf}` : null,
     urlQuery.trim() ? `Search: "${urlQuery.trim()}"` : null,
   ]
     .filter(Boolean)
@@ -489,6 +511,9 @@ export function ModernInventoryClient({
             : b.categories?.name || 'Uncategorized';
         }
         if (selectedExportColumns.includes("published_year")) row.published_year = b.published_year || null;
+        for (const field of ["author_number", "edition", "publisher", "copyright_text"] as const) {
+          if (selectedExportColumns.includes(field)) row[field] = b[field] || '';
+        }
         if (selectedExportColumns.includes("location")) row.location = b.location || '';
         if (selectedExportColumns.includes("section")) row.section = b.section || '';
         if (selectedExportColumns.includes("tags")) row.tags = b.tags || [];
@@ -694,12 +719,12 @@ export function ModernInventoryClient({
   const isSearchSettled = !isPending && searchQuery.trim() === urlQuery.trim();
 
 
-  const activeFilterCount = (status !== "ACTIVE" ? 1 : 0) + (categoryId !== "all" ? 1 : 0) + (explicitSort ? 1 : 0);
+  const activeFilterCount = (status !== "ACTIVE" ? 1 : 0) + (categoryId !== "all" ? 1 : 0) + (section ? 1 : 0) + (shelf ? 1 : 0) + (explicitSort ? 1 : 0);
   const hasActiveFilters = Boolean(urlQuery.trim() || activeFilterCount > 0);
   const clearAllFilters = useCallback(() => {
     setSearchQuery("");
     pendingQueries.current = [];
-    updateParams({ q: null, categoryId: null, status: null, sort: null });
+    updateParams({ q: null, categoryId: null, section: null, shelf: null, status: null, sort: null });
   }, [updateParams]);
 
   return (
@@ -806,6 +831,30 @@ export function ModernInventoryClient({
                     </Select>
                   </div>
 
+                  {sections.length > 0 && (
+                    <div className="space-y-2.5">
+                      <label className="text-xs font-semibold text-muted-foreground">Section</label>
+                      <Select value={section || "all"} onValueChange={(value) => updateParams({ section: value })}>
+                        <SelectTrigger aria-label="Section" className="app-toolbar-control min-h-11 w-full border-border/50 bg-background"><SelectValue /></SelectTrigger>
+                        <SelectContent className="rounded-lg border-border/40">
+                          <SelectItem value="all">All sections</SelectItem>
+                          {sections.map((name) => <SelectItem key={name} value={name}>{name}</SelectItem>)}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+
+                  <form key={shelf} className="space-y-2.5" onSubmit={(event) => {
+                    event.preventDefault();
+                    updateParams({ shelf: String(new FormData(event.currentTarget).get("shelf") ?? "").trim() || null });
+                  }}>
+                    <label htmlFor="inventory-shelf" className="text-xs font-semibold text-muted-foreground">Shelf</label>
+                    <div className="flex gap-2">
+                      <Input id="inventory-shelf" name="shelf" defaultValue={shelf} maxLength={80} placeholder="e.g. 12-C" className="h-11 min-w-0" />
+                      <Button type="submit" variant="outline" className="h-11">Find shelf</Button>
+                    </div>
+                  </form>
+
                   {/* Categories Selection */}
                   <div className="space-y-3">
                     <label className="text-xs font-semibold text-muted-foreground">Categories</label>
@@ -851,7 +900,7 @@ export function ModernInventoryClient({
                   className="flex-1 h-11 sm:h-10 rounded-lg text-sm font-semibold border-border/50"
                   onClick={() => {
                     // One URL update so later resets don't overwrite earlier ones.
-                    updateParams({ categoryId: null, status: null, sort: null });
+                    updateParams({ categoryId: null, section: null, shelf: null, status: null, sort: null });
                   }}
                 >
                   Reset All
@@ -1351,6 +1400,7 @@ export function ModernInventoryClient({
                           </div>
                         </Button>
                       </div>
+                      <PrintLabelsByAccession />
                       <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/10 bg-muted/10 px-4 py-2.5">
                         <span className="text-xs text-muted-foreground">One row per accession, including copies of archived titles.</span>
                         <Button
