@@ -25,47 +25,34 @@ export function ProfileSection({ role, initialProfile }: ProfileSectionProps) {
   return (
     <div className="w-full pb-12 space-y-6">
       <Section>
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-12 xl:items-start">
-          {/* Profile Section Content */}
-          <div className="xl:col-span-8 flex flex-col gap-6 md:flex-row md:items-start bg-card border border-border/60 p-5 sm:p-6 lg:p-8 rounded-2xl shadow-xs min-w-0 relative overflow-hidden">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <div className="flex min-w-0 flex-col gap-6 rounded-2xl border border-border/60 bg-card p-5 shadow-xs sm:flex-row sm:items-center sm:p-6 lg:col-span-4 lg:flex-col lg:items-stretch">
             <AvatarManager
               initialAvatarUrl={initialProfile.avatar_url}
               fullName={initialProfile.full_name}
             />
 
-            <PersonalInfoForm
-              role={role}
-              initialProfile={initialProfile}
-              addressValue={initialProfile.address || ""}
-              phoneValue={initialProfile.phone || ""}
-              departmentValue={initialProfile.department || ""}
-            />
-          </div>
-
-          <div className="xl:col-span-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-1">
-            <div className="flex items-start justify-between rounded-xl border border-border/60 bg-card p-5 transition-colors hover:bg-muted/20">
-              <div className="flex items-start gap-4 min-w-0">
+            <div className="flex min-w-0 flex-1 flex-col gap-5 border-t border-border/50 pt-6 sm:border-l sm:border-t-0 sm:pl-6 sm:pt-0 lg:border-l-0 lg:border-t lg:pl-0 lg:pt-6">
+              <div className="flex items-start gap-4">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border/60 bg-background shadow-xs">
-                  <UserCheck className="h-5 w-5 text-primary" />
+                  <UserCheck className="h-5 w-5 text-primary" aria-hidden="true" />
                 </div>
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-foreground">Current Membership</p>
-                  <p className="text-xs font-medium text-muted-foreground">
+                  <h2 className="text-sm font-semibold text-foreground">Current Membership</h2>
+                  <p className="text-xs font-medium text-muted-foreground mt-0.5">
                     {getRoleLabel(role)}
                   </p>
                   {initialProfile.department && (
-                    <p className="text-xs text-muted-foreground/80 mt-0.5 truncate">
+                    <p className="text-xs text-muted-foreground mt-0.5 break-words">
                       {initialProfile.department}
                     </p>
                   )}
                 </div>
               </div>
-            </div>
 
-            <div className="flex items-start justify-between rounded-xl border border-border/60 bg-card p-5 transition-colors hover:bg-muted/20">
-              <div className="flex items-start gap-4 min-w-0">
+              <div className="flex items-start gap-4">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border/60 bg-background shadow-xs">
-                  <Shield className="h-5 w-5 text-primary" />
+                  <Shield className="h-5 w-5 text-primary" aria-hidden="true" />
                 </div>
                 <div className="min-w-0">
                   <h2 className="text-sm font-semibold text-foreground">Account Access</h2>
@@ -77,6 +64,16 @@ export function ProfileSection({ role, initialProfile }: ProfileSectionProps) {
                 </div>
               </div>
             </div>
+          </div>
+
+          <div className="flex min-w-0 flex-col rounded-2xl border border-border/60 bg-card p-5 shadow-xs sm:p-6 lg:col-span-8">
+            <PersonalInfoForm
+              role={role}
+              initialProfile={initialProfile}
+              addressValue={initialProfile.address || ""}
+              phoneValue={initialProfile.phone || ""}
+              departmentValue={initialProfile.department || ""}
+            />
           </div>
         </div>
       </Section>

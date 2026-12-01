@@ -1310,7 +1310,7 @@ describe('Auth & Settings UI Components', () => {
       expect(emailNode).toHaveClass('break-all');
     });
 
-    it('ProfileSection uses a responsive full-width grid, shrink-0 side icons, and displays department', async () => {
+    it('ProfileSection uses two responsive equal-height cards, shrink-0 side icons, and displays department', async () => {
       const { container } = await renderClient(
         <PreferencesProvider initialPreferences={{ loaded: true }}>
           <ProfileSection
@@ -1337,7 +1337,17 @@ describe('Auth & Settings UI Components', () => {
       expect(container).toHaveTextContent('Your account credentials and access permissions are managed by the system.');
       expect(container.querySelector('a[href="/security"]')).toBeNull();
       expect(container.firstElementChild?.className).not.toContain('max-w-3xl');
-      expect(container.querySelector('.xl\\:grid-cols-12')).toBeInTheDocument();
+      const grid = container.querySelector('.lg\\:grid-cols-12')!;
+      expect(grid).toHaveClass('grid-cols-1');
+      // Two equal-height cards: identity (photo, membership, access) beside details
+      expect(grid.className).not.toContain('items-start');
+      expect(grid.children).toHaveLength(2);
+      expect(grid.children[0]).toHaveTextContent('Profile Identity');
+      expect(grid.children[0]).toHaveTextContent('Current Membership');
+      expect(grid.children[0]).toHaveTextContent('Account Access');
+      expect(grid.children[1].querySelector('dl')).toHaveTextContent('admin@lumina.edu');
+      // Label rows share one height whether or not they carry a help button
+      for (const dt of container.querySelectorAll('dt')) expect(dt).toHaveClass('min-h-6');
       const iconContainers = container.querySelectorAll('.h-10.w-10');
       expect(iconContainers).toHaveLength(2);
       for (const box of iconContainers) {

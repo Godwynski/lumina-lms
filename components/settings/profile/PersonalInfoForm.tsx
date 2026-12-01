@@ -20,7 +20,7 @@ interface PersonalInfoFormProps {
 
 function SummaryTerm({ children, tooltip }: { children: React.ReactNode; tooltip?: string }) {
   return (
-    <dt className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+    <dt className="flex min-h-6 items-center gap-1.5 text-xs font-medium text-muted-foreground">
       <span>{children}</span>
       {tooltip && (
         <Tooltip>
@@ -53,9 +53,9 @@ export function PersonalInfoForm({
 
   return (
     <TooltipProvider>
-      <div className="flex-1 min-w-0 space-y-5">
-        <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-5">
-          <div className="space-y-1 min-w-0 sm:col-span-2 pb-4 border-b border-border/50">
+      <div className="flex flex-1 min-w-0 flex-col gap-6">
+        <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-6">
+          <div className="space-y-1 min-w-0 sm:col-span-2 pb-5 border-b border-border/50">
             <SummaryTerm>Full Name</SummaryTerm>
             <dd className="text-base font-semibold text-foreground break-words">
               {initialProfile.full_name || "Not Set"}
@@ -75,7 +75,7 @@ export function PersonalInfoForm({
             <SummaryTerm tooltip="Shows whether your library borrowing privileges are currently active or on hold.">
               Account Status
             </SummaryTerm>
-            <dd>
+            <dd className="flex items-center">
               <span
                 className={cn(
                   "inline-flex items-center rounded-lg border px-2.5 py-0.5 text-xs font-semibold",
@@ -124,7 +124,7 @@ export function PersonalInfoForm({
           )}
         </dl>
 
-        <div className="flex items-start gap-2.5 rounded-xl border border-border/60 bg-muted/20 px-3.5 py-2.5 text-xs text-muted-foreground">
+        <div className="mt-auto flex items-start gap-2.5 rounded-xl border border-border/60 bg-muted/20 px-3.5 py-2.5 text-xs text-muted-foreground">
           <Info className="h-4 w-4 shrink-0 mt-0.5 text-muted-foreground" aria-hidden="true" />
           <p className="leading-relaxed">
             These institutional details are read-only and synced from the school directory. Contact a librarian or administrator to request updates.
