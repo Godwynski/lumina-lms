@@ -6,11 +6,10 @@ import { mockRegisterSheets } from '@/lib/demo/register';
 import { compareWithSaved, parseRegisterWorkbook, planRegisterBatches, type RegisterParse, type RegisterTitle } from '@/lib/register-import';
 import { bootCleanInstall, pgliteClient } from './helpers/pglite-client';
 
-const state = vi.hoisted(() => ({ client: null as unknown, role: 'librarian', audit: vi.fn() }));
+const state = vi.hoisted(() => ({ client: null as unknown, role: 'librarian' }));
 vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => state.client }));
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => state.client }));
 vi.mock('next/cache', () => ({ revalidateTag: vi.fn(), revalidatePath: vi.fn(), unstable_cache: (fn: unknown) => fn }));
-vi.mock('@/lib/audit', () => ({ logAuditActivity: (...args: unknown[]) => state.audit(...args) }));
 
 import { getSavedRegisterCopies, importRegisterBatch } from '@/lib/actions/catalog/import-export';
 
@@ -45,9 +44,8 @@ describe('register import on real Postgres', () => {
     librarian = await account('lib.123456@alabang.sti.edu.ph', 'librarian');
   });
   beforeEach(async () => {
-    await db.exec('DELETE FROM public.book_copies; DELETE FROM public.books; DELETE FROM public.categories;');
+    await db.exec('DELETE FROM public.audit_logs; DELETE FROM public.book_copies; DELETE FROM public.books; DELETE FROM public.categories;');
     state.client = pgliteClient(db, librarian);
-    state.audit.mockReset();
   });
   afterAll(() => db.close());
 
@@ -118,10 +116,21 @@ describe('register import on real Postgres', () => {
   it('writes one audit entry per batch and refuses other roles and bad input', async () => {
     const { titles } = readMock();
     await send(titles.slice(0, 3), 1, 1);
-    expect(state.audit).toHaveBeenCalledTimes(1);
-    expect(state.audit.mock.calls[0].slice(0, 6)).toEqual([librarian, 'book', null, 'register_import',
-      'Register import, batch 1 of 1: 3 titles, 6 copies.', expect.objectContaining({
-        fileName: 'mock.xlsx', batch: 1, batches: 1, titles: 3, copies: 6, accessionFrom: '1', accessionTo: '6' })]);
+    const registerLogs = async () => (await db.query<{ admin_id: string; entity_type: string; entity_id: string | null; action: string; reason: string; details: Record<string, unknown> }>(
+      `SELECT admin_id, entity_type, entity_id, action, reason, details FROM public.audit_logs WHERE action = 'register_import' ORDER BY created_at, id`
+    )).rows;
+    const firstLogs = await registerLogs();
+    expect(firstLogs).toHaveLength(1);
+    expect(firstLogs[0]).toMatchObject({
+      admin_id: librarian,
+      entity_type: 'book',
+      entity_id: null,
+      action: 'register_import',
+      reason: 'Register import, batch 1 of 1: 3 titles, 6 copies.',
+      details: expect.objectContaining({
+        fileName: 'mock.xlsx', batch: 1, batches: 1, titles: 3, copies: 6, accessionFrom: '1', accessionTo: '6',
+      }),
+    });
 
     expect(await importRegisterBatch({ fileName: 'x', batch: 1, batches: 1, titles: [{ book: titles[0].book, copies: [{ ...titles[0].copies[0], accession_number: 'ACC-9' }] }] }))
       .toMatchObject({ success: false, error: 'Validation failed' });
@@ -130,6 +139,6 @@ describe('register import on real Postgres', () => {
     expect(await send(titles.slice(3, 5))).toMatchObject({ success: false, error: 'Unauthorized access' });
     await expect(getSavedRegisterCopies()).rejects.toThrow();
     expect(await count('books')).toBe(3);
-    expect(state.audit).toHaveBeenCalledTimes(1);
+    expect(await registerLogs()).toHaveLength(1);
   });
 });

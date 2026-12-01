@@ -216,7 +216,7 @@ describe("Security Hardening Verification", () => {
       profilesBuilder.single
         .mockResolvedValueOnce({ data: { id: "adm-1", role: "super_admin", status: "ACTIVE" }, error: null })
         .mockResolvedValueOnce({ data: target, error: null });
-      adminSupabase.setTableResponse("profiles", updated);
+      adminSupabase.setRpcResponse(updated, null, "admin_update_profile");
 
       const res = await usersPatch(
         new Request("http://localhost/api/users", {
@@ -228,8 +228,12 @@ describe("Security Hardening Verification", () => {
         })
       );
       expect(res.status).toBe(200);
-      expect(adminSupabase.getTableBuilder("profiles").update).toHaveBeenCalledWith({
-        permissions: { manage_circulation: true, manage_attendance: false, view_admin_dashboard: true },
+      expect(adminSupabase.rpc).toHaveBeenCalledWith("admin_update_profile", {
+        p_actor_id: "adm-1",
+        p_target_id: "sa-1",
+        p_updates: {
+          permissions: { manage_circulation: true, manage_attendance: false, view_admin_dashboard: true },
+        },
       });
     });
   });

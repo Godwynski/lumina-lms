@@ -342,10 +342,27 @@ export async function batchImportBooks(
         book, acquisitions, ...(categoryName ? { categoryName } : {}),
       })),
       p_copies: copyRows,
+      p_actor_id: user.id,
+      p_audit_action: 'batch_import',
+      p_audit_reason: `Batch import: {{books}} books created, {{copies}} copies added, ${duplicateCount} duplicates.`,
+      p_audit_details: {
+        rows: books.length,
+        duplicates: duplicateCount,
+        addCopiesToDuplicates: Boolean(options.addCopiesToDuplicates),
+      },
     });
     if (error) throw new Error(`Import failed. No books or copies were saved. ${error.message}`);
     if (!data) throw new Error('Could not verify the spreadsheet import result.');
     applied = data;
+  } else {
+    await logAuditActivity(
+      user.id,
+      'book',
+      null,
+      'batch_import',
+      `Batch import: 0 books created, 0 copies added, ${duplicateCount} duplicates.`,
+      { rows: books.length, imported: 0, copiesAdded: 0, duplicates: duplicateCount, addCopiesToDuplicates: Boolean(options.addCopiesToDuplicates), bookIds: [], copyIds: [] }
+    );
   }
 
   const bookIds = new Set(copyRows.map(copy => copy.book_id));
@@ -357,15 +374,6 @@ export async function batchImportBooks(
     enrichmentBooks.set(id, { id, isbn, title, cover_url });
     logs.push(`[${newBooks[index].row}] Imported "${title}" by ${author} (${bookCopyIds.length} copies).`);
   }
-
-  await logAuditActivity(
-    user.id,
-    'book',
-    null,
-    'batch_import',
-    `Batch import: ${importedCount} books created, ${copiesAddedCount} copies added, ${duplicateCount} duplicates.`,
-    { rows: books.length, imported: importedCount, copiesAdded: copiesAddedCount, duplicates: duplicateCount, addCopiesToDuplicates: Boolean(options.addCopiesToDuplicates), bookIds: [...bookIds], copyIds }
-  );
 
   let enrichmentJobId: string | undefined;
   if (enrichmentBooks.size) {
@@ -444,7 +452,7 @@ export async function getSavedRegisterCopies(): Promise<SavedCopy[]> {
 /** Saves one batch of the accession register in a single transaction: all of it, or none of it. */
 export const importRegisterBatch = createSafeAction(
   registerBatchSchema,
-  async ({ fileName, batch, batches, titles }, { supabase }) => {
+  async ({ fileName, batch, batches, titles }, { supabase, userId }) => {
     const existing = new Map<string, { id: string; section: string | null; location: string | null; dewey_decimal: string | null; author_number: string | null }>();
     for (let from = 0; ; from += PAGE_SIZE) {
       const { data, error } = await supabase
@@ -489,7 +497,24 @@ export const importRegisterBatch = createSafeAction(
 
     let applied: { books: { id: string }[]; copyIds: string[] } = { books: [], copyIds: [] };
     if (newBooks.length || extraCopies.length) {
-      const { data, error } = await createAdminClient().rpc('apply_catalog_spreadsheet', { p_books: newBooks, p_copies: extraCopies });
+      const sorted = [...numbers].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+      const plannedCopies =
+        newBooks.reduce((sum, item) => sum + ((item.copies as unknown[] | undefined)?.length ?? 0), 0) + extraCopies.length;
+      const { data, error } = await createAdminClient().rpc('apply_catalog_spreadsheet', {
+        p_books: newBooks,
+        p_copies: extraCopies,
+        p_actor_id: userId,
+        p_audit_action: 'register_import',
+        p_audit_reason: `Register import, batch ${batch} of ${batches}: {{books}} titles, {{copies}} copies.`,
+        p_audit_details: {
+          fileName,
+          batch,
+          batches,
+          skipped: numbers.length - plannedCopies,
+          accessionFrom: sorted[0],
+          accessionTo: sorted[sorted.length - 1],
+        },
+      });
       if (error) {
         logger.error('catalog', 'Register batch failed', { batch, error: error.message });
         throw new Error(error.code === '23505'
@@ -503,18 +528,9 @@ export const importRegisterBatch = createSafeAction(
       if (newBooks.some((item) => 'categoryName' in item)) revalidateTag('categories', 'max');
     }
 
-    const result = { titles: applied.books.length, copies: applied.copyIds.length, skipped: numbers.length - applied.copyIds.length };
-    const sorted = [...numbers].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
-    return [result, {
-      reason: `Register import, batch ${batch} of ${batches}: ${result.titles} titles, ${result.copies} copies.`,
-      entityId: null,
-      details: {
-        fileName, batch, batches, ...result, accessionFrom: sorted[0], accessionTo: sorted[sorted.length - 1],
-        bookIds: [...new Set([...applied.books.map(({ id }) => id), ...extraCopies.map(({ book_id }) => book_id)])], copyIds: applied.copyIds,
-      },
-    }];
+    return { titles: applied.books.length, copies: applied.copyIds.length, skipped: numbers.length - applied.copyIds.length };
   },
-  { auditAction: 'register_import', auditEntity: 'book', allowedRoles: ['super_admin', 'librarian'] },
+  { allowedRoles: ['super_admin', 'librarian'] },
 );
 
 /** Queues a single ISBN import; metadata, cover and inventory writes run in the durable worker. */

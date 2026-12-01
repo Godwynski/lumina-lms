@@ -8,6 +8,8 @@ import { uuid_ossp } from '@electric-sql/pglite/contrib/uuid_ossp';
 
 const sql = (file: string) => fs.readFileSync(path.resolve(process.cwd(), 'supabase', file), 'utf8');
 const MIGRATION = sql('migrations/20261202180000_audit_coverage.sql');
+const MIGRATION_ATOMIC = sql('migrations/20261202200000_atomic_audit_writes.sql');
+const ROLLBACK_ATOMIC = sql('rollback/20261202_undo_atomic_audit_writes.sql');
 
 const PRELUDE = `
   CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN BYPASSRLS;
@@ -236,5 +238,163 @@ describe('safety', () => {
     await db.query(`select public.catalog_import_apply_book($1, $2, '{"title":"Still works","author":"A"}')`, [item.id, item.lease]);
     expect((await logs()).map((log) => log.action)).toEqual(['update', 'create_isbn_import']);
     await db.exec(MIGRATION);
+    await db.exec(MIGRATION_ATOMIC);
+  });
+});
+
+describe('atomic DB audit writes', () => {
+  beforeEach(async () => {
+    await db.query(`UPDATE public.profiles SET status = 'ACTIVE', full_name = 'Pat' WHERE id = $1`, [patron]);
+    await db.query(`UPDATE public.library_cards SET status = 'ACTIVE' WHERE user_id = $1`, [patron]);
+    await db.exec('DELETE FROM public.audit_logs');
+  });
+
+  it('records checkout, override, and return (including fine settlement) inside the same transaction without duplicates', async () => {
+    const [cardRow] = (await db.query<{ card_number: string }>('SELECT card_number FROM public.library_cards WHERE user_id = $1', [patron])).rows;
+    const [copyRow] = (await db.query<{ qr_string: string }>('SELECT qr_string FROM public.book_copies WHERE id = $1', [copy])).rows;
+
+    // Preview produces no audit entry
+    await as('service_role', null, `SELECT public.process_qr_checkout($1, $2, $3, NULL, true)`, [librarian, cardRow.card_number, copyRow.qr_string]);
+    expect(await logs()).toHaveLength(0);
+
+    // Override checkout writes checkout + checkout_override atomically; idempotent replay adds nothing
+    await as('service_role', null,
+      `SELECT public.process_qr_checkout($1, $2, $3, 'idem-co-1', false, 'Approved by librarian', '{"overdueCount":1,"receivableTotal":15}'::jsonb)`,
+      [librarian, cardRow.card_number, copyRow.qr_string]);
+    await as('service_role', null,
+      `SELECT public.process_qr_checkout($1, $2, $3, 'idem-co-1', false, 'Approved by librarian', '{"overdueCount":1,"receivableTotal":15}'::jsonb)`,
+      [librarian, cardRow.card_number, copyRow.qr_string]);
+    const checkoutLogs = await logs();
+    expect(checkoutLogs).toHaveLength(2);
+    expect(checkoutLogs.map((l) => [l.action, l.admin_id])).toEqual(expect.arrayContaining([
+      ['checkout', librarian],
+      ['checkout_override', librarian],
+    ]));
+
+    // Make the borrow overdue so return with p_settle_fine=true computes and settles fine atomically in one audit entry
+    await db.query(`UPDATE public.borrowing_records SET borrowed_at = now() - interval '14 days', due_date = now() - interval '3 days' WHERE book_copy_id = $1`, [copy]);
+    await db.exec('DELETE FROM public.audit_logs');
+
+    await as('service_role', null, `SELECT public.process_qr_return($1, $2, NULL, true)`, [librarian, copyRow.qr_string]);
+    expect(await logs()).toHaveLength(0);
+
+    await as('service_role', null,
+      `SELECT public.process_qr_return($1, $2, 'idem-ret-1', false, true, 'CONDONED', 'Waived by dean')`,
+      [librarian, copyRow.qr_string]);
+    await as('service_role', null,
+      `SELECT public.process_qr_return($1, $2, 'idem-ret-1', false, true, 'CONDONED', 'Waived by dean')`,
+      [librarian, copyRow.qr_string]);
+
+    const returnLogs = await logs();
+    expect(returnLogs).toHaveLength(1);
+    expect(returnLogs[0]).toMatchObject({
+      admin_id: librarian,
+      entity_type: 'book_copy',
+      entity_id: copy,
+      action: 'return',
+      details: expect.objectContaining({ fineSettled: true, fineResolution: 'CONDONED', fineRemarks: 'Waived by dean' }),
+    });
+    expect(returnLogs[0].reason).toContain('Condoned PHP');
+  });
+
+  it('records standalone fine settlement via trigger with fine_settled_by actor', async () => {
+    const borrowId = await one(
+      `INSERT INTO public.borrowing_records(user_id, book_copy_id, borrowed_at, due_date, returned_at, status, fine_amount)
+       VALUES ($1, $2, now() - interval '14 days', now() - interval '4 days', now(), 'RETURNED', 20) RETURNING id`,
+      [patron, copy]
+    );
+    await db.exec('DELETE FROM public.audit_logs');
+
+    await as('service_role', null,
+      `UPDATE public.borrowing_records SET fine_settled_at = now(), fine_resolution = 'PAID', fine_settled_by = $2 WHERE id = $1`,
+      [borrowId, staff]);
+    const found = await logs();
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({
+      admin_id: staff,
+      entity_type: 'borrowing_record',
+      entity_id: borrowId,
+      action: 'settle_fine',
+      reason: 'Paid overdue fine (PHP 20.00)',
+    });
+  });
+
+  it('records policy upserts, staff profile updates + card sync, and ownership transfer atomically', async () => {
+    await as('service_role', null,
+      `SELECT public.upsert_system_setting($1, 'atomic_test_key', '10', 'Test desc', 'Updated atomic_test_key to 10', '{"source":"test"}'::jsonb)`,
+      [librarian]);
+    await as('service_role', null,
+      `SELECT public.upsert_system_setting($1, 'atomic_test_key', '20', NULL, NULL, NULL)`,
+      [librarian]);
+
+    const policyLogs = (await logs()).filter((l) => l.entity_type === 'policy');
+    expect(policyLogs).toHaveLength(2);
+    expect(policyLogs[0]).toMatchObject({ admin_id: librarian, action: 'Updated policy: atomic_test_key', old_value: null, new_value: { key: 'atomic_test_key', value: '10' } });
+    expect(policyLogs[1]).toMatchObject({ admin_id: librarian, action: 'Updated policy: atomic_test_key', old_value: { key: 'atomic_test_key', value: '10' }, new_value: { key: 'atomic_test_key', value: '20' } });
+    await db.query(`DELETE FROM public.system_settings WHERE key = 'atomic_test_key'`);
+    await db.exec('DELETE FROM public.audit_logs');
+
+    await as('service_role', null,
+      `SELECT public.admin_update_profile($1, $2, '{"full_name":"Pat Updated","status":"GRADUATED"}'::jsonb)`,
+      [librarian, patron]);
+    const editLogs = await logs();
+    expect(editLogs).toHaveLength(2);
+    expect(editLogs.map((l) => [l.entity_type, l.action, l.admin_id])).toEqual(expect.arrayContaining([
+      ['profile', 'profile_updated', librarian],
+      ['library_card', 'update_card_status', librarian],
+    ]));
+    expect(editLogs.find((l) => l.entity_type === 'library_card')?.new_value).toMatchObject({ status: 'EXPIRED' });
+
+    await db.exec('DELETE FROM public.audit_logs');
+    const [adminRow] = (await db.query<{ id: string }>(`SELECT id FROM public.profiles WHERE role = 'super_admin'`)).rows;
+    await as('service_role', null, `SELECT public.transfer_super_admin_ownership($1, $2)`, [adminRow.id, librarian]);
+    expect(await logs()).toEqual([expect.objectContaining({
+      admin_id: adminRow.id,
+      entity_type: 'system',
+      action: 'ownership_transferred',
+      details: { from: adminRow.id, to: librarian },
+    })]);
+    // Restore original super_admin for remaining tests
+    await as('service_role', null, `SELECT public.transfer_super_admin_ownership($1, $2)`, [librarian, adminRow.id]);
+  });
+
+  it('records spreadsheet/register import audit once and rolls back cleanly on duplicate failure', async () => {
+    await as('service_role', null,
+      `SELECT public.apply_catalog_spreadsheet($1::jsonb, '[]'::jsonb, $2, 'batch_import', 'Batch import: {{books}} books, {{copies}} copies.', '{"rows":1}'::jsonb)`,
+      [JSON.stringify([{ book: { title: 'Atomic Book', author: 'Author', is_active: true }, acquisitions: [null, null] }]), librarian]);
+    const importLogs = await logs();
+    expect(importLogs).toHaveLength(1);
+    expect(importLogs[0]).toMatchObject({
+      admin_id: librarian,
+      entity_type: 'book',
+      action: 'batch_import',
+      reason: 'Batch import: 1 books, 2 copies.',
+      details: expect.objectContaining({ rows: 1, imported: 1, copiesAdded: 2 }),
+    });
+    expect(importLogs[0].details.bookIds).toHaveLength(1);
+    expect(importLogs[0].details.copyIds).toHaveLength(2);
+
+    await db.exec('DELETE FROM public.audit_logs');
+    await expect(as('service_role', null,
+      `SELECT public.apply_catalog_spreadsheet($1::jsonb, '[]'::jsonb, $2, 'batch_import', NULL, NULL)`,
+      [JSON.stringify([{ book: { title: 'Atomic Book', author: 'Author', is_active: true }, acquisitions: [null] }]), librarian])).rejects.toThrow();
+    expect(await logs()).toEqual([]);
+  });
+
+  it('revokes direct execution of atomic audit RPCs from anon/authenticated and supports rollback/re-apply', async () => {
+    for (const call of [
+      `SELECT public.upsert_system_setting('${librarian}', 'k', 'v')`,
+      `SELECT public.admin_update_profile('${librarian}', '${patron}', '{}'::jsonb)`,
+      `SELECT public.process_qr_checkout('${librarian}', 'C', 'B', NULL, true, NULL, NULL)`,
+      `SELECT public.process_qr_return('${librarian}', 'B', NULL, true, false, 'PAID', NULL)`,
+      `SELECT public.apply_catalog_spreadsheet('[]'::jsonb, '[]'::jsonb, NULL, NULL, NULL, NULL)`,
+    ]) {
+      await expect(as('anon', null, call)).rejects.toThrow('permission denied');
+      await expect(as('authenticated', librarian, call)).rejects.toThrow('permission denied');
+    }
+
+    await db.exec(MIGRATION_ATOMIC);
+    await db.exec(ROLLBACK_ATOMIC);
+    await db.exec(MIGRATION_ATOMIC);
   });
 });

@@ -36,7 +36,12 @@ describe('Copy records import and export', () => {
       { title: 'Algebra', author: 'Author', isbn: '9780132350884', stock: 1 },
     ], { addCopiesToDuplicates: true });
     expect(result.logs[0]).toContain('several editions');
-    expect(admin.rpc).toHaveBeenCalledWith('apply_catalog_spreadsheet', { p_books: [], p_copies: [{ book_id: 'second' }] });
+    expect(admin.rpc).toHaveBeenCalledWith('apply_catalog_spreadsheet', expect.objectContaining({
+      p_books: [],
+      p_copies: [{ book_id: 'second' }],
+      p_actor_id: 'actor',
+      p_audit_action: 'batch_import',
+    }));
   });
 
   it('keeps dates and prices scoped to the copies requested by each row, with audit and enrichment references', async () => {
@@ -61,6 +66,14 @@ describe('Copy records import and export', () => {
         acquisitions: [purchase, purchase, null],
       }],
       p_copies: [{ book_id: 'old', acquisition: donation }],
+      p_actor_id: 'actor',
+      p_audit_action: 'batch_import',
+      p_audit_reason: 'Batch import: {{books}} books created, {{copies}} copies added, 2 duplicates.',
+      p_audit_details: {
+        rows: 3,
+        duplicates: 2,
+        addCopiesToDuplicates: true,
+      },
     });
     expect(server.getTableBuilder('books').insert).not.toHaveBeenCalled();
     expect(server.from).not.toHaveBeenCalledWith('book_copies');
@@ -72,13 +85,7 @@ describe('Copy records import and export', () => {
       ],
     }));
     await Promise.all(afterCallbacks.map(callback => callback()));
-    expect(admin.getTableBuilder('audit_logs').insert).toHaveBeenCalledWith(expect.objectContaining({
-      action: 'batch_import',
-      details: expect.objectContaining({
-        bookIds: expect.arrayContaining(['old', 'new']),
-        copyIds: ['copy-old', 'copy-new-1', 'copy-new-2', 'copy-new-3'],
-      }),
-    }));
+    expect(admin.getTableBuilder('audit_logs').insert).not.toHaveBeenCalled();
   });
 
   it('skips copy writes on a re-import by default and still queues enrichment for the existing title', async () => {
@@ -101,11 +108,14 @@ describe('Copy records import and export', () => {
     expect(await batchImportBooks([
       { title: 'Existing', author: 'Author', stock: 1 },
     ], { addCopiesToDuplicates: true })).toMatchObject({ copiesAdded: 1 });
-    expect(admin.rpc).toHaveBeenCalledWith('apply_catalog_spreadsheet', { p_books: [], p_copies: [{ book_id: 'old' }] });
-    await Promise.all(afterCallbacks.map(callback => callback()));
-    expect(admin.getTableBuilder('audit_logs').insert).toHaveBeenCalledWith(expect.objectContaining({
-      details: expect.objectContaining({ bookIds: ['old'], copyIds: ['copy-legacy'] }),
+    expect(admin.rpc).toHaveBeenCalledWith('apply_catalog_spreadsheet', expect.objectContaining({
+      p_books: [],
+      p_copies: [{ book_id: 'old' }],
+      p_actor_id: 'actor',
+      p_audit_action: 'batch_import',
     }));
+    await Promise.all(afterCallbacks.map(callback => callback()));
+    expect(admin.getTableBuilder('audit_logs').insert).not.toHaveBeenCalled();
   });
 
   it('rejects a failed batch without reporting success, doing independent writes, or queuing enrichment', async () => {
@@ -117,14 +127,16 @@ describe('Copy records import and export', () => {
       { title: 'Fresh', author: 'Author', category: 'New category' },
     ], { addCopiesToDuplicates: true })).rejects.toThrow(/no books or copies were saved/i);
 
-    expect(admin.rpc).toHaveBeenCalledExactlyOnceWith('apply_catalog_spreadsheet', {
+    expect(admin.rpc).toHaveBeenCalledExactlyOnceWith('apply_catalog_spreadsheet', expect.objectContaining({
       p_books: [{
         book: expect.objectContaining({ title: 'Fresh', author: 'Author', category_id: null }),
         acquisitions: [null],
         categoryName: 'New category',
       }],
       p_copies: [{ book_id: 'old', acquisition: purchase }],
-    });
+      p_actor_id: 'actor',
+      p_audit_action: 'batch_import',
+    }));
     expect(server.getTableBuilder('books').insert).not.toHaveBeenCalled();
     expect(server.getTableBuilder('categories').insert).not.toHaveBeenCalled();
     expect(server.from).not.toHaveBeenCalledWith('book_copies');

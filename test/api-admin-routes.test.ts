@@ -940,10 +940,11 @@ describe("Admin API Route Handlers", () => {
         data: { id: "set-close", key: "library_closing_time", value: "17:00" },
         error: null,
       });
-      settingsBuilder.single.mockResolvedValueOnce({
-        data: { id: "set-close", key: "library_closing_time", value: "19:30" },
-        error: null,
-      });
+      adminSupabase.setRpcResponse(
+        { id: "set-close", key: "library_closing_time", value: "19:30" },
+        null,
+        "upsert_system_setting"
+      );
 
       const res = await policySettingsPost(
         new Request("http://localhost/api/admin/policy-settings", {
@@ -954,9 +955,14 @@ describe("Admin API Route Handlers", () => {
       expect(res.status).toBe(200);
       const body = await res.json();
       expect(body.value).toBe("19:30");
+      expect(adminSupabase.rpc).toHaveBeenCalledWith("upsert_system_setting", expect.objectContaining({
+        p_actor_id: "lib-1",
+        p_key: "library_closing_time",
+        p_value: "19:30",
+      }));
     });
 
-    it("POST updates existing overdue_fine_per_day and inserts new policy keys with audit & revalidation", async () => {
+    it("POST updates existing overdue_fine_per_day and inserts new policy keys with atomic audit & revalidation", async () => {
       setupAuth(supabase, "super_admin", "ACTIVE", "admin-1");
       const settingsBuilder = adminSupabase.getTableBuilder("system_settings");
 
@@ -965,10 +971,11 @@ describe("Admin API Route Handlers", () => {
         data: { id: "set-1", key: "overdue_fine_per_day", value: "5" },
         error: null,
       });
-      settingsBuilder.single.mockResolvedValueOnce({
-        data: { id: "set-1", key: "overdue_fine_per_day", value: "15" },
-        error: null,
-      });
+      adminSupabase.setRpcResponse(
+        { id: "set-1", key: "overdue_fine_per_day", value: "15" },
+        null,
+        "upsert_system_setting"
+      );
 
       const updateRes = await policySettingsPost(
         new Request("http://localhost/api/admin/policy-settings", {
@@ -980,21 +987,25 @@ describe("Admin API Route Handlers", () => {
       expect(updateRes.status).toBe(200);
       expect(updateBody.ok).toBe(true);
       expect(updateBody.value).toBe("15");
-      expect(settingsBuilder.update).toHaveBeenCalledWith(
-        expect.objectContaining({ value: "15", updated_by: "admin-1" })
-      );
+      expect(adminSupabase.rpc).toHaveBeenCalledWith("upsert_system_setting", expect.objectContaining({
+        p_actor_id: "admin-1",
+        p_key: "overdue_fine_per_day",
+        p_value: "15",
+        p_reason: "Updated overdue_fine_per_day to 15",
+      }));
       expect(mockRevalidatePath).toHaveBeenCalledWith("/policies", "page");
 
       // Insert new policy (academic_programs JSON array) when none exists
       settingsBuilder.maybeSingle.mockResolvedValueOnce({ data: null, error: null });
-      settingsBuilder.single.mockResolvedValueOnce({
-        data: {
+      adminSupabase.setRpcResponse(
+        {
           id: "set-2",
           key: "academic_programs",
           value: JSON.stringify(["BSCS", "BSIT"]),
         },
-        error: null,
-      });
+        null,
+        "upsert_system_setting"
+      );
 
       const insertRes = await policySettingsPost(
         new Request("http://localhost/api/admin/policy-settings", {
@@ -1006,14 +1017,11 @@ describe("Admin API Route Handlers", () => {
         })
       );
       expect(insertRes.status).toBe(200);
-      expect(settingsBuilder.insert).toHaveBeenCalled();
-      expect(adminSupabase.getTableBuilder("audit_logs").insert).toHaveBeenCalledWith(
-        expect.objectContaining({
-          entity_type: "policy",
-          action: "Updated policy: academic_programs",
-          reason: "Updated academic_programs to a list of 2 items",
-        })
-      );
+      expect(adminSupabase.rpc).toHaveBeenLastCalledWith("upsert_system_setting", expect.objectContaining({
+        p_actor_id: "admin-1",
+        p_key: "academic_programs",
+        p_reason: "Updated academic_programs to a list of 2 items",
+      }));
     });
 
     it("POST handles array diff audit messages (added, removed, modified), JSON object formatting, and custom reason", async () => {
@@ -1025,10 +1033,11 @@ describe("Admin API Route Handlers", () => {
         data: { id: "set-arr", key: "academic_programs", value: JSON.stringify(["BSCS", "BSIT"]) },
         error: null,
       });
-      settingsBuilder.single.mockResolvedValueOnce({
-        data: { id: "set-arr", key: "academic_programs", value: JSON.stringify(["BSCS", "BSIT", "BSIS"]) },
-        error: null,
-      });
+      adminSupabase.setRpcResponse(
+        { id: "set-arr", key: "academic_programs", value: JSON.stringify(["BSCS", "BSIT", "BSIS"]) },
+        null,
+        "upsert_system_setting"
+      );
       const addRes = await policySettingsPost(
         new Request("http://localhost/api/admin/policy-settings", {
           method: "POST",
@@ -1036,65 +1045,62 @@ describe("Admin API Route Handlers", () => {
         })
       );
       expect(addRes.status).toBe(200);
-      expect(adminSupabase.getTableBuilder("audit_logs").insert).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          reason: "Updated academic_programs to a list of 3 items (1 added)",
-          details: { added: ["BSIS"], removed: [] },
-        })
-      );
+      expect(adminSupabase.rpc).toHaveBeenLastCalledWith("upsert_system_setting", expect.objectContaining({
+        p_reason: "Updated academic_programs to a list of 3 items (1 added)",
+        p_details: { added: ["BSIS"], removed: [] },
+      }));
 
       // 2. Existing JSON array with items removed -> "(1 removed)"
       settingsBuilder.maybeSingle.mockResolvedValueOnce({
         data: { id: "set-arr", key: "academic_programs", value: JSON.stringify(["BSCS", "BSIT"]) },
         error: null,
       });
-      settingsBuilder.single.mockResolvedValueOnce({
-        data: { id: "set-arr", key: "academic_programs", value: JSON.stringify(["BSCS"]) },
-        error: null,
-      });
+      adminSupabase.setRpcResponse(
+        { id: "set-arr", key: "academic_programs", value: JSON.stringify(["BSCS"]) },
+        null,
+        "upsert_system_setting"
+      );
       await policySettingsPost(
         new Request("http://localhost/api/admin/policy-settings", {
           method: "POST",
           body: JSON.stringify({ key: "academic_programs", value: JSON.stringify(["BSCS"]) }),
         })
       );
-      expect(adminSupabase.getTableBuilder("audit_logs").insert).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          reason: "Updated academic_programs to a list of 1 items (1 removed)",
-          details: { added: [], removed: ["BSIT"] },
-        })
-      );
+      expect(adminSupabase.rpc).toHaveBeenLastCalledWith("upsert_system_setting", expect.objectContaining({
+        p_reason: "Updated academic_programs to a list of 1 items (1 removed)",
+        p_details: { added: [], removed: ["BSIT"] },
+      }));
 
       // 3. Existing JSON array with equal length modified -> "(modified)"
       settingsBuilder.maybeSingle.mockResolvedValueOnce({
         data: { id: "set-arr", key: "academic_programs", value: JSON.stringify(["BSCS", "BSIT"]) },
         error: null,
       });
-      settingsBuilder.single.mockResolvedValueOnce({
-        data: { id: "set-arr", key: "academic_programs", value: JSON.stringify(["BSCS", "BSIS"]) },
-        error: null,
-      });
+      adminSupabase.setRpcResponse(
+        { id: "set-arr", key: "academic_programs", value: JSON.stringify(["BSCS", "BSIS"]) },
+        null,
+        "upsert_system_setting"
+      );
       await policySettingsPost(
         new Request("http://localhost/api/admin/policy-settings", {
           method: "POST",
           body: JSON.stringify({ key: "academic_programs", value: JSON.stringify(["BSCS", "BSIS"]) }),
         })
       );
-      expect(adminSupabase.getTableBuilder("audit_logs").insert).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          reason: "Updated academic_programs to a list of 2 items (modified)",
-        })
-      );
+      expect(adminSupabase.rpc).toHaveBeenLastCalledWith("upsert_system_setting", expect.objectContaining({
+        p_reason: "Updated academic_programs to a list of 2 items (modified)",
+      }));
 
       // 4. JSON object value -> "a configuration object"
       settingsBuilder.maybeSingle.mockResolvedValueOnce({
         data: { id: "set-faq", key: "student_faq_list", value: "not-json" },
         error: null,
       });
-      settingsBuilder.single.mockResolvedValueOnce({
-        data: { id: "set-faq", key: "student_faq_list", value: JSON.stringify({ mode: "compact" }) },
-        error: null,
-      });
+      adminSupabase.setRpcResponse(
+        { id: "set-faq", key: "student_faq_list", value: JSON.stringify({ mode: "compact" }) },
+        null,
+        "upsert_system_setting"
+      );
       await policySettingsPost(
         new Request("http://localhost/api/admin/policy-settings", {
           method: "POST",
@@ -1105,21 +1111,21 @@ describe("Admin API Route Handlers", () => {
           }),
         })
       );
-      expect(adminSupabase.getTableBuilder("audit_logs").insert).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          reason: "Updated student_faq_list to a configuration object",
-        })
-      );
+      expect(adminSupabase.rpc).toHaveBeenLastCalledWith("upsert_system_setting", expect.objectContaining({
+        p_reason: "Updated student_faq_list to a configuration object",
+        p_description: "Custom description",
+      }));
     });
 
     it("POST returns 500 when admin DB mutation fails", async () => {
       setupAuth(supabase, "super_admin");
       const settingsBuilder = adminSupabase.getTableBuilder("system_settings");
       settingsBuilder.maybeSingle.mockResolvedValueOnce({ data: null, error: null });
-      settingsBuilder.single.mockResolvedValueOnce({
-        data: null,
-        error: { message: "Write failed" },
-      });
+      adminSupabase.setRpcResponse(
+        null,
+        { message: "Write failed" },
+        "upsert_system_setting"
+      );
 
       const res = await policySettingsPost(
         new Request("http://localhost/api/admin/policy-settings", {

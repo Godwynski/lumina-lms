@@ -666,13 +666,16 @@ describe("Auth, Card, Preferences, Upload & User API Routes", () => {
       supabase.getTableBuilder("profiles").single
         .mockResolvedValueOnce({ data: { id: "adm-1", role: "super_admin", status: "ACTIVE" }, error: null })
         .mockResolvedValueOnce({ data: target, error: null });
-      adminSupabase.setTableResponse("profiles", { ...target, full_name: "Stu Two" });
-      adminSupabase.setTableResponse("library_cards", []);
+      adminSupabase.setRpcResponse({ ...target, full_name: "Stu Two" }, null, "admin_update_profile");
       const res = await usersPatch(
         new Request("http://localhost/api/users", { method: "PATCH", body: JSON.stringify({ id: "stu-1", name: "Stu Two", status: "GRADUATED" }) })
       );
       expect(res.status).toBe(200);
-      expect(adminSupabase.getTableBuilder("library_cards").update).toHaveBeenLastCalledWith(expect.objectContaining({ status: "EXPIRED" }));
+      expect(adminSupabase.rpc).toHaveBeenLastCalledWith("admin_update_profile", {
+        p_actor_id: "adm-1",
+        p_target_id: "stu-1",
+        p_updates: { full_name: "Stu Two", status: "GRADUATED" },
+      });
     });
 
     it("enforces librarian privilege boundaries and super_admin self-demotion guard", async () => {
@@ -812,7 +815,7 @@ describe("Auth, Card, Preferences, Upload & User API Routes", () => {
       expect(badPatronTypeRes.status).toBe(400);
     });
 
-    it("updates profile, syncs library_cards status, transfers ownership, and handles DB errors", async () => {
+    it("updates profile atomically via admin_update_profile, transfers ownership, and handles DB errors", async () => {
       setupAuth(supabase, "super_admin", "ACTIVE", "adm-1");
       const profilesBuilder = supabase.getTableBuilder("profiles");
       const targetProfile = {
@@ -839,8 +842,7 @@ describe("Auth, Card, Preferences, Upload & User API Routes", () => {
           error: null,
         })
         .mockResolvedValueOnce({ data: targetProfile, error: null });
-      adminSupabase.setTableResponse("profiles", updatedProfile);
-      adminSupabase.setTableResponse("library_cards", []);
+      adminSupabase.setRpcResponse(updatedProfile, null, "admin_update_profile");
 
       const okRes = await usersPatch(
         new Request("http://localhost/api/users", {
@@ -852,24 +854,30 @@ describe("Auth, Card, Preferences, Upload & User API Routes", () => {
       expect(okRes.status).toBe(200);
       expect(okBody.ok).toBe(true);
       expect(okBody.user).toMatchObject({ id: "stu-1", name: "New Name", status: "SUSPENDED" });
-      expect(adminSupabase.getTableBuilder("library_cards").update).toHaveBeenCalledWith(
-        expect.objectContaining({ status: "SUSPENDED" })
-      );
+      expect(adminSupabase.rpc).toHaveBeenCalledWith("admin_update_profile", {
+        p_actor_id: "adm-1",
+        p_target_id: "stu-1",
+        p_updates: { full_name: "New Name", status: "SUSPENDED" },
+      });
 
-      // Profile statuses that cards do not have are mapped to a valid card status (GAP-029)
-      for (const [profileStatus, cardStatus] of [["inactive", "SUSPENDED"], ["active", "ACTIVE"]]) {
+      // Status updates are forwarded to admin_update_profile for atomic DB card sync
+      for (const profileStatus of ["inactive", "active"]) {
         profilesBuilder.single
           .mockResolvedValueOnce({ data: { id: "adm-1", role: "super_admin", status: "ACTIVE", email: "adm@alabang.sti.edu.ph" }, error: null })
           .mockResolvedValueOnce({ data: targetProfile, error: null });
-        adminSupabase.setTableResponse("profiles", { ...targetProfile, status: profileStatus.toUpperCase() });
+        adminSupabase.setRpcResponse({ ...targetProfile, status: profileStatus.toUpperCase() }, null, "admin_update_profile");
         const res = await usersPatch(
           new Request("http://localhost/api/users", { method: "PATCH", body: JSON.stringify({ id: "stu-1", status: profileStatus }) })
         );
         expect(res.status).toBe(200);
-        expect(adminSupabase.getTableBuilder("library_cards").update).toHaveBeenLastCalledWith(expect.objectContaining({ status: cardStatus }));
+        expect(adminSupabase.rpc).toHaveBeenLastCalledWith("admin_update_profile", {
+          p_actor_id: "adm-1",
+          p_target_id: "stu-1",
+          p_updates: { status: profileStatus.toUpperCase() },
+        });
       }
 
-      // Transfer super_admin ownership
+      // Transfer super_admin ownership without a redundant profile update
       const libTarget = {
         id: "lib-9",
         full_name: "Librarian Nine",
@@ -884,7 +892,7 @@ describe("Auth, Card, Preferences, Upload & User API Routes", () => {
         })
         .mockResolvedValueOnce({ data: libTarget, error: null });
       adminSupabase.setRpcResponse(null, null, "transfer_super_admin_ownership");
-      adminSupabase.setTableResponse("profiles", { ...libTarget, role: "super_admin" });
+      adminSupabase.rpc.mockClear();
 
       const transferRes = await usersPatch(
         new Request("http://localhost/api/users", {
@@ -893,7 +901,8 @@ describe("Auth, Card, Preferences, Upload & User API Routes", () => {
         })
       );
       expect(transferRes.status).toBe(200);
-      expect(adminSupabase.rpc).toHaveBeenCalledWith("transfer_super_admin_ownership", {
+      expect((await transferRes.json()).user.role).toBe("super_admin");
+      expect(adminSupabase.rpc).toHaveBeenCalledExactlyOnceWith("transfer_super_admin_ownership", {
         p_current_admin_id: "adm-1",
         p_new_admin_id: "lib-9",
       });
@@ -905,7 +914,7 @@ describe("Auth, Card, Preferences, Upload & User API Routes", () => {
           error: null,
         })
         .mockResolvedValueOnce({ data: targetProfile, error: null });
-      adminSupabase.setTableResponse("profiles", null, { message: "Update constraint error" });
+      adminSupabase.setRpcResponse(null, { message: "Update constraint error" }, "admin_update_profile");
       const errRes = await usersPatch(
         new Request("http://localhost/api/users", {
           method: "PATCH",
@@ -916,7 +925,7 @@ describe("Auth, Card, Preferences, Upload & User API Routes", () => {
       expect((await errRes.json()).code).toBe("DATABASE_ERROR");
     });
 
-    it("handles target lookup failure, no-op updates, extended field updates, transfer errors, and card sync warnings", async () => {
+    it("handles target lookup failure, no-op updates, extended field updates, and transfer errors", async () => {
       setupAuth(supabase, "super_admin", "ACTIVE", "adm-1");
       const profilesBuilder = supabase.getTableBuilder("profiles");
       const fullProfile = {
@@ -945,7 +954,7 @@ describe("Auth, Card, Preferences, Upload & User API Routes", () => {
       expect(lookupErr.status).toBe(400);
       expect((await lookupErr.json()).code).toBe("DATABASE_ERROR");
 
-      // 2. Empty updates -> returns existing profile immediately without admin update
+      // 2. Empty updates -> returns existing profile immediately without admin RPC
       profilesBuilder.single
         .mockResolvedValueOnce({ data: { id: "adm-1", role: "super_admin", status: "ACTIVE" }, error: null })
         .mockResolvedValueOnce({ data: fullProfile, error: null });
@@ -956,9 +965,9 @@ describe("Auth, Card, Preferences, Upload & User API Routes", () => {
         })
       );
       expect(noopRes.status).toBe(200);
-      expect(adminSupabase.from).not.toHaveBeenCalledWith("profiles");
+      expect(adminSupabase.rpc).not.toHaveBeenCalled();
 
-      // 3. Updates student_id, email, department, permissions, address, phone + logs cardSyncError without failing
+      // 3. Updates student_id, email, department, permissions, address, phone via admin_update_profile
       profilesBuilder.single
         .mockResolvedValueOnce({ data: { id: "adm-1", role: "super_admin", status: "ACTIVE" }, error: null })
         .mockResolvedValueOnce({ data: fullProfile, error: null });
@@ -971,8 +980,7 @@ describe("Auth, Card, Preferences, Upload & User API Routes", () => {
         phone: "09998887777",
         status: "ACTIVE",
       };
-      adminSupabase.setTableResponse("profiles", updatedExtended, null);
-      adminSupabase.setTableResponse("library_cards", null, { message: "Card sync failed" });
+      adminSupabase.setRpcResponse(updatedExtended, null, "admin_update_profile");
 
       const extRes = await usersPatch(
         new Request("http://localhost/api/users", {
@@ -990,14 +998,18 @@ describe("Auth, Card, Preferences, Upload & User API Routes", () => {
         })
       );
       expect(extRes.status).toBe(200);
-      expect(adminSupabase.getTableBuilder("profiles").update).toHaveBeenCalledWith({
-        student_id: null,
-        email: "new.stu2@alabang.sti.edu.ph",
-        department: "General",
-        permissions: { manage_attendance: false },
-        address: null,
-        phone: "09998887777",
-        status: "ACTIVE",
+      expect(adminSupabase.rpc).toHaveBeenLastCalledWith("admin_update_profile", {
+        p_actor_id: "adm-1",
+        p_target_id: "stu-2",
+        p_updates: {
+          student_id: null,
+          email: "new.stu2@alabang.sti.edu.ph",
+          department: "General",
+          permissions: { manage_attendance: false },
+          address: null,
+          phone: "09998887777",
+          status: "ACTIVE",
+        },
       });
 
       // 4. Transfer ownership RPC failure -> 400 DATABASE_ERROR

@@ -403,16 +403,7 @@ export const settleBorrowingFine = createSafeAction(
       revalidatePath("/history");
       revalidatePath("/circulation");
       revalidatePath("/dashboard");
-      return [
-        { id: recordId, fine_amount: snapshotFine ?? 0, fine_settled_at: null as string | null },
-        {
-          entityId: recordId,
-          action: "return_unpaid_fine",
-          oldValue: { status: record.status, returned_at: record.returned_at },
-          newValue: { status: "RETURNED", returned_at: returnedAt, fine_amount: snapshotFine ?? 0 },
-          reason: `Returned overdue book with unpaid fine (PHP ${snapshotFine ?? 0})`,
-        },
-      ];
+      return { id: recordId, fine_amount: snapshotFine ?? 0, fine_settled_at: null as string | null };
     }
 
     const { data: setting } = await admin
@@ -453,31 +444,18 @@ export const settleBorrowingFine = createSafeAction(
     revalidatePath("/circulation");
     revalidatePath("/dashboard");
 
-    const resolutionLabel = resolution === "CONDONED" ? "Condoned" : "Paid";
-    const remarkSuffix = trimmedRemarks ? ` — Remarks: ${trimmedRemarks}` : "";
-
-    return [
-      {
-        id: recordId,
-        fine_amount: finalFine,
-        fine_settled_at: settledAt,
-        fine_resolution: resolution,
-        fine_remarks: trimmedRemarks,
-        fine_settled_by: userId,
-      },
-      {
-        entityId: recordId,
-        oldValue: { returned_at: record.returned_at, fine_amount: record.fine_amount, fine_settled_at: null, fine_resolution: null },
-        newValue: { returned_at: returnedAt, fine_amount: finalFine, fine_settled_at: settledAt, fine_resolution: resolution, fine_remarks: trimmedRemarks },
-        reason: `${resolutionLabel} overdue fine (PHP ${finalFine.toFixed(2)})${remarkSuffix}`,
-      },
-    ];
+    return {
+      id: recordId,
+      fine_amount: finalFine,
+      fine_settled_at: settledAt,
+      fine_resolution: resolution,
+      fine_remarks: trimmedRemarks,
+      fine_settled_by: userId,
+    };
   },
   {
     allowedRoles: ["super_admin", "librarian", "library_staff"],
     allowedPermissions: ["manage_circulation"],
-    auditAction: "settle_fine",
-    auditEntity: "borrowing_record",
   }
 );
 

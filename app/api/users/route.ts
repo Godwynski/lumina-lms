@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { withAuthApi, apiSuccess, apiError } from "@/lib/api-utils";
 import { normalizeUserRole, UserRole } from "@/lib/auth-helpers";
-import { logAuditActivity } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { UserPatchSchema } from "@/lib/validations/api";
 import { mapProfileToUser } from "@/lib/utils/mappers";
@@ -96,6 +95,7 @@ export const PATCH = withAuthApi(
       updates.email = nextEmail;
     }
 
+    let transferredOwnership = false;
     const nextRoleInput = body.role as string | undefined;
     if (
       nextRoleInput &&
@@ -116,14 +116,7 @@ export const PATCH = withAuthApi(
           if (transferError) {
             return apiError(transferError.message, "DATABASE_ERROR", 400);
           }
-          await logAuditActivity(
-            user.id,
-            "system",
-            null,
-            "ownership_transferred",
-            `Super admin ownership transferred from ${user.id} to ${profile.email || id}`,
-            { from: user.id, to: id }
-          );
+          transferredOwnership = true;
         } else {
           const { count, error: countError } = await supabase
             .from("profiles")
@@ -134,7 +127,9 @@ export const PATCH = withAuthApi(
           }
         }
       }
-      updates.role = nextRole;
+      if (!transferredOwnership && nextRole) {
+        updates.role = nextRole;
+      }
     }
 
     const nextStatus =
@@ -199,56 +194,26 @@ export const PATCH = withAuthApi(
 
     if (Object.keys(updates).length === 0) {
       return apiSuccess({
-        user: mapProfileToUser(profile as Record<string, unknown>),
+        user: mapProfileToUser((transferredOwnership ? { ...profile, role: "super_admin" } : profile) as Record<string, unknown>),
       });
     }
 
     const admin = createAdminClient();
 
-    const { data: updated, error: updateError } = await admin
-      .from("profiles")
-      .update(updates)
-      .eq("id", id)
-      .select("*")
-      .single();
+    const { data: rpcUpdated, error: updateError } = await admin.rpc("admin_update_profile", {
+      p_actor_id: user.id,
+      p_target_id: id,
+      p_updates: updates,
+    });
 
     if (updateError) {
       return apiError(updateError.message, "DATABASE_ERROR", 400);
     }
 
-    // Sync library card status. Cards have fewer statuses than profiles, so map the rest (GAP-029).
-    if (updates.status) {
-      const profileStatus = (updates.status as string).toUpperCase();
-      const cardStatus =
-        ({ INACTIVE: "SUSPENDED", GRADUATED: "EXPIRED", DELETED: "ARCHIVED" } as Record<string, string>)[profileStatus] ??
-        profileStatus;
-
-      const { error: cardSyncError } = await admin
-        .from("library_cards")
-        .update({ 
-          status: cardStatus,
-          updated_at: new Date().toISOString()
-        })
-        .eq("user_id", id);
-        
-      if (cardSyncError) {
-        console.error(`Failed to sync library card status for user ${id}:`, cardSyncError);
-      }
-    }
-
-    await logAuditActivity(
-      user.id,
-      "profile",
-      id,
-      "profile_updated",
-      `Modified user profile fields: ${Object.keys(updates).join(", ")}`,
-      { updatedFields: Object.keys(updates) },
-      profile,
-      updated
-    );
+    const updated = Array.isArray(rpcUpdated) ? rpcUpdated[0] : rpcUpdated;
 
     return apiSuccess({
-      user: mapProfileToUser(updated as Record<string, unknown>),
+      user: mapProfileToUser((updated ?? profile) as Record<string, unknown>),
     });
   },
   { allowedRoles: MANAGER_ROLES }

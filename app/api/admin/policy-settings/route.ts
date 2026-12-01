@@ -1,6 +1,5 @@
 import { revalidatePath } from "next/cache";
 import { DEFAULT_POLICIES, isValidPolicyValue } from "@/lib/actions/policy-constants";
-import { logAuditActivity } from "@/lib/audit";
 import { withAuthApi, apiSuccess, apiError } from "@/lib/api-utils";
 
 export const GET = withAuthApi(
@@ -53,38 +52,12 @@ export const POST = withAuthApi(
     const { createAdminClient } = await import("@/lib/supabase/admin");
     const adminClient = createAdminClient();
 
-    // Check if exists
+    // Check if exists so we can compute a human-readable diff reason before atomic upsert
     const { data: existing } = await adminClient
       .from("system_settings")
       .select("*")
       .eq("key", key)
       .maybeSingle();
-
-    let result;
-    if (existing) {
-      const { data, error } = await adminClient
-        .from("system_settings")
-        .update({
-          value,
-          description,
-          updated_by: user.id,
-        })
-        .eq("id", existing.id)
-        .select()
-        .single();
-
-      if (error) throw error;
-      result = data;
-    } else {
-      const { data, error } = await adminClient
-        .from("system_settings")
-        .insert([{ key, value, description, updated_by: user.id }])
-        .select()
-        .single();
-
-      if (error) throw error;
-      result = data;
-    }
 
     let auditReason = reason;
     let auditDetails: Record<string, unknown> | null = null;
@@ -133,17 +106,17 @@ export const POST = withAuthApi(
       auditReason = `Updated ${key} to ${displayValue}`;
     }
 
-    // Log the change with full context
-    await logAuditActivity(
-      user.id,
-      "policy",
-      result.id,
-      `Updated policy: ${key}`,
-      auditReason,
-      auditDetails,
-      existing ? { value: existing.value, key: existing.key } : null,
-      { value: result.value, key: result.key }
-    );
+    const { data: rpcResult, error: upsertError } = await adminClient.rpc("upsert_system_setting", {
+      p_actor_id: user.id,
+      p_key: key,
+      p_value: value,
+      p_description: description ?? null,
+      p_reason: auditReason,
+      p_details: auditDetails,
+    });
+
+    if (upsertError) throw upsertError;
+    const result = Array.isArray(rpcResult) ? rpcResult[0] : rpcResult;
 
     revalidatePath("/policies", "page");
 

@@ -72,6 +72,9 @@ type DbRole = 'anon' | 'authenticated' | 'service_role';
 const RENAME_LOAN_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261130140000_rename_loan_to_borrow.sql'), 'utf8');
 
 const HOLDINGS_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261202120000_library_holdings.sql'), 'utf8');
+const AUDIT_COVERAGE_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261202180000_audit_coverage.sql'), 'utf8');
+const ATOMIC_AUDIT_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261202200000_atomic_audit_writes.sql'), 'utf8');
+const UNDO_ATOMIC_AUDIT_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/rollback/20261202_undo_atomic_audit_writes.sql'), 'utf8');
 
 async function bootLuminaDb(): Promise<PGlite> {
   const db = new PGlite({ extensions: { pg_trgm, uuid_ossp } });
@@ -90,6 +93,8 @@ async function bootLuminaDb(): Promise<PGlite> {
   await db.exec(fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261130120000_staff_ids_annual_reset_schema_sync.sql'), 'utf8'));
   await db.exec(RENAME_LOAN_SQL);
   await db.exec(HOLDINGS_SQL);
+  await db.exec(AUDIT_COVERAGE_SQL);
+  await db.exec(ATOMIC_AUDIT_SQL);
   return db;
 }
 
@@ -622,6 +627,7 @@ describe('Circulation RPCs: process_qr_checkout, process_qr_return & release_cop
     // If both keys exist, the new one wins and the old one goes away.
     await db.query(`INSERT INTO public.system_settings (key, value, data_type) VALUES ('loan_period_days', '3', 'number')`);
     await db.exec(RENAME_LOAN_SQL);
+    await db.exec(ATOMIC_AUDIT_SQL);
     expect((await db.query(`SELECT key, value FROM public.system_settings WHERE key LIKE '%period_days'`)).rows)
       .toEqual([{ key: 'borrow_period_days', value: '21' }]);
 
@@ -2316,6 +2322,7 @@ describe('Library holdings (20261202120000)', () => {
   });
 
   it('can run twice, and its rollback restores the earlier schema', async () => {
+    await db.exec(UNDO_ATOMIC_AUDIT_SQL);
     await db.exec(HOLDINGS_SQL);
     await db.exec(fs.readFileSync(path.resolve(process.cwd(), 'supabase/rollback/20261202_undo_library_holdings.sql'), 'utf8'));
     expect(await count(`information_schema.columns where table_schema = 'public' and column_name in ('edition', 'accession_sort')`)).toBe(0);

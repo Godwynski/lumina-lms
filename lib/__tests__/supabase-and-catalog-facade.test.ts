@@ -653,13 +653,19 @@ describe('lib/actions/catalog facade', () => {
       copiesAdded: 2,
       duplicates: 0,
     });
+    expect(adminHelper.rpc).toHaveBeenCalledWith('apply_catalog_spreadsheet', expect.objectContaining({
+      p_actor_id: 'staff-user-1',
+      p_audit_action: 'batch_import',
+      p_audit_reason: expect.stringContaining('{{books}} books created, {{copies}} copies added'),
+    }));
+    expect(mockLogAuditActivity).toHaveBeenCalledTimes(1);
     expect(mockLogAuditActivity).toHaveBeenCalledWith(
       'staff-user-1',
-      'book',
+      'system',
       null,
-      'batch_import',
-      expect.stringContaining('1 books created, 2 copies added'),
-      expect.objectContaining({ bookIds: ['imp-1'], copyIds })
+      'export_catalog',
+      expect.any(String),
+      expect.any(Object)
     );
 
     // lookupAndImportISBN: invalid blank ISBN

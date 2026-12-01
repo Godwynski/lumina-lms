@@ -1024,15 +1024,16 @@ describe('Catalog & Books Server Actions', () => {
           categoryName: 'Philosophy',
         }],
         p_copies: [{ book_id: 'existing-1' }, { book_id: 'existing-1' }],
+        p_actor_id: 'lib-1',
+        p_audit_action: 'batch_import',
+        p_audit_reason: 'Batch import: {{books}} books created, {{copies}} copies added, 2 duplicates.',
+        p_audit_details: {
+          rows: 4,
+          duplicates: 2,
+          addCopiesToDuplicates: true,
+        },
       });
-      expect(mockLogAuditActivity).toHaveBeenCalledWith(
-        'lib-1',
-        'book',
-        null,
-        'batch_import',
-        expect.stringContaining('1 books created, 52 copies added, 2 duplicates'),
-        expect.objectContaining({ addCopiesToDuplicates: true })
-      );
+      expect(mockLogAuditActivity).not.toHaveBeenCalled();
       expect(mockRevalidateTag).toHaveBeenCalledWith('catalog', 'max');
       expect(mockRevalidateTag).toHaveBeenCalledWith('categories', 'max');
     });
@@ -1051,10 +1052,12 @@ describe('Catalog & Books Server Actions', () => {
         ],
         { addCopiesToDuplicates: false }
       )).rejects.toThrow('No books or copies were saved. Copy DB error');
-      expect(adminClientHelper.rpc).toHaveBeenCalledExactlyOnceWith('apply_catalog_spreadsheet', {
+      expect(adminClientHelper.rpc).toHaveBeenCalledExactlyOnceWith('apply_catalog_spreadsheet', expect.objectContaining({
         p_books: [{ book: expect.objectContaining({ title: 'Fresh' }), acquisitions: [null, null] }],
         p_copies: [],
-      });
+        p_actor_id: 'lib-1',
+        p_audit_action: 'batch_import',
+      }));
       expect(mockLogAuditActivity).not.toHaveBeenCalled();
       expect(mockRevalidateTag).not.toHaveBeenCalled();
     });

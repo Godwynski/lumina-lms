@@ -516,16 +516,7 @@ describe('history server actions', () => {
       );
       expect(mockRevalidatePath).toHaveBeenCalledWith('/history');
       expect(mockRevalidatePath).toHaveBeenCalledWith('/circulation');
-      expect(mockLogAuditActivity).toHaveBeenCalledWith(
-        'staff-1',
-        'borrowing_record',
-        VALID_RECORD_ID,
-        'settle_fine',
-        'Paid overdue fine (PHP 35.00)',
-        null,
-        expect.objectContaining({ fine_settled_at: null, fine_resolution: null }),
-        expect.objectContaining({ fine_amount: 35, fine_resolution: 'PAID', fine_settled_at: expect.any(String) })
-      );
+      expect(mockLogAuditActivity).not.toHaveBeenCalled();
     });
 
     it('mode return_and_settle: looks up QR, calls process_qr_return, settles fine, and handles missing copy or RPC error', async () => {
@@ -644,9 +635,7 @@ describe('history server actions', () => {
         },
       });
       expect(selectBuilder.update).not.toHaveBeenCalled();
-      expect(mockLogAuditActivity).toHaveBeenCalledWith('staff-1', 'borrowing_record', VALID_RECORD_ID, 'return_unpaid_fine',
-        expect.stringContaining('unpaid fine'), null, { status: 'OVERDUE', returned_at: null },
-        { status: 'RETURNED', returned_at: '2026-06-06T00:00:00Z', fine_amount: 30 });
+      expect(mockLogAuditActivity).not.toHaveBeenCalled();
       expect(mockRevalidatePath).toHaveBeenCalledWith('/history');
       expect(mockRevalidatePath).toHaveBeenCalledWith('/circulation');
     });
@@ -725,16 +714,7 @@ describe('history server actions', () => {
         fine_remarks: 'Medical emergency excused by dean',
         fine_settled_by: 'staff-1',
       });
-      expect(mockLogAuditActivity).toHaveBeenCalledWith(
-        'staff-1',
-        'borrowing_record',
-        VALID_RECORD_ID,
-        'settle_fine',
-        'Condoned overdue fine (PHP 40.00) — Remarks: Medical emergency excused by dean',
-        null,
-        expect.objectContaining({ fine_settled_at: null }),
-        expect.objectContaining({ fine_amount: 40, fine_resolution: 'CONDONED', fine_remarks: 'Medical emergency excused by dean' })
-      );
+      expect(mockLogAuditActivity).not.toHaveBeenCalled();
     });
 
     it('lets only librarians and super admins condone; library staff can still mark a fine paid', async () => {

@@ -438,22 +438,7 @@ describe('circulation server actions', () => {
         p_idempotency_key: 'idem-1',
         p_preview_only: false,
       });
-      expect(mockLogAuditActivity).toHaveBeenCalledWith(
-        'staff-1',
-        'borrowing_record',
-        'borrow-1',
-        'checkout',
-        "Checked out book 'Clean Code' to Maria Clara (QR: COPY-001)",
-        {
-          studentCardQr: 'LIB-1001',
-          bookQr: 'COPY-001',
-          student_user_id: 'student-1',
-          studentName: 'Maria Clara',
-          bookTitle: 'Clean Code',
-        },
-        null,
-        { status: 'ACTIVE', book_qr: 'COPY-001' }
-      );
+      expect(mockLogAuditActivity).not.toHaveBeenCalled();
       expect(mockSendNotification).toHaveBeenCalledWith(
         expect.objectContaining({
           userId: 'student-1',
@@ -789,24 +774,19 @@ describe('circulation server actions', () => {
       });
       expect(libRes.success).toBe(true);
       expect(adminMock.rpc).toHaveBeenCalledTimes(1);
-      expect(mockLogAuditActivity).toHaveBeenCalledWith(
-        'lib-1',
-        'borrowing_record',
-        'borrow-override-1',
-        'checkout_override',
-        'Approved by librarian for thesis defense',
-        expect.objectContaining({
-          studentCardQr: 'LIB-1001',
-          bookQr: 'COPY-001',
-          student_user_id: 'student-1',
-          studentName: 'Maria Clara',
-          bookTitle: 'Clean Code',
+      expect(adminMock.rpc).toHaveBeenCalledWith('process_qr_checkout', {
+        p_librarian_id: 'lib-1',
+        p_card_qr: 'LIB-1001',
+        p_book_qr: 'COPY-001',
+        p_idempotency_key: null,
+        p_preview_only: false,
+        p_override_reason: 'Approved by librarian for thesis defense',
+        p_override_meta: {
           overdueCount: 1,
           receivableTotal: 35,
-        }),
-        { blocked: true, overdueCount: 1, receivableTotal: 35 },
-        { overridden: true, reason: 'Approved by librarian for thesis defense' }
-      );
+        },
+      });
+      expect(mockLogAuditActivity).not.toHaveBeenCalled();
 
       // 5. super_admin can override as well
       vi.clearAllMocks();
@@ -834,20 +814,19 @@ describe('circulation server actions', () => {
         overrideReason: 'Super admin emergency checkout approval',
       });
       expect(adminRes.success).toBe(true);
-      expect(mockLogAuditActivity).toHaveBeenCalledWith(
-        'admin-1',
-        'borrowing_record',
-        'borrow-override-2',
-        'checkout_override',
-        'Super admin emergency checkout approval',
-        expect.objectContaining({
-          student_user_id: 'student-1',
+      expect(adminMock.rpc).toHaveBeenCalledWith('process_qr_checkout', {
+        p_librarian_id: 'admin-1',
+        p_card_qr: 'LIB-1001',
+        p_book_qr: 'COPY-001',
+        p_idempotency_key: null,
+        p_preview_only: false,
+        p_override_reason: 'Super admin emergency checkout approval',
+        p_override_meta: {
           overdueCount: 1,
           receivableTotal: 35,
-        }),
-        expect.anything(),
-        expect.anything()
-      );
+        },
+      });
+      expect(mockLogAuditActivity).not.toHaveBeenCalled();
     });
 
     it('propagates RPC error and maps manual not-found RPC failure', async () => {
@@ -935,28 +914,12 @@ describe('circulation server actions', () => {
         p_book_qr: 'COPY-001',
         p_idempotency_key: 'ret-1',
         p_preview_only: false,
+        p_settle_fine: false,
+        p_resolution: 'PAID',
+        p_remarks: null,
       });
       expect(adminMock.from).not.toHaveBeenCalledWith('borrowing_records');
-      expect(mockLogAuditActivity).toHaveBeenCalledWith(
-        'staff-1',
-        'book_copy',
-        'copy-1',
-        'return',
-        "Returned book 'Clean Code' from Maria Clara (QR: COPY-001) — reserved for Juan Dela Cruz",
-        {
-          bookQr: 'COPY-001',
-          book_id: 'book-1',
-          book_copy_id: 'copy-1',
-          student_user_id: 'student-1',
-          studentName: 'Maria Clara',
-          bookTitle: 'Clean Code',
-          reservationReady: true,
-          fineAmount: 10,
-          fineSettled: false,
-        },
-        { status: 'BORROWED' },
-        { status: 'RETURNED' }
-      );
+      expect(mockLogAuditActivity).not.toHaveBeenCalled();
       expect(mockSendNotification).toHaveBeenCalledWith(
         expect.objectContaining({
           userId: 'student-1',
@@ -970,10 +933,9 @@ describe('circulation server actions', () => {
       expect(mockRevalidateTag).toHaveBeenCalledWith('public-books', 'max');
     });
 
-    it('updates fine_settled_at and audit trail when settleFine: true and fine_amount > 0', async () => {
+    it('passes settleFine and PAID resolution atomically to process_qr_return', async () => {
       supaMock.setTableResponse('book_copies', { id: 'copy-1', book_id: 'book-2' });
       supaMock.setTableResponse('borrowing_records', { user_id: 'student-1' });
-      adminMock.setTableResponse('borrowing_records', null, null);
 
       adminMock.setRpcResponse(
         {
@@ -992,36 +954,17 @@ describe('circulation server actions', () => {
       const res = await returnBook({ bookQr: 'COPY-002', settleFine: true });
 
       expect(res.success).toBe(true);
-      const borrowBuilder = adminMock.getTableBuilder('borrowing_records');
-      expect(adminMock.from).toHaveBeenCalledWith('borrowing_records');
-      expect(borrowBuilder.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          fine_settled_at: expect.any(String),
-          fine_resolution: 'PAID',
-          fine_remarks: null,
-          fine_settled_by: 'staff-1',
-          updated_at: expect.any(String),
-        })
-      );
-      expect(borrowBuilder.eq).toHaveBeenCalledWith('id', 'borrow-2');
-      expect(mockLogAuditActivity).toHaveBeenCalledWith(
-        'staff-1',
-        'book_copy',
-        'copy-1',
-        'return',
-        "Returned book 'Design Patterns' from Maria Clara (QR: COPY-002) — Paid PHP 25.00 fine",
-        expect.objectContaining({
-          book_id: 'book-2',
-          book_copy_id: 'copy-1',
-          student_user_id: 'student-1',
-          fineAmount: 25,
-          fineSettled: true,
-          fineResolution: 'PAID',
-          fineRemarks: null,
-        }),
-        { status: 'BORROWED' },
-        { status: 'RETURNED' }
-      );
+      expect(adminMock.from).not.toHaveBeenCalledWith('borrowing_records');
+      expect(adminMock.rpc).toHaveBeenCalledWith('process_qr_return', {
+        p_librarian_id: 'staff-1',
+        p_book_qr: 'COPY-002',
+        p_idempotency_key: null,
+        p_preview_only: false,
+        p_settle_fine: true,
+        p_resolution: 'PAID',
+        p_remarks: null,
+      });
+      expect(mockLogAuditActivity).not.toHaveBeenCalled();
     });
 
     it('supports CONDONED return settlement with >= 5 char remarks and rejects CONDONED without remarks', async () => {
@@ -1037,7 +980,6 @@ describe('circulation server actions', () => {
 
       supaMock.setTableResponse('book_copies', { id: 'copy-1', book_id: 'book-2' });
       supaMock.setTableResponse('borrowing_records', { user_id: 'student-1' });
-      adminMock.setTableResponse('borrowing_records', null, null);
       adminMock.setRpcResponse(
         {
           ok: true,
@@ -1059,30 +1001,19 @@ describe('circulation server actions', () => {
         remarks: '  Typhoon closure waiver  ',
       });
       expect(okRes.success).toBe(true);
-      expect(adminMock.getTableBuilder('borrowing_records').update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          fine_settled_at: expect.any(String),
-          fine_resolution: 'CONDONED',
-          fine_remarks: 'Typhoon closure waiver',
-          fine_settled_by: 'staff-1',
-        })
-      );
-      expect(mockLogAuditActivity).toHaveBeenCalledWith(
-        'staff-1',
-        'book_copy',
-        'copy-1',
-        'return',
-        "Returned book 'Clean Architecture' from Maria Clara (QR: COPY-002) — Condoned PHP 30.00 fine — Remarks: Typhoon closure waiver",
-        expect.objectContaining({
-          fineResolution: 'CONDONED',
-          fineRemarks: 'Typhoon closure waiver',
-        }),
-        { status: 'BORROWED' },
-        { status: 'RETURNED' }
-      );
+      expect(adminMock.rpc).toHaveBeenCalledWith('process_qr_return', {
+        p_librarian_id: 'staff-1',
+        p_book_qr: 'COPY-002',
+        p_idempotency_key: null,
+        p_preview_only: false,
+        p_settle_fine: true,
+        p_resolution: 'CONDONED',
+        p_remarks: 'Typhoon closure waiver',
+      });
+      expect(mockLogAuditActivity).not.toHaveBeenCalled();
     });
 
-    it('does not log audit, notify, or settle again on an idempotent replayed return', async () => {
+    it('does not notify or revalidate on an idempotent replayed return', async () => {
       supaMock.setTableResponse('book_copies', { id: 'copy-2', book_id: 'book-2' });
       supaMock.setTableResponse('borrowing_records', { user_id: 'next-borrower' });
       adminMock.setRpcResponse(
@@ -1111,22 +1042,11 @@ describe('circulation server actions', () => {
       expect(mockRevalidatePath).not.toHaveBeenCalled();
     });
 
-    it('fails if settling fine update errors after return RPC succeeds', async () => {
+    it('fails cleanly without revalidating when return RPC with settleFine fails', async () => {
       supaMock.setTableResponse('book_copies', { id: 'copy-1' });
       supaMock.setTableResponse('borrowing_records', { user_id: 'student-1' });
-      adminMock.setTableResponse('borrowing_records', null, { message: 'Update failed' });
 
-      adminMock.setRpcResponse(
-        {
-          ok: true,
-          borrowing_id: 'borrow-3',
-          book_title: 'Refactoring',
-          student_name: 'Maria Clara',
-          fine_amount: 15,
-        },
-        null,
-        'process_qr_return'
-      );
+      adminMock.setRpcResponse(null, { message: 'Update failed' }, 'process_qr_return');
 
       const res = await returnBook({ bookQr: 'COPY-003', settleFine: true });
       expect(res).toEqual({ success: false, error: 'Update failed' });

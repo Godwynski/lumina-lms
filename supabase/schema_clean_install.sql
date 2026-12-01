@@ -536,6 +536,8 @@ CREATE OR REPLACE FUNCTION public.transfer_super_admin_ownership(p_current_admin
  SECURITY DEFINER
  SET search_path = public, pg_temp
  AS $$
+DECLARE
+  v_target_email text;
 BEGIN
   -- Verify caller is service_role OR an authenticated super_admin whose UID matches p_current_admin_id
   IF COALESCE((auth.jwt() ->> 'role'), '') <> 'service_role' AND current_user <> 'service_role' THEN
@@ -550,7 +552,8 @@ BEGIN
   END IF;
 
   -- Verify p_new_admin_id exists
-  IF NOT EXISTS (SELECT 1 FROM public.profiles WHERE id = p_new_admin_id) THEN
+  SELECT email INTO v_target_email FROM public.profiles WHERE id = p_new_admin_id;
+  IF NOT FOUND THEN
     RAISE EXCEPTION 'Target user does not exist';
   END IF;
 
@@ -563,6 +566,16 @@ BEGIN
   UPDATE public.profiles
   SET role = 'super_admin'::public.user_role
   WHERE id = p_new_admin_id;
+
+  INSERT INTO public.audit_logs (admin_id, entity_type, entity_id, action, reason, details)
+  VALUES (
+    p_current_admin_id,
+    'system',
+    NULL,
+    'ownership_transferred',
+    'Super admin ownership transferred from ' || p_current_admin_id::text || ' to ' || COALESCE(NULLIF(v_target_email, ''), p_new_admin_id::text),
+    jsonb_build_object('from', p_current_admin_id, 'to', p_new_admin_id)
+  );
 END;
 $$;
 
@@ -1159,7 +1172,15 @@ AS $$
 $$;
 
 -- Atomic transaction-safe QR checkout procedure
-CREATE OR REPLACE FUNCTION public.process_qr_checkout(p_librarian_id uuid, p_card_qr text, p_book_qr text, p_idempotency_key text DEFAULT NULL::text, p_preview_only boolean DEFAULT false)
+CREATE OR REPLACE FUNCTION public.process_qr_checkout(
+  p_librarian_id uuid,
+  p_card_qr text,
+  p_book_qr text,
+  p_idempotency_key text DEFAULT NULL::text,
+  p_preview_only boolean DEFAULT false,
+  p_override_reason text DEFAULT NULL::text,
+  p_override_meta jsonb DEFAULT NULL::jsonb
+)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -1170,7 +1191,7 @@ DECLARE
   v_copy              RECORD;
   v_active_borrows    INTEGER := 0;
   v_max_borrow_limit  INTEGER;
-  v_borrow_days         INTEGER;
+  v_borrow_days       INTEGER;
   v_due_date          TIMESTAMPTZ;
   v_borrowing_id      UUID;
   v_existing          JSONB;
@@ -1178,6 +1199,9 @@ DECLARE
   v_res_id            UUID := NULL;
   v_request_hash      TEXT := md5(COALESCE(p_card_qr, '') || '|' || COALESCE(p_book_qr, ''));
   v_stored_hash       TEXT;
+  v_trimmed_override  TEXT := NULLIF(btrim(COALESCE(p_override_reason, '')), '');
+  v_overdue_count     INTEGER;
+  v_receivable_total  NUMERIC;
 BEGIN
   -- Idempotency check: a replayed key must carry the same card + book (QA idempotency conflict)
   IF NOT p_preview_only AND p_idempotency_key IS NOT NULL THEN
@@ -1305,6 +1329,56 @@ BEGIN
     WHERE id = v_res_id;
   END IF;
 
+  INSERT INTO public.audit_logs (admin_id, entity_type, entity_id, action, reason, details, old_value, new_value)
+  VALUES (
+    p_librarian_id,
+    'borrowing_record',
+    v_borrowing_id,
+    'checkout',
+    'Checked out book ''' || v_copy.title || ''' to ' || COALESCE(v_card.full_name, 'Student') || ' (QR: ' || p_book_qr || ')',
+    jsonb_build_object(
+      'studentCardQr', p_card_qr,
+      'bookQr', p_book_qr,
+      'book_id', v_copy.book_id,
+      'book_copy_id', v_copy.id,
+      'student_user_id', v_card.user_id,
+      'studentName', v_card.full_name,
+      'bookTitle', v_copy.title
+    ),
+    NULL,
+    jsonb_build_object('status', 'ACTIVE', 'book_qr', p_book_qr)
+  );
+
+  IF v_trimmed_override IS NOT NULL THEN
+    v_overdue_count := COALESCE((p_override_meta->>'overdueCount')::integer, 0);
+    v_receivable_total := COALESCE((p_override_meta->>'receivableTotal')::numeric, 0);
+    INSERT INTO public.audit_logs (admin_id, entity_type, entity_id, action, reason, details, old_value, new_value)
+    VALUES (
+      p_librarian_id,
+      'borrowing_record',
+      v_borrowing_id,
+      'checkout_override',
+      v_trimmed_override,
+      jsonb_build_object(
+        'studentCardQr', p_card_qr,
+        'bookQr', p_book_qr,
+        'book_id', v_copy.book_id,
+        'book_copy_id', v_copy.id,
+        'student_user_id', v_card.user_id,
+        'studentName', v_card.full_name,
+        'bookTitle', v_copy.title,
+        'overdueCount', v_overdue_count,
+        'receivableTotal', v_receivable_total
+      ),
+      jsonb_build_object(
+        'blocked', true,
+        'overdueCount', v_overdue_count,
+        'receivableTotal', v_receivable_total
+      ),
+      jsonb_build_object('overridden', true, 'reason', v_trimmed_override)
+    );
+  END IF;
+
   v_result := jsonb_build_object(
     'ok',           true,
     'borrowing_id', v_borrowing_id,
@@ -1326,7 +1400,15 @@ END;
 $$;
 
 -- Atomic transaction-safe QR return procedure
-CREATE OR REPLACE FUNCTION public.process_qr_return(p_librarian_id uuid, p_book_qr text, p_idempotency_key text DEFAULT NULL::text, p_preview_only boolean DEFAULT false)
+CREATE OR REPLACE FUNCTION public.process_qr_return(
+  p_librarian_id uuid,
+  p_book_qr text,
+  p_idempotency_key text DEFAULT NULL::text,
+  p_preview_only boolean DEFAULT false,
+  p_settle_fine boolean DEFAULT false,
+  p_resolution text DEFAULT 'PAID'::text,
+  p_remarks text DEFAULT NULL::text
+)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -1336,6 +1418,7 @@ DECLARE
   v_copy              RECORD;
   v_borrow            RECORD;
   v_borrow_id         UUID := NULL;
+  v_student_user_id   UUID := NULL;
   v_student_name      TEXT := 'Student';
   v_existing          JSONB;
   v_release           JSONB;
@@ -1346,6 +1429,13 @@ DECLARE
   v_fine_amount       NUMERIC(10,2) := 0;
   v_request_hash      TEXT := md5(COALESCE(p_book_qr, ''));
   v_stored_hash       TEXT;
+  v_fine_settled      BOOLEAN := false;
+  v_resolution        TEXT := CASE WHEN UPPER(btrim(COALESCE(p_resolution, 'PAID'))) = 'CONDONED' THEN 'CONDONED' ELSE 'PAID' END;
+  v_trimmed_remarks   TEXT := NULLIF(btrim(COALESCE(p_remarks, '')), '');
+  v_res_ready         BOOLEAN := false;
+  v_reserved_for      TEXT := NULL;
+  v_fine_suffix       TEXT := '';
+  v_details           JSONB;
 BEGIN
   -- Idempotency check: a replayed key must carry the same book
   IF NOT p_preview_only AND p_idempotency_key IS NOT NULL THEN
@@ -1373,7 +1463,7 @@ BEGIN
   END IF;
 
   -- Find the active borrowing record
-  SELECT br.id, br.user_id, br.borrowed_at, br.due_date, br.status, br.fine_amount, p.full_name
+  SELECT br.id, br.user_id, br.borrowed_at, br.due_date, br.status, br.fine_amount, br.fine_settled_at, p.full_name
   INTO v_borrow
   FROM public.borrowing_records br
   LEFT JOIN public.profiles p ON p.id = br.user_id
@@ -1403,6 +1493,7 @@ BEGIN
     END IF;
   ELSE
     v_borrow_id := v_borrow.id;
+    v_student_user_id := v_borrow.user_id;
     v_student_name := COALESCE(v_borrow.full_name, 'Student');
 
     SELECT COALESCE(MAX(NULLIF(value, '')::NUMERIC), 5)
@@ -1432,19 +1523,66 @@ BEGIN
       );
     END IF;
 
-    -- Mark borrow record as returned and snapshot fine amount
+    v_fine_settled := COALESCE(p_settle_fine, false) AND v_fine_amount > 0 AND v_borrow.fine_settled_at IS NULL;
+
+    IF v_fine_settled THEN
+      PERFORM set_config('lumina.skip_fine_audit', '1', true);
+    END IF;
+
+    -- Mark borrow record as returned and snapshot fine amount (and settle atomically if requested)
     UPDATE public.borrowing_records
     SET status = 'RETURNED',
         returned_at = v_now,
         updated_at = v_now,
-        fine_amount = v_fine_amount
+        fine_amount = v_fine_amount,
+        fine_settled_at = CASE WHEN v_fine_settled THEN v_now ELSE fine_settled_at END,
+        fine_resolution = CASE WHEN v_fine_settled THEN v_resolution ELSE fine_resolution END,
+        fine_remarks = CASE WHEN v_fine_settled THEN v_trimmed_remarks ELSE fine_remarks END,
+        fine_settled_by = CASE WHEN v_fine_settled THEN p_librarian_id ELSE fine_settled_by END
     WHERE id = v_borrow.id;
   END IF;
 
   -- Release copy to the next queued reservation or mark AVAILABLE
   v_release := public.release_copy(v_copy.id);
+  v_res_ready := COALESCE((v_release ->> 'reservation_ready')::boolean, false);
+  v_reserved_for := CASE WHEN v_res_ready THEN COALESCE(v_release ->> 'reserved_for', 'Reserved Student') ELSE NULL END;
 
-  IF COALESCE((v_release ->> 'reservation_ready')::boolean, false) THEN
+  IF v_fine_settled THEN
+    v_fine_suffix := ' — '
+      || CASE WHEN v_resolution = 'CONDONED' THEN 'Condoned' ELSE 'Paid' END
+      || ' PHP ' || to_char(v_fine_amount, 'FM999999990.00') || ' fine'
+      || COALESCE(' — Remarks: ' || v_trimmed_remarks, '');
+  END IF;
+
+  v_details := jsonb_strip_nulls(jsonb_build_object(
+    'bookQr', p_book_qr,
+    'book_id', v_copy.book_id,
+    'book_copy_id', v_copy.id,
+    'student_user_id', v_student_user_id,
+    'studentName', v_student_name,
+    'bookTitle', v_copy.title,
+    'reservationReady', v_res_ready,
+    'fineAmount', v_fine_amount,
+    'fineSettled', v_fine_settled,
+    'fineResolution', CASE WHEN v_fine_settled THEN v_resolution ELSE NULL END,
+    'fineRemarks', CASE WHEN v_fine_settled THEN v_trimmed_remarks ELSE NULL END
+  ));
+
+  INSERT INTO public.audit_logs (admin_id, entity_type, entity_id, action, reason, details, old_value, new_value)
+  VALUES (
+    p_librarian_id,
+    'book_copy',
+    v_copy.id,
+    'return',
+    'Returned book ''' || v_copy.title || ''' from ' || v_student_name || ' (QR: ' || p_book_qr || ')'
+      || CASE WHEN v_res_ready THEN ' — reserved for ' || v_reserved_for ELSE '' END
+      || v_fine_suffix,
+    v_details,
+    jsonb_build_object('status', 'BORROWED'),
+    jsonb_build_object('status', 'RETURNED')
+  );
+
+  IF v_res_ready THEN
     v_result := jsonb_build_object(
       'ok',                true,
       'borrowing_id',      v_borrow_id,
@@ -1452,9 +1590,10 @@ BEGIN
       'returned_at',       v_now,
       'student_name',      v_student_name,
       'fine_amount',       v_fine_amount,
+      'fine_settled',      v_fine_settled,
       'overdue_days',      v_overdue_days,
       'reservation_ready', true,
-      'reserved_for',      COALESCE(v_release ->> 'reserved_for', 'Reserved Student')
+      'reserved_for',      v_reserved_for
     );
   ELSE
     v_result := jsonb_build_object(
@@ -1464,6 +1603,7 @@ BEGIN
       'returned_at',       v_now,
       'student_name',      v_student_name,
       'fine_amount',       v_fine_amount,
+      'fine_settled',      v_fine_settled,
       'overdue_days',      v_overdue_days,
       'reservation_ready', false
     );
@@ -2309,8 +2449,10 @@ CREATE POLICY "Users can delete own preferences" ON public.ui_preferences
   USING ((SELECT auth.uid()) = user_id);
 
 -- 11. SENSITIVE PRIVILEGE REVOCATIONS (REST/CLIENT-SIDE PROTECTION)
-REVOKE EXECUTE ON FUNCTION public.process_qr_checkout(uuid, text, text, text, boolean) FROM PUBLIC, anon, authenticated;
-REVOKE EXECUTE ON FUNCTION public.process_qr_return(uuid, text, text, boolean) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.process_qr_checkout(uuid, text, text, text, boolean, text, jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.process_qr_checkout(uuid, text, text, text, boolean, text, jsonb) TO service_role;
+REVOKE EXECUTE ON FUNCTION public.process_qr_return(uuid, text, text, boolean, boolean, text, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.process_qr_return(uuid, text, text, boolean, boolean, text, text) TO service_role;
 REVOKE EXECUTE ON FUNCTION public.compress_reservation_queue(uuid) FROM PUBLIC, anon, authenticated;
 REVOKE EXECUTE ON FUNCTION public.auto_checkout_forgotten_attendance() FROM PUBLIC, anon, authenticated;
 
@@ -3083,7 +3225,14 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.apply_catalog_spreadsheet(p_books jsonb, p_copies jsonb)
+CREATE OR REPLACE FUNCTION public.apply_catalog_spreadsheet(
+  p_books jsonb,
+  p_copies jsonb,
+  p_actor_id uuid DEFAULT NULL::uuid,
+  p_audit_action text DEFAULT NULL::text,
+  p_audit_reason text DEFAULT NULL::text,
+  p_audit_details jsonb DEFAULT NULL::jsonb
+)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -3100,6 +3249,11 @@ DECLARE
   v_book_copies jsonb;
   v_books jsonb := '[]'::jsonb;
   v_copy_ids jsonb := '[]'::jsonb;
+  v_all_book_ids jsonb;
+  v_books_count integer;
+  v_copies_count integer;
+  v_reason text;
+  v_details jsonb;
 BEGIN
   PERFORM pg_advisory_xact_lock(hashtextextended('catalog-spreadsheet-import', 0));
   FOR v_item IN SELECT value FROM jsonb_array_elements(p_books) LOOP
@@ -3148,6 +3302,33 @@ BEGIN
   END LOOP;
   SELECT v_copy_ids || coalesce(jsonb_agg(created.id), '[]'::jsonb) INTO v_copy_ids
   FROM public.create_book_copy_batch(p_copies) AS created;
+
+  IF NULLIF(btrim(COALESCE(p_audit_action, '')), '') IS NOT NULL THEN
+    v_books_count := jsonb_array_length(v_books);
+    v_copies_count := jsonb_array_length(v_copy_ids);
+    SELECT COALESCE(jsonb_agg(DISTINCT id_text), '[]'::jsonb) INTO v_all_book_ids
+    FROM (
+      SELECT b.value->>'id' AS id_text FROM jsonb_array_elements(v_books) AS b
+      UNION
+      SELECT c.value->>'book_id' AS id_text FROM jsonb_array_elements(p_copies) AS c
+    ) ids
+    WHERE id_text IS NOT NULL;
+
+    v_reason := COALESCE(
+      replace(replace(NULLIF(btrim(COALESCE(p_audit_reason, '')), ''), '{{books}}', v_books_count::text), '{{copies}}', v_copies_count::text),
+      'Catalog import: ' || v_books_count || ' titles, ' || v_copies_count || ' copies.'
+    );
+    v_details := COALESCE(p_audit_details, '{}'::jsonb)
+      || jsonb_build_object('bookIds', v_all_book_ids, 'copyIds', v_copy_ids)
+      || CASE
+        WHEN p_audit_action = 'register_import' THEN jsonb_build_object('titles', v_books_count, 'copies', v_copies_count)
+        ELSE jsonb_build_object('imported', v_books_count, 'copiesAdded', v_copies_count)
+      END;
+
+    INSERT INTO public.audit_logs (admin_id, entity_type, entity_id, action, reason, details)
+    VALUES (p_actor_id, 'book', NULL, p_audit_action, v_reason, v_details);
+  END IF;
+
   RETURN jsonb_build_object('books', v_books, 'copyIds', v_copy_ids);
 END;
 $$;
@@ -3286,11 +3467,11 @@ REVOKE EXECUTE ON FUNCTION public.save_book_copy_acquisition(uuid, jsonb) FROM P
 REVOKE EXECUTE ON FUNCTION public.insert_catalog_book(jsonb) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE EXECUTE ON FUNCTION public.create_book_copy_batch(jsonb),
   public.create_book_with_acquisition(jsonb, integer, jsonb),
-  public.apply_catalog_spreadsheet(jsonb, jsonb), public.recover_book_copy(uuid, text),
+  public.apply_catalog_spreadsheet(jsonb, jsonb, uuid, text, text, jsonb), public.recover_book_copy(uuid, text),
   public.change_book_copy_lifecycle(uuid, uuid, jsonb) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.create_book_copy_batch(jsonb),
   public.create_book_with_acquisition(jsonb, integer, jsonb),
-  public.apply_catalog_spreadsheet(jsonb, jsonb), public.recover_book_copy(uuid, text),
+  public.apply_catalog_spreadsheet(jsonb, jsonb, uuid, text, text, jsonb), public.recover_book_copy(uuid, text),
   public.change_book_copy_lifecycle(uuid, uuid, jsonb) TO service_role;
 
 -- Audit entries written by the database, in the same transaction as the change.
@@ -3319,6 +3500,8 @@ DECLARE
   v_row jsonb := COALESCE(v_new, v_old);
   v_changed text[];
   v_action text;
+  v_actor uuid;
+  v_reason text;
 BEGIN
   IF TG_OP = 'UPDATE' THEN
     SELECT array_agg(n.key ORDER BY n.key) INTO v_changed
@@ -3348,19 +3531,35 @@ BEGIN
     WHEN v_entity = 'profile' THEN 'profile_updated'
     WHEN v_entity = 'reservation' AND 'status' = ANY (v_changed) AND v_new->>'status' = 'READY' THEN 'hold_ready'
     WHEN v_entity = 'reservation' AND 'status' = ANY (v_changed) AND v_new->>'status' = 'EXPIRED' THEN 'expire'
+    WHEN v_entity = 'borrowing_record' AND v_old->>'fine_settled_at' IS NULL AND v_new->>'fine_settled_at' IS NOT NULL THEN 'settle_fine'
     WHEN v_entity = 'borrowing_record' AND 'status' = ANY (v_changed) AND v_new->>'status' = 'OVERDUE' THEN 'mark_overdue'
     WHEN v_entity = 'library_card' AND 'status' = ANY (v_changed) THEN 'update_card_status'
     ELSE 'update'
   END;
 
+  v_actor := COALESCE(
+    auth.uid(),
+    NULLIF(NULLIF(current_setting('lumina.audit_actor', true), ''), 'system')::uuid,
+    CASE WHEN v_action = 'settle_fine' THEN NULLIF(v_new->>'fine_settled_by', '')::uuid END,
+    -- A new account, or someone's own first sign-in, has no session yet.
+    CASE WHEN v_action = 'account_created' THEN (v_row->>'id')::uuid END
+  );
+
+  v_reason := CASE
+    WHEN v_action = 'settle_fine' THEN
+      CASE WHEN v_new->>'fine_resolution' = 'CONDONED' THEN 'Condoned' ELSE 'Paid' END
+      || ' overdue fine (PHP ' || to_char(COALESCE((v_new->>'fine_amount')::numeric, 0), 'FM999999990.00') || ')'
+      || COALESCE(' — Remarks: ' || NULLIF(v_new->>'fine_remarks', ''), '')
+    ELSE
+      initcap(replace(v_action, '_', ' '))
+      || COALESCE(': ' || COALESCE(v_row->>'title', v_row->>'full_name', v_row->>'name', v_row->>'accession_number', v_row->>'key'), '')
+  END;
+
   INSERT INTO public.audit_logs (admin_id, entity_type, entity_id, action, reason, details, old_value, new_value)
   VALUES (
-    COALESCE(auth.uid(), NULLIF(NULLIF(current_setting('lumina.audit_actor', true), ''), 'system')::uuid,
-      -- A new account, or someone's own first sign-in, has no session yet.
-      CASE WHEN v_action = 'account_created' THEN (v_row->>'id')::uuid END),
+    v_actor,
     v_entity, (v_row->>'id')::uuid, v_action,
-    initcap(replace(v_action, '_', ' '))
-      || COALESCE(': ' || COALESCE(v_row->>'title', v_row->>'full_name', v_row->>'name', v_row->>'accession_number', v_row->>'key'), ''),
+    v_reason,
     jsonb_strip_nulls(jsonb_build_object(
       'updatedFields', to_jsonb(v_changed),
       'book_id', v_row->'book_id',
@@ -3427,7 +3626,15 @@ CREATE OR REPLACE TRIGGER audit_borrowing_records_insert AFTER INSERT ON public.
   WHEN (current_user = 'authenticated')
   EXECUTE FUNCTION public.audit_row_change('borrowing_record');
 CREATE OR REPLACE TRIGGER audit_borrowing_records_update AFTER UPDATE ON public.borrowing_records FOR EACH ROW
-  WHEN (current_user = 'authenticated' OR (NEW.status::text = 'OVERDUE' AND OLD.status IS DISTINCT FROM NEW.status))
+  WHEN (
+    current_user = 'authenticated'
+    OR (NEW.status::text = 'OVERDUE' AND OLD.status IS DISTINCT FROM NEW.status)
+    OR (
+      OLD.fine_settled_at IS NULL
+      AND NEW.fine_settled_at IS NOT NULL
+      AND COALESCE(current_setting('lumina.skip_fine_audit', true), '') <> '1'
+    )
+  )
   EXECUTE FUNCTION public.audit_row_change('borrowing_record');
 CREATE OR REPLACE TRIGGER audit_borrowing_records_delete AFTER DELETE ON public.borrowing_records FOR EACH ROW
   WHEN (current_user = 'authenticated')
@@ -3453,13 +3660,134 @@ CREATE OR REPLACE TRIGGER audit_attendance_delete AFTER DELETE ON public.attenda
 CREATE OR REPLACE TRIGGER audit_profiles_insert AFTER INSERT ON public.profiles FOR EACH ROW
   EXECUTE FUNCTION public.audit_row_change('profile');
 CREATE OR REPLACE TRIGGER audit_profiles_update AFTER UPDATE ON public.profiles FOR EACH ROW
-  WHEN (current_user = 'authenticated' OR (current_user = 'service_role' AND NEW.student_id IS DISTINCT FROM OLD.student_id AND OLD.student_id IS NULL))
+  WHEN (
+    current_user = 'authenticated'
+    OR current_setting('lumina.audit_actor', true) <> ''
+    OR (current_user = 'service_role' AND NEW.student_id IS DISTINCT FROM OLD.student_id AND OLD.student_id IS NULL)
+  )
   EXECUTE FUNCTION public.audit_row_change('profile');
 CREATE OR REPLACE TRIGGER audit_profiles_delete AFTER DELETE ON public.profiles FOR EACH ROW
   EXECUTE FUNCTION public.audit_row_change('profile');
 CREATE OR REPLACE TRIGGER audit_library_cards_update AFTER UPDATE ON public.library_cards FOR EACH ROW
-  WHEN (current_user IN ('authenticated', 'service_role') AND (NEW.status IS DISTINCT FROM OLD.status OR NEW.card_number IS DISTINCT FROM OLD.card_number))
+  WHEN (
+    (current_user IN ('authenticated', 'service_role') OR current_setting('lumina.audit_actor', true) <> '')
+    AND (NEW.status IS DISTINCT FROM OLD.status OR NEW.card_number IS DISTINCT FROM OLD.card_number)
+  )
   EXECUTE FUNCTION public.audit_row_change('library_card');
 CREATE OR REPLACE TRIGGER audit_book_copies_insert AFTER INSERT ON public.book_copies
   REFERENCING NEW TABLE AS created FOR EACH STATEMENT
   WHEN (current_user = 'authenticated') EXECUTE FUNCTION public.audit_copies_created();
+
+-- Atomic system policy upsert with embedded audit entry
+CREATE OR REPLACE FUNCTION public.upsert_system_setting(
+  p_actor_id uuid,
+  p_key text,
+  p_value text,
+  p_description text DEFAULT NULL::text,
+  p_reason text DEFAULT NULL::text,
+  p_details jsonb DEFAULT NULL::jsonb
+)
+RETURNS public.system_settings
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_existing public.system_settings;
+  v_result public.system_settings;
+BEGIN
+  SELECT * INTO v_existing
+  FROM public.system_settings
+  WHERE key = p_key
+  FOR UPDATE;
+
+  IF FOUND THEN
+    UPDATE public.system_settings
+    SET value = p_value,
+        description = COALESCE(p_description, description),
+        updated_by = p_actor_id,
+        updated_at = NOW()
+    WHERE id = v_existing.id
+    RETURNING * INTO v_result;
+  ELSE
+    INSERT INTO public.system_settings (key, value, description, updated_by)
+    VALUES (p_key, p_value, p_description, p_actor_id)
+    RETURNING * INTO v_result;
+  END IF;
+
+  INSERT INTO public.audit_logs (admin_id, entity_type, entity_id, action, reason, details, old_value, new_value)
+  VALUES (
+    p_actor_id,
+    'policy',
+    v_result.id,
+    'Updated policy: ' || p_key,
+    COALESCE(NULLIF(btrim(COALESCE(p_reason, '')), ''), 'Updated ' || p_key || ' to ' || p_value),
+    COALESCE(p_details, '{}'::jsonb),
+    CASE WHEN v_existing.id IS NOT NULL THEN jsonb_build_object('value', v_existing.value, 'key', v_existing.key) ELSE NULL END,
+    jsonb_build_object('value', v_result.value, 'key', v_result.key)
+  );
+
+  RETURN v_result;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.upsert_system_setting(uuid, text, text, text, text, jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.upsert_system_setting(uuid, text, text, text, text, jsonb) TO service_role;
+
+-- Atomic staff profile update (+ library_cards status sync + trigger-driven audit under p_actor_id)
+CREATE OR REPLACE FUNCTION public.admin_update_profile(
+  p_actor_id uuid,
+  p_target_id uuid,
+  p_updates jsonb
+)
+RETURNS public.profiles
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+DECLARE
+  v_updated public.profiles;
+  v_profile_status text;
+  v_card_status text;
+BEGIN
+  PERFORM public.audit_as(p_actor_id);
+
+  UPDATE public.profiles
+  SET
+    full_name   = CASE WHEN p_updates ? 'full_name'   THEN p_updates->>'full_name' ELSE full_name END,
+    student_id  = CASE WHEN p_updates ? 'student_id'  THEN p_updates->>'student_id' ELSE student_id END,
+    email       = CASE WHEN p_updates ? 'email'       THEN p_updates->>'email' ELSE email END,
+    role        = CASE WHEN p_updates ? 'role'        THEN (p_updates->>'role')::public.user_role ELSE role END,
+    status      = CASE WHEN p_updates ? 'status'      THEN p_updates->>'status' ELSE status END,
+    patron_type = CASE WHEN p_updates ? 'patron_type' THEN p_updates->>'patron_type' ELSE patron_type END,
+    department  = CASE WHEN p_updates ? 'department'  THEN p_updates->>'department' ELSE department END,
+    permissions = CASE WHEN p_updates ? 'permissions' THEN p_updates->'permissions' ELSE permissions END,
+    address     = CASE WHEN p_updates ? 'address'     THEN p_updates->>'address' ELSE address END,
+    phone       = CASE WHEN p_updates ? 'phone'       THEN p_updates->>'phone' ELSE phone END,
+    updated_at  = NOW()
+  WHERE id = p_target_id
+  RETURNING * INTO v_updated;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Target profile not found';
+  END IF;
+
+  IF p_updates ? 'status' AND NULLIF(p_updates->>'status', '') IS NOT NULL THEN
+    v_profile_status := UPPER(p_updates->>'status');
+    v_card_status := CASE v_profile_status
+      WHEN 'INACTIVE' THEN 'SUSPENDED'
+      WHEN 'GRADUATED' THEN 'EXPIRED'
+      WHEN 'DELETED' THEN 'ARCHIVED'
+      ELSE v_profile_status
+    END;
+
+    UPDATE public.library_cards
+    SET status = v_card_status,
+        updated_at = NOW()
+    WHERE user_id = p_target_id;
+  END IF;
+
+  RETURN v_updated;
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.admin_update_profile(uuid, uuid, jsonb) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_update_profile(uuid, uuid, jsonb) TO service_role;

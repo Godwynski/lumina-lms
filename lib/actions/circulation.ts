@@ -4,7 +4,6 @@ import { z } from 'zod';
 import { createSafeAction } from './action-utils';
 import { accessionNumberSchema } from '@/lib/validations/catalog';
 import { logger } from '@/lib/logger';
-import { logAuditActivity } from '@/lib/audit';
 import { revalidateTag, revalidatePath } from 'next/cache';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { sendNotification } from '@/lib/notifications';
@@ -315,12 +314,22 @@ export const checkoutBook = createSafeAction(
 
     // 2. Execute RPC using Admin Client to bypass client execution restrictions
     const admin = createAdminClient();
+    const hasOverride = !previewOnly && isBlocked && Boolean(trimmedOverride);
     const { data, error } = await admin.rpc('process_qr_checkout', {
       p_librarian_id: String(staff.id),
       p_card_qr: studentCardQr.trim(),
       p_book_qr: bookQr.trim(),
       p_idempotency_key: idempotencyKey ?? null,
       p_preview_only: previewOnly,
+      ...(hasOverride
+        ? {
+            p_override_reason: trimmedOverride,
+            p_override_meta: {
+              overdueCount: eligibility.overdueCount,
+              receivableTotal: eligibility.receivableTotal,
+            },
+          }
+        : {}),
     });
 
     if (error) {
@@ -351,41 +360,6 @@ export const checkoutBook = createSafeAction(
 
     if (!previewOnly) {
       logger.info('circulation', 'Checkout successful', { bookQr, librarianId: staff.id });
-      await logAuditActivity(
-        String(staff.id),
-        'borrowing_record',
-        result.borrowing_id || null,
-        'checkout',
-        `Checked out book '${result.book_title}' to ${result.student_name} (QR: ${bookQr})`,
-        { studentCardQr, bookQr, student_user_id: studentUserId, studentName: result.student_name, bookTitle: result.book_title },
-        null,
-        { status: 'ACTIVE', book_qr: bookQr }
-      );
-
-      if (isBlocked && trimmedOverride) {
-        await logAuditActivity(
-          String(staff.id),
-          'borrowing_record',
-          result.borrowing_id || null,
-          'checkout_override',
-          trimmedOverride,
-          {
-            studentCardQr,
-            bookQr,
-            student_user_id: studentUserId,
-            studentName: result.student_name,
-            bookTitle: result.book_title,
-            overdueCount: eligibility.overdueCount,
-            receivableTotal: eligibility.receivableTotal,
-          },
-          {
-            blocked: true,
-            overdueCount: eligibility.overdueCount,
-            receivableTotal: eligibility.receivableTotal,
-          },
-          { overridden: true, reason: trimmedOverride }
-        );
-      }
 
       // Notify the student
       if (studentUserId) {
@@ -446,7 +420,6 @@ export const returnBook = createSafeAction(
     const bookQr = await toCopyQr(supabase, rawBookQr);
     // Find the current borrower to notify them
     let studentUserId: string | null = null;
-    let returnCopy: { id: string; book_id: string } | null = null;
     if (!previewOnly) {
       const { data: copy } = await supabase
         .from('book_copies')
@@ -455,7 +428,6 @@ export const returnBook = createSafeAction(
         .maybeSingle();
       
       if (copy) {
-        returnCopy = copy;
         const { data: record } = await supabase
           .from('borrowing_records')
           .select('user_id')
@@ -476,6 +448,13 @@ export const returnBook = createSafeAction(
       p_book_qr: bookQr.trim(),
       p_idempotency_key: idempotencyKey ?? null,
       p_preview_only: previewOnly,
+      ...(previewOnly
+        ? {}
+        : {
+            p_settle_fine: settleFine,
+            p_resolution: resolution,
+            p_remarks: remarks?.trim() || null,
+          }),
     });
 
     if (error) {
@@ -511,59 +490,7 @@ export const returnBook = createSafeAction(
     }
 
     if (!previewOnly && !result.idempotent) {
-      const fineAmount = Number(result.fine_amount ?? 0);
-      const trimmedRemarks = remarks?.trim() || null;
-      const settledDuringReturn = settleFine && Boolean(result.borrowing_id) && fineAmount > 0;
-      if (settledDuringReturn) {
-        const settledAt = new Date().toISOString();
-        const { error: settleError } = await admin
-          .from('borrowing_records')
-          .update({
-            fine_settled_at: settledAt,
-            fine_resolution: resolution,
-            fine_remarks: trimmedRemarks,
-            fine_settled_by: staff.id,
-            updated_at: settledAt,
-          })
-          .eq('id', result.borrowing_id!)
-          .is('fine_settled_at', null);
-        if (settleError) {
-          throw new Error(settleError.message || 'Book returned, but failed to settle overdue fine.');
-        }
-      }
-
-      const resolutionLabel = resolution === 'CONDONED' ? 'Condoned' : 'Paid';
-      const remarkSuffix = trimmedRemarks ? ` — Remarks: ${trimmedRemarks}` : '';
-      const fineAuditSuffix = settledDuringReturn
-        ? ` — ${resolutionLabel} PHP ${fineAmount.toFixed(2)} fine${remarkSuffix}`
-        : '';
-
       logger.info('circulation', 'Return successful', { bookQr, librarianId: staff.id });
-      await logAuditActivity(
-        String(staff.id),
-        'book_copy',
-        returnCopy?.id || null,
-        'return',
-        `Returned book '${result.book_title}' from ${result.student_name} (QR: ${bookQr})${
-          result.reservation_ready ? ` — reserved for ${result.reserved_for}` : ''
-        }${fineAuditSuffix}`,
-        {
-          bookQr,
-          book_id: returnCopy?.book_id,
-          book_copy_id: returnCopy?.id,
-          student_user_id: studentUserId,
-          studentName: result.student_name,
-          bookTitle: result.book_title,
-          reservationReady: result.reservation_ready,
-          fineAmount,
-          fineSettled: settledDuringReturn,
-          ...(settledDuringReturn
-            ? { fineResolution: resolution, fineRemarks: trimmedRemarks }
-            : {}),
-        },
-        { status: 'BORROWED' },
-        { status: 'RETURNED' }
-      );
 
       // Notify the student
       if (studentUserId) {
