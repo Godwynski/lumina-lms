@@ -11,6 +11,7 @@ import { getCatalogStaff } from './auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { getMe } from '@/lib/auth-helpers';
+import { accessionRun, copyDetailsSchema, newAccessionNumberSchema } from '@/lib/validations/catalog';
 import { copyAcquisitionSchema, copyDispositionSchema, hasCopyAcquisition, libraryDate, type CopyLifecycle } from '@/lib/copy-acquisition';
 
 export interface RawCopy {
@@ -20,6 +21,10 @@ export interface RawCopy {
   condition: string;
   qr_string: string;
   accession_number: string;
+  section: string | null;
+  location: string | null;
+  call_number: string | null;
+  author_number: string | null;
   created_at: string;
   reservations?: Array<{
     id: string;
@@ -57,16 +62,24 @@ function refreshBookInventory(bookId: string) {
   revalidatePath(`/student-catalog/${bookId}`);
 }
 
+const ACCESSION_TAKEN = 'That accession number is already used by another copy. Nothing was saved.';
+
 export const addBookCopies = createSafeAction(
   z.object({
     bookId: z.string(),
     copiesCount: z.number().int().min(1).max(50),
+    firstAccession: newAccessionNumberSchema.optional(),
     acquisition: copyAcquisitionSchema.optional(),
   }),
-  async ({ bookId, copiesCount, acquisition }, { supabase }) => {
-    const { data, error } = hasCopyAcquisition(acquisition)
+  async ({ bookId, copiesCount, firstAccession, acquisition }, { supabase }) => {
+    const accessions = firstAccession ? accessionRun(firstAccession, copiesCount) : [];
+    const { data, error } = firstAccession || hasCopyAcquisition(acquisition)
       ? await createAdminClient().rpc('create_book_copy_batch', {
-        p_copies: Array.from({ length: copiesCount }, () => ({ book_id: bookId, acquisition })),
+        p_copies: Array.from({ length: copiesCount }, (_, index) => ({
+          book_id: bookId,
+          ...(hasCopyAcquisition(acquisition) ? { acquisition } : {}),
+          ...(firstAccession ? { accession_number: accessions[index] } : {}),
+        })),
       })
       : await supabase.from('book_copies').insert(
         Array.from({ length: copiesCount }, () => ({ book_id: bookId, status: 'AVAILABLE' })),
@@ -74,7 +87,7 @@ export const addBookCopies = createSafeAction(
 
     if (error) {
       logger.error('catalog', `Failed to add copies for book ID: ${bookId}`, { error: error.message });
-      throw new Error('Failed to add book copies.');
+      throw new Error(error.code === '23505' ? ACCESSION_TAKEN : 'Failed to add book copies.');
     }
 
     refreshBookInventory(bookId);
@@ -83,7 +96,7 @@ export const addBookCopies = createSafeAction(
     return [null, {
       reason: `Added ${copiesCount} copies to book ID: ${bookId}`,
       entityId: copyIds.length === 1 ? copyIds[0] : null,
-      details: { book_id: bookId, copiesCount, copyIds, ...(hasCopyAcquisition(acquisition) ? { acquisition } : {}) }
+      details: { book_id: bookId, copiesCount, copyIds, ...(firstAccession ? { accessions } : {}), ...(hasCopyAcquisition(acquisition) ? { acquisition } : {}) }
     }];
   },
   { 
@@ -107,6 +120,31 @@ export const updateCopyAcquisition = createSafeAction(
   z.object({ id: z.string().min(1), acquisition: copyAcquisitionSchema }),
   ({ id, acquisition }, { userId }) => saveCopyChange(userId, id, { acquisition }),
   { allowedRoles: ['super_admin', 'librarian'] },
+);
+
+export const updateCopyDetails = createSafeAction(
+  copyDetailsSchema,
+  async ({ id, ...details }, { supabase }) => {
+    const columns = 'book_id, accession_number, section, location, call_number, author_number';
+    const { data: before, error: readError } = await supabase.from('book_copies').select(columns).eq('id', id).single();
+    if (readError || !before) throw new Error('Copy not found.');
+    if (details.accession_number !== before.accession_number) {
+      const checked = newAccessionNumberSchema.safeParse(details.accession_number);
+      if (!checked.success) throw new Error(checked.error.issues[0].message);
+    }
+    const { data: after, error } = await supabase.from('book_copies').update(details).eq('id', id).select(columns).single();
+    if (error) throw new Error(error.code === '23505' ? ACCESSION_TAKEN : 'Could not save the copy details.');
+
+    refreshBookInventory(before.book_id);
+    return [after, {
+      reason: `Updated copy ${after.accession_number}`,
+      entityId: id,
+      oldValue: before,
+      newValue: after,
+      details: { book_id: before.book_id, book_copy_id: id },
+    }];
+  },
+  { auditAction: 'update_copy_details', auditEntity: 'book_copy', allowedRoles: ['super_admin', 'librarian'] },
 );
 
 export const recordCopyDisposition = createSafeAction(
@@ -226,7 +264,7 @@ export async function getBookPublicDetails(bookId: string) {
     const me = await getMe();
     if (me?.isStaff) {
       const { data, error } = await me.supabase.from('books')
-        .select('id, title, author, isbn, description, dewey_decimal, category_id, tags, section, location, cover_url, total_copies, available_copies, categories(name)')
+        .select('id, title, author, isbn, description, dewey_decimal, edition, publisher, author_number, copyright_text, published_year, category_id, tags, section, location, cover_url, total_copies, available_copies, categories(name)')
         .eq('id', bookId).maybeSingle();
       if (error) throw new Error(error.message);
       book = data;
@@ -254,7 +292,7 @@ export async function getBookAdminDetails(bookId: string) {
     supabase
       .from('book_copies')
       .select(`
-        id, book_id, status, condition, qr_string, accession_number, created_at,
+        id, book_id, status, condition, qr_string, accession_number, created_at, section, location, call_number, author_number,
         reservations!copy_id (
           id,
           status,
@@ -320,6 +358,10 @@ export async function getBookAdminDetails(bookId: string) {
       condition: copy.condition,
       qr_string: copy.qr_string,
       accession_number: copy.accession_number,
+      section: copy.section,
+      location: copy.location,
+      call_number: copy.call_number,
+      author_number: copy.author_number,
       created_at: copy.created_at,
       ...(canReadLifecycle ? { lifecycle: lifecycleByCopy.get(copy.id) ?? null } : {}),
       reservation: activeRes ? {

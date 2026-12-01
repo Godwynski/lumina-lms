@@ -63,9 +63,9 @@ export function ModernBookCard({ book, priority = false, canManage = true }: Mod
 
               <dl className="space-y-1.5 text-xs">
                 {[
-                  { icon: MapPin, label: 'Location', value: book.location || 'Central Shelf' },
-                  { icon: Layers, label: 'ISBN', value: book.isbn || 'INTERNAL-STOCK' },
-                  { icon: Tag, label: 'DDC', value: book.dewey_decimal },
+                  { icon: MapPin, label: 'Location', value: book.location },
+                  { icon: Layers, label: 'ISBN', value: book.isbn },
+                  { icon: Tag, label: 'Call no.', value: book.dewey_decimal },
                 ].map(({ icon: Icon, label, value }) => value && (
                   <div key={label} className="flex items-baseline gap-2">
                     <dt className="flex shrink-0 items-center gap-1.5 font-medium text-muted-foreground">
@@ -115,7 +115,7 @@ export function ModernBookCard({ book, priority = false, canManage = true }: Mod
               )}
             </div>
             <span className="text-xs font-medium text-muted-foreground truncate max-w-[120px]">
-              {book.section || "General"}
+              {book.section}
             </span>
           </div>
 

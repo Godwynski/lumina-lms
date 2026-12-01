@@ -710,6 +710,10 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
           isbn: '',
           description: '',
           published_year: '',
+          edition: '',
+          publisher: '',
+          author_number: '',
+          copyright_text: '',
         });
         return (
           <BookDetailsForm
@@ -735,7 +739,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       const ddcInput = container.querySelector('input[placeholder="e.g. 621.389"]') as HTMLInputElement;
       const isbnInput = container.querySelector('input[placeholder="9780132350884"]') as HTMLInputElement;
       const tagsInput = container.querySelector('input[placeholder="Programming, Best Practices, Engineering"]') as HTMLInputElement;
-      const sectionInput = container.querySelector('input[placeholder="e.g. CS Reference"]') as HTMLInputElement;
+      const sectionInput = container.querySelector('input[placeholder="e.g. Reference"]') as HTMLInputElement;
       const locationInput = container.querySelector('input[placeholder="e.g. Shelf A-5"]') as HTMLInputElement;
       const copiesInput = container.querySelector('input[max="100"]') as HTMLInputElement;
 
@@ -749,6 +753,16 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       await typeIntoInput(sectionInput, 'Engineering');
       await typeIntoInput(locationInput, 'Row 4');
       await typeIntoInput(copiesInput, '5');
+      const byLabel = (label: string) => Array.from(container.querySelectorAll('input')).find((control) =>
+        Array.from(control.labels ?? []).some((item) => item.textContent === label));
+      await typeIntoInput(byLabel('Edition or volume')!, 'Vol 1');
+      await typeIntoInput(byLabel('Publisher')!, 'Addison-Wesley');
+      await typeIntoInput(byLabel('Author number')!, 'Ev15d');
+      await typeIntoInput(byLabel('Copyright (if not a single year)')!, '1998-99');
+      expect(updates).toContainEqual({ edition: 'Vol 1' });
+      expect(updates).toContainEqual({ publisher: 'Addison-Wesley' });
+      expect(updates).toContainEqual({ author_number: 'Ev15d' });
+      expect(updates).toContainEqual({ copyright_text: '1998-99' });
 
       const categoryTrigger = container.querySelector('[role="combobox"]');
       await selectRadixOption(categoryTrigger, 'Mathematics');
@@ -899,7 +913,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
 
       const titleInput = handle.container.querySelector('input[placeholder="e.g. Clean Code"]') as HTMLInputElement;
       const authorInput = handle.container.querySelector('input[placeholder="e.g. Robert C. Martin"]') as HTMLInputElement;
-      const sectionInput = handle.container.querySelector('input[placeholder="e.g. CS Reference"]') as HTMLInputElement;
+      const sectionInput = handle.container.querySelector('input[placeholder="e.g. Reference"]') as HTMLInputElement;
       const locationInput = handle.container.querySelector('input[placeholder="e.g. Shelf A-5"]') as HTMLInputElement;
       await typeIntoInput(titleInput, 'SICP');
       await typeIntoInput(authorInput, 'Abelson & Sussman');
@@ -1365,7 +1379,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       expect(handle.container).toHaveTextContent('OUT');
       expect(handle.container).toHaveTextContent('0 / 3 In Pool');
       const metadata = handle.container.querySelector('dl')!;
-      expect(Array.from(metadata.querySelectorAll('dt'), (label) => label.textContent?.trim())).toEqual(['Location:', 'ISBN:', 'DDC:']);
+      expect(Array.from(metadata.querySelectorAll('dt'), (label) => label.textContent?.trim())).toEqual(['Location:', 'ISBN:', 'Call no.:']);
       expect(metadata.querySelector('dd')).toHaveTextContent('Shelf A-2');
 
       // Image error fallback

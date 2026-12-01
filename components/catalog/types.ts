@@ -12,6 +12,18 @@ export interface BookDetail {
   categories: { name?: string } | { name?: string }[] | null;
   tags: string[] | null;
   dewey_decimal?: string | null;
+  edition?: string | null;
+  publisher?: string | null;
+  author_number?: string | null;
+  copyright_text?: string | null;
+  published_year?: number | null;
+}
+
+/** Where a copy is kept when that differs from its title. */
+export interface CopyPlace {
+  section: string | null;
+  location: string | null;
+  call_number: string | null;
 }
 
 export interface AvailabilityStatus {
@@ -23,6 +35,7 @@ export interface AvailabilityStatus {
   reservationId: string | null;
   /** Copies in MAINTENANCE or LOST. */
   outOfServiceCount?: number;
+  otherPlaces?: CopyPlace[];
 }
 
 /** No copy in stock or able to return to the shelf through normal circulation. */

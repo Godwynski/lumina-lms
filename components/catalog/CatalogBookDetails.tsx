@@ -76,15 +76,27 @@ export function CatalogBookDetails({ book, availability, isAvailabilityLoading, 
         <dl className="grid min-w-0 flex-1 grid-cols-2 gap-4">
           <div className="min-w-0">
             <dt className="text-xs font-medium text-muted-foreground">Shelf location</dt>
-            <dd className="mt-0.5 break-words text-sm font-medium">{book.location || 'Main Floor'}</dd>
+            <dd className="mt-0.5 break-words text-sm font-medium">{book.location || 'Not recorded'}</dd>
           </div>
           <div className="min-w-0">
             <dt className="text-xs font-medium text-muted-foreground">Section</dt>
-            <dd className="mt-0.5 break-words text-sm font-medium">{book.section || 'General'}</dd>
+            <dd className="mt-0.5 break-words text-sm font-medium">{book.section || 'Not recorded'}</dd>
           </div>
         </dl>
         {actions}
       </div>
+
+      {!!availability.otherPlaces?.length && (
+        <section aria-label="Other shelves" className="text-sm">
+          <h3 className="font-semibold">Some copies are kept elsewhere</h3>
+          <ul className="mt-1 text-muted-foreground">
+            {availability.otherPlaces.map((place) => {
+              const text = [place.section ?? book.section, place.location ?? book.location, place.call_number ?? book.dewey_decimal].filter(Boolean).join(' · ');
+              return <li key={text} className="break-words">{text}</li>;
+            })}
+          </ul>
+        </section>
+      )}
 
       <section aria-label="Description">
         <h3 className="text-sm font-semibold">Description</h3>
@@ -96,7 +108,10 @@ export function CatalogBookDetails({ book, availability, isAvailabilityLoading, 
       <dl className="grid grid-cols-2 gap-4 border-t border-border pt-4 sm:grid-cols-3">
         {[
           { label: 'ISBN', value: book.isbn || 'N/A' },
-          { label: 'DDC', value: book.dewey_decimal || 'N/A' },
+          { label: 'Call number', value: [book.dewey_decimal, book.author_number].filter(Boolean).join(' ') || 'N/A' },
+          ...(book.edition ? [{ label: 'Edition or volume', value: book.edition }] : []),
+          ...(book.publisher ? [{ label: 'Publisher', value: book.publisher }] : []),
+          ...(book.copyright_text || book.published_year ? [{ label: 'Copyright', value: book.copyright_text || String(book.published_year) }] : []),
           { label: 'Category', value: categoryName || 'Uncategorized' },
         ].map(({ label, value }) => (
           <div key={label} className="min-w-0">

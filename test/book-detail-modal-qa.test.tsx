@@ -30,6 +30,18 @@ afterEach(() => {
 });
 
 describe('BookDetailModal (student)', () => {
+  it('lists other shelves and register details, and says when a shelf is not recorded', async () => {
+    const book = { ...baseBook, dewey_decimal: '004.22', author_number: 'H35', edition: 'Vol 1', publisher: 'Rex', copyright_text: 'n.d.', published_year: 1999, available_copies: 1, total_copies: 2 };
+    publicDetails.mockResolvedValue({ book, availability: { ...noHold, otherPlaces: [{ section: 'Reference', location: 'R2', call_number: null }] } });
+    await act(async () => root.render(<BookDetailModal bookId="b" open variant="student" onOpenChange={vi.fn()} />));
+    const dialog = document.querySelector('[role="dialog"]')!;
+    expect(dialog).toHaveTextContent('Shelf locationNot recorded');
+    expect(dialog).not.toHaveTextContent('Main Floor');
+    expect(dialog.querySelector('[aria-label="Other shelves"]')).toHaveTextContent('Reference · R2 · 004.22');
+    for (const text of ['Call number004.22 H35', 'Edition or volumeVol 1', 'PublisherRex', 'Copyrightn.d.']) expect(dialog).toHaveTextContent(text);
+    expect(dialog).not.toHaveTextContent('1999');
+  });
+
   it('has no full-page link in the header and keeps the reservation action in the footer', async () => {
     publicDetails.mockResolvedValue({ book: { ...baseBook, section: 'General', location: 'Shelf A2', available_copies: 2, total_copies: 3 }, availability: noHold });
     await act(async () => root.render(<BookDetailModal bookId="b" open variant="student" onOpenChange={vi.fn()} />));

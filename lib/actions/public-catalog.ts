@@ -55,7 +55,7 @@ export async function getPublicBookById(id: string) {
   const supabase = createSafeClient();
   const { data, error } = await supabase
     .from('books')
-    .select('id, title, author, isbn, description, dewey_decimal, category_id, tags, section, location, cover_url, total_copies, available_copies, categories(name)')
+    .select('id, title, author, isbn, description, dewey_decimal, edition, publisher, author_number, copyright_text, published_year, category_id, tags, section, location, cover_url, total_copies, available_copies, categories(name)')
     .eq('id', id)
     .eq('is_active', true)
     .maybeSingle();

@@ -53,6 +53,14 @@ export async function getBookAvailabilityStatus(bookId: string) {
     .eq('book_id', bookId)
     .in('status', ['MAINTENANCE', 'LOST']);
 
+  // 4. Copies kept somewhere other than the title's usual shelf
+  const { data: places } = await supabase
+    .from('book_copies')
+    .select('section, location, call_number')
+    .eq('book_id', bookId)
+    .not('status', 'in', '(SOLD,DONATED_OUT,LOST)')
+    .or('section.not.is.null,location.not.is.null,call_number.not.is.null');
+
   return {
     nextAvailableDate,
     hasReservation,
@@ -61,7 +69,16 @@ export async function getBookAvailabilityStatus(bookId: string) {
     holdExpiresAt,
     reservationId: userRes?.id || null,
     outOfServiceCount: outOfService ?? 0,
+    otherPlaces: distinctPlaces(places),
   };
+}
+
+type CopyPlaceRow = { section: string | null; location: string | null; call_number: string | null };
+
+function distinctPlaces(places: CopyPlaceRow[] | null): CopyPlaceRow[] | undefined {
+  if (!places?.length) return undefined;
+  return [...new Map(places.map(({ section, location, call_number }) =>
+    [JSON.stringify([section, location, call_number]), { section, location, call_number }])).values()];
 }
 
 export const cancelReservation = createSafeAction(

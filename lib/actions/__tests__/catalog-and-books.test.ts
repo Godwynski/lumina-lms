@@ -48,7 +48,7 @@ import { fetchBooksCore, fetchCategoriesCore } from '@/lib/actions/books-core';
 import { assertStaffCatalogAccess } from '@/lib/actions/catalog/auth';
 import { getCategories, getOrCreateCategoryByName } from '@/lib/actions/catalog/categories';
 import { getBooks, createBook, updateBook, softDeleteBook, restoreBook } from '@/lib/actions/catalog/books';
-import { addBookCopies, updateBookCopyStatus, getBookPublicDetails, getBookAdminDetails, recordCopyDisposition, updateCopyAcquisition } from '@/lib/actions/catalog/copies';
+import { addBookCopies, updateBookCopyStatus, getBookPublicDetails, getBookAdminDetails, recordCopyDisposition, updateCopyAcquisition, updateCopyDetails } from '@/lib/actions/catalog/copies';
 import { libraryDate } from '@/lib/copy-acquisition';
 import { getBooksForExport, batchImportBooks, lookupAndImportISBN } from '@/lib/actions/catalog/import-export';
 import { fetchISBNDetails } from '@/lib/actions/isbn-lookup';
@@ -708,6 +708,63 @@ describe('Catalog & Books Server Actions', () => {
       });
       expect(mockLogAuditActivity).toHaveBeenCalledWith('lib-1', 'book_copy', null, 'create',
         expect.any(String), { book_id: 'book-1', copiesCount: 2, copyIds: ['copy-1', 'copy-2'], acquisition }, null, null);
+    });
+
+    it('numbers a batch from the first accession number, keeps leading zeros and refuses bad or used numbers', async () => {
+      setAuthUser(serverClientHelper, { id: 'lib-1' }, { id: 'lib-1', role: 'librarian', status: 'ACTIVE' });
+      adminClientHelper.setRpcResponse([{ id: 'copy-1' }, { id: 'copy-2' }, { id: 'copy-3' }], null, 'create_book_copy_batch');
+      expect(await addBookCopies({ bookId: 'book-1', copiesCount: 3, firstAccession: ' 0098 ' })).toEqual({ success: true, data: null });
+      expect(adminClientHelper.rpc).toHaveBeenCalledWith('create_book_copy_batch', {
+        p_copies: ['0098', '0099', '0100'].map((accession_number) => ({ book_id: 'book-1', accession_number })),
+      });
+      expect(mockLogAuditActivity).toHaveBeenCalledWith('lib-1', 'book_copy', null, 'create',
+        expect.any(String), expect.objectContaining({ accessions: ['0098', '0099', '0100'] }), null, null);
+
+      adminClientHelper.rpc.mockClear();
+      const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      expect(await addBookCopies({ bookId: 'book-1', copiesCount: 1, firstAccession: 'ACC-900001' })).toMatchObject({ success: false, error: 'Validation failed' });
+      expect(await addBookCopies({ bookId: 'book-1', copiesCount: 1, firstAccession: '12 34' })).toMatchObject({ success: false, error: 'Validation failed' });
+      expect(await addBookCopies({ bookId: 'book-1', copiesCount: 2, firstAccession: '6367a' })).toMatchObject({ success: false, error: expect.stringContaining('digits only') });
+      expect(adminClientHelper.rpc).not.toHaveBeenCalled();
+
+      adminClientHelper.setRpcResponse(null, { code: '23505', message: 'duplicate key' }, 'create_book_copy_batch');
+      expect(await addBookCopies({ bookId: 'book-1', copiesCount: 1, firstAccession: '6367a' })).toMatchObject({
+        success: false, error: 'That accession number is already used by another copy. Nothing was saved.',
+      });
+      errSpy.mockRestore();
+    });
+
+    it('corrects one copy with old and new values in the audit log, for managers only', async () => {
+      const details = { id: 'copy-1', accession_number: '4622', section: 'Reference', location: ' ', call_number: null, author_number: null };
+      const before = { book_id: 'book-1', accession_number: '4621', section: null, location: 'A1', call_number: null, author_number: null };
+      const after = { ...before, accession_number: '4622', section: 'Reference', location: null };
+      setAuthUser(serverClientHelper, { id: 'staff-1' }, { id: 'staff-1', role: 'library_staff', status: 'ACTIVE', permissions: { manage_inventory: true } });
+      expect(await updateCopyDetails(details)).toEqual({ success: false, error: 'Unauthorized access' });
+
+      setAuthUser(serverClientHelper, { id: 'lib-1' }, { id: 'lib-1', role: 'librarian', status: 'ACTIVE' });
+      const update = createMockQueryBuilder(after, null);
+      queueTableBuilders(serverClientHelper, 'book_copies', [createMockQueryBuilder(before, null), update]);
+      expect(await updateCopyDetails(details)).toMatchObject({ success: true });
+      expect(update.update).toHaveBeenCalledWith({ accession_number: '4622', section: 'Reference', location: null, call_number: null, author_number: null });
+      expect(mockLogAuditActivity).toHaveBeenCalledWith('lib-1', 'book_copy', 'copy-1', 'update_copy_details',
+        expect.any(String), { book_id: 'book-1', book_copy_id: 'copy-1' }, before, after);
+      expect(mockRevalidatePath).toHaveBeenCalledWith('/student-catalog/book-1');
+
+      const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const taken = createMockQueryBuilder(null, { code: '23505', message: 'duplicate key' });
+      queueTableBuilders(serverClientHelper, 'book_copies', [createMockQueryBuilder(before, null), taken]);
+      expect(await updateCopyDetails(details)).toMatchObject({ success: false, error: expect.stringContaining('already used') });
+      queueTableBuilders(serverClientHelper, 'book_copies', [createMockQueryBuilder(null, { message: 'no rows' })]);
+      expect(await updateCopyDetails(details)).toMatchObject({ success: false, error: 'Copy not found.' });
+
+      const untouched = createMockQueryBuilder(null, null);
+      queueTableBuilders(serverClientHelper, 'book_copies', [createMockQueryBuilder(before, null), untouched]);
+      expect(await updateCopyDetails({ ...details, accession_number: 'acc-5' })).toMatchObject({ success: false, error: expect.stringContaining('ACC-') });
+      expect(untouched.update).not.toHaveBeenCalled();
+      const demo = { ...before, accession_number: 'ACC-000001' };
+      queueTableBuilders(serverClientHelper, 'book_copies', [createMockQueryBuilder(demo, null), createMockQueryBuilder(demo, null)]);
+      expect(await updateCopyDetails({ ...details, accession_number: 'ACC-000001' })).toMatchObject({ success: true });
+      errSpy.mockRestore();
     });
 
     it('updateBookCopyStatus refuses LOST -> AVAILABLE while a lost borrow is open, and allows it once none is', async () => {

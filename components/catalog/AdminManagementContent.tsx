@@ -101,6 +101,10 @@ function bookEditFields(book: Book) {
     section: book.section || '',
     location: book.location || '',
     dewey_decimal: book.dewey_decimal || '',
+    edition: book.edition || '',
+    publisher: book.publisher || '',
+    author_number: book.author_number || '',
+    copyright_text: book.copyright_text || '',
   };
 }
 
@@ -155,6 +159,7 @@ export function AdminManagementContent({
   
   const [showAddCopies, setShowAddCopies] = useState(false);
   const [copiesToAdd, setCopiesToAdd] = useState('1');
+  const [firstAccession, setFirstAccession] = useState('');
   const [batchAcquisition, setBatchAcquisition] = useState(EMPTY_ACQUISITION);
   const [addCopiesError, setAddCopiesError] = useState<string | null>(null);
   const [addCopiesLoading, setAddCopiesLoading] = useState(false);
@@ -243,6 +248,10 @@ export function AdminManagementContent({
         section: editForm.section || null,
         location: editForm.location || null,
         dewey_decimal: editForm.dewey_decimal || null,
+        edition: editForm.edition || null,
+        publisher: editForm.publisher || null,
+        author_number: editForm.author_number || null,
+        copyright_text: editForm.copyright_text || null,
       };
 
       const result = await updateBook({ id: book.id, bookData: submissionData });
@@ -318,6 +327,7 @@ export function AdminManagementContent({
   const closeAddCopies = () => {
     setShowAddCopies(false);
     setCopiesToAdd('1');
+    setFirstAccession('');
     setBatchAcquisition(EMPTY_ACQUISITION);
     setAddCopiesError(null);
   };
@@ -341,6 +351,7 @@ export function AdminManagementContent({
       const result = await addBookCopies({
         bookId: book.id,
         copiesCount,
+        ...(firstAccession.trim() ? { firstAccession: firstAccession.trim() } : {}),
         ...(hasCopyAcquisition(batchAcquisition) ? { acquisition: batchAcquisition } : {}),
       });
       if (!result.success) throw new Error(result.error);
@@ -375,9 +386,12 @@ export function AdminManagementContent({
     paginatedCopies.some((copy) => copy.id === copyNotice?.id && (canManage || copy.lifecycle !== undefined));
   const bookFields = [
     { label: 'ISBN', value: book.isbn },
-    { label: 'DDC', value: book.dewey_decimal },
+    { label: 'Call number', value: book.dewey_decimal },
+    { label: 'Author number', value: book.author_number },
+    { label: 'Edition or volume', value: book.edition },
+    { label: 'Publisher', value: book.publisher },
     { label: 'Category', value: categoryName },
-    { label: 'Published year', value: book.published_year },
+    { label: 'Published year', value: book.copyright_text || book.published_year },
     { label: 'Section', value: book.section },
     { label: 'Shelf location', value: book.location },
   ];
@@ -470,9 +484,25 @@ export function AdminManagementContent({
                     <FieldGroup label="ISBN" className="min-w-0 lg:col-span-3">
                       <Input value={editForm.isbn} readOnly placeholder="Not recorded" className={cn(BOOK_FIELD_CLASS, 'bg-muted/40 text-muted-foreground')} />
                     </FieldGroup>
-                    <FieldGroup label="Dewey Decimal (DDC)" className="min-w-0 lg:col-span-3">
+                    <FieldGroup label="Call number" className="min-w-0 lg:col-span-3">
                       <Input value={editForm.dewey_decimal} onChange={(e) => setEditForm((draft) => ({ ...draft, dewey_decimal: e.target.value }))}
                         className={BOOK_FIELD_CLASS} />
+                    </FieldGroup>
+                    <FieldGroup label="Edition or volume" className="min-w-0 lg:col-span-3">
+                      <Input value={editForm.edition} onChange={(e) => setEditForm((draft) => ({ ...draft, edition: e.target.value }))}
+                        className={BOOK_FIELD_CLASS} placeholder="e.g. 2nd or Vol 1" />
+                    </FieldGroup>
+                    <FieldGroup label="Publisher" className="min-w-0 lg:col-span-3">
+                      <Input value={editForm.publisher} onChange={(e) => setEditForm((draft) => ({ ...draft, publisher: e.target.value }))}
+                        className={BOOK_FIELD_CLASS} />
+                    </FieldGroup>
+                    <FieldGroup label="Author number" className="min-w-0 lg:col-span-3">
+                      <Input value={editForm.author_number} onChange={(e) => setEditForm((draft) => ({ ...draft, author_number: e.target.value }))}
+                        className={BOOK_FIELD_CLASS} placeholder="e.g. M37c" />
+                    </FieldGroup>
+                    <FieldGroup label="Copyright (if not a single year)" className="min-w-0 lg:col-span-3">
+                      <Input value={editForm.copyright_text} onChange={(e) => setEditForm((draft) => ({ ...draft, copyright_text: e.target.value }))}
+                        className={BOOK_FIELD_CLASS} placeholder="e.g. 1998-99" />
                     </FieldGroup>
                   </div>
                 </fieldset>
@@ -586,6 +616,10 @@ export function AdminManagementContent({
                       className="h-9 w-24"
                     />
                   </FieldGroup>
+                  <FieldGroup label="First accession number (optional)" className="min-w-0 flex-1 sm:max-w-64">
+                    <Input value={firstAccession} maxLength={20} placeholder="Automatic" disabled={addCopiesLoading} aria-label="First accession number"
+                      onChange={(event) => { setFirstAccession(event.target.value); setAddCopiesError(null); }} className="h-9" />
+                  </FieldGroup>
                   <div className="flex flex-wrap gap-2">
                     <Button type="button" variant="ghost" size="sm" onClick={closeAddCopies} disabled={addCopiesLoading}>Cancel</Button>
                     <Button type="submit" size="sm" disabled={addCopiesLoading}>{addCopiesLoading ? 'Adding…' : 'Confirm'}</Button>
@@ -694,6 +728,7 @@ export function AdminManagementContent({
                             <CopyDetails
                               key={expandedCopy.request}
                               copy={copy}
+                              title={book}
                               canManage={canManage}
                               reportLost={expandedCopy.view === 'lost'}
                               editAcquisition={expandedCopy.view === 'acquisition'}

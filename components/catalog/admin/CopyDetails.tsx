@@ -5,9 +5,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { FieldGroup } from '@/components/common/FieldGroup';
 import { CopyAcquisitionFields, CopyLifecycleSelect } from '@/components/catalog/CopyAcquisitionFields';
-import { recordCopyDisposition, updateCopyAcquisition } from '@/lib/actions/catalog';
+import { recordCopyDisposition, updateCopyAcquisition, updateCopyDetails } from '@/lib/actions/catalog';
 import { copyAcquisitionSchema, copyDispositionSchema, libraryDate, type CopyAcquisition } from '@/lib/copy-acquisition';
-import type { BookCopyWithReservation } from '@/lib/types';
+import { copyDetailsSchema } from '@/lib/validations/catalog';
+import type { Book, BookCopyWithReservation } from '@/lib/types';
 
 const DISPOSITION_LABELS = { SOLD: 'Sold', DONATED_OUT: 'Donated out', LOST: 'Lost' } as const;
 type Disposition = keyof typeof DISPOSITION_LABELS;
@@ -41,8 +42,24 @@ function dispositionOptions(copy: BookCopyWithReservation): Disposition[] {
   }
 }
 
+const PLACE_FIELDS = [
+  { key: 'section', label: 'Section', titleKey: 'section' },
+  { key: 'location', label: 'Shelf location', titleKey: 'location' },
+  { key: 'call_number', label: 'Call number', titleKey: 'dewey_decimal' },
+  { key: 'author_number', label: 'Author number', titleKey: 'author_number' },
+] as const;
+
+function placeFromCopy(copy: BookCopyWithReservation) {
+  return {
+    accession_number: copy.accession_number ?? '',
+    section: copy.section ?? '', location: copy.location ?? '',
+    call_number: copy.call_number ?? '', author_number: copy.author_number ?? '',
+  };
+}
+
 interface CopyDetailsProps {
   copy: BookCopyWithReservation;
+  title?: Pick<Book, 'section' | 'location' | 'dewey_decimal' | 'author_number'>;
   canManage: boolean;
   reportLost?: boolean;
   editAcquisition?: boolean;
@@ -51,9 +68,10 @@ interface CopyDetailsProps {
   onSaved: (message: string) => Promise<void>;
 }
 
-export function CopyDetails({ copy, canManage, reportLost, editAcquisition, onAcquisitionClose, copyActions, onSaved }: CopyDetailsProps) {
-  const [mode, setMode] = useState<'acquisition' | 'disposition' | null>(reportLost ? 'disposition' : editAcquisition ? 'acquisition' : null);
+export function CopyDetails({ copy, title, canManage, reportLost, editAcquisition, onAcquisitionClose, copyActions, onSaved }: CopyDetailsProps) {
+  const [mode, setMode] = useState<'acquisition' | 'disposition' | 'place' | null>(reportLost ? 'disposition' : editAcquisition ? 'acquisition' : null);
   const [acquisition, setAcquisition] = useState(() => acquisitionFromCopy(copy));
+  const [place, setPlace] = useState(() => placeFromCopy(copy));
   const [status, setStatus] = useState<Disposition | ''>(reportLost ? 'LOST' : '');
   const [date, setDate] = useState('');
   const [saleAmount, setSaleAmount] = useState('');
@@ -66,6 +84,8 @@ export function CopyDetails({ copy, canManage, reportLost, editAcquisition, onAc
   const lifecycle = copy.lifecycle;
   const isDisposed = copy.status === 'SOLD' || copy.status === 'DONATED_OUT';
   const options = canManage ? dispositionOptions(copy) : [];
+  const editingPlace = canManage && mode === 'place';
+  const ownPlace = PLACE_FIELDS.filter(({ key }) => copy[key]);
   const editingAcquisition = canManage && mode === 'acquisition';
   const recordingDisposition = options.length > 0 && mode === 'disposition';
   const copyIdentifier = copy.accession_number || copy.qr_string;
@@ -107,6 +127,28 @@ export function CopyDetails({ copy, canManage, reportLost, editAcquisition, onAc
       await onSaved('Acquisition details saved.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save acquisition details.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function savePlace(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingPlace || busy) return;
+    const validation = copyDetailsSchema.safeParse({ id: copy.id, ...place });
+    if (!validation.success) {
+      setError(validation.error.issues[0].message);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await updateCopyDetails(validation.data);
+      if (!result.success) throw new Error(result.error);
+      closeForm();
+      await onSaved(validation.data.accession_number === copy.accession_number ? 'Copy details saved.' : 'Copy details saved. Print a new label; the QR code still works.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save the copy details.');
     } finally {
       setBusy(false);
     }
@@ -169,6 +211,34 @@ export function CopyDetails({ copy, canManage, reportLost, editAcquisition, onAc
         </dl>
       ) : null}
 
+      {editingPlace ? (
+        <form aria-label={`Accession and shelf for ${copyIdentifier}`} noValidate onSubmit={savePlace} className="space-y-3">
+          <h4 className="break-words text-sm font-semibold">Accession and shelf for {copyIdentifier}</h4>
+          <fieldset disabled={busy} className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+            <FieldGroup label="Accession number">
+              <Input autoFocus maxLength={20} className="h-11 min-w-0" value={place.accession_number}
+                onChange={(event) => { setPlace({ ...place, accession_number: event.target.value }); setError(null); }} />
+            </FieldGroup>
+            {PLACE_FIELDS.map(({ key, label, titleKey }) => (
+              <FieldGroup key={key} label={label}>
+                <Input className="h-11 min-w-0" value={place[key]} placeholder={title?.[titleKey] ? `Same as title: ${title[titleKey]}` : 'Same as title'}
+                  onChange={(event) => { setPlace({ ...place, [key]: event.target.value }); setError(null); }} />
+              </FieldGroup>
+            ))}
+          </fieldset>
+          <p className="text-xs text-muted-foreground">Leave a field empty to use the title&apos;s value.</p>
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" className="min-h-11" disabled={busy}>{busy ? 'Saving…' : 'Save copy details'}</Button>
+            <Button type="button" variant="outline" className="min-h-11" onClick={closeForm} disabled={busy}>Cancel</Button>
+          </div>
+        </form>
+      ) : ownPlace.length > 0 && (
+        <dl className="flex flex-wrap gap-x-8 gap-y-2 text-sm">
+          {ownPlace.map(({ key, label }) => <div key={key}><dt className="text-xs text-muted-foreground">{label}</dt><dd>{copy[key]}</dd></div>)}
+        </dl>
+      )}
+
       {(isDisposed || lifecycle?.last_lost_on) && (
         <dl className="flex flex-wrap gap-x-8 gap-y-2 text-sm">
           {isDisposed && <div><dt className="text-xs text-muted-foreground">{copy.status === 'SOLD' ? 'Sold on' : 'Donated out on'}</dt><dd>{dateReadout(lifecycle?.disposition_on)}</dd></div>}
@@ -210,9 +280,12 @@ export function CopyDetails({ copy, canManage, reportLost, editAcquisition, onAc
         </div>
       )}
 
-      {!editingAcquisition && !recordingDisposition && (
+      {!editingAcquisition && !editingPlace && !recordingDisposition && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 [&_button]:min-h-11">
           {copyActions}
+          {canManage && (
+            <Button type="button" variant="outline" size="sm" onClick={() => { setPlace(placeFromCopy(copy)); setError(null); setMode('place'); }}>Edit accession and shelf</Button>
+          )}
           {options.length > 0 && (
             <Button type="button" variant="outline" size="sm" onClick={startRecording} disabled={busy}>{recordLabel}</Button>
           )}

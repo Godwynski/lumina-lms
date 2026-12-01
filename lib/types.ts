@@ -61,6 +61,10 @@ export interface Book {
   }[];
   tags?: string[];
   dewey_decimal?: string;
+  edition?: string | null;
+  publisher?: string | null;
+  author_number?: string | null;
+  copyright_text?: string | null;
   created_at?: string;
 }
 
@@ -74,6 +78,11 @@ export interface BookCopy {
   accession_number: string;
   condition?: string;
   created_at: string;
+  /** Empty means the same as the title. */
+  section?: string | null;
+  location?: string | null;
+  call_number?: string | null;
+  author_number?: string | null;
 }
 
 export interface ReservationReserver {

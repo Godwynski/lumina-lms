@@ -29,6 +29,10 @@ const EMPTY_FORM = {
   dewey_decimal: '',
   description: '',
   published_year: '',
+  edition: '',
+  publisher: '',
+  author_number: '',
+  copyright_text: '',
 };
 
 export function AddBookClient() {
@@ -166,6 +170,10 @@ export function AddBookClient() {
           dewey_decimal: formData.dewey_decimal || null,
           description: formData.description || null,
           published_year: formData.published_year ? Number(formData.published_year) : null,
+          edition: formData.edition || null,
+          publisher: formData.publisher || null,
+          author_number: formData.author_number || null,
+          copyright_text: formData.copyright_text || null,
         },
         copiesCount: formData.copies,
         ...(hasAcquisition ? { acquisition } : {}),

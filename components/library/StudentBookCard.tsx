@@ -65,7 +65,7 @@ export function StudentBookCard({ book, priority, reservedInfo, onReserveSuccess
               </div>
 
               <div className="flex min-h-5 flex-wrap items-center gap-1.5">
-                 <span className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">{book.section || "General"}</span>
+                 <span className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">{book.section}</span>
                  {reservedInfo && !isReady && (
                     <Badge variant="outline" className="h-5 shrink-0 gap-1 border-primary/30 bg-primary/5 px-1.5 py-0 text-xs font-semibold text-primary">
                       <Ticket className="size-2.5" aria-hidden="true" />

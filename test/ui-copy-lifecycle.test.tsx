@@ -14,6 +14,8 @@ const actions = vi.hoisted(() => ({
   recordCopyDisposition: vi.fn(),
   updateBookCopyStatus: vi.fn(),
   updateCopyAcquisition: vi.fn(),
+  updateCopyDetails: vi.fn(),
+  updateBook: vi.fn(),
 }));
 
 vi.mock('@/lib/actions/catalog', () => actions);
@@ -331,5 +333,68 @@ describe('acquisition details for new copies', () => {
     expect(actions.addBookCopies).toHaveBeenCalledWith({ bookId: book.id, copiesCount: 50, acquisition: { method: 'PURCHASED', acquiredOn: null, purchasePrice: '15.25' } });
     expect(container.querySelector('[role="alert"]')).toHaveTextContent('Copy allocation failed.');
     expect(input(container, 'Price per copy (₱)')).toHaveValue(15.25);
+  });
+
+  it('sends the first accession number and clears it once the form closes', async () => {
+    const { container } = await renderInventory();
+    await clickElement(button(container, 'Add Copies'));
+    await typeIntoInput(input(container, 'Number of copies to add'), '2');
+    await typeIntoInput(input(container, 'First accession number'), ' 8986 ');
+    await clickElement(button(container, 'Confirm'));
+    expect(actions.addBookCopies).toHaveBeenCalledWith({ bookId: book.id, copiesCount: 2, firstAccession: '8986' });
+    await clickElement(button(container, 'Add Copies'));
+    expect(input(container, 'First accession number')).toHaveValue('');
+  });
+
+  it('shows where a copy differs from its title and saves a corrected accession number and shelf', async () => {
+    const { container } = await renderInventory([{ ...copy(1), section: 'Reference' }, copy(2)]);
+    await clickElement(button(container, 'Copy actions for ACC-1'));
+    expect(container.querySelector('dl')).not.toBeNull();
+    expect(container).toHaveTextContent('SectionReference');
+    await clickElement(button(container, 'Edit accession and shelf'));
+    expect(input(container, 'Accession number')).toHaveValue('ACC-1');
+    await typeIntoInput(input(container, 'Accession number'), 'bad number');
+    await submitForm(input(container, 'Accession number')?.form);
+    expect(container.querySelector('[role="alert"]')).toHaveTextContent('letters, numbers or hyphens');
+    expect(actions.updateCopyDetails).not.toHaveBeenCalled();
+
+    await typeIntoInput(input(container, 'Accession number'), '4622');
+    await typeIntoInput(input(container, 'Section'), '');
+    await typeIntoInput(input(container, 'Shelf location'), 'B2');
+    actions.updateCopyDetails.mockResolvedValueOnce({ success: false, error: 'That accession number is already used by another copy. Nothing was saved.' });
+    await submitForm(input(container, 'Accession number')?.form);
+    expect(container.querySelector('[role="alert"]')).toHaveTextContent('already used');
+    expect(input(container, 'Accession number')).toHaveValue('4622');
+
+    actions.updateCopyDetails.mockResolvedValueOnce({ success: true });
+    await submitForm(input(container, 'Accession number')?.form);
+    expect(actions.updateCopyDetails).toHaveBeenLastCalledWith({
+      id: 'copy-1', accession_number: '4622', section: null, location: 'B2', call_number: null, author_number: null,
+    });
+    expect(container).toHaveTextContent('Print a new label');
+  });
+
+  it('hides the accession editor from staff who cannot manage inventory', async () => {
+    const { container } = await renderInventory([copy(1)], false);
+    expect(button(container, 'Edit accession and shelf')).toBeUndefined();
+  });
+
+  it('edits the title fields and shows the copyright text in place of the year', async () => {
+    actions.updateBook.mockResolvedValue({ success: true, data: book });
+    const { container } = await renderClient(<AdminManagementContent
+      initialBook={{ ...book, publisher: 'Rex', edition: '2nd', author_number: 'L97', copyright_text: '1998-99', published_year: 1998 }}
+      initialCopies={[copy(1)]} canManage onClose={vi.fn()} />);
+    const tab = Array.from(container.querySelectorAll('[role="tab"]')).find((item) => item.textContent === 'Book information');
+    await pressKey(tab, 'Enter');
+    for (const text of ['Rex', '2nd', 'L97', '1998-99']) expect(container).toHaveTextContent(text);
+    expect(container).toHaveTextContent('Published year1998-99');
+    await clickElement(button(container, 'Edit book information'));
+    expect(input(container, 'Publisher')).toHaveValue('Rex');
+    await typeIntoInput(input(container, 'Publisher'), 'Vibal');
+    await typeIntoInput(input(container, 'Edition or volume'), '');
+    await submitForm(input(container, 'Publisher')?.form);
+    expect(actions.updateBook).toHaveBeenCalledWith({ id: book.id, bookData: expect.objectContaining({
+      publisher: 'Vibal', edition: null, author_number: 'L97', copyright_text: '1998-99',
+    }) });
   });
 });

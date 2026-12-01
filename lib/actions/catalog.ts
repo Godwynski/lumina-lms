@@ -29,6 +29,7 @@ export {
 export {
   updateBookCopyStatus,
   updateCopyAcquisition,
+  updateCopyDetails,
   recordCopyDisposition,
   addBookCopies,
   getBookPublicDetails,

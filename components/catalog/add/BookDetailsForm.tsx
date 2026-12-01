@@ -22,6 +22,10 @@ interface BookDetailsFormProps {
     isbn: string;
     description: string;
     published_year: string;
+    edition: string;
+    publisher: string;
+    author_number: string;
+    copyright_text: string;
   };
   onUpdate: (updates: Partial<BookDetailsFormProps["formData"]>) => void;
   categories: Array<{ id: string; name: string }>;
@@ -79,7 +83,19 @@ export function BookDetailsForm({
             />
           </FieldGroup>
 
-          <FieldGroup label="Publication Year" className="md:col-span-2">
+          <FieldGroup label="Edition or volume">
+            <Input value={formData.edition} maxLength={120} onChange={event => onUpdate({ edition: event.target.value })} placeholder="e.g. 2nd or Vol 1" className={UNIFIED_INPUT_CLASS} />
+          </FieldGroup>
+
+          <FieldGroup label="Publisher">
+            <Input value={formData.publisher} maxLength={255} onChange={event => onUpdate({ publisher: event.target.value })} className={UNIFIED_INPUT_CLASS} />
+          </FieldGroup>
+
+          <FieldGroup label="Copyright (if not a single year)">
+            <Input value={formData.copyright_text} maxLength={40} onChange={event => onUpdate({ copyright_text: event.target.value })} placeholder="e.g. 1998-99" className={UNIFIED_INPUT_CLASS} />
+          </FieldGroup>
+
+          <FieldGroup label="Publication Year">
             <Input
               type="number"
               min="1000"
@@ -121,7 +137,7 @@ export function BookDetailsForm({
             </Select>
           </FieldGroup>
 
-          <FieldGroup label="Dewey Decimal (DDC)">
+          <FieldGroup label="Call number">
             <Input
               type="text"
               value={formData.dewey_decimal}
@@ -129,6 +145,10 @@ export function BookDetailsForm({
               placeholder="e.g. 621.389"
               className={UNIFIED_INPUT_CLASS}
             />
+          </FieldGroup>
+
+          <FieldGroup label="Author number" className={hideIsbnField ? "md:col-span-2" : undefined}>
+            <Input value={formData.author_number} maxLength={40} onChange={e => onUpdate({ author_number: e.target.value })} placeholder="e.g. M37c" className={UNIFIED_INPUT_CLASS} />
           </FieldGroup>
 
           {!hideIsbnField && (
@@ -162,12 +182,12 @@ export function BookDetailsForm({
       <section className="space-y-4">
         <SectionHeader icon={MapPin} title="Inventory & Placement" />
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <FieldGroup label="Physical Section">
+          <FieldGroup label="Section">
             <Input
               type="text"
               value={formData.section}
               onChange={e => onUpdate({ section: e.target.value })}
-              placeholder="e.g. CS Reference"
+              placeholder="e.g. Reference"
               className={UNIFIED_INPUT_CLASS}
             />
           </FieldGroup>

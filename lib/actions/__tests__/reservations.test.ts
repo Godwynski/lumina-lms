@@ -95,6 +95,14 @@ describe('reservations server actions', () => {
       });
     });
 
+    it('lists each differing shelf once', async () => {
+      supaMock.auth.getUser.mockResolvedValue({ data: { user: null }, error: null });
+      const shelf = { section: 'Reference', location: 'R2', call_number: null };
+      supaMock.setTableResponse('book_copies', [shelf, { ...shelf }, { section: null, location: 'B1', call_number: null }]);
+      const res = await getBookAvailabilityStatus('book-1');
+      expect(res.otherPlaces).toEqual([shelf, { section: null, location: 'B1', call_number: null }]);
+    });
+
     it('returns null nextAvailableDate when get_next_due_date RPC fails', async () => {
       supaMock.auth.getUser.mockResolvedValue({ data: { user: { id: 'student-1' } }, error: null });
       supaMock.setRpcResponse(null, { message: 'rpc error' }, 'get_next_due_date');
