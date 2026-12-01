@@ -184,7 +184,7 @@ describe("Accession register and new inventory columns", () => {
   };
 
   it("lists one row per copy in accession order, with the copy's own value before its title's", async () => {
-    db.setTableResponse("book_copies", [
+    audit.setTableResponse("book_copies", [
       copy("10", 10), copy("9a", 9, { section: "Filipiniana", call_number: "581", books: [{ ...title, copyright_text: "1998-99" }] }),
       copy("9", 9, { book_copy_lifecycle: { acquired_on: "2025-01-02" } }),
     ]);
@@ -195,7 +195,7 @@ describe("Accession register and new inventory columns", () => {
       ["10", "Botany", 1998, "Reference", "12-C", "580", "C1", null],
     ]);
     expect(report.sections[0].scope).toMatch(/^Stock as of .* All copies$/);
-    expect(db.getTableBuilder("book_copies").gte).not.toHaveBeenCalled();
+    expect(audit.getTableBuilder("book_copies").gte).not.toHaveBeenCalled();
     const workbook = buildReportWorkbook(xlsx, report);
     expect(workbook.SheetNames).toEqual(["1. Accession register"]);
     // Text, so 0012 or 6367a is not changed by Excel.
@@ -203,7 +203,7 @@ describe("Accession register and new inventory columns", () => {
   });
 
   it("counts copies by section, shelf and status, and filters by status and search", async () => {
-    db.setTableResponse("book_copies", [
+    audit.setTableResponse("book_copies", [
       copy("1", 1), copy("2", 2, { section: "Filipiniana", status: "LOST" }), copy("3", 3),
       copy("4", 4, { books: { ...title, section: null, location: null } }),
     ]);
@@ -213,13 +213,13 @@ describe("Accession register and new inventory columns", () => {
     expect(await by("location")).toEqual([["12-C", 3], ["No location", 1]]);
     expect(await by("status")).toEqual([["AVAILABLE", 3], ["LOST", 1]]);
     expect(await by("section", { filter: "LOST" })).toEqual([["Filipiniana", 1]]);
-    expect(db.getTableBuilder("book_copies").eq).toHaveBeenCalledWith("status", "LOST");
+    expect(audit.getTableBuilder("book_copies").eq).toHaveBeenCalledWith("status", "LOST");
     expect(await by("section", { search: "filipiniana" })).toEqual([["Filipiniana", 1]]);
     expect(await by("status", { search: "580" })).toEqual([["AVAILABLE", 3], ["LOST", 1]]);
   });
 
   it("reads a full-size register and refuses one that is too large", async () => {
-    const copies = db.getTableBuilder("book_copies");
+    const copies = audit.getTableBuilder("book_copies");
     const pages = (total: number) => {
       let sent = 0;
       copies.limit.mockImplementation(() => {
@@ -271,7 +271,7 @@ describe("Accession register and new inventory columns", () => {
       signIn(role, "ACTIVE", { manage_inventory: true });
       await expect(buildReport(config(register))).rejects.toThrow("Forbidden");
     }
-    expect(db.from.mock.calls.some(([table]) => table === "book_copies")).toBe(false);
+    expect([...db.from.mock.calls, ...audit.from.mock.calls].some(([table]) => table === "book_copies")).toBe(false);
   });
 });
 

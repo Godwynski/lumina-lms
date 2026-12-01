@@ -64,11 +64,21 @@ export async function getPublicBookById(id: string) {
   return data;
 }
 
-export const getSectionsCached = unstable_cache(
+const cachedSections = unstable_cache(
   async () => fetchSectionsCore(),
-  ['public-sections'],
+  ['book-sections'],
   { revalidate: 3600, tags: ['public-books'] }
 );
+
+/** A failed read is not cached, so the filter comes back on the next visit. */
+export async function getSectionsCached(): Promise<string[]> {
+  try {
+    return await cachedSections();
+  } catch (error) {
+    console.warn('[books] book_sections failed:', error instanceof Error ? error.message : error);
+    return [];
+  }
+}
 
 export const getCategoriesCached = unstable_cache(
   getCategories,

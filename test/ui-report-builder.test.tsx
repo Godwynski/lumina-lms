@@ -421,7 +421,9 @@ describe("Report starters", () => {
 
 describe("Accession register report", () => {
   it("opens from its preset, and a copies section offers only its own groups and no dates", async () => {
-    db.setTableResponse("book_copies", [{ id: "1", accession_number: "4622", accession_sort: 4622, status: "AVAILABLE", books: { title: "Botany", section: "Reference" } }]);
+    const admin = createMockSupabaseClient();
+    vi.mocked(createAdminClient).mockReturnValue(admin.client as never);
+    admin.setTableResponse("book_copies", [{ id: "1", accession_number: "4622", accession_sort: 4622, status: "AVAILABLE", books: { title: "Botany", section: "Reference" } }]);
     const { container } = await renderClient(<ReportBuilder datasets={["attendance", "copies"]} accountId="staff" initialDates={range} />);
     await clickElement(container.querySelector('[data-report-preset="register"]'));
     await refreshPreview();

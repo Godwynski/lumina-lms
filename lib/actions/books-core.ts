@@ -193,10 +193,7 @@ async function fetchBooksRanked(
 /** Sections in use, for the filters. Empty when the list cannot be read, so the catalog still opens. */
 export async function fetchSectionsCore(): Promise<string[]> {
   const { data, error } = await createSafeClient().rpc('book_sections');
-  if (error) {
-    console.warn('[books] book_sections failed:', error.message);
-    return [];
-  }
+  if (error) throw new Error(error.message);
   return ((data ?? []) as { section: string }[]).map(({ section }) => section);
 }
 

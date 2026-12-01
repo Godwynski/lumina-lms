@@ -4,6 +4,7 @@ import { getMe } from "@/lib/auth-helpers";
 import { getReportDatasets } from "@/lib/auth/report-access";
 import { logAuditActivity } from "@/lib/audit";
 import { computeOverdueFine } from "@/lib/fines";
+import { createAdminClient } from "@/lib/supabase/admin";
 import {
   isOverdueReport, REPORT_DATASETS, REPORT_PREVIEW_ROWS, reportConfigSchema, withSharedOverdueScope,
   type ReportCell, type ReportOutput, type ReportResult, type ReportResultSection, type ReportSection,
@@ -84,8 +85,10 @@ async function fetchRows(
   const result: RawRow[] = [];
   let cursor: string | undefined;
   const until = shiftDay(period.to, 1);
+  // Acquisition details are closed to signed-in users; buildReport has already checked the role.
+  const client = section.dataset === "copies" ? createAdminClient() : session.supabase;
   while (true) {
-    let query = session.supabase.from(source.table).select(source.fields).order("id").limit(PAGE_SIZE);
+    let query = client.from(source.table).select(source.fields).order("id").limit(PAGE_SIZE);
     if (cursor) query = query.gt("id", cursor);
     if (cutoff) query = query.lt("due_date", cutoff).or(`returned_at.is.null,returned_at.gte.${cutoff}`);
     if (source.date) query = query.gte(source.date, period.from + "T00:00:00+08:00")
