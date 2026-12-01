@@ -3,7 +3,7 @@ import { createMockQueryBuilder, createMockSupabaseClient } from "./mocks/supaba
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { buildReport, requestReport } from "@/lib/actions/reports";
-import { createReportSection, reportConfigSchema, reportCsv, type ReportConfig } from "@/lib/report-builder";
+import { createReportSection, isStockDataset, REPORT_DATASETS, reportConfigSchema, type ReportDataset, reportCsv, type ReportConfig } from "@/lib/report-builder";
 import { buildReportWorkbook } from "@/lib/report-workbook";
 import * as xlsx from "xlsx";
 
@@ -169,6 +169,109 @@ describe("Analytics report builder data", () => {
     expect(report.sections[0].rows).toEqual([["RETURNED", 35], ["OVERDUE", 7]]);
     expect(report.sections[1].rows).toEqual([["RETURNED", 15]]);
     expect(db.getTableBuilder("system_settings").eq).toHaveBeenCalledExactlyOnceWith("key", "overdue_fine_per_day");
+  });
+});
+
+describe("Accession register and new inventory columns", () => {
+  const title = { title: "Botany", author: "Cruz", isbn: "1", edition: "2nd", publisher: "Rex", published_year: 1998, copyright_text: null, section: "Reference", location: "12-C", dewey_decimal: "580", author_number: "C1" };
+  const copy = (accession_number: string, accession_sort: number, own = {}) => ({
+    id: accession_number, accession_number, accession_sort, status: "AVAILABLE", section: null, location: null, call_number: null, author_number: null,
+    books: title, book_copy_lifecycle: null, ...own,
+  });
+  const register = {
+    ...createReportSection("copies", "c"), metric: "records" as const, display: "table" as const,
+    columns: ["accession_number", "title", "copyright", "section", "location", "call_number", "author_number", "acquired_on"],
+  };
+
+  it("lists one row per copy in accession order, with the copy's own value before its title's", async () => {
+    db.setTableResponse("book_copies", [
+      copy("10", 10), copy("9a", 9, { section: "Filipiniana", call_number: "581", books: [{ ...title, copyright_text: "1998-99" }] }),
+      copy("9", 9, { book_copy_lifecycle: { acquired_on: "2025-01-02" } }),
+    ]);
+    const report = await buildReport(config(register), "csv");
+    expect(report.sections[0].rows).toEqual([
+      ["9", "Botany", 1998, "Reference", "12-C", "580", "C1", "2025-01-02"],
+      ["9a", "Botany", "1998-99", "Filipiniana", "12-C", "581", "C1", null],
+      ["10", "Botany", 1998, "Reference", "12-C", "580", "C1", null],
+    ]);
+    expect(report.sections[0].scope).toMatch(/^Stock as of .* All copies$/);
+    expect(db.getTableBuilder("book_copies").gte).not.toHaveBeenCalled();
+    const workbook = buildReportWorkbook(xlsx, report);
+    expect(workbook.SheetNames).toEqual(["1. Accession register"]);
+    // Text, so 0012 or 6367a is not changed by Excel.
+    expect(workbook.Sheets["1. Accession register"].A5).toMatchObject({ t: "s", v: "9" });
+  });
+
+  it("counts copies by section, shelf and status, and filters by status and search", async () => {
+    db.setTableResponse("book_copies", [
+      copy("1", 1), copy("2", 2, { section: "Filipiniana", status: "LOST" }), copy("3", 3),
+      copy("4", 4, { books: { ...title, section: null, location: null } }),
+    ]);
+    const by = async (group: "section" | "location" | "status", extra = {}) =>
+      (await buildReport(config({ ...createReportSection("copies", "c"), group, ...extra }))).sections[0].rows;
+    expect(await by("section")).toEqual([["Reference", 2], ["Filipiniana", 1], ["No section", 1]]);
+    expect(await by("location")).toEqual([["12-C", 3], ["No location", 1]]);
+    expect(await by("status")).toEqual([["AVAILABLE", 3], ["LOST", 1]]);
+    expect(await by("section", { filter: "LOST" })).toEqual([["Filipiniana", 1]]);
+    expect(db.getTableBuilder("book_copies").eq).toHaveBeenCalledWith("status", "LOST");
+    expect(await by("section", { search: "filipiniana" })).toEqual([["Filipiniana", 1]]);
+    expect(await by("status", { search: "580" })).toEqual([["AVAILABLE", 3], ["LOST", 1]]);
+  });
+
+  it("reads a full-size register and refuses one that is too large", async () => {
+    const copies = db.getTableBuilder("book_copies");
+    const pages = (total: number) => {
+      let sent = 0;
+      copies.limit.mockImplementation(() => {
+        const size = Math.min(500, total - sent);
+        const from = sent;
+        sent += size;
+        const page = createMockQueryBuilder(Array.from({ length: size }, (_, i) => copy(String(from + i + 1), from + i + 1)));
+        page.gt.mockReturnValue(page);
+        return page;
+      });
+    };
+    pages(7488);
+    const report = await buildReport(config(register), "excel");
+    expect(report.sections[0].rowCount).toBe(7488);
+    expect(report.sections[0].rows.at(-1)?.[0]).toBe("7488");
+    pages(25_001);
+    await expect(buildReport(config(register))).rejects.toThrow("Copies exceeds 25,000 source rows. Choose one copy status.");
+  });
+
+  it("shows the new title columns and groups titles by section", async () => {
+    db.setTableResponse("books", [{ id: "1", is_active: true, total_copies: 4, ...title }, { id: "2", is_active: true, total_copies: 1, title: "Z" }]);
+    const inventory = createReportSection("inventory", "i");
+    const report = await buildReport(config(
+      { ...inventory, metric: "copies", group: "section" },
+      { ...inventory, id: "list", metric: "records", display: "table", columns: ["dewey_decimal", "author_number", "edition", "publisher", "copyright_text"] },
+    ));
+    expect(report.sections[0].rows).toEqual([["Reference", 4], ["No section", 1]]);
+    expect(report.sections[1].headers).toEqual(["Call number", "Author number", "Edition", "Publisher", "Copyright"]);
+    expect(report.sections[1].rows[0]).toEqual(["580", "C1", "2nd", "Rex", null]);
+  });
+
+  it("keeps dates, line charts and foreign groups away from current-stock reports, and every dataset's defaults valid", () => {
+    const valid = (section: object) => reportConfigSchema.safeParse({ ...config(), sections: [section] }).success;
+    for (const dataset of Object.keys(REPORT_DATASETS) as ReportDataset[]) {
+      const section = createReportSection(dataset, "x");
+      expect(valid(section)).toBe(true);
+      expect(valid({ ...section, columns: Object.keys(REPORT_DATASETS[dataset].columns) })).toBe(true);
+      expect(isStockDataset(dataset)).toBe(dataset === "inventory" || dataset === "copies");
+    }
+    const copies = createReportSection("copies", "c");
+    expect(valid({ ...copies, dates: { from: "2026-11-01", to: "2026-11-02" } })).toBe(false);
+    for (const change of [{ display: "line" }, { group: "month" }, { group: "category" }, { filter: "ACTIVE" }, { columns: ["qr_string"] }]) expect(valid({ ...copies, ...change })).toBe(false);
+    expect(valid({ ...createReportSection("inventory", "i"), group: "status" })).toBe(false);
+    expect(valid({ ...createReportSection("users", "u"), group: "section" })).toBe(false);
+  });
+
+  it("denies the register to other roles", async () => {
+    for (const role of ["library_staff", "patron"]) {
+      signIn(role, "ACTIVE", { manage_inventory: true });
+      await expect(buildReport(config(register))).rejects.toThrow("Forbidden");
+    }
+    expect(db.from.mock.calls.some(([table]) => table === "book_copies")).toBe(false);
   });
 });
 

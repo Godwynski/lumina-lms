@@ -327,6 +327,30 @@ describe('B6 Admin Modules (Users, Attendance, Analytics, Audit)', () => {
     expect(demandBarFill).toBeInTheDocument();
   });
 
+  it('AuditLogClient names the new book and copy fields, and shows who changed an accession number', async () => {
+    const entry = { admin_id: 'admin-1', entity_id: null, created_at: '2026-11-16T10:00:00.000Z', profiles: { full_name: 'Elena Reyes', email: 'elena@lumina.edu', role: 'librarian' } };
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => new Response(JSON.stringify({ total: 2, logs: [
+      { ...entry, id: 'log-1', entity_type: 'book_copy', action: 'update_copy_details', reason: 'Updated copy 4622a', details: null,
+        old_value: { accession_number: '4622', location: '12-C', call_number: null }, new_value: { accession_number: '4622a', location: '12-D', call_number: null } },
+      { ...entry, id: 'log-2', entity_type: 'book', action: 'register_import', reason: 'Register import, batch 1 of 2: 3 titles, 6 copies.', old_value: null, new_value: null,
+        details: { fileName: 'mock.xlsx', batch: 1, batches: 2, accessionFrom: '1', accessionTo: '6', bookIds: ['a', 'b', 'c'] } },
+    ] }), { status: 200 })));
+    const { container } = await renderClient(<SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}><AuditLogClient /></SWRConfig>);
+    await vi.waitFor(() => expect(container.querySelector('table')).toBeInTheDocument());
+    const table = container.querySelector('table')!;
+    expect(table).toHaveTextContent('update copy details');
+    expect(table).toHaveTextContent('register import');
+    const names: (string | undefined)[] = [];
+    for (const action of ['update_copy_details', 'register_import']) {
+      await clickElement(table.querySelector(`button[aria-label^="View details for ${action}"]`));
+      names.push(...Array.from(table.querySelectorAll('span')).map((span) => span.textContent?.replace(/:$/, '')));
+    }
+    expect(names).toEqual(expect.arrayContaining(['accession number', 'shelf', '12-C', '12-D', '4622', '4622a', 'file name', 'first accession number', 'last accession number', 'book ids', '3 items']));
+    expect(names).not.toContain('location');
+    expect(names).not.toContain('call number');
+    expect(table).toHaveTextContent('Elena Reyes');
+  });
+
   it('F33 & F34: AuditLogClient renders mobile/tablet cards without min-w-[1000px] clipping and AuditLogExportModal aligns format cards', async () => {
     const sampleLog = {
       id: 'log-1',

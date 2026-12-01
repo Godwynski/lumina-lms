@@ -67,7 +67,9 @@ function sectionSource(section: ReportSection) {
       return { table: "borrowing_records", fields: fields.join(","), date };
     }
     case "inventory":
-      return { table: "books", fields: "id,title,author,isbn,location,section,dewey_decimal,published_year,total_copies,available_copies,is_active,categories(name)", date: null };
+      return { table: "books", fields: "id,title,author,isbn,location,section,dewey_decimal,author_number,edition,publisher,published_year,copyright_text,total_copies,available_copies,is_active,categories(name)", date: null };
+    case "copies":
+      return { table: "book_copies", fields: "id,accession_number,accession_sort,status,section,location,call_number,author_number,books(title,author,isbn,edition,publisher,published_year,copyright_text,section,location,dewey_decimal,author_number),book_copy_lifecycle(acquisition_method,acquired_on)", date: null };
     case "users": {
       const fields = new Set(["id", "created_at", "role", "status", ...(details ? section.columns : []),
         ...(search ? ["full_name", "email", "student_id", "department"] : [])]);
@@ -91,6 +93,7 @@ async function fetchRows(
     if (section.dataset === "users" && session.role === "librarian") query = query.neq("role", "super_admin");
     if (section.dataset === "users" && section.filter !== "all") query = query.eq("status", section.filter);
     if (section.dataset === "inventory" && section.filter !== "all") query = query.eq("is_active", section.filter === "ACTIVE");
+    if (section.dataset === "copies" && section.filter !== "all") query = query.eq("status", section.filter);
     if (section.dataset === "attendance") {
       if (section.filter === "Active") query = query.is("check_out_at", null);
       if (section.filter === "Completed") query = query.not("check_out_at", "is", null);
@@ -106,7 +109,7 @@ async function fetchRows(
     const rows = (data ?? []) as unknown as RawRow[];
     result.push(...rows);
     if (result.length > SECTION_ROW_LIMIT) {
-      const filter = section.dataset === "inventory" ? "Choose active or archived titles." : "Choose a shorter date range.";
+      const filter = section.dataset === "inventory" ? "Choose active or archived titles." : section.dataset === "copies" ? "Choose one copy status." : "Choose a shorter date range.";
       throw new ReportError(`${REPORT_DATASETS[section.dataset].label} exceeds 25,000 source rows. ${filter}`);
     }
     if (rows.length < PAGE_SIZE) return result;
@@ -131,6 +134,16 @@ function reportRow(row: RawRow, dataset: ReportSection["dataset"], now: Date, fi
     }
     case "inventory":
       return { ...row, status: row.is_active ? "ACTIVE" : "ARCHIVED", category: relation(row.categories).name };
+    case "copies": {
+      // A copy holds its own value only when it differs from its title.
+      const book = relation(row.books);
+      return {
+        ...row, title: book.title, author: book.author, isbn: book.isbn, edition: book.edition, publisher: book.publisher,
+        copyright: book.copyright_text ?? book.published_year, section: row.section ?? book.section, location: row.location ?? book.location,
+        call_number: row.call_number ?? book.dewey_decimal, author_number: row.author_number ?? book.author_number,
+        ...relation(row.book_copy_lifecycle),
+      };
+    }
     case "users":
       return row;
   }
@@ -152,7 +165,7 @@ function matchesStatus(row: Record<string, unknown>, section: ReportSection) {
 }
 
 function matches(row: Record<string, unknown>, section: ReportSection, search: string) {
-  return matchesStatus(row, section) && (!search || ["full_name", "student_id", "email", "title", "author", "qr_string", "isbn", "category", "location", "department"].some(key =>
+  return matchesStatus(row, section) && (!search || ["full_name", "student_id", "email", "title", "author", "qr_string", "isbn", "category", "location", "department", "accession_number", "section", "publisher", "call_number", "dewey_decimal"].some(key =>
     typeof row[key] === "string" && row[key].toLowerCase().includes(search)));
 }
 
@@ -177,14 +190,14 @@ function summarize(
   for (const row of rows) {
     const bucket = dateColumn
       ? timeBucket(dayFormatter.format(new Date(String(row[dateColumn]))), section.group)
-      : String(row[section.group] || (section.group === "category" ? "Uncategorized" : "No location"));
+      : String(row[section.group] || (section.group === "category" ? "Uncategorized" : section.group === "section" ? "No section" : section.group === "status" ? "No status" : "No location"));
     if (section.metric === "visitors") {
       const distinct = visitors.get(bucket) ?? new Set();
       distinct.add(row.user_id);
       visitors.set(bucket, distinct);
       counts.set(bucket, distinct.size);
     } else {
-      const value = section.metric === "copies" ? Number(row.total_copies ?? 0) :
+      const value = section.dataset === "inventory" && section.metric === "copies" ? Number(row.total_copies ?? 0) :
         section.metric === "available" ? Number(row.available_copies ?? 0) : 1;
       counts.set(bucket, (counts.get(bucket) ?? 0) + value);
     }
@@ -278,13 +291,15 @@ async function getSection(
     const key = source.date ?? "title";
     entries.sort((a, b) => source.date
       ? Date.parse(String(b[key])) - Date.parse(String(a[key]))
-      : String(a[key] || "").localeCompare(String(b[key] || "")));
+      : section.dataset === "copies"
+        ? Number(a.accession_sort ?? 0) - Number(b.accession_sort ?? 0) || String(a.accession_number).localeCompare(String(b.accession_number))
+        : String(a[key] || "").localeCompare(String(b[key] || "")));
     rows = (window ? entries.slice(window.start, window.end) : entries)
       .map(row => section.columns.map(column => tableCell(row, column)));
   } else {
     rows = summarize(entries, section, source.date, period);
   }
-  const groupLabel = { day: "Date", week: "Week of (Monday)", month: "Month", year: "Year", category: "Category", location: "Location" }[section.group];
+  const groupLabel = { day: "Date", week: "Week of (Monday)", month: "Month", year: "Year", category: "Category", location: "Location", section: "Section", status: "Copy status" }[section.group];
   return {
     id: section.id,
     title: section.name || (details ? metricName : `${metricName} by ${section.group}`),

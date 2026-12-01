@@ -4,7 +4,7 @@ import type { Profile } from '@/lib/auth/permissions';
 
 const profile = (status: string, permissions: Record<string, boolean> = {}) =>
   ({ status, permissions }) as unknown as Profile;
-const ALL = ['attendance', 'borrowing', 'inventory', 'users'];
+const ALL = ['attendance', 'borrowing', 'inventory', 'copies', 'users'];
 
 describe('getReportDatasets', () => {
   it('gives librarians and super admins every dataset', () => {

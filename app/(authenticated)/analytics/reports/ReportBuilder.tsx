@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal, flushSync } from "react-dom";
-import { ArrowDown, ArrowLeftRight, ArrowRight, ArrowUp, CalendarCheck, ChevronDown, ChevronUp, Copy, Download, LayoutTemplate, Library, Plus, TimerOff, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowLeftRight, ArrowRight, ArrowUp, BookCopy, CalendarCheck, ChevronDown, ChevronUp, Copy, Download, LayoutTemplate, Library, Plus, TimerOff, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -10,7 +10,7 @@ import { requestReport } from "@/lib/actions/reports";
 import { analyticsDates } from "@/lib/analytics-dates";
 import { cn, formatDisplayDate } from "@/lib/utils";
 import {
-  createReportSection, getOverdueScope, isOverdueReport, OVERDUE_BOOK_COLUMNS, REPORT_DATASETS, REPORT_GROUPS,
+  createReportSection, getOverdueScope, isOverdueReport, isStockDataset, OVERDUE_BOOK_COLUMNS, REPORT_DATASETS, REPORT_GROUPS,
   REPORT_SECTION_LIMIT, reportConfigSchema, reportCsv, reportRangeError, withSharedOverdueScope,
   type ReportConfig, type ReportDataset, type ReportOutput, type ReportResult, type ReportSection,
 } from "@/lib/report-builder";
@@ -29,6 +29,7 @@ const presets = [
   { id: "circulation", icon: ArrowLeftRight, dataset: "borrowing", title: "Borrowing and returns", description: "Books borrowed and returned each week" },
   { id: "attendance", icon: CalendarCheck, dataset: "attendance", title: "Library visits", description: "Daily check-ins and the full attendance list" },
   { id: "stock", icon: Library, dataset: "inventory", title: "Inventory list", description: "Every active title, its location and available copies" },
+  { id: "register", icon: BookCopy, dataset: "copies", title: "Accession register", description: "Every copy by accession number, with its section and shelf" },
 ] as const;
 
 type ReportPreset = typeof presets[number];
@@ -52,6 +53,8 @@ function presetSections(preset: ReportPreset): ReportSection[] {
       }];
     case "stock":
       return [{ ...section, metric: "records", display: "table", columns: ["title", "category", "location", "total_copies", "available_copies"] }];
+    case "register":
+      return [{ ...section, metric: "records", display: "table" }];
   }
 }
 
@@ -116,7 +119,7 @@ function formatDay(day: string) {
 }
 
 function usesReportDates(section: ReportSection) {
-  return section.dataset !== "inventory" && !isOverdueReport(section);
+  return !isStockDataset(section.dataset) && !isOverdueReport(section);
 }
 
 function previewKeyFor(config: ReportConfig) {
@@ -156,10 +159,9 @@ function SectionSettings({ section, datasets, dates, change }: {
   change: (section: ReportSection) => void;
 }) {
   const definition = REPORT_DATASETS[section.dataset];
-  const snapshot = section.dataset === "inventory";
+  const snapshot = isStockDataset(section.dataset);
   const overdue = isOverdueReport(section);
   const detailList = section.metric === "records" || section.metric === "overdue_books";
-  const groups = snapshot ? ["category", "location"] as const : ["day", "week", "month", "year"] as const;
   const displays = snapshot ? ["bar", "table"] as const : ["line", "bar", "table"] as const;
   const availableColumns = Object.entries(definition.columns).filter(([key]) =>
     !overdue || OVERDUE_BOOK_COLUMNS.some(column => column === key));
@@ -173,7 +175,7 @@ function SectionSettings({ section, datasets, dates, change }: {
       {!detailList && !overdue && <>
         <Field label="Group by">
           <select className={selectClass} value={section.group} onChange={event => change({ ...section, group: event.target.value as ReportSection["group"] })}>
-            {groups.map(group => <option key={group} value={group}>{REPORT_GROUPS[group]}</option>)}
+            {definition.groups.map(group => <option key={group} value={group}>{REPORT_GROUPS[group]}</option>)}
           </select>
         </Field>
         <Field label="Show as">
@@ -777,7 +779,7 @@ export function ReportBuilder({ datasets, accountId, initialDates }: {
                 </label>
                 <p className="text-xs text-muted-foreground">Applies to every overdue section. Past dates count up to the end of that day. Archived records are excluded.</p>
               </div>}
-              {config.sections.some(section => section.dataset === "inventory") && <p className="text-xs text-muted-foreground">Inventory sections show current stock.</p>}
+              {config.sections.some(section => isStockDataset(section.dataset)) && <p className="text-xs text-muted-foreground">Inventory and copy sections show current stock.</p>}
             </section>
 
             <section aria-label="Section workspace" className="space-y-3 border-t pt-5">
@@ -795,12 +797,10 @@ export function ReportBuilder({ datasets, accountId, initialDates }: {
                   const selected = section.id === activeId;
                   const sectionResult = previewReport?.sections.find(item => item.id === section.id);
                   const grouped = !isOverdueReport(section) && section.metric !== "records";
-                  const countUnit = grouped
-                    ? ({ day: "day", week: "week", month: "month", year: "year", category: "category", location: "location" } as const)[section.group]
-                    : "row";
+                  const countUnit = grouped ? section.group : "row";
                   const count = sectionResult?.rowCount;
                   const countLabel = count === undefined ? undefined
-                    : count.toLocaleString() + " " + (count === 1 ? countUnit : countUnit === "category" ? "categories" : countUnit + "s");
+                    : count.toLocaleString() + " " + (count === 1 ? countUnit : countUnit === "category" ? "categories" : countUnit + (countUnit === "status" ? "es" : "s"));
                   return (
                     <li key={section.id} className={cn("flex items-center gap-1 pr-1", selected && "bg-primary/10")}>
                       <button type="button" data-preview-section={section.id} aria-pressed={selected} aria-controls="section-preview"

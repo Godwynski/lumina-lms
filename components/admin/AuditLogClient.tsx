@@ -281,6 +281,18 @@ const fetcher = async (url: string) => {
   return res.json();
 };
 
+const FIELD_LABELS: Record<string, string> = {
+  dewey_decimal: 'call number',
+  published_year: 'publication year',
+  copyright_text: 'copyright',
+  location: 'shelf',
+  accessionFrom: 'first accession number',
+  accessionTo: 'last accession number',
+};
+
+const fieldLabel = (key: string) =>
+  FIELD_LABELS[key] ?? key.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, (_, a: string, b: string) => `${a} ${b.toLowerCase()}`);
+
 const formatValue = (v: unknown): string => {
   if (v === null || v === undefined) return 'None';
   if (typeof v === 'boolean') return v ? 'Yes' : 'No';
@@ -307,7 +319,7 @@ const formatValue = (v: unknown): string => {
       .slice(0, 2)
       .map(([k, val]) => {
         const displayVal = typeof val === 'object' ? (Array.isArray(val) ? 'List' : 'Data') : String(val);
-        return `${k.replace(/_/g, ' ')}: ${displayVal}`;
+        return `${fieldLabel(k)}: ${displayVal}`;
       })
       .join(', ') + (entries.length > 2 ? '...' : '');
   }
@@ -346,7 +358,7 @@ function DataDiff({ oldVal, newVal }: { oldVal: Record<string, unknown> | null; 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 p-4 bg-primary/[0.03] rounded-2xl border border-primary/10">
         {fields.map(([k, v]) => (
           <div key={k} className="flex flex-col gap-1 min-w-0">
-            <span className="text-[11px] font-black text-muted-foreground uppercase tracking-widest">{k.replace(/_/g, ' ')}</span>
+            <span className="text-[11px] font-black text-muted-foreground uppercase tracking-widest">{fieldLabel(k)}</span>
             <span className="text-xs font-bold text-primary truncate">{formatValue(v)}</span>
           </div>
         ))}
@@ -363,7 +375,7 @@ function DataDiff({ oldVal, newVal }: { oldVal: Record<string, unknown> | null; 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 p-4 bg-muted/20 rounded-2xl border border-border/5">
         {fields.map(([k, v]) => (
           <div key={k} className="flex flex-col gap-1 min-w-0 line-through decoration-muted-foreground/30">
-            <span className="text-[11px] font-black text-muted-foreground uppercase tracking-widest">{k.replace(/_/g, ' ')}</span>
+            <span className="text-[11px] font-black text-muted-foreground uppercase tracking-widest">{fieldLabel(k)}</span>
             <span className="text-xs font-medium text-muted-foreground truncate">{formatValue(v)}</span>
           </div>
         ))}
@@ -387,7 +399,7 @@ function DataDiff({ oldVal, newVal }: { oldVal: Record<string, unknown> | null; 
       {changes.map(k => (
         <div key={k} className="flex flex-col sm:flex-row sm:items-center gap-2 text-[11px] py-1 border-b border-border/5 last:border-0 font-mono">
           <span className="font-bold text-muted-foreground w-32 shrink-0 truncate">
-            {k}
+            {fieldLabel(k)}
           </span>
           <div className="flex items-center gap-2 flex-1 min-w-0">
             <span className="line-through text-muted-foreground truncate max-w-[200px]">
@@ -767,7 +779,7 @@ export function AuditLogClient() {
                                       {typeof item === "object" && item !== null ? (
                                         Object.entries(item).map(([k, v]) => (
                                           <div key={k} className="flex gap-2">
-                                            <span className="font-semibold text-xs text-muted-foreground shrink-0">{k.replace(/_/g, " ")}:</span>
+                                            <span className="font-semibold text-xs text-muted-foreground shrink-0">{fieldLabel(k)}:</span>
                                             <span className="font-mono text-xs break-all">{formatValue(v)}</span>
                                           </div>
                                         ))
@@ -792,7 +804,7 @@ export function AuditLogClient() {
                                       {typeof item === "object" && item !== null ? (
                                         Object.entries(item).map(([k, v]) => (
                                           <div key={k} className="flex gap-2">
-                                            <span className="font-semibold text-xs text-muted-foreground shrink-0">{k.replace(/_/g, " ")}:</span>
+                                            <span className="font-semibold text-xs text-muted-foreground shrink-0">{fieldLabel(k)}:</span>
                                             <span className="font-mono text-xs break-all">{formatValue(v)}</span>
                                           </div>
                                         ))
@@ -809,7 +821,7 @@ export function AuditLogClient() {
                               .filter(([k]) => k !== "added" && k !== "removed" && !IGNORED_KEYS.includes(k))
                               .map(([k, v]) => (
                                 <div key={k} className="flex gap-2">
-                                  <span className="font-semibold text-xs text-muted-foreground shrink-0">{k.replace(/_/g, " ")}:</span>
+                                  <span className="font-semibold text-xs text-muted-foreground shrink-0">{fieldLabel(k)}:</span>
                                   <span className="font-mono text-xs break-all">{formatValue(v)}</span>
                                 </div>
                               ))}
@@ -932,7 +944,7 @@ export function AuditLogClient() {
                                               {typeof item === 'object' && item !== null ? (
                                                 Object.entries(item).map(([k, v]) => (
                                                   <div key={k} className="flex gap-2">
-                                                    <span className="font-semibold text-xs text-muted-foreground w-24 shrink-0">{k.replace(/_/g, ' ')}:</span>
+                                                    <span className="font-semibold text-xs text-muted-foreground w-24 shrink-0">{fieldLabel(k)}:</span>
                                                     <span className="font-mono text-xs truncate">{formatValue(v)}</span>
                                                   </div>
                                                 ))
@@ -957,7 +969,7 @@ export function AuditLogClient() {
                                               {typeof item === 'object' && item !== null ? (
                                                 Object.entries(item).map(([k, v]) => (
                                                   <div key={k} className="flex gap-2">
-                                                    <span className="font-semibold text-xs text-muted-foreground w-24 shrink-0">{k.replace(/_/g, ' ')}:</span>
+                                                    <span className="font-semibold text-xs text-muted-foreground w-24 shrink-0">{fieldLabel(k)}:</span>
                                                     <span className="font-mono text-xs truncate">{formatValue(v)}</span>
                                                   </div>
                                                 ))
@@ -975,7 +987,7 @@ export function AuditLogClient() {
                                       .filter(([k]) => k !== 'added' && k !== 'removed' && !IGNORED_KEYS.includes(k))
                                       .map(([k, v]) => (
                                         <div key={k} className="flex gap-2 px-1">
-                                          <span className="font-semibold text-xs text-muted-foreground w-24 shrink-0">{k.replace(/_/g, ' ')}:</span>
+                                          <span className="font-semibold text-xs text-muted-foreground w-24 shrink-0">{fieldLabel(k)}:</span>
                                           <span className="font-mono text-xs">{formatValue(v)}</span>
                                         </div>
                                       ))
