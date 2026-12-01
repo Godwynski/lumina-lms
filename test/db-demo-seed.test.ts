@@ -50,6 +50,8 @@ describe('demo seed on real Postgres', () => {
   };
   const count = async (sql: string) => Number((await db.query<{ n: string }>(`SELECT count(*) AS n FROM ${sql}`)).rows[0].n);
 
+  let seeded: number[];
+
   beforeAll(async () => {
     db = new PGlite({ extensions: { pg_trgm, uuid_ossp } });
     await db.exec(SUPABASE_PRELUDE);
@@ -78,6 +80,8 @@ describe('demo seed on real Postgres', () => {
     await db.exec('SET ROLE service_role');
     await replaceDemoData(store, ids, now);
     await db.exec('RESET ROLE');
+    // Counted before any test runs: returning a book with a queue adds a notification.
+    seeded = await Promise.all(CLEARED_TABLES.map((table) => count(`public.${table}`)));
   }, 120_000);
 
   afterAll(async () => { await db?.close(); });
@@ -119,12 +123,11 @@ describe('demo seed on real Postgres', () => {
   });
 
   it('can be run again without leftovers or collisions', async () => {
-    const before = await Promise.all(CLEARED_TABLES.map((table) => count(`public.${table}`)));
     await db.exec('SET ROLE service_role');
     await replaceDemoData(store, ids, now);
     await db.exec('RESET ROLE');
     const after = await Promise.all(CLEARED_TABLES.map((table) => count(`public.${table}`)));
-    expect(after).toEqual(before);
+    expect(after).toEqual(seeded);
   });
 
   it('stops when the database creates fewer copies than asked', async () => {
