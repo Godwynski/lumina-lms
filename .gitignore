@@ -114,3 +114,11 @@ $RECYCLE.BIN/
 
 # multi-agent baton (per-machine state)
 HANDOFF.md
+
+# Paper drafts, plans and local scratch (kept out of commits)
+docs/paper/
+docs/superpowers/plans/
+docs/*.docx
+docs/poster/
+.codex-attachments/
+.prototypes/
