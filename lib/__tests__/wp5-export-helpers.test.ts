@@ -40,6 +40,10 @@ describe('WP5 Catalog Import Template Helpers', () => {
       section: 'CS-A',
       dewey_decimal: '005.1',
       tags: 'software, craftsmanship',
+      edition: '1st',
+      publisher: 'Prentice Hall',
+      author_number: 'M37c',
+      cover_url: '',
       rowNumber: 2,
       acquisition: { method: 'PURCHASED', acquiredOn: '2024-01-15', purchasePrice: '350.50' },
     });

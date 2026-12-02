@@ -487,9 +487,9 @@ describe('Accessibility A1 fixes (admin, policies, catalog, inventory)', () => {
       },
       error: null,
     });
-    await clickElement(findButtonByText(document.body, 'Commit & Import to Catalog'));
+    await clickElement(findButtonByText(document.body, 'Import 1 new title and 2 copies'));
     await vi.waitFor(() => {
-      expect(document.body).toHaveTextContent('Catalog Rows Imported');
+      expect(document.body).toHaveTextContent('Import finished');
     });
 
     expect(document.body.querySelectorAll('.text-emerald-800').length).toBeGreaterThanOrEqual(3);

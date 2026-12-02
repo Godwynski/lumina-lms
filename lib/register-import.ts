@@ -70,10 +70,14 @@ const headerKey = (value: unknown) => clean(value).toLowerCase().replace(/[^a-z0
 /** Same words, whatever the spacing, case or punctuation. "C", "C++" and "C#" stay different. */
 const looseKey = (value: string) => value.toLowerCase().replace(/[^\p{L}\p{N}+#]+/gu, "") || value.toLowerCase();
 
+/** "2nd ed." and "2nd Edition" are the same edition. */
+export function editionKey(edition?: string | null): string {
+  return looseKey((edition ?? "").toLowerCase()
+    .replace(/\beditions?\b|\bed\b/g, "").replace(/\bvolume\b/g, "vol").replace(/\brevised\b/g, "rev"));
+}
+
 export function registerTitleKey(book: { title: string; author: string; edition?: string | null; copyright_text?: string | null; published_year?: number | null }): string {
-  const edition = (book.edition ?? "").toLowerCase()
-    .replace(/\beditions?\b|\bed\b/g, "").replace(/\bvolume\b/g, "vol").replace(/\brevised\b/g, "rev");
-  return [book.title, book.author, edition, book.copyright_text || String(book.published_year ?? "")].map(looseKey).join("|");
+  return [book.title, book.author, editionKey(book.edition), book.copyright_text || String(book.published_year ?? "")].map(looseKey).join("|");
 }
 
 /** What one copy keeps for itself: only the values that differ from its title. */

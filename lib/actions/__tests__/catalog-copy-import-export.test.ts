@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockQueryBuilder, createMockSupabaseClient } from '@/test/mocks/supabase';
-import { batchImportBooks, getBooksForExport, getCopyRecordsForExport, getLabelsByAccession } from '@/lib/actions/catalog/import-export';
+import { batchImportBooks, previewBatchImport, getBooksForExport, getCopyRecordsForExport, getLabelsByAccession } from '@/lib/actions/catalog/import-export';
 
 let server: ReturnType<typeof createMockSupabaseClient>;
 let admin: ReturnType<typeof createMockSupabaseClient>;
@@ -42,6 +42,49 @@ describe('Copy records import and export', () => {
       p_actor_id: 'actor',
       p_audit_action: 'batch_import',
     }));
+  });
+
+  it('previews each row without saving anything, then saves exactly that', async () => {
+    server.setTableResponse('books', [
+      { id: 'old', title: 'Existing', author: 'Author', isbn: '9780132350884', edition: '1st' },
+      { id: 'a', title: 'Algebra', author: 'Author', isbn: null, edition: '1st' },
+      { id: 'b', title: 'Algebra', author: 'Author', isbn: null, edition: '2nd' },
+    ]);
+    const rows = [
+      { title: 'Fresh', author: 'Author', stock: 2, rowNumber: 2 },
+      { title: 'fresh ', author: 'AUTHOR', stock: 1, rowNumber: 3 },
+      { title: 'Other words', author: 'Author', isbn: '0132350882', stock: 1, rowNumber: 4 },
+      { title: 'Algebra', author: 'Author', stock: 1, rowNumber: 5 },
+      { title: 'Algebra', author: 'Author', edition: '2nd', stock: 1, rowNumber: 6 },
+      { title: 'Algebra', author: 'Author', edition: '3rd', stock: 1, rowNumber: 7 },
+    ];
+    expect((await previewBatchImport(rows)).map(({ row, outcome, copies }) => [row, outcome, copies])).toEqual([
+      [2, 'new', 2], [3, 'skipped', 0], [4, 'skipped', 0], [5, 'skipped', 0], [6, 'skipped', 0], [7, 'new', 1],
+    ]);
+    const withCopies = await previewBatchImport(rows, { addCopiesToDuplicates: true });
+    expect(withCopies.map(({ outcome }) => outcome)).toEqual(['new', 'copies', 'copies', 'skipped', 'copies', 'new']);
+    expect(withCopies[3].reason).toContain('Several editions');
+    expect(admin.rpc).not.toHaveBeenCalled();
+
+    admin.setRpcResponse({ books: [{ id: 'n1', title: 'Fresh', author: 'Author', isbn: null, cover_url: null, copyIds: ['c1'] }], copyIds: ['c1', 'c2'] }, null, 'apply_catalog_spreadsheet');
+    admin.setTableResponse('book_copies', [{ accession_number: 'ACC-00001' }, { accession_number: 'ACC-00002' }]);
+    const saved = await batchImportBooks(rows, { addCopiesToDuplicates: true });
+    expect(saved.rows).toEqual(withCopies);
+    expect(saved.accessions).toEqual({ first: 'ACC-00001', last: 'ACC-00002' });
+    expect(admin.rpc).toHaveBeenCalledWith('apply_catalog_spreadsheet', expect.objectContaining({
+      p_books: [expect.objectContaining({ book: expect.objectContaining({ title: 'Fresh' }) }), expect.objectContaining({ book: expect.objectContaining({ title: 'Algebra', edition: '3rd' }) })],
+      p_copies: [{ book_id: 'old' }, { book_id: 'b' }],
+    }));
+  });
+
+  it('previews for librarians only, up to 500 rows, and fails when the catalog cannot be read', async () => {
+    await expect(previewBatchImport(Array(501).fill({ title: 'T', author: 'A' }))).rejects.toThrow('500');
+    server.setTableResponse('books', null, { message: 'down' });
+    await expect(previewBatchImport([{ title: 'T', author: 'A' }])).rejects.toThrow();
+    for (const role of ['patron', 'library_staff']) {
+      signIn(role);
+      await expect(previewBatchImport([{ title: 'T', author: 'A' }])).rejects.toThrow();
+    }
   });
 
   it('keeps dates and prices scoped to the copies requested by each row, with audit and enrichment references', async () => {

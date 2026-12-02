@@ -117,6 +117,7 @@ vi.mock('@/lib/actions/analytics', () => ({
 vi.mock('@/lib/actions/catalog', () => ({
   getBooksForExport: vi.fn().mockResolvedValue([]),
   batchImportBooks: vi.fn(),
+  previewBatchImport: vi.fn(),
   getBookAdminDetails: vi.fn(),
   getBookPublicDetails: vi.fn(),
   getCategories: vi.fn(),
@@ -414,11 +415,11 @@ describe('Mobile Layout & Progressive Disclosure Behavioral Tests', () => {
     ) as HTMLElement;
     expect(batchMenuItem).toBeDefined();
     await clickElement(batchMenuItem);
-    expect(document.body).toHaveTextContent('Batch Catalog Operations');
+    expect(document.body).toHaveTextContent('Add, label or export many books at once.');
 
-    const isbnTabBtn = findButtonByText(document.body, 'ISBN Fallback')!;
-    const exportTabBtn = findButtonByText(document.body, 'Export Data')!;
-    expect(findButtonByText(document.body, 'Import Sheet')).toHaveAttribute('aria-pressed', 'true');
+    const isbnTabBtn = findButtonByText(document.body, 'ISBN list')!;
+    const exportTabBtn = findButtonByText(document.body, 'Export')!;
+    expect(findButtonByText(document.body, 'Import file')).toHaveAttribute('aria-pressed', 'true');
     await clickElement(isbnTabBtn);
     expect(isbnTabBtn).toHaveAttribute('aria-pressed', 'true');
     await clickElement(exportTabBtn);

@@ -92,6 +92,7 @@ const mockBatchImportBooks = vi.fn();
 vi.mock('@/lib/actions/catalog', () => ({
   getBooksForExport: (...args: unknown[]) => mockGetBooksForExport(...args),
   batchImportBooks: (...args: unknown[]) => mockBatchImportBooks(...args),
+  previewBatchImport: async () => [{ row: 2, title: 'Domain-Driven Design', author: 'Eric Evans', isbn: '9780321125217', outcome: 'new', copies: 2, reason: 'New title' }],
 }));
 
 // Real component imports
@@ -277,21 +278,22 @@ describe('P2 client performance and duplicate work', () => {
     });
 
     await vi.waitFor(() => {
-      expect(mockToastSuccess).toHaveBeenCalledWith('Successfully parsed 1 valid book records.');
+      expect(document.body).toHaveTextContent('Import 1 new title and 2 copies');
       expect(document.body).toHaveTextContent('Domain-Driven Design');
     });
 
     // 2. CSV export via dynamic import("xlsx")
+    URL.revokeObjectURL ??= () => {};
     const createObjectURLSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:csv');
     const anchorClickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
 
     const exportTab = Array.from(document.body.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Export Data')
+      b.textContent === 'Export'
     );
     await clickElement(exportTab);
 
     const csvBtn = Array.from(document.body.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Text CSV')
+      b.textContent?.includes('CSV file')
     );
     await clickElement(csvBtn);
 

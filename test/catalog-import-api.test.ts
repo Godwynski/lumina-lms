@@ -138,6 +138,38 @@ describe('/api/catalog/import-jobs & /process', () => {
     expect(mocks.wake).toHaveBeenCalledOnce();
   });
 
+  it('leaves out titles already in the catalog when asked, whichever way their ISBN is written', async () => {
+    supaMock.setTableResponse('books', [{ isbn: '978-0132350884' }]);
+    const response = await POST(request({ isbns: ['0132350882', '9781492040347'], addToExisting: false }));
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({ skipped: ['9780132350884'] });
+    expect(mocks.rpc.mock.calls[0][1].p_items).toEqual([{ isbn: '9781492040347', mode: 'create', requested_copies: 1 }]);
+
+    mocks.rpc.mockClear();
+    mocks.wake.mockClear();
+    const nothing = await POST(request({ isbns: ['0132350882'], addToExisting: false }));
+    expect(await nothing.json()).toEqual({ jobId: null, skipped: ['9780132350884'] });
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(mocks.wake).not.toHaveBeenCalled();
+  });
+
+  it('adds copies under the spelling the catalog uses, so no second title is made', async () => {
+    supaMock.setTableResponse('books', [{ isbn: '978-0132350884' }]);
+    await POST(request({ isbns: ['0132350882', '9780132350884'], addToExisting: true }));
+    expect(mocks.rpc.mock.calls[0][1].p_items).toEqual([{ isbn: '9780132350884', mode: 'create', requested_copies: 2 }]);
+  });
+
+  it('names the ISBN that is wrong, and queues nothing when the catalog cannot be checked', async () => {
+    const bad = await POST(request({ isbns: ['9781492040347', '12345'] }));
+    expect(bad.status).toBe(400);
+    expect((await bad.json()).error).toContain('"12345"');
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    supaMock.setTableResponse('books', null, { message: 'down' });
+    expect((await POST(request({ isbns: ['9781492040347'], addToExisting: false }))).status).toBe(500);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    errSpy.mockRestore();
+  });
+
   it.each([{ isbns: ['bad'] }, { isbns: Array(501).fill('9781492040347') }, { isbns: Array(51).fill('9781492040347') }])(
     'rejects invalid/oversized imports before writing',
     async (body) => {

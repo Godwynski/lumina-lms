@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { Loader2, CheckCircle2, AlertCircle, Clock, X, ChevronUp, ChevronDown, ListPlus } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { MAX_ISBNS } from "@/lib/isbn";
 import { usePreferences } from "@/components/providers/PreferencesProvider";
 
 interface ImportItem {
@@ -25,7 +26,8 @@ interface BatchTaskContextType {
   isISBNProcessing: boolean;
   isbnProgress: { current: number; total: number; currentIsbn: string };
   isbnLogs: IsbnLog[];
-  startISBNLookup: (isbnList: string[]) => Promise<void>;
+  /** Resolves to true once the list is saved or nothing in it is new, so it can be cleared. */
+  startISBNLookup: (isbnList: string[], options?: { addToExisting?: boolean }) => Promise<boolean>;
   refreshJobs: (jobId?: string) => Promise<void>;
   clearTask: () => void;
 }
@@ -159,31 +161,36 @@ export function BatchTaskProvider({ children }: { children: ReactNode }) {
     setIsExpanded(false);
   }, [job]);
 
-  const submitJob = async (body: { isbns: string[]; requestId: string } | { retryJobId: string }) => {
-    if (!canManageImports || submitting.current) return;
+  const submitJob = async (body: { isbns: string[]; requestId: string; addToExisting: boolean } | { retryJobId: string }) => {
+    if (!canManageImports || submitting.current) return false;
     const epoch = accessEpoch.current;
     submitting.current = true;
     setIsSubmitting(true);
     try {
       const result = await request("/api/catalog/import-jobs", body);
-      if (epoch !== accessEpoch.current) return;
+      if (epoch !== accessEpoch.current) return false;
+      const skipped = result.skipped?.length ?? 0;
+      if (skipped) toast.info(`${skipped} ${skipped === 1 ? "ISBN is" : "ISBNs are"} already in the catalog and ${skipped === 1 ? "was" : "were"} not added again.`);
+      if (!result.jobId) return true;
       setSelectedId(result.jobId);
       setDismissedId(null);
       setIsExpanded(false);
       await refreshJobs(result.jobId);
-      if (epoch !== accessEpoch.current) return;
+      if (epoch !== accessEpoch.current) return true;
       toast.info("Import saved to the queue. You can close this tab while it runs.");
+      return true;
     } catch (error) {
-      if (epoch !== accessEpoch.current) return;
+      if (epoch !== accessEpoch.current) return false;
       toast.error(error instanceof Error ? error.message : "Could not queue the import. Please try again.");
+      return false;
     } finally {
       if (epoch === accessEpoch.current) { submitting.current = false; setIsSubmitting(false); }
     }
   };
-  const startISBNLookup = async (isbns: string[]) => {
-    if (!canManageImports) return;
-    if (!isbns.length || isbns.length > 500) { toast.error("Enter between 1 and 500 ISBN entries per import."); return; }
-    await submitJob({ isbns, requestId: crypto.randomUUID() });
+  const startISBNLookup = async (isbns: string[], { addToExisting = false } = {}) => {
+    if (!canManageImports) return false;
+    if (!isbns.length || isbns.length > MAX_ISBNS) { toast.error("Enter between 1 and 500 ISBN entries per import."); return false; }
+    return submitJob({ isbns, requestId: crypto.randomUUID(), addToExisting });
   };
   const warning = reviewCount + failedCount > 0;
 

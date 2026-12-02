@@ -1,3 +1,5 @@
+import { toIsbn13 } from '@/lib/isbn';
+
 export interface ISBNBook {
   isbn: string; title: string; author: string; cover_url: string; tags: string[];
   description: string; published_year: number | null; dewey_decimal: string;
@@ -27,13 +29,6 @@ function year(value: unknown): number | null {
 }
 function coverUrl(value: unknown): string {
   try { const url = new URL(text(value)); if (!['http:', 'https:'].includes(url.protocol)) return ''; url.protocol = 'https:'; return url.toString(); } catch { return ''; }
-}
-function isbn13(value: string): string {
-  const isbn = value.replace(/[\s-]/g, '').toUpperCase();
-  if (!/^\d{9}[\dX]$/.test(isbn)) return isbn;
-  const prefix = `978${isbn.slice(0, 9)}`;
-  const sum = [...prefix].reduce((total, digit, index) => total + Number(digit) * (index % 2 ? 3 : 1), 0);
-  return `${prefix}${(10 - sum % 10) % 10}`;
 }
 export async function lookupISBN(input: string): Promise<LookupResult> {
   const isbn = input.replace(/[\s-]/g, '').toUpperCase();
@@ -68,7 +63,7 @@ export async function lookupISBN(input: string): Promise<LookupResult> {
   const g = array(google.items).map(item => object(object(item).volumeInfo)).find(info => {
     const identifiers = array(info.industryIdentifiers).map(item => text(object(item).identifier)).filter(Boolean);
     // Older provider responses may omit identifiers entirely.
-    return !identifiers.length || identifiers.some(identifier => isbn13(identifier) === isbn13(isbn));
+    return !identifiers.length || identifiers.some(identifier => toIsbn13(identifier) === toIsbn13(isbn));
   }) ?? {};
   const o = object(library[`ISBN:${isbn}`]);
   const googleImages = object(g.imageLinks), libraryCovers = object(o.cover);

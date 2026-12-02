@@ -19,15 +19,15 @@ export const metadata = {
 const STEPS = [
   {
     title: "Find the title in the catalog",
-    body: "Search by title, author or ISBN. Each book shows how many copies are available and its shelf location.",
+    body: "Search by title, author, publisher or call number, or filter by section. Each book shows how many copies are available. Open it for its section, call number and shelf, if recorded.",
   },
   {
     title: "Reserve a copy for pickup",
-    body: "If a copy is in, Reserve for Pickup holds it for you until the pickup date shown. If every copy is out, reserving puts you in the queue and shows your position.",
+    body: "If a copy is in, Reserve for Pickup holds it for you until the pickup date shown. If every copy is out, Join Waitlist puts you in the queue and shows your position.",
   },
   {
     title: "Borrow and return at the circulation desk",
-    body: "Checkout is not done online. Show the library card from your dashboard at the desk and staff scan it to lend you the book. Bring the book back to the desk to return it.",
+    body: "Checkout is not done online. Show the library card from your dashboard at the desk. Staff scan your card and the QR label on the book. Bring the book back to the desk to return it.",
   },
 ];
 
@@ -42,7 +42,11 @@ const QUESTIONS = [
   },
   {
     q: "Where do I check a reservation or a due date?",
-    a: "On your dashboard. Reservations shows Ready for Pickup or your queue position, and Current Borrows shows when each book is due. Past borrows are under My Borrowing.",
+    a: "On your dashboard. Reservations shows Ready for Pickup or your queue position, and Current Borrows shows due dates and unpaid fines. Past borrows are under My Borrowing.",
+  },
+  {
+    q: "Why can't I reserve a book?",
+    a: "Overdue or lost books and unpaid fines block new reservations and borrowing. Return the book and settle the fine in person at the library. There is also a limit on how many books you can have on hold at once.",
   },
 ];
 

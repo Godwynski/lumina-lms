@@ -76,6 +76,9 @@ const AUDIT_COVERAGE_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase
 const ATOMIC_AUDIT_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261202200000_atomic_audit_writes.sql'), 'utf8');
 const UNDO_ATOMIC_AUDIT_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/rollback/20261202_undo_atomic_audit_writes.sql'), 'utf8');
 
+const NEW_COPY_QUEUE_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261202220000_new_copies_join_hold_queue.sql'), 'utf8');
+const UNDO_NEW_COPY_QUEUE_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/rollback/20261202_undo_new_copies_join_hold_queue.sql'), 'utf8');
+
 async function bootLuminaDb(): Promise<PGlite> {
   const db = new PGlite({ extensions: { pg_trgm, uuid_ossp } });
   await db.exec(SUPABASE_PRELUDE);
@@ -95,6 +98,7 @@ async function bootLuminaDb(): Promise<PGlite> {
   await db.exec(HOLDINGS_SQL);
   await db.exec(AUDIT_COVERAGE_SQL);
   await db.exec(ATOMIC_AUDIT_SQL);
+  await db.exec(NEW_COPY_QUEUE_SQL);
   return db;
 }
 
@@ -2336,5 +2340,78 @@ describe('Library holdings (20261202120000)', () => {
       insert into public.book_copies (book_id) select id from public.books; analyze;`);
     const { rows } = await db.query<Record<string, string>>('explain select * from public.audit_log_records order by created_at desc limit 25');
     expect(rows.map((row) => row['QUERY PLAN']).join('\n')).toContain('book_copies_id_text_idx');
+  });
+});
+
+describe('New copies of a title with a reservation queue', () => {
+  let db: PGlite;
+  let waiting: { id: string }[];
+  let bookId: string;
+  const statuses = async (ids: string[]) =>
+    (await db.query<{ status: string }>('select status from public.book_copies where id = any($1::uuid[]) order by accession_sort, id', [ids])).rows.map(({ status }) => status);
+  const queue = async () => (await db.query<{ user_id: string; status: string; copy_id: string | null; queue_position: number }>(
+    'select user_id, status::text, copy_id, queue_position from public.reservations where book_id = $1 order by created_at', [bookId])).rows;
+  const addCopies = async (count: number) => (await withRole(db, 'service_role', null, (tx) =>
+    tx.query<{ id: string }>('select id from public.create_book_copy_batch($1::jsonb)', [JSON.stringify(Array.from({ length: count }, () => ({ book_id: bookId })))]))).rows.map(({ id }) => id);
+
+  beforeEach(async () => {
+    db = await bootLuminaDb();
+    waiting = [];
+    ({ bookId } = await createBookWithCopies(db, { title: 'Waited For', copyStatuses: ['BORROWED'] }));
+    for (const [index, email] of ['first@alabang.sti.edu.ph', 'second@alabang.sti.edu.ph'].entries()) {
+      const user = await createUser(db, { email, fullName: email, role: 'patron', status: 'ACTIVE', cardStatus: 'ACTIVE' });
+      waiting.push(user);
+      await db.query(`insert into public.reservations (user_id, book_id, queue_position, status, created_at) values ($1, $2, $3, 'ACTIVE', now() - make_interval(hours => $4))`, [user.id, bookId, index + 1, 2 - index]);
+    }
+  }, 60_000);
+  afterEach(async () => { await db.close(); });
+
+  it('holds one new copy for the first person waiting and tells them', async () => {
+    const [copy] = await addCopies(1);
+    expect(await statuses([copy])).toEqual(['RESERVED']);
+    expect(await queue()).toEqual([
+      expect.objectContaining({ user_id: waiting[0].id, status: 'READY', copy_id: copy }),
+      expect.objectContaining({ user_id: waiting[1].id, status: 'ACTIVE', copy_id: null, queue_position: 1 }),
+    ]);
+    const notes = (await db.query<{ user_id: string }>("select user_id from public.notifications where title = 'Reservation Ready for Pickup'")).rows;
+    expect(notes).toEqual([{ user_id: waiting[0].id }]);
+    expect((await db.query('select total_copies, available_copies from public.books where id = $1', [bookId])).rows).toEqual([{ total_copies: 2, available_copies: 0 }]);
+  });
+
+  it('serves everyone waiting and leaves the rest of the copies available', async () => {
+    const copies = await addCopies(3);
+    expect(await statuses(copies)).toEqual(['RESERVED', 'RESERVED', 'AVAILABLE']);
+    expect((await queue()).map(({ status }) => status)).toEqual(['READY', 'READY']);
+    expect((await db.query('select available_copies from public.books where id = $1', [bookId])).rows).toEqual([{ available_copies: 1 }]);
+  });
+
+  it('applies to a spreadsheet import, with its acquisition details', async () => {
+    await withRole(db, 'service_role', null, (tx) => tx.query('select public.apply_catalog_spreadsheet($1::jsonb, $2::jsonb)',
+      ['[]', JSON.stringify([{ book_id: bookId, acquisition: { method: 'DONATED', acquiredOn: '2026-01-05', purchasePrice: null } }])]));
+    expect((await queue())[0].status).toBe('READY');
+    expect((await db.query("select count(*)::int as n from public.book_copy_lifecycle where acquisition_method = 'DONATED'")).rows).toEqual([{ n: 1 }]);
+  });
+
+  it('applies to several copies inserted in one statement', async () => {
+    const { rows } = await db.query<{ id: string }>(`insert into public.book_copies (book_id, status) select $1, 'AVAILABLE' from generate_series(1, 2) returning id`, [bookId]);
+    expect(await statuses(rows.map(({ id }) => id))).toEqual(['RESERVED', 'RESERVED']);
+  });
+
+  it('leaves copies alone when nobody waits, or when the copy is not for borrowing', async () => {
+    const { bookId: other, copies } = await createBookWithCopies(db, { title: 'Nobody Waits', copyStatuses: ['AVAILABLE'] });
+    expect(await statuses([copies[0].id])).toEqual(['AVAILABLE']);
+    expect((await db.query('select available_copies from public.books where id = $1', [other])).rows).toEqual([{ available_copies: 1 }]);
+    const { rows } = await db.query<{ status: string }>(`insert into public.book_copies (book_id, status) values ($1, 'MAINTENANCE') returning status`, [bookId]);
+    expect(rows).toEqual([{ status: 'MAINTENANCE' }]);
+    expect((await queue()).map(({ status }) => status)).toEqual(['ACTIVE', 'ACTIVE']);
+  });
+
+  it('cannot be called directly, and the rollback removes it', async () => {
+    const { rows } = await db.query<{ allowed: boolean }>(`select has_function_privilege('authenticated', 'public.offer_new_copy_to_queue()', 'execute') as allowed`);
+    expect(rows).toEqual([{ allowed: false }]);
+    await db.exec(UNDO_NEW_COPY_QUEUE_SQL);
+    expect(await statuses(await addCopies(1))).toEqual(['AVAILABLE']);
+    await db.exec(NEW_COPY_QUEUE_SQL);
+    expect(await statuses(await addCopies(1))).toEqual(['RESERVED']);
   });
 });

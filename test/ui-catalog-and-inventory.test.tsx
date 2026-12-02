@@ -70,6 +70,7 @@ const mockGetCategories = vi.fn();
 const mockGetBooksForExport = vi.fn();
 const mockGetCopyRecordsForExport = vi.fn();
 const mockBatchImportBooks = vi.fn();
+const mockPreviewBatchImport = vi.fn();
 const mockLookupAndImportISBN = vi.fn();
 const mockCreateBook = vi.fn();
 
@@ -86,6 +87,7 @@ vi.mock('@/lib/actions/catalog', () => ({
   getBooksForExport: (...args: unknown[]) => mockGetBooksForExport(...args),
   getCopyRecordsForExport: (...args: unknown[]) => mockGetCopyRecordsForExport(...args),
   batchImportBooks: (...args: unknown[]) => mockBatchImportBooks(...args),
+  previewBatchImport: (...args: unknown[]) => mockPreviewBatchImport(...args),
   lookupAndImportISBN: (...args: unknown[]) => mockLookupAndImportISBN(...args),
   createBook: (...args: unknown[]) => mockCreateBook(...args),
 }));
@@ -1111,6 +1113,83 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       expect(mockToastSuccess).toHaveBeenCalledWith('Book restored');
     });
 
+    describe('cover and ISBN of a saved title', () => {
+      // The browser parts that shrink a picture.
+      beforeEach(() => {
+        vi.stubGlobal('Image', class {
+          onload: (() => void) | null = null;
+          width = 800;
+          height = 1200;
+          set src(_value: string) { queueMicrotask(() => this.onload?.()); }
+        });
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage: vi.fn() } as unknown as CanvasRenderingContext2D);
+        vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((done) => done(new Blob(['webp'], { type: 'image/webp' })));
+      });
+      afterEach(() => { vi.restoreAllMocks(); });
+
+      async function openEdit(book: ReturnType<typeof makeBook>) {
+        mockGetBookAdminDetails.mockResolvedValue({ book, copies: [], queue: [] });
+        mockUpdateBook.mockResolvedValue({ success: true });
+        const { container } = await renderClient(<AdminManagementContent initialBook={book} initialCopies={[]} initialQueue={[]} onClose={vi.fn()} />);
+        await flushPromises();
+        await pressKey(container.querySelector('[role="tab"][id$="-trigger-book"]'), 'Enter');
+        await clickElement(findButtonByText(container, 'Edit book information'));
+        return container;
+      }
+      async function pick(container: HTMLElement, file: File) {
+        const input = container.querySelector('input[aria-label="Cover image"]')!;
+        await act(async () => {
+          Object.defineProperty(input, 'files', { value: [file], configurable: true });
+          input.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+      }
+      const save = async (container: HTMLElement) => { await clickElement(findButtonByText(container, 'Save Changes')); await flushPromises(50); };
+
+      it('uploads a picked image once, even when saving has to be tried again', async () => {
+        const fetchSpy = vi.fn(async () => Response.json({ cover_url: 'https://cdn.test/new.webp' }));
+        vi.stubGlobal('fetch', fetchSpy);
+        const container = await openEdit(makeBook({ cover_url: undefined }));
+        await pick(container, new File(['img'], 'front.jpg', { type: 'image/jpeg' }));
+        expect(container).toHaveTextContent('front.jpg will be saved as the cover.');
+        mockUpdateBook.mockResolvedValueOnce({ success: false, error: 'Database down' });
+        await save(container);
+        expect(container.querySelector('[role="alert"]')).toHaveTextContent('Database down');
+        await save(container);
+        expect(fetchSpy).toHaveBeenCalledTimes(1);
+        expect(fetchSpy).toHaveBeenCalledWith('/api/upload', expect.objectContaining({ method: 'POST' }));
+        expect(mockUpdateBook).toHaveBeenLastCalledWith({ id: 'book-1', bookData: expect.objectContaining({ cover_url: 'https://cdn.test/new.webp' }) });
+      });
+
+      it('keeps the title unchanged when the upload fails or the file is not an image', async () => {
+        vi.stubGlobal('fetch', vi.fn(async () => Response.json({ error: 'Storage is full' }, { status: 500 })));
+        const container = await openEdit(makeBook({ cover_url: undefined }));
+        await pick(container, new File(['%PDF'], 'scan.pdf', { type: 'application/pdf' }));
+        expect(container.querySelector('[role="alert"]')).toHaveTextContent('Unsupported file type');
+        await pick(container, new File(['img'], 'front.jpg', { type: 'image/jpeg' }));
+        await save(container);
+        expect(container.querySelector('[role="alert"]')).toHaveTextContent('Storage is full');
+        expect(mockUpdateBook).not.toHaveBeenCalled();
+      });
+
+      it('removes a cover, and adds a missing ISBN after checking it', async () => {
+        const container = await openEdit(makeBook({ cover_url: 'https://cdn.test/old.webp', isbn: undefined }));
+        await clickElement(findButtonByText(container, 'Remove cover'));
+        const isbn = container.querySelector<HTMLInputElement>('input[placeholder="Not recorded"]')!;
+        await typeIntoInput(isbn, '9780132350885');
+        await save(container);
+        expect(container.querySelector('[role="alert"]')).toHaveTextContent('This ISBN is not valid');
+        expect(mockUpdateBook).not.toHaveBeenCalled();
+        await typeIntoInput(isbn, '978-0132350884');
+        await save(container);
+        expect(mockUpdateBook).toHaveBeenCalledWith({ id: 'book-1', bookData: expect.objectContaining({ cover_url: null, isbn: '978-0132350884' }) });
+      });
+
+      it('does not let a recorded ISBN be changed', async () => {
+        const container = await openEdit(makeBook({ isbn: '9780134494166' }));
+        expect(container.querySelector('input[placeholder="Not recorded"]')).toHaveAttribute('readonly');
+      });
+    });
+
     it('hides management controls when canManage is false', async () => {
       const book = makeBook();
       const copies = [makeCopy()];
@@ -1542,6 +1621,10 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       expect(mockRouterReplace).toHaveBeenLastCalledWith(expect.stringMatching(/section=Filipiniana.*shelf=12-C|shelf=12-C.*section=Filipiniana/), { scroll: false });
     });
 
+    // Every row is a new title, as for an empty catalog.
+    const outcomesFor = (books: { rowNumber: number; title: string; author: string; isbn: string; stock: number }[]) =>
+      books.map(({ rowNumber, title, author, isbn, stock }) => ({ row: rowNumber, title, author, isbn, outcome: 'new', copies: stock, reason: 'New title' }));
+
     function renderInventory(props: Partial<React.ComponentProps<typeof ModernInventoryClient>> = {}) {
       const canManage = props.canManage ?? true;
       const role = canManage ? 'librarian' : 'patron';
@@ -1609,7 +1692,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
 
     it('executes Batch Operations tabs: JSON Import, ISBN Fallback, and Export (Excel/CSV/JSON/ZIP)', async () => {
       const createObjectURLSpy = vi.fn((_blob: Blob) => 'blob:mock-export');
-      vi.stubGlobal('URL', { ...URL, createObjectURL: createObjectURLSpy });
+      vi.stubGlobal('URL', { ...URL, createObjectURL: createObjectURLSpy, revokeObjectURL: vi.fn() });
       const anchorClickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
 
       let queuedJobs: Array<{
@@ -1671,8 +1754,11 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
         imported: 1,
         copiesAdded: 2,
         duplicates: 0,
+        rows: [{ row: 1, title: 'Clean Code', author: 'Robert C. Martin', isbn: '', outcome: 'new', copies: 2, reason: 'New title' }],
+        accessions: { first: 'ACC-00010', last: 'ACC-00011' },
         logs: ['Imported Clean Code'],
       });
+      mockPreviewBatchImport.mockImplementation(async (books) => outcomesFor(books));
       mockGetBooksForExport.mockResolvedValue([
         {
           id: 'b-1',
@@ -1697,7 +1783,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       const { container } = await renderInventory();
       await flushPromises();
       await clickElement(container.querySelector('button[aria-label="Batch operations"]'));
-      expect(document.body).toHaveTextContent('Batch Catalog Operations');
+      expect(document.body).toHaveTextContent('Add, label or export many books at once.');
 
       // Tab 1: Import JSON file
       const fileInput = document.body.querySelector('input[aria-label="Choose JSON, CSV or Excel file"]') as HTMLInputElement;
@@ -1711,23 +1797,30 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       });
       await flushPromises(50);
 
-      expect(document.body).toHaveTextContent('Dry-Run Preview Summary');
-      expect(document.body).toHaveTextContent('1 Books Detected');
+      expect(document.body).toHaveTextContent('Check before importing');
+      expect(mockBatchImportBooks).not.toHaveBeenCalled();
 
-      await clickElement(findButtonByText(document.body, 'Commit & Import to Catalog'));
+      await clickElement(findButtonByText(document.body, 'Import 1 new title and 2 copies'));
       await flushPromises();
       expect(mockBatchImportBooks).toHaveBeenCalledWith(
         [expect.objectContaining({ title: 'Clean Code', author: 'Robert C. Martin', stock: 2 })],
         { addCopiesToDuplicates: false }
       );
-      expect(document.body).toHaveTextContent('Catalog Rows Imported');
+      expect(document.body).toHaveTextContent('Import finished');
+      expect(document.body).toHaveTextContent('New accession numbers: ACC-00010 to ACC-00011');
 
-      // Tab 2: ISBN Fallback (queues job via BatchTaskProvider)
-      await clickElement(findButtonByText(document.body, 'ISBN Fallback'));
+      // The new copies' numbers are carried to the label panel
+      await clickElement(findButtonByText(document.body, 'Print QR labels for these copies'));
+      const [first, last] = document.body.querySelectorAll<HTMLInputElement>('section[aria-label="Print labels"] input');
+      expect([first.value, last.value]).toEqual(['ACC-00010', 'ACC-00011']);
+
+      // ISBN list (queues job via BatchTaskProvider)
+      await clickElement(findButtonByText(document.body, 'ISBN list'));
       const isbnTextarea = document.body.querySelector('#inventory-isbns') as HTMLTextAreaElement;
       await typeIntoInput(isbnTextarea, '978-0135957059');
-      await clickElement(findButtonByText(document.body, 'Queue ISBN Import'));
+      await clickElement(findButtonByText(document.body, 'Import 1 title'));
       await flushPromises();
+      expect(isbnTextarea.value).toBe('');
       expect(fetchSpy).toHaveBeenCalledWith(
         '/api/catalog/import-jobs',
         expect.objectContaining({
@@ -1739,19 +1832,19 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       expect(document.body).toHaveTextContent('Import item status');
       expect(document.body).toHaveTextContent('9780135957059 — The Pragmatic Programmer: complete.');
 
-      // Tab 3: Export Data
-      await clickElement(findButtonByText(document.body, 'Export Data'));
+      // Export
+      await clickElement(findButtonByText(document.body, 'Export'));
       await clickElement(findButtonByText(document.body, 'Clear'));
-      expect(findButtonByText(document.body, 'Spreadsheet')).toBeDisabled();
-      await clickElement(findButtonByText(document.body, 'Select All'));
-      expect(findButtonByText(document.body, 'Spreadsheet')).not.toBeDisabled();
+      expect(findButtonByText(document.body, 'Excel file')).toBeDisabled();
+      await clickElement(findButtonByText(document.body, 'Select all'));
+      expect(findButtonByText(document.body, 'Excel file')).not.toBeDisabled();
 
-      await clickElement(findButtonByText(document.body, 'Spreadsheet'));
+      await clickElement(findButtonByText(document.body, 'Excel file'));
       await vi.waitFor(() => {
         expect(mockXlsxWriteFile).toHaveBeenCalledWith(expect.anything(), 'lumina_catalog_export.xlsx');
       });
 
-      await clickElement(findButtonByText(document.body, 'Text CSV'));
+      await clickElement(findButtonByText(document.body, 'CSV file'));
       await vi.waitFor(() => {
         expect(createObjectURLSpy).toHaveBeenCalled();
         expect(anchorClickSpy).toHaveBeenCalled();
@@ -1764,7 +1857,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       expect(csvText).toContain('Status,Total Copies,Available Copies');
       expect(csvText).toContain('Active,4,3');
 
-      await clickElement(findButtonByText(document.body, 'JSON Data'));
+      await clickElement(findButtonByText(document.body, 'JSON file'));
       await flushPromises();
       expect(mockToastSuccess).toHaveBeenCalledWith('Catalog exported to JSON successfully!');
     });
@@ -1775,7 +1868,8 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       vi.stubGlobal('URL', { ...URL, createObjectURL, revokeObjectURL: vi.fn() });
       const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
       mockGetCopyRecordsForExport.mockResolvedValue('Accession number,Status\nACC-00001,AVAILABLE');
-      mockBatchImportBooks.mockResolvedValue({ success: true, imported: 1, copiesAdded: 1, duplicates: 0 });
+      mockBatchImportBooks.mockResolvedValue({ success: true, imported: 1, copiesAdded: 1, duplicates: 0, rows: [], logs: [] });
+      mockPreviewBatchImport.mockImplementation(async (books) => outcomesFor(books));
       const { container } = await renderInventory();
       await clickElement(container.querySelector('button[aria-label="Batch operations"]'));
 
@@ -1791,8 +1885,8 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       });
       await flushPromises(50);
       expect(document.body).toHaveTextContent('Row 4');
-      expect(document.body).toHaveTextContent('1 Books Detected');
-      await clickElement(findButtonByText(document.body, 'Commit & Import to Catalog'));
+      expect(document.body).toHaveTextContent('Cannot import (1)');
+      await clickElement(findButtonByText(document.body, 'Import 1 new title and 1 copy'));
       expect(mockBatchImportBooks).toHaveBeenCalledWith([
         expect.objectContaining({
           title: 'Purchased', isbn: '0123456789', rowNumber: 2,
@@ -1800,9 +1894,9 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
         }),
       ], { addCopiesToDuplicates: false });
 
-      await clickElement(findButtonByText(document.body, 'Export Data'));
+      await clickElement(findButtonByText(document.body, 'Export'));
       await clickElement(findButtonByText(document.body, 'Clear'));
-      await clickElement(findButtonByText(document.body, 'Copy Records CSV'));
+      await clickElement(findButtonByText(document.body, 'Copy records (CSV)'));
       expect(mockGetCopyRecordsForExport).toHaveBeenCalledOnce();
       expect(mockGetBooksForExport).not.toHaveBeenCalled();
       expect((download.mock.contexts[0] as HTMLAnchorElement).download).toBe('lumina_copy_records.csv');
@@ -1894,83 +1988,72 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       await flushPromises(50);
       expect(document.body).toHaveTextContent('Accession register found');
       expect(document.body).toHaveTextContent('2 register rows');
-      expect(document.body).not.toHaveTextContent('Dry-Run Preview Summary');
+      expect(document.body).not.toHaveTextContent('Check before importing');
       expect(findButtonByText(document.body, 'Import 2 copies')).toBeEnabled();
-      await clickElement(findButtonByText(document.body, 'Remove File'));
+      await clickElement(findButtonByText(document.body, 'Remove file'));
       expect(document.body).not.toHaveTextContent('Accession register found');
       await uploadFile(new File(['Accession No.,Book Title\n'], 'empty.csv', { type: 'text/csv' }));
       expect(mockToastError).toHaveBeenCalledWith('The register has no rows below its headings.');
 
       // Valid CSV import with Remove File and addCopiesToDuplicates toggle
+      mockPreviewBatchImport.mockImplementation(async (books) => outcomesFor(books));
       const csvText = 'Title,Author,ISBN,Copies\nRefactoring,Martin Fowler,9780201485677,3\n';
       const csvFile = new File([csvText], 'books.csv', { type: 'text/csv' });
       // Ensure File.arrayBuffer / FileReader reads CSV buffer cleanly
       await uploadFile(csvFile);
-      expect(document.body).toHaveTextContent('Dry-Run Preview Summary');
+      expect(document.body).toHaveTextContent('Check before importing');
 
-      await clickElement(findButtonByText(document.body, 'Remove File'));
-      expect(document.body).not.toHaveTextContent('Dry-Run Preview Summary');
+      await clickElement(findButtonByText(document.body, 'Remove file'));
+      expect(document.body).not.toHaveTextContent('Check before importing');
 
       await uploadFile(csvFile);
       const dupCheckbox = document.body.querySelector('input[type="checkbox"]') as HTMLInputElement;
       await clickElement(dupCheckbox);
       expect(dupCheckbox.checked).toBe(true);
+      expect(mockPreviewBatchImport).toHaveBeenLastCalledWith([expect.objectContaining({ title: 'Refactoring' })], { addCopiesToDuplicates: true });
 
       mockBatchImportBooks.mockResolvedValueOnce({ success: false });
-      await clickElement(findButtonByText(document.body, 'Commit & Import to Catalog'));
+      await clickElement(findButtonByText(document.body, 'Import 1 new title and 3 copies'));
       await flushPromises();
-      expect(mockToastError).toHaveBeenCalledWith('Batch import failed.');
+      expect(mockToastError).toHaveBeenCalledWith('Import failed: Nothing was saved.');
 
       mockBatchImportBooks.mockRejectedValueOnce(new Error('Import crash'));
-      await clickElement(findButtonByText(document.body, 'Commit & Import to Catalog'));
+      await clickElement(findButtonByText(document.body, 'Import 1 new title and 3 copies'));
       await flushPromises();
       expect(mockToastError).toHaveBeenCalledWith('Import failed: Import crash');
 
-      // ISBN Fallback validation branches (empty / > 500)
-      await clickElement(findButtonByText(document.body, 'ISBN Fallback'));
+      // ISBN list: nothing to send, and more than 500
+      await clickElement(findButtonByText(document.body, 'ISBN list'));
       const isbnTextarea = document.body.querySelector('#inventory-isbns') as HTMLTextAreaElement;
       await typeIntoInput(isbnTextarea, ' , \n ');
-      await clickElement(findButtonByText(document.body, 'Queue ISBN Import'));
-      expect(mockToastError).toHaveBeenCalledWith('Please enter at least one valid ISBN.');
+      expect(findButtonByText(document.body, 'Import titles')).toBeDisabled();
 
-      const over500 = Array.from({ length: 501 }, (_, i) => `978000000${String(i).padStart(4, '0')}`).join('\n');
-      await typeIntoInput(isbnTextarea, over500);
-      await clickElement(findButtonByText(document.body, 'Queue ISBN Import'));
-      expect(mockToastError).toHaveBeenCalledWith(
-        'Enter at most 500 ISBN entries per import. Split larger lists into separate imports.'
-      );
+      const valid = ['9780743273565', '9780451524935', '9780061120084', '9780132350884', '9780201485677', '9780135957059', '9780134494166', '9780306406157', '9780140449136', '9780141439518', '9780679783268'];
+      await typeIntoInput(isbnTextarea, valid.flatMap((isbn) => Array(46).fill(isbn)).slice(0, 501).join('\n'));
+      expect(document.body).toHaveTextContent('At most 500 entries can be sent at once.');
+      expect(findButtonByText(document.body, 'Import 11 titles')).toBeDisabled();
 
       // Export error paths + ZIP covers export
-      await clickElement(findButtonByText(document.body, 'Export Data'));
+      await clickElement(findButtonByText(document.body, 'Export'));
       mockGetBooksForExport.mockRejectedValue(new Error('Export DB down'));
-      await clickElement(findButtonByText(document.body, 'Spreadsheet'));
+      await clickElement(findButtonByText(document.body, 'Excel file'));
       await flushPromises();
       expect(mockToastError).toHaveBeenCalledWith('Excel export failed: Export DB down');
 
-      await clickElement(findButtonByText(document.body, 'Text CSV'));
+      await clickElement(findButtonByText(document.body, 'CSV file'));
       await flushPromises();
       expect(mockToastError).toHaveBeenCalledWith('CSV export failed: Export DB down');
 
-      await clickElement(findButtonByText(document.body, 'JSON Data'));
+      await clickElement(findButtonByText(document.body, 'JSON file'));
       await flushPromises();
       expect(mockToastError).toHaveBeenCalledWith('JSON export failed: Export DB down');
 
-      const originalLocation = window.location;
-      Object.defineProperty(window, 'location', {
-        writable: true,
-        configurable: true,
-        value: { href: '' },
-      });
-      await clickElement(findButtonByText(document.body, 'Covers ZIP'));
-      expect((window.location as unknown as { href: string }).href).toBe('/api/catalog/export/covers');
-      expect(mockToastSuccess).toHaveBeenCalledWith(
-        'Generating ZIP archive... Your download will begin shortly!'
-      );
-      Object.defineProperty(window, 'location', {
-        writable: true,
-        configurable: true,
-        value: originalLocation,
-      });
+      // Nothing to download: the reason is shown here instead of a raw error page
+      vi.mocked(fetch).mockImplementation(async () => Response.json({ error: 'No book covers found to export' }, { status: 404 }));
+      await clickElement(findButtonByText(document.body, 'Covers (ZIP)'));
+      await flushPromises();
+      expect(fetch).toHaveBeenLastCalledWith('/api/catalog/export/covers');
+      expect(mockToastError).toHaveBeenCalledWith('Covers export failed: No book covers found to export');
     });
 
     it('supports Cards/Table view toggle (view=table), Download Template, and View Report preview with Export and Print (WP5 #1, #2)', async () => {
@@ -2098,7 +2181,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
 
       // 3. Batch Operations -> Download Template produces lumina_import_template.xlsx
       await clickElement(tableRender.container.querySelector('button[aria-label="Batch operations"]'));
-      await clickElement(findButtonByText(document.body, 'Download Template'));
+      await clickElement(findButtonByText(document.body, 'Download title list template'));
       await vi.waitFor(() => {
         expect(mockXlsxWriteFile).toHaveBeenCalledWith(expect.anything(), 'lumina_import_template.xlsx');
       });
@@ -2123,7 +2206,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
         },
       ]);
 
-      await clickElement(findButtonByText(document.body, 'Export Data'));
+      await clickElement(findButtonByText(document.body, 'Export'));
       // Uncheck Description so preview only shows selected columns
       const descCheckbox = Array.from(document.body.querySelectorAll('label')).find((el) =>
         el.textContent?.includes('Description')
@@ -2131,7 +2214,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       await clickElement(descCheckbox);
       expect(descCheckbox.checked).toBe(false);
 
-      await clickElement(findButtonByText(document.body, 'View Report'));
+      await clickElement(findButtonByText(document.body, 'Preview report'));
       await flushPromises();
 
       expect(mockGetBooksForExport).toHaveBeenCalledWith(

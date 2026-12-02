@@ -25,7 +25,7 @@ export const metadata: Metadata = {
     default: "Lumina LMS",
     template: "%s | Lumina LMS",
   },
-  description: "Advanced Library Management System for modern institutions. Track books, manage circulation, and generate reports.",
+  description: "Library system of STI College Alabang: search the catalog, reserve books, and track borrowing and library visits.",
   keywords: ["Library Management", "LMS", "Education", "Inventory", "Books"],
   authors: [{ name: "Lumina Team" }],
   creator: "Lumina LMS",
@@ -33,14 +33,14 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_US",
     url: defaultUrl,
-    title: "Lumina LMS - Modern Library Management",
-    description: "Streamlined library operations for schools and organizations.",
+    title: "Lumina LMS | STI College Alabang Library",
+    description: "Search the catalog, reserve a copy for pickup and keep track of what you have borrowed.",
     siteName: "Lumina LMS",
   },
   twitter: {
     card: "summary_large_image",
     title: "Lumina LMS",
-    description: "Modern Library Management System",
+    description: "STI College Alabang Library",
   },
 };
 

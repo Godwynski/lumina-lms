@@ -7,7 +7,7 @@ import { createBook, getCategories } from '@/lib/actions/catalog';
 import { Save } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { compressImage } from '@/lib/image-utils';
+import { uploadCover } from '@/lib/upload-cover';
 import { ISBNLookupBar } from '@/components/catalog/add/ISBNLookupBar';
 import { BookDetailsForm } from '@/components/catalog/add/BookDetailsForm';
 import { CoverUploader } from '@/components/catalog/add/CoverUploader';
@@ -119,41 +119,8 @@ export function AddBookClient() {
 
     try {
       let finalCoverUrl = formData.cover_url;
-      const uploadFile = coverFile;
-
-      if (uploadFile || (!uploadFile && formData.cover_url && formData.cover_url.startsWith('http'))) {
-        const fileForm = new FormData();
-        
-        if (uploadFile) {
-          const compressedBlob = await compressImage(uploadFile, {
-            maxDimension: 1200,
-            quality: 0.8,
-            type: "image/webp"
-          });
-          fileForm.append('file', new File([compressedBlob], `cover-${Date.now()}.webp`, { type: "image/webp" }));
-        } else {
-          fileForm.append('url', formData.cover_url);
-        }
-        
-        const uploadRes = await fetch('/api/upload', {
-          method: 'POST',
-          body: fileForm,
-        });
-        
-        let uploadData;
-        try {
-          uploadData = await uploadRes.json();
-        } catch {
-          if (uploadRes.status === 413) {
-            throw new Error('Image is too large. Even after compression, it exceeds the 5MB server limit.');
-          }
-          throw new Error(`Upload failed with status ${uploadRes.status}`);
-        }
-
-        if (!uploadRes.ok) throw new Error(uploadData.error || 'Upload failed');
-        
-        finalCoverUrl = uploadData.cover_url;
-      }
+      if (coverFile) finalCoverUrl = await uploadCover(coverFile);
+      else if (formData.cover_url.startsWith('http')) finalCoverUrl = await uploadCover(formData.cover_url);
 
       const tagsArray = formData.tags.split(',').map(tag => tag.trim()).filter(Boolean);
 

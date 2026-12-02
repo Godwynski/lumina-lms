@@ -1,5 +1,6 @@
 'use server';
 
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { logger } from '@/lib/logger';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { enqueueCatalogEnrichment, type EnrichmentBook } from '@/lib/catalog-import-worker';
@@ -13,7 +14,9 @@ import { copyAcquisitionSchema, hasCopyAcquisition, type CopyAcquisition, type C
 import { toCsv } from '@/lib/csv';
 import { bookSearchFilter } from '@/lib/actions/books-core';
 import { createSafeAction } from '@/lib/actions/action-utils';
-import { copyOverrides, registerBatchSchema, registerTitleKey, type SavedCopy } from '@/lib/register-import';
+import { importYear, MAX_COPIES_PER_ROW, MAX_IMPORT_ROWS } from '@/lib/catalog-import';
+import { cleanIsbn, isIsbnShaped, toIsbn13 } from '@/lib/isbn';
+import { copyOverrides, editionKey, registerBatchSchema, registerTitleKey, type SavedCopy } from '@/lib/register-import';
 
 export interface ImportBookRow {
   title?: string;
@@ -30,6 +33,9 @@ export interface ImportBookRow {
   location?: string;
   section?: string;
   dewey_decimal?: string | number;
+  edition?: string;
+  publisher?: string;
+  author_number?: string;
   rowNumber?: number;
   acquisition?: CopyAcquisition;
 }
@@ -104,8 +110,7 @@ export async function getBooksForExport(filters?: ExportBooksFilters) {
   return books;
 }
 
-const MAX_BATCH_SIZE = 500;
-const MAX_COPIES_PER_ROW = 50;
+const MAX_LABELS = 200;
 const PAGE_SIZE = 1000; // PostgREST returns at most 1,000 rows per request
 
 interface CopyRecordExportRow {
@@ -168,19 +173,21 @@ export async function getCopyRecordsForExport() {
   ], rows);
 }
 
-/**
- * Applies new titles and copies in one transaction.
- * Books that already exist (same ISBN, or same title + author) are skipped unless
- * `addCopiesToDuplicates` is set, so running the same file twice never doubles the stock.
- */
-export async function batchImportBooks(
-  books: ImportBookRow[],
-  options: { addCopiesToDuplicates?: boolean } = {}
-) {
-  const { supabase, user } = await assertRole(['librarian', 'super_admin']);
+export interface ImportRowOutcome {
+  row: number;
+  title: string;
+  author: string;
+  isbn: string;
+  /** new: a new title. copies: copies for a title that is already there. skipped: nothing is saved. */
+  outcome: 'new' | 'copies' | 'skipped';
+  copies: number;
+  reason: string;
+}
 
-  if (books.length > MAX_BATCH_SIZE) {
-    throw new Error(`Maximum batch size is ${MAX_BATCH_SIZE} rows per import.`);
+/** Works out what each row would do, without saving anything. */
+async function planCatalogImport(supabase: SupabaseClient, books: ImportBookRow[], addCopiesToDuplicates = false) {
+  if (books.length > MAX_IMPORT_ROWS) {
+    throw new Error(`Maximum batch size is ${MAX_IMPORT_ROWS} rows per import.`);
   }
 
   const getRowNumber = (row: ImportBookRow, index: number) =>
@@ -195,11 +202,11 @@ export async function batchImportBooks(
   });
 
   // Every existing book, page by page, so the duplicate check also sees books past the first 1,000.
-  const existingBooks: { id: string; isbn: string | null; title: string | null; author: string | null; cover_url?: string | null }[] = [];
+  const existingBooks: { id: string; isbn: string | null; title: string | null; author: string | null; edition?: string | null; cover_url?: string | null }[] = [];
   for (let from = 0; ; from += PAGE_SIZE) {
     const { data, error } = await supabase
       .from('books')
-      .select('id, isbn, title, author, cover_url')
+      .select('id, isbn, title, author, edition, cover_url')
       .order('id')
       .range(from, from + PAGE_SIZE - 1);
     if (error) {
@@ -211,17 +218,15 @@ export async function batchImportBooks(
   }
 
   // Lookup maps: value is an existing book id, or a pending row index (new in this file).
-  const cleanIsbnOf = (isbn: string) => isbn.replace(/[\s-]/g, '').toUpperCase();
   const titleKey = (title: string, author: string) => `${title.trim().toLowerCase()}|||${author.trim().toLowerCase()}`;
   const isbnMap = new Map<string, string | number>();
-  const titleAuthorMap = new Map<string, string | number>();
-  const severalEditions = new Set<string>();
+  const titleAuthorMap = new Map<string, { ref: string | number; edition: string }[]>();
+  const addTitle = (key: string, ref: string | number, edition?: string | null) =>
+    titleAuthorMap.set(key, [...(titleAuthorMap.get(key) ?? []), { ref, edition: editionKey(edition) }]);
   for (const b of existingBooks) {
-    if (b.isbn) isbnMap.set(cleanIsbnOf(b.isbn.trim()), b.id);
+    if (b.isbn) isbnMap.set(toIsbn13(b.isbn), b.id);
     if (b.title && b.author) {
-      const key = titleKey(b.title, b.author);
-      if (titleAuthorMap.has(key)) severalEditions.add(key);
-      titleAuthorMap.set(key, b.id);
+      addTitle(titleKey(b.title, b.author), b.id, b.edition);
     }
   }
 
@@ -234,6 +239,7 @@ export async function batchImportBooks(
   }
 
   const logs: string[] = [];
+  const rows: ImportRowOutcome[] = [];
   let duplicateCount = 0;
   const newBooks: {
     row: string;
@@ -253,11 +259,13 @@ export async function batchImportBooks(
 
     if (!title || !author) {
       logs.push(`[${indexStr}] Skipped: Missing title or author`);
+      rows.push({ row: getRowNumber(row, i), title: title ?? '', author: author ?? '', isbn: String(row.isbn ?? ''), outcome: 'skipped', copies: 0, reason: 'No title or author' });
       continue;
     }
 
     const isbn = row.isbn ? String(row.isbn).trim() : '';
-    const cleanIsbn = cleanIsbnOf(isbn);
+    const isbnKey = cleanIsbn(isbn) && toIsbn13(isbn);
+    const edition = row.edition?.trim() ?? '';
     const key = titleKey(title, author);
     const stock = parseInt(String(row.stock ?? row.copiesCount ?? '1'), 10);
     const copies = isNaN(stock) ? 1 : Math.min(Math.max(stock, 0), MAX_COPIES_PER_ROW);
@@ -266,13 +274,23 @@ export async function batchImportBooks(
       logs.push(`[${indexStr}] Stock capped at ${MAX_COPIES_PER_ROW} copies (file said ${stock}).`);
     }
 
-    const isbnMatch = cleanIsbn ? isbnMap.get(cleanIsbn) : undefined;
-    if (isbnMatch === undefined && severalEditions.has(key)) {
+    const outcome = (kind: ImportRowOutcome['outcome'], added: number, reason: string) =>
+      rows.push({ row: getRowNumber(row, i), title, author, isbn, outcome: kind, copies: added, reason });
+
+    const isbnMatch = isbnKey ? isbnMap.get(isbnKey) : undefined;
+    const sameTitle = titleAuthorMap.get(key) ?? [];
+    const sameEdition = edition ? sameTitle.filter((entry) => entry.edition === editionKey(edition)) : [];
+    // A title saved without an edition may be this one, so it is never doubled.
+    const candidates = sameEdition.length ? sameEdition
+      : edition ? sameTitle.filter((entry) => !entry.edition)
+        : sameTitle;
+    if (isbnMatch === undefined && candidates.length > 1) {
       duplicateCount++;
       logs.push(`[${indexStr}] Skipped: several editions of "${title}" by ${author} exist. Add copies from the title's page.`);
+      outcome('skipped', 0, 'Several editions of this title are in the catalog. Give the edition or the ISBN, or add copies from the title\'s page');
       continue;
     }
-    const match = isbnMatch ?? titleAuthorMap.get(key);
+    const match = isbnMatch ?? candidates[0]?.ref;
     if (match !== undefined) {
       if (typeof match === 'string') {
         const existing = existingById.get(match);
@@ -284,19 +302,23 @@ export async function batchImportBooks(
         newBooks[match].book.cover_url = row.cover_url;
       }
       duplicateCount++;
-      const reason = cleanIsbn && isbnMap.has(cleanIsbn) ? `matching ISBN (${isbn})` : `matching Title & Author ("${title}" by ${author})`;
-      if (!options.addCopiesToDuplicates || copies === 0) {
+      const where = typeof match === 'number' ? 'an earlier row' : 'the catalog';
+      const reason = isbnMatch !== undefined ? `matching ISBN (${isbn})` : `matching Title & Author ("${title}" by ${author})`;
+      if (!addCopiesToDuplicates || copies === 0) {
         logs.push(`[${indexStr}] Skipped duplicate (${reason}).`);
+        outcome('skipped', 0, `Already in ${where}: ${reason}`);
       } else if (typeof match === 'number') {
         const pendingCopies = newBooks[match].acquisitions;
         const accepted = Math.min(copies, MAX_COPIES_PER_ROW - pendingCopies.length);
         pendingCopies.push(...Array.from({ length: accepted }, () => acquisition));
         logs.push(`[${indexStr}] Duplicate of an earlier row (${reason}): adding ${accepted} of ${copies} requested copies.`);
+        outcome(accepted ? 'copies' : 'skipped', accepted, `Same title as an earlier row: ${accepted} of ${copies} copies added`);
       } else {
         for (let copy = 0; copy < copies; copy++) {
           copyRows.push(acquisition ? { book_id: match, acquisition } : { book_id: match });
         }
         logs.push(`[${indexStr}] Duplicate (${reason}): adding ${copies} copies to the existing book.`);
+        outcome('copies', copies, `Already in the catalog: ${reason}`);
       }
       continue;
     }
@@ -312,8 +334,9 @@ export async function batchImportBooks(
     }
 
     const index = newBooks.length;
-    if (cleanIsbn) isbnMap.set(cleanIsbn, index);
-    titleAuthorMap.set(key, index);
+    if (isbnKey) isbnMap.set(isbnKey, index);
+    addTitle(key, index, edition);
+    outcome('new', copies, 'New title');
     newBooks.push({
       row: indexStr,
       acquisitions: Array.from({ length: copies }, () => acquisition),
@@ -324,16 +347,42 @@ export async function batchImportBooks(
         isbn: isbn || null,
         category_id: categoryId || null,
         description: row.description || null,
-        published_year: row.published_year ? parseInt(row.published_year, 10) : null,
+        published_year: importYear(row.published_year),
         cover_url: row.cover_url || null,
         tags: tagsArray,
         location: row.location || null,
         section: row.section || null,
         dewey_decimal: row.dewey_decimal ? String(row.dewey_decimal).trim() : null,
+        edition: edition || null,
+        publisher: row.publisher?.trim() || null,
+        author_number: row.author_number?.trim() || null,
         is_active: true,
       },
     });
   }
+
+  return { rows, logs, newBooks, copyRows, enrichmentBooks, duplicateCount };
+}
+
+/** What an import would do, row by row. Saves nothing. */
+export async function previewBatchImport(books: ImportBookRow[], options: { addCopiesToDuplicates?: boolean } = {}) {
+  const { supabase } = await assertRole(['librarian', 'super_admin']);
+  const { rows } = await planCatalogImport(supabase, books, options.addCopiesToDuplicates);
+  return rows;
+}
+
+/**
+ * Applies new titles and copies in one transaction.
+ * Books that already exist (same ISBN, or same title + author + edition) are skipped unless
+ * `addCopiesToDuplicates` is set, so running the same file twice never doubles the stock.
+ */
+export async function batchImportBooks(
+  books: ImportBookRow[],
+  options: { addCopiesToDuplicates?: boolean } = {}
+) {
+  const { supabase, user } = await assertRole(['librarian', 'super_admin']);
+  const { rows, logs, newBooks, copyRows, enrichmentBooks, duplicateCount } =
+    await planCatalogImport(supabase, books, options.addCopiesToDuplicates);
 
   let applied: { books: (EnrichmentBook & { author: string; copyIds: string[] })[]; copyIds: string[] } = { books: [], copyIds: [] };
   if (newBooks.length > 0 || copyRows.length > 0) {
@@ -375,6 +424,13 @@ export async function batchImportBooks(
     logs.push(`[${newBooks[index].row}] Imported "${title}" by ${author} (${bookCopyIds.length} copies).`);
   }
 
+  // Automatic accession numbers, so the labels can be printed straight away.
+  let accessions: { first: string; last: string } | undefined;
+  if (copyIds.length > 0 && copyIds.length <= MAX_LABELS) {
+    const { data } = await createAdminClient().from('book_copies').select('accession_number').in('id', copyIds).order('accession_sort');
+    if (Array.isArray(data) && data.length) accessions = { first: data[0].accession_number, last: data[data.length - 1].accession_number };
+  }
+
   let enrichmentJobId: string | undefined;
   if (enrichmentBooks.size) {
     try {
@@ -398,11 +454,11 @@ export async function batchImportBooks(
     copiesAdded: copiesAddedCount,
     duplicates: duplicateCount,
     ...(enrichmentJobId ? { enrichmentJobId } : {}),
+    ...(accessions ? { accessions } : {}),
+    rows,
     logs
   };
 }
-
-const MAX_LABELS = 200;
 
 /** Labels for a range of accession numbers. Copies that have left the library are skipped. */
 export async function getLabelsByAccession(from: string, to: string) {
@@ -536,8 +592,8 @@ export const importRegisterBatch = createSafeAction(
 /** Queues a single ISBN import; metadata, cover and inventory writes run in the durable worker. */
 export async function lookupAndImportISBN(isbn: string) {
   const supabase = await assertStaffCatalogAccess();
-  const cleanIsbn = isbn.replace(/[\s-]/g, '').toUpperCase();
-  if (!/^(?:\d{9}[\dX]|\d{13})$/.test(cleanIsbn)) {
+  const requested = cleanIsbn(isbn);
+  if (!isIsbnShaped(requested)) {
     return { success: false, isbn, error: 'Invalid ISBN number provided' };
   }
 
@@ -546,14 +602,14 @@ export async function lookupAndImportISBN(isbn: string) {
     const { data: authData } = await supabase.auth.getUser();
     const { error } = await createAdminClient().rpc('catalog_import_enqueue', {
       p_job: jobId, p_actor: authData?.user?.id || null, p_label: 'ISBN import',
-      p_items: [{ mode: 'create', isbn: cleanIsbn, requested_copies: 1 }],
+      p_items: [{ mode: 'create', isbn: requested, requested_copies: 1 }],
     });
     if (error) throw new Error(error.message);
-    await logAuditActivity(authData?.user?.id, 'system', null, 'isbn_import_started', `Started an ISBN import: ${cleanIsbn}`, { jobId, isbns: [cleanIsbn] });
+    await logAuditActivity(authData?.user?.id, 'system', null, 'isbn_import_started', `Started an ISBN import: ${requested}`, { jobId, isbns: [requested] });
   } catch (error) {
-    return { success: false, isbn: cleanIsbn, error: `Could not queue ISBN import: ${error instanceof Error ? error.message : 'Unknown queue error'}` };
+    return { success: false, isbn: requested, error: `Could not queue ISBN import: ${error instanceof Error ? error.message : 'Unknown queue error'}` };
   }
   try { scheduleCatalogImport(); }
   catch (error) { logger.warn('catalog', 'Saved ISBN import could not be started', { error }); }
-  return { success: true, status: 'queued', isbn: cleanIsbn, jobId, message: 'ISBN import queued. Metadata and cover progress can be reviewed in batch tasks.' };
+  return { success: true, status: 'queued', isbn: requested, jobId, message: 'ISBN import queued. Metadata and cover progress can be reviewed in batch tasks.' };
 }

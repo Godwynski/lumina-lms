@@ -2,7 +2,7 @@
 
 A library book reservation, borrowing, inventory, and QR attendance system for STI College Alabang.
 
-Patrons (students and faculty) browse the restricted/authenticated OPAC, reserve books, view their library card, and check borrowing and attendance history. Library Staff and librarians process checkout and returns according to assigned permissions. Koha and MARC 21 are reference systems and standards for the catalog approach; Lumina does not claim Koha interoperability or complete MARC 21 implementation.
+Patrons (students and faculty) browse the restricted/authenticated OPAC, reserve books or join a waitlist, view their library card, and check borrowing and attendance history. Library Staff process checkout and returns, record visits, and look up inventory according to assigned permissions. Librarians and Super Administrators also manage the catalog, users, analytics, reports, policies, and audit logs. The catalog can be loaded from the library's accession register (Excel or CSV), and each copy keeps its accession number, section, and shelf. Koha and MARC 21 are reference systems and standards for the catalog approach; Lumina does not claim Koha interoperability or complete MARC 21 implementation.
 
 ## Documentation
 
@@ -51,6 +51,7 @@ Normal access uses Microsoft sign-in with an institutional account. Account acti
 | Command | Purpose |
 |---|---|
 | npm run dev | Start the development server |
+| npm run dev:demo | Start the development server with Quick Demo Access on 127.0.0.1:3000 |
 | npm run build | Create a production build |
 | npm run start | Serve a production build |
 | npm run typecheck | Check TypeScript |
@@ -70,7 +71,7 @@ The seed and clean scripts are listed in [package.json](package.json). Review ea
 
 Lumina is a **Restricted / Authenticated OPAC** for patrons (students and faculty) and authorized library personnel. Koha and MARC 21 inform the library-system and bibliographic-reference context; they are references, not integrated products. The application’s role labels are Patron and Library Staff; the database role values are `patron` and `library_staff`.
 
-Cash fine payments and official receipts are handled manually in a physical ledger. Lumina computes fines and tracks Receivable, Paid, and Condoned resolutions, but does not provide full digital accounting or receipt issuance. Book purchase price, replacement cost, and donation tracking are not implemented.
+Cash fine payments and official receipts are handled manually in a physical ledger. Lumina computes fines and tracks Receivable, Paid, and Condoned resolutions, but does not provide full digital accounting or receipt issuance. Each copy records how it was acquired (bought or donated, date, purchase price) and how it left the collection (sold, donated out, lost). Replacement cost and online payment are not implemented.
 
 ### Capstone evaluation
 

@@ -262,6 +262,27 @@ describe('B8 — Auth, Landing & Public Pages UI', () => {
     expect(container).toHaveTextContent('My Borrowing');
   });
 
+  it('Home landing describes the catalog and borrowing rules the system has now', async () => {
+    mockGetMe.mockResolvedValue(null);
+    const { container } = await renderClient(await Home());
+    const steps = Array.from(container.querySelectorAll('[aria-labelledby="how-borrowing-works"] li')).map((li) => li.textContent ?? '');
+    expect(steps).toHaveLength(3);
+    // The register has no ISBNs, so the page must not send patrons looking for one.
+    expect(container.querySelector('main')).not.toHaveTextContent('author or ISBN');
+    expect(steps[0]).toContain('publisher or call number, or filter by section');
+    expect(steps[0]).toContain('shelf, if recorded');
+    expect(steps[1]).toContain('Join Waitlist');
+    expect(steps[2]).toContain('Staff scan your card and the QR label on the book');
+    const answers = Array.from(container.querySelectorAll('#before-you-sign-in dt')).map((dt) => dt.textContent);
+    expect(answers).toEqual([
+      'Which account do I use?',
+      'Can I reserve books right after my first sign-in?',
+      'Where do I check a reservation or a due date?',
+      "Why can't I reserve a book?",
+    ]);
+    expect(container).toHaveTextContent('Overdue or lost books and unpaid fines block new reservations and borrowing');
+  });
+
   it('Home redirects signed-in users to /dashboard except blocked patrons; blocked staff still go in', async () => {
     const { redirect } = await import('next/navigation');
     const cases = [

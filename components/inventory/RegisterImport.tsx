@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { count } from "@/lib/format-count";
 import { Button } from "@/components/ui/button";
 import { getSavedRegisterCopies, importRegisterBatch } from "@/lib/actions/catalog";
 import {
@@ -15,8 +16,6 @@ interface RegisterImportProps {
   onBusyChange: (busy: boolean) => void;
   onSaved: () => void;
 }
-
-const count = (value: number, noun: string, plural = `${noun}s`) => `${value.toLocaleString()} ${value === 1 ? noun : plural}`;
 
 export function RegisterImport({ fileName, register, onBusyChange, onSaved }: RegisterImportProps) {
   const [saved, setSaved] = useState<SavedCopy[] | null>(null);

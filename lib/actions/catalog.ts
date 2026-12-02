@@ -41,11 +41,21 @@ export {
   getBooksForExport,
   getCopyRecordsForExport,
   batchImportBooks,
+  previewBatchImport,
   getSavedRegisterCopies,
   getLabelsByAccession,
   importRegisterBatch,
   lookupAndImportISBN,
 } from './catalog/import-export';
 
-export type { ImportBookRow, GoogleOrOpenLibraryBookDetails } from './catalog/import-export';
+// Covers
+export {
+  getCoverSummary,
+  matchCoverFiles,
+  setBookCover,
+  queueCoverLookup,
+  getTitlesWithoutCover,
+} from './catalog/covers';
+
+export type { ImportBookRow, ImportRowOutcome, GoogleOrOpenLibraryBookDetails } from './catalog/import-export';
 export type { AdminReservationQueueEntry } from './catalog/copies';

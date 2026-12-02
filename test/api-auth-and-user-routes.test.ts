@@ -64,6 +64,7 @@ import {
   GET as uiPreferencesGet,
   PATCH as uiPreferencesPatch,
 } from "@/app/api/ui-preferences/route";
+import sharp from "sharp";
 import { POST as uploadPost } from "@/app/api/upload/route";
 import { PATCH as usersPatch } from "@/app/api/users/route";
 import { ImageFetchError } from "@/lib/fetch-image";
@@ -560,6 +561,15 @@ describe("Auth, Card, Preferences, Upload & User API Routes", () => {
         expect.any(Buffer),
         expect.objectContaining({ contentType: "image/webp" })
       );
+
+      // A large sideways phone photo is stored upright and no larger than 1200 x 1800
+      const sideways = await sharp({ create: { width: 3000, height: 2000, channels: 3, background: "red" } })
+        .withMetadata({ orientation: 6 }).jpeg().toBuffer();
+      const photoForm = new FormData();
+      photoForm.append("file", new File([new Uint8Array(sideways)], "photo.jpg", { type: "image/jpeg" }));
+      expect((await uploadPost(new Request("http://localhost/api/upload", { method: "POST", body: photoForm }))).status).toBe(200);
+      const stored = await sharp(bucket.upload.mock.calls.at(-1)![1] as Buffer).metadata();
+      expect([stored.format, stored.width, stored.height]).toEqual(["webp", 1200, 1800]);
 
       // Valid remote URL upload
       mockFetchImage.mockResolvedValueOnce({

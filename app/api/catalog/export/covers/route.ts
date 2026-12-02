@@ -4,6 +4,8 @@ import { withAuthApi } from "@/lib/api-utils";
 import { fetchImage } from "@/lib/fetch-image";
 import { logAuditActivity } from "@/lib/audit";
 
+export const maxDuration = 60;
+
 const PAGE_SIZE = 1000; // PostgREST returns at most 1,000 rows per request
 
 export const GET = withAuthApi(async (_req, { supabase, user }) => {
@@ -35,6 +37,7 @@ export const GET = withAuthApi(async (_req, { supabase, user }) => {
     const folder = zip.folder("book-covers");
 
     // Download images and add to zip
+    let added = 0;
     const addCover = async (book: (typeof booksWithCovers)[number], index: number) => {
       try {
         const { buffer, contentType } = await fetchImage(book.cover_url!);
@@ -55,6 +58,7 @@ export const GET = withAuthApi(async (_req, { supabase, user }) => {
         
         // The index keeps names unique (two editions can share a title, a bad import can share an ISBN).
         folder?.file(`${safeName}-${index + 1}.${ext}`, buffer);
+        added++;
       } catch (err) {
         console.error(`Failed to download cover for book "${book.title}":`, err);
       }
@@ -71,11 +75,15 @@ export const GET = withAuthApi(async (_req, { supabase, user }) => {
       })
     );
 
-    const zipBuffer = await zip.generateAsync({ type: "uint8array" });
-
-    await logAuditActivity(user.id, "system", null, "export_covers", `Exported ${booksWithCovers.length} book covers`, { rows: booksWithCovers.length });
-    return new Response(zipBuffer as unknown as BodyInit, {
+    if (added === 0) {
+      return NextResponse.json({ error: "No cover could be downloaded. Please try again." }, { status: 502 });
+    }
+    const failed = booksWithCovers.length - added;
+    await logAuditActivity(user.id, "system", null, "export_covers", `Exported ${added} book covers`, { rows: added, failed });
+    // Streamed: a whole-catalog archive is larger than one buffered response may be.
+    return new Response(await zip.generateAsync({ type: "blob" }).then((blob) => blob.stream()), {
       headers: {
+        "X-Covers-Failed": String(failed),
         "Content-Type": "application/zip",
         "Content-Disposition": 'attachment; filename="lumina_book_covers.zip"',
         "Cache-Control": "no-store",

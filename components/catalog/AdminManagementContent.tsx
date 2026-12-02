@@ -44,6 +44,9 @@ import type { Book, BookCopyWithReservation } from '@/lib/types';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { CopyDetails } from './admin/CopyDetails';
 import { EMPTY_ACQUISITION, OptionalCopyAcquisition } from './CopyAcquisitionFields';
+import { coverFileError } from '@/lib/cover-files';
+import { isValidIsbn } from '@/lib/isbn';
+import { uploadCover } from '@/lib/upload-cover';
 import { copyAcquisitionSchema, hasCopyAcquisition } from '@/lib/copy-acquisition';
 
 // ─── Config ────────────────────────────────────────────────────────────────
@@ -177,10 +180,12 @@ export function AdminManagementContent({
 
   const [editForm, setEditForm] = useState(() => bookEditFields(initialBook));
   const [editError, setEditError] = useState<string | null>(null);
+  const [coverFile, setCoverFile] = useState<File | null>(null);
 
   const [categories, setCategories] = useState<{ id: string; name: string }[]>([]);
   const [failedCover, setFailedCover] = useState<string | null>(null);
-  const coverImgSrc = book.cover_url && failedCover !== book.cover_url ? book.cover_url : "/images/default-book-cover.png";
+  const shownCover = isEditing ? editForm.cover_url || null : book.cover_url;
+  const coverImgSrc = shownCover && failedCover !== shownCover ? shownCover : "/images/default-book-cover.png";
   const [mounted, setMounted] = useState(false);
   
   useEffect(() => { 
@@ -202,6 +207,7 @@ export function AdminManagementContent({
 
   function beginBookEdit() {
     setEditForm(bookEditFields(book));
+    setCoverFile(null);
     setEditError(null);
     setShowDeleteConfirm(false);
     setIsEditing(true);
@@ -237,14 +243,25 @@ export function AdminManagementContent({
         throw new Error(`Published year must be between 1000 and ${new Date().getFullYear() + 1}`);
       }
 
+      if (!book.isbn && editForm.isbn.trim() && !isValidIsbn(editForm.isbn)) {
+        throw new Error('This ISBN is not valid. Check the digits, or leave it blank.');
+      }
+      let cover_url = editForm.cover_url || null;
+      if (coverFile) {
+        cover_url = await uploadCover(coverFile);
+        // Saving again after an error does not upload the picture twice.
+        setEditForm((draft) => ({ ...draft, cover_url: cover_url ?? '' }));
+        setCoverFile(null);
+      }
+
       const submissionData = {
         title: editForm.title,
         author: editForm.author,
-        isbn: editForm.isbn || null,
+        isbn: editForm.isbn.trim() || null,
         category_id: editForm.category_id || null,
         description: editForm.description || null,
         published_year: year,
-        cover_url: editForm.cover_url || null,
+        cover_url,
         section: editForm.section || null,
         location: editForm.location || null,
         dewey_decimal: editForm.dewey_decimal || null,
@@ -400,7 +417,7 @@ export function AdminManagementContent({
     <div className="space-y-5">
       <div className="flex min-w-0 items-start gap-4 rounded-xl border border-border bg-card p-4 sm:p-5">
         <div className="relative aspect-[2/3] w-14 shrink-0 overflow-hidden rounded-lg border border-border bg-muted sm:w-20">
-          <Image src={coverImgSrc} alt={book.title} fill className="object-cover" unoptimized onError={() => setFailedCover(book.cover_url || null)} />
+          <Image src={coverImgSrc} alt={book.title} fill className="object-cover" unoptimized onError={() => setFailedCover(shownCover || null)} />
         </div>
         <div className="min-w-0 space-y-1">
           <h2 className="break-words text-xl font-semibold leading-tight tracking-tight sm:text-2xl">{book.title}</h2>
@@ -482,7 +499,9 @@ export function AdminManagementContent({
                         className={BOOK_FIELD_CLASS} />
                     </FieldGroup>
                     <FieldGroup label="ISBN" className="min-w-0 lg:col-span-3">
-                      <Input value={editForm.isbn} readOnly placeholder="Not recorded" className={cn(BOOK_FIELD_CLASS, 'bg-muted/40 text-muted-foreground')} />
+                      <Input value={editForm.isbn} readOnly={Boolean(book.isbn)} placeholder="Not recorded" maxLength={17}
+                        onChange={(e) => setEditForm((draft) => ({ ...draft, isbn: e.target.value }))}
+                        className={cn(BOOK_FIELD_CLASS, book.isbn && 'bg-muted/40 text-muted-foreground')} />
                     </FieldGroup>
                     <FieldGroup label="Call number" className="min-w-0 lg:col-span-3">
                       <Input value={editForm.dewey_decimal} onChange={(e) => setEditForm((draft) => ({ ...draft, dewey_decimal: e.target.value }))}
@@ -505,6 +524,25 @@ export function AdminManagementContent({
                         className={BOOK_FIELD_CLASS} placeholder="e.g. 1998-99" />
                     </FieldGroup>
                   </div>
+                </fieldset>
+
+                <fieldset disabled={updateLoading} className="min-w-0">
+                  <legend className="mb-3 text-sm font-semibold">Cover</legend>
+                  <div className="flex flex-wrap items-center gap-3 text-sm">
+                    <input type="file" aria-label="Cover image" accept="image/jpeg,image/png,image/webp,image/gif"
+                      className="min-w-0 max-w-full rounded-lg border border-border p-2 file:mr-3 file:min-h-9 file:rounded-md file:border-0 file:bg-muted file:px-3 file:font-medium"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0] ?? null;
+                        const problem = file && coverFileError(file);
+                        setEditError(problem);
+                        if (problem) e.target.value = '';
+                        setCoverFile(problem ? null : file);
+                      }} />
+                    {editForm.cover_url && !coverFile && (
+                      <Button type="button" variant="outline" className="min-h-11" onClick={() => setEditForm((draft) => ({ ...draft, cover_url: '' }))}>Remove cover</Button>
+                    )}
+                  </div>
+                  <p className="mt-2 text-xs text-muted-foreground">{coverFile ? `${coverFile.name} will be saved as the cover.` : 'JPG, PNG, WEBP or GIF, up to 20 MB. Optional.'}</p>
                 </fieldset>
 
                 <fieldset disabled={updateLoading} className="min-w-0">

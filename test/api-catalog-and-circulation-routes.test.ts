@@ -238,6 +238,8 @@ describe("Catalog, Circulation, Notifications & Cron API Routes", () => {
         "book-covers/the-pragmatic-programmer--2.jpg",
       ]);
       expect(await zipData.file("book-covers/9780132350884-1.png")?.async("string")).toBe("png-bytes");
+      // Three had a web address and one of them failed: the header and the record say so.
+      expect(res.headers.get("X-Covers-Failed")).toBe("1");
     });
 
     it("reads covers past the first 1,000 titles and fails whole if a later page fails", async () => {
@@ -252,6 +254,15 @@ describe("Catalog, Circulation, Notifications & Cron API Routes", () => {
 
       books.range.mockImplementation((from: number) => from ? createMockQueryBuilder(null, { message: "down" }) : createMockQueryBuilder(rows.slice(0, 1000)));
       expect((await exportCoversGet(new Request("http://localhost/api/catalog/export/covers"))).status).toBe(500);
+    });
+
+    it("says so instead of sending an empty archive when every download fails", async () => {
+      setupAuth(supabase, "librarian");
+      supabase.setTableResponse("books", [{ title: "Broken", isbn: "1", cover_url: "https://cdn.example.com/1.png" }]);
+      mockFetchImage.mockRejectedValueOnce(new Error("404 Not Found"));
+      const res = await exportCoversGet(new Request("http://localhost/api/catalog/export/covers"));
+      expect(res.status).toBe(502);
+      expect((await res.json()).error).toContain("No cover could be downloaded");
     });
 
     it("returns 404 when no HTTP book covers exist and 500 on database error", async () => {

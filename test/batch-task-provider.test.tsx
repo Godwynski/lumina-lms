@@ -113,7 +113,7 @@ it('queues duplicate entries intact with a request id', async () => {
   await act(async () => root.render(<BatchTaskProvider><Probe /></BatchTaskProvider>));
   await act(async () => Array.from(host.querySelectorAll('button')).find(button => button.textContent === 'Start test')!.click());
   const call = fetchMock.mock.calls.find(([url, options]) => url === '/api/catalog/import-jobs' && options?.method === 'POST');
-  expect(JSON.parse(call![1].body)).toEqual({ isbns: ['9780743273565', '9780743273565'], requestId: expect.any(String) });
+  expect(JSON.parse(call![1].body)).toEqual({ isbns: ['9780743273565', '9780743273565'], requestId: expect.any(String), addToExisting: false });
 });
 
 it.each(['patron', 'library_staff'])('does not fetch, poll, or submit imports for %s', async role => {

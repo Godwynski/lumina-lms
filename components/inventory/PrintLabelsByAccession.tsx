@@ -8,9 +8,10 @@ import { getLabelsByAccession } from "@/lib/actions/catalog";
 
 type Labels = Extract<Awaited<ReturnType<typeof getLabelsByAccession>>, { success: true }>["labels"];
 
-export function PrintLabelsByAccession() {
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+/** `range` fills in the numbers; pass it as the key too, so a new one starts over. */
+export function PrintLabelsByAccession({ range }: { range?: { first: string; last: string } }) {
+  const [from, setFrom] = useState(range?.first ?? "");
+  const [to, setTo] = useState(range?.last ?? "");
   const [labels, setLabels] = useState<Labels | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -32,16 +33,16 @@ export function PrintLabelsByAccession() {
   }
 
   return (
-    <section aria-label="Print labels" className="space-y-3 rounded-2xl border border-border/10 bg-muted/10 p-4 text-sm">
+    <section aria-label="Print labels" className="space-y-4 text-sm">
       <div>
         <h3 className="font-semibold">Print QR labels</h3>
-        <p className="text-xs text-muted-foreground">By accession number, up to 200 at a time.</p>
+        <p className="text-muted-foreground">One label per physical copy, up to 200 at a time. Sold, donated-out and lost copies are left out. To print one copy, open its title.</p>
       </div>
       <form onSubmit={find} className="flex flex-wrap items-end gap-2">
         {([["First", from, setFrom], ["Last", to, setTo]] as const).map(([label, value, set]) => (
           <label key={label} className="min-w-28 flex-1 space-y-1 text-xs font-medium">
-            <span>{label} accession number</span>
-            <Input className="h-11" maxLength={16} value={value} disabled={loading}
+            <span>{label} accession number{label === "Last" ? " (optional)" : ""}</span>
+            <Input className="h-11" maxLength={20} value={value} disabled={loading}
               onChange={(event) => { set(event.target.value); setLabels(null); setError(""); }} />
           </label>
         ))}

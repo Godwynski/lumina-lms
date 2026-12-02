@@ -942,7 +942,7 @@ describe('Helper Functions, Privilege Revocations & Row-Level Security (RLS)', (
     expect(adminUpdBook.rows[0].title).toBe('Lib Book v2');
 
     const libCopy = await withRole(db, 'authenticated', librarianId, (tx) =>
-      tx.query<{ id: string }>(`INSERT INTO public.book_copies (book_id) VALUES ($1) RETURNING id`, [activeBookId])
+      tx.query<{ id: string }>(`INSERT INTO public.book_copies (book_id) VALUES ($1) RETURNING id`, [libBook.rows[0].id])
     );
     await withRole(db, 'authenticated', superAdminId, (tx) =>
       tx.query(`DELETE FROM public.book_copies WHERE id = $1`, [libCopy.rows[0].id])

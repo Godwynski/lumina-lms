@@ -43,9 +43,11 @@ export const POST = withAuthApi(async (_req, { supabase }) => {
       return NextResponse.json({ error: "No file or URL provided" }, { status: 400 });
     }
 
-    // Convert to WebP using Sharp
+    // Upright (phone photos carry their rotation), at most 1200 x 1800, as WebP
     try {
       buffer = await sharp(buffer, { limitInputPixels: 40000000 })
+        .rotate()
+        .resize({ width: 1200, height: 1800, fit: "inside", withoutEnlargement: true })
         .webp({ quality: 85 })
         .toBuffer();
     } catch (err) {

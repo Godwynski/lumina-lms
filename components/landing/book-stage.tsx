@@ -243,11 +243,11 @@ export function BookStage({
 
           <div className={styles.caption} data-part="caption" aria-hidden="true">
             <p className={styles.capTitle}>Every shelf, one search away.</p>
-            <p>Look up any title by name, author or ISBN.</p>
+            <p>Look up any title by name, author or call number.</p>
           </div>
           <div className={styles.caption} data-part="caption" aria-hidden="true">
             <p className={styles.capTitle}>Open a book before you walk over.</p>
-            <p>Each record shows how many copies are in and where the book sits on the shelf.</p>
+            <p>Each record shows how many copies are in, with its section, call number and shelf when recorded.</p>
           </div>
           <div className={`${styles.caption} ${styles.cta}`} data-part="caption">
             <a className={styles.ctaPrimary} href="#sign-in">Sign in to reserve</a>
