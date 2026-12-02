@@ -2,6 +2,8 @@
 
 @AGENTS.md
 
+**The capstone paper is LOCKED.** Never edit `docs/paper/**`, `docs/poster/**` or `docs/*.docx`; the goal now is performance and security. See "LOCKED" in `AGENTS.md`.
+
 Read `AGENTS.md` (including Next.js version guidance in `node_modules/next/dist/docs/`) and `.agents/rules/testing-and-verification.md` before modifying code.
 
 ## Mandatory Testing & Zero-Cheating Standard
