@@ -1013,6 +1013,46 @@ describe('circulation server actions', () => {
       expect(mockLogAuditActivity).not.toHaveBeenCalled();
     });
 
+    it('rejects CONDONED from library staff before any lookup or RPC, but lets them mark a fine Paid', async () => {
+      mockGetMe.mockResolvedValue(makeStaffContext(supaMock.client, { role: 'library_staff' }));
+
+      const condoned = await returnBook({
+        bookQr: 'COPY-002',
+        settleFine: true,
+        resolution: 'CONDONED',
+        remarks: 'Typhoon closure waiver',
+      });
+      expect(condoned).toEqual({ success: false, error: 'Only librarians and super admins can condone a fine.' });
+      expect(supaMock.from).not.toHaveBeenCalled();
+      expect(adminMock.rpc).not.toHaveBeenCalled();
+
+      supaMock.setTableResponse('book_copies', { id: 'copy-1', book_id: 'book-2' });
+      supaMock.setTableResponse('borrowing_records', { user_id: 'student-1' });
+      adminMock.setRpcResponse(
+        { ok: true, borrowing_id: 'borrow-paid', book_title: 'Clean Architecture', student_name: 'Maria Clara', fine_amount: 30, overdue_days: 6 },
+        null,
+        'process_qr_return'
+      );
+      const paid = await returnBook({ bookQr: 'COPY-002', settleFine: true, resolution: 'PAID' });
+      expect(paid.success).toBe(true);
+      expect(adminMock.rpc).toHaveBeenCalledWith('process_qr_return', expect.objectContaining({ p_settle_fine: true, p_resolution: 'PAID' }));
+    });
+
+    it('lets library staff return an overdue copy unpaid even when the request says CONDONED without settling', async () => {
+      mockGetMe.mockResolvedValue(makeStaffContext(supaMock.client, { role: 'library_staff' }));
+      supaMock.setTableResponse('book_copies', { id: 'copy-1', book_id: 'book-2' });
+      supaMock.setTableResponse('borrowing_records', { user_id: 'student-1' });
+      adminMock.setRpcResponse(
+        { ok: true, borrowing_id: 'borrow-later', book_title: 'Clean Architecture', student_name: 'Maria Clara', fine_amount: 30, overdue_days: 6 },
+        null,
+        'process_qr_return'
+      );
+
+      const res = await returnBook({ bookQr: 'COPY-002', settleFine: false, resolution: 'CONDONED' });
+      expect(res.success).toBe(true);
+      expect(adminMock.rpc).toHaveBeenCalledWith('process_qr_return', expect.objectContaining({ p_settle_fine: false }));
+    });
+
     it('does not notify or revalidate on an idempotent replayed return', async () => {
       supaMock.setTableResponse('book_copies', { id: 'copy-2', book_id: 'book-2' });
       supaMock.setTableResponse('borrowing_records', { user_id: 'next-borrower' });

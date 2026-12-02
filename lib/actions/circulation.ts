@@ -416,7 +416,10 @@ export const returnBook = createSafeAction(
         }
       }
     }),
-  async ({ bookQr: rawBookQr, idempotencyKey, previewOnly, isManual, settleFine, resolution, remarks }, { supabase, profile: staff }) => {
+  async ({ bookQr: rawBookQr, idempotencyKey, previewOnly, isManual, settleFine, resolution, remarks }, { supabase, profile: staff, role: staffRole }) => {
+    if (!previewOnly && settleFine && resolution === 'CONDONED' && staffRole !== 'librarian' && staffRole !== 'super_admin') {
+      throw new Error('Only librarians and super admins can condone a fine.');
+    }
     const bookQr = await toCopyQr(supabase, rawBookQr);
     // Find the current borrower to notify them
     let studentUserId: string | null = null;
