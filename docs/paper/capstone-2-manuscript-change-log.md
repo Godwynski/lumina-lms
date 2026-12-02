@@ -429,3 +429,325 @@ The tracked changes in `docs/paper/capstone-2-manuscript-revised-tracked.docx`. 
 - **[GUIDE] p1312** ~~Review the transaction details and try the process again.~~ → Verify card/copy details and account status. Overdue/lost items or unpaid fines block borrowing; a Librarian or Super Administrator may override with a recorded reason. Self-checkout is blocked; returns need only the copy.
 - **[GUIDE] p1321** ~~Search books, view book details, reserve books, view active borrows, view borrowing history, view library card, access FAQs, manage profile~~ → Catalog search, automatic holds, My Borrowing (penalties/settlements, Excel/print), My Attendance, digital card, notifications, FAQs, read-only profile details and photo controls
 - **[GUIDE] p1323** ~~Manage catalog inventory (/inventory), circulation desk (/circulation), borrowing logs, attendance logs, analytics, user directory, settings & policies. Super Administrator: All Librarian modules plus exclusive Audit Logs (/audit), multi-format export, and policy configuration. Library Staff: Patron dashboard, personal digital library card, and activity logs, with delegated circulation desk (/circulation) and attendance kiosk (/attendance) access when granted active permissions.~~ → Catalog, Inventory, Circulation Desk, Borrowing Logs, Attendance Logs, Analytics/Report Builder, User Directory, System Policies, and Audit Logs (except Super Administrator actions). Super Administrator: all modules, all accounts/statuses, permission grants, ownership transfer, and lifecycle tools. Active Library Staff: personal modules; manage_inventory grants read-only Inventory and copy QR view/print, manage_circulation grants Circulation Desk/Borrowing Logs, and manage_attendance grants Attendance Logs; Report Builder exposes only permitted attendance/borrowing datasets.
+## v9 (2026-11-29): flowcharts, Figures 3 to 9
+
+Built from v8 with `flowcharts-v9/source/make_v9.py`. All 36 flowchart images replaced inside their existing tracked insertions; no text changed.
+
+- Repeated end connectors, "Show error / cancel", "Show attendance error", "Sign Out" and "Return to dashboard" are drawn once and every path points to it. No crossing lines.
+- Figure 6.2: the two unlabeled continuation circles are replaced by one continuous flow.
+- Figure 6.4: reference corrected from "My Borrowing (Figure 6.5)" to "(Figure 6.3)".
+- Figures 4, 5, 6 and 7: note now says "Every path except Log Out ends by returning there."; other notes say "Every" instead of "Each".
+
+## v10 (2026-11-29): Figures 4.5 and 5.5
+
+Built from v9. Removed the one-way "Select action?" decision; selecting a user is now part of the User Directory step. Images replaced inside their tracked insertions.
+
+## v11 (2026-11-29): sidebar module order, Library Staff Inventory removed, captions
+
+Built from v10 with `flowcharts-v11/source/make_v11.py`. Everything is tracked; rejecting all changes in v11 gives the same text as rejecting all in v10.
+
+- Module order in Specific Problem, Specific Objectives, Scope and Functional Requirements now follows the sidebar. Super Administrator and Librarian: Login, Dashboard, Catalog, Circulation Desk, Borrowing Logs, Attendance Logs, Inventory, User Directory, Analytics, System Policies, Audit Logs, Notification, My Profile. Library Staff and Patron were already in order.
+- Library Staff Inventory removed: module in all four sections (old REQ062, REQ063), old Figure 6.1, and the mentions in the Staff login text, Scope introduction, REQ026 (now REQ023), report audience, user guide, roles table and recommendation 3. The interview transcript is unchanged.
+- Functional requirements renumbered 4.1.1 to 4.1.44 and REQ001 to REQ098; references inside the requirements updated.
+- Iterative Development Model is now Figure 1 (own line, captioned). Old Figures 1 to 9 are now 2 to 10. Flowcharts 5.x and 6.x follow the sidebar order. List of Figures and in-text ranges updated.
+- All 35 flowcharts regenerated (`flowcharts-v11`); drawings unchanged except figure references. DFD Level 0 and 1 (`dfd-v3`): Inventory query and Inventory list now belong to the Librarian; balancing checks OK.
+- Table captions 5 to 13 added in the appendices; Tables 3 and 4 use the same spacing as 1 and 2.
+- Manual page breaks that the new order left behind blank or nearly blank pages are deleted (tracked).
+
+## v12 and FINAL (2026-11-29): Library Staff Inventory kept, all changes accepted
+
+v12 is built from v10 with `flowcharts-v12/source/make_v12.py` (same changes as v11, all tracked), except:
+
+- Library Staff Inventory stays, because the system has it. It is placed after Attendance Logs in all four sections (4.1.35) and as Figure 7.6; My Profile is Figure 7.7. Requirements run 4.1.1 to 4.1.45 and REQ001 to REQ100. DFDs keep the Library Staff inventory flows (`dfd-v3`).
+- All manual page breaks inside the module lists are deleted, and module headings stay with their descriptions.
+- Defense labels are unchanged.
+
+`CAPSTONE-2-MANUSCRIPT-FINAL.docx` is v12 with every change accepted (`accept_all.py`); its text is identical to Word's own Accept All. No tracked changes remain.
+
+## v13 (2026-11-29): school template (FT-CRD-191-00) fixes
+
+Built from FINAL with `erd-v13/source/make_v13.py` (page numbers in `pages.json`). 334 tracked changes; rejecting all of them gives FINAL's exact text. Missing content was not written; it is listed in `MISSING-ITEMS.md`.
+
+- Front matter: A4 to Letter, extra blank lines removed, names as Given MI. Family, "Proposal" to "Oral Defense", repeated "TITLE OF RESEARCH:" removed, name and e-mail typos corrected.
+- Page numbers: roman in the front matter (cover unnumbered), Arabic from 1 at Introduction, shown on every page.
+- Table of Contents: template order, all page numbers filled, Transcript of Interview added, List of Notations row removed (no such page). New List of Tables (13). List of Figures numbers updated.
+- Headings: capitals and heading styles per template; body text removed from heading styles; separate Review of Related Literature chapter heading removed; "Objective" to "Objectives"; "APPENDIX G." added to the transcript.
+- References: hanging indent, double spacing, italic titles, sentence case, "Retrieved from" added. The Facunla journal name was completed from its DOI; please confirm it.
+- Figures 2, 2.1 and 2.3: cross-reference labels now say Figure 2 or Figure 2.2. The label was patched on the image (`patch_erd_labels.py`) because the ERD source is not in the repository.
+- Not tracked by Word: footer column widths, the page-number restart at Introduction, bookmarks, and the removed update-fields-on-open setting (it reset every Table of Contents number to 1).
+
+## v14 (2026-11-29): Gantt chart, client name, vitae skills, RRL sources
+
+Built from v13 with `v14/source/make_v14.py`. 455 tracked changes in total (v13's included); rejecting all of them gives FINAL's exact text and page setup.
+
+- Gantt chart: `v14/GANTT CHART.xlsx` as an editable table on its own landscape page. Only the typo "system,product, nd/or" was corrected.
+- Client name: Mr. Ricson M. Ricardo in the Acknowledgements and the interview signature block.
+- Vitae: one SAP row and one JAVA row per proponent. Dadea and Tolentino keep the higher SAP level (Advanced). Resurreccion's SAP and Neri's SAP and JAVA use the level and year the other members list (confirmed by the team).
+- References found and added: Wijaya, Rais, and Rokhmah (2025); Nag (2025). Nag is the source that was cited as "Sujana & Putu, 2025" (those two are authors Nag cites).
+- References corrected: Gito (five authors, pp. 1645-1654), Facunla (pp. 124-130, journal confirmed), Rajee (technical report, Comilla University, not Library Hi Tech News; author names completed), Rahmat, Mulya, and Sari (first author was missing), Gargoles (title says "Student information"). "Vicotorino" is spelled that way in the source.
+- RRL wording changed to match the sources: Wijaya used barcodes, PHP, and Laravel, not QR codes, TypeScript, Tailwind CSS, or PostgreSQL; Facunla used the Technological Acceptance Theory and the Diffusion of Innovation Theory, not TAM; Abdullah studied secondary schools, not a university.
+- Table of Contents, List of Figures, and List of Tables page numbers updated (189 pages).
+
+## v15 (2026-11-29): storyboard
+
+Built from v14 with `v15/source/make_v15.py`. 703 tracked changes in total; rejecting all of them gives FINAL's exact text and page setup. 205 pages.
+
+- New 4.3 Storyboard after REQ100: 26 gray wireframes (Figures 2 to 2.25) in four flows. Each text lists the requirements covered; REQ001 to REQ086 are all covered.
+- Old Figures 2 to 10 are now 3 to 11 (captions, List of Figures, references, and the labels inside the images). The empty Wireframe page is removed.
+- Editable files: `wireframes-v15`, `flowcharts-v15`, `erd-v15`.
+
+## v16 (2026-11-29): prototype screenshots
+
+Built from v15 with `v16/source/make_v16.py`. Rejecting all changes gives FINAL's exact text and page setup. 220 pages.
+
+- Description of Prototype: 26 screenshots of the deployed system (Figures 12 to 12.25). Each text names the matching wireframe. List of Figures and page numbers updated.
+- Screenshots come from `prototype-v16/source/capture.mjs` (read-only; nothing was submitted on the site). The evaluation log-in block is hidden and the word "demo" in the sample records is replaced on screen before each capture.
+- Not captured: Profile Completion and Pending Approval (no pending account exists).
+- System and paper differ: the deployed Analytics page has no Export (.xlsx) or Print (removed in 6c96044), but REQ024, REQ050, the Analytics module text, and Figure 2.21 still show them.
+
+## v17 (2026-11-29): separate Wireframe and Prototype, Analytics corrected
+
+Built from v14 with `v17/source/make_v17.py`; v15 and v16 are superseded. Figures 2 to 10 keep their numbers. Rejecting all changes gives FINAL's exact text and page setup.
+
+- Wireframe page (after the flowcharts, before RESULTS AND DISCUSSION): Wireframe section, Figures 11 to 11.25, then Prototype section on a new page, Figures 12 to 12.25. Neither section refers to the other, so either can be removed.
+- Ready-made files if only one is needed: `-v17-WIREFRAME-ONLY.docx` and `-v17-PROTOTYPE-ONLY.docx` (both use Figures 11 to 11.25).
+- Analytics Excel export and print removed, as in the system: module, objective, and scope texts of the Super Administrator and Librarian, REQ024, REQ050, the reports paragraph, the report table, Figures 5.6 and 6.6, and the Analytics wireframe. Report Builder PDF, Excel, and CSV stay.
+- Editable files: `wireframes-v17`, `flowcharts-v17` (Figures 5.6 and 6.6 only; the rest are in `flowcharts-v12`), `prototype-v16`.
+
+### v17 grouped by role (2026-11-29)
+
+- `-v17-BY-ROLE.docx` (Wireframe and Prototype) and `-v17-PROTOTYPE-ONLY-BY-ROLE.docx`: same as the other v17 files, but the prototype is grouped into Log In, Super Administrator, Librarian, Library Staff, and Patron (37 screens, Figures 12 to 12.36, or 11 to 11.36 in the prototype-only file). Screens that are the same for another role are not repeated. Data and screenshots: `prototype-v17`.
+
+## v18 (2026-11-29): recommended version
+
+Built from v14 with `v18/source/make_v18.py both-role`; same as `-v17-BY-ROLE.docx`, except:
+
+- The Wireframe heading is now Storyboard (Wireframe), matching the term in the school template.
+- Requirements Documentation points to the storyboard (Figures 11 to 11.25), and Description of Prototype points to the prototype screens (Figures 12 to 12.36). Delete the matching sentence if a section is removed.
+
+## v19 (2026-11-30): adviser's notes, earlier changes accepted
+
+Built from v18 with all its tracked changes accepted (`v19/source/v18-accepted.docx`) by `v19/source/make_v19.py`. Only the edits below are tracked; rejecting them gives v18 accepted. `CAPSTONE-2-MANUSCRIPT-v19-CLEAN.docx` is v19 with these accepted too.
+
+- List of Notations: contents row restored (page xi) and the list written (49 terms used in the paper and diagrams).
+- The Iterative Development photo has no caption and no List of Figures entry. Figures start at the ERD: ERD 1 to 1.3, DFD 2 to 2.1, flowcharts 3 to 9, also inside the images.
+- Storyboard (Wireframe) and Prototype screens have plain titles and are out of the List of Figures. Next screens are named, and the two pointing sentences name the sections.
+
+## v20 (2026-11-30), built on v19-CLEAN, all edits tracked (author "Claude")
+- Figure 2 and 2.1 replaced (tracked): new flow 5.0 Record Attendance -> Patron "Visit history" (Patrons view their own attendance, REQ065/REQ079). Sources: `dfd-v4\`.
+- REQ084 and Scope > System (Automatic Processes): No Log Out wording now matches the code (closed by the daily job, exit stamped with the closing time).
+- Limitations: three bullets added (daily job timing, annual reset suspends faculty too, fines paid in person only).
+- Full check and weak spots: `SYNC-REPORT-v20.md`.
+
+## v21 (2026-11-30), built on v20 tracked, keeps every v20 tracked change and adds new tracked edits (author "Claude")
+System fixes approved by Godwyn (commit 618830c): staff IDs, condoning limited to Librarian/Super Administrator, student-only annual reset, live schema sync, cron at 12:05 AM Manila.
+- Library Staff Borrowing Logs and Circulation modules, REQ064, User Manual (Borrowing Logs): condoning is limited to a Librarian or Super Administrator.
+- REQ033 and the System Policies summary: the annual reset suspends only student Patrons.
+- Limitations: removed the v20 bullet about the annual reset suspending faculty (no longer true).
+- ERD unchanged: it already shows only columns that exist and are used; the live-only books.material_type column was dropped.
+
+## v22 (2026-11-30), built on v21 tracked, new edits tracked (author "Claude")
+Owner decision: the term is borrow, never loan (system commit 70f49ad, setting renamed to borrow_period_days).
+- 49 wording changes: "Loans Issued" is now "Books Borrowed", "Active Loans" is now "Active Borrows", "loan" is now borrow, borrowing, or borrowing record.
+- Figures redrawn with the new term: 2, 2.1, 4.7, 5.7, 6.2, 6.3, 7.2, the Analytics and Report Builder wireframes, and the two Analytics prototype screens (recaptured; they show current sample data).
+- Kept: interview answers quoted in the appendix (3 places) and the school name Siniloan.
+- Sources: `v22-patch/build_v22.py`. Old figure files: `archive/figures/pre-v22`.
+
+## v23 (2026-11-30), built on v22 tracked, new edits tracked (author "Claude")
+- Prototype screens 12.1 to 12.36 retaken in one run from the deployed system, so every count agrees (243 copies, 24 users or 23 for the Librarian, 19 active borrows, 5 overdue). The Log In screen is unchanged. No text changes. 12.3 and 12.18 show system commit d65e61a (overdue due date in red; Super Administrator left out of the Librarian user count).
+- Sources: `v23-patch/build_v23.py`, `prototype-v17/source/shots.mjs`. Old screens: `archive/figures/pre-v23`.
+
+## v23.2 (2026-12-01), built on v23 (v23 is unchanged), picture changes tracked (author "Claude")
+Owner's rule: no T-junctions, merged, crossing, or overlapping lines; each connection has its own line and arrowhead; orthogonal connectors.
+- All 36 flowcharts (Figures 3 to 9) redrawn. Each path ends in its own copy of the off-page connector (or "Return to dashboard"); a line that joins a step has its own entry point. Steps, decisions, labels, and notes are the same (compared arrow by arrow with v19's files).
+- Iterative Development Model: curves replaced with orthogonal arrows.
+- Figures 1 to 1.3 (ERD) and 2 to 2.1 (DFD) already follow the rule and are unchanged.
+- No text changes; the page count (227) and the text on every page are the same.
+- Sources: `flowcharts-v23.2/` (`source/check.py` and `check_dfd.py` test the rule), `v23.2-patch/build_v23_2.py`.
+
+## v24 (2026-12-01), built on v23.2 tracked, every earlier tracked change kept
+Merge of Kenneth's copy of v23 (tracked under "Kenneth Tolentino") with v23.2. Our follow-ups are tracked under "Claude".
+- Kenneth: Appendix C now holds three filled ISO 25010 forms (Santos, Villamor, Celis).
+- Kenneth: removed "System (Automatic Processes)" from the scope, 4.1.45 with REQ082 to REQ086, and "Implementation Results".
+- Kenneth: non-functional requirements renumbered. His copy used REQ081 twice (081 to 094), so v24 uses REQ082 to REQ095.
+- Kenneth: new heading "REVIEW RELATED LITERATURE / SYSTEM", page breaks, blank lines, line spacing, Appendix D title style, bold INPUT/OUTPUT/REPORTS.
+- Ours: "Ms." is now "Mrs. Darryl Pauline Nietes" (Approval Sheet); storyboard no longer lists REQ082 to REQ086; Implementation Results removed from the Table of Contents; page numbers refreshed.
+- Not taken from Kenneth's copy: A4 front matter (Letter kept, so fewer blank lines there), older screenshots and flowcharts, a second page break that left a blank page in Appendix C, one heading that had lost its bold.
+- Checked in Word: clean 238 pages, tracked file with all changes accepted 238 pages with the same text, no "Error!" fields.
+- Sources: `v24-patch/` (`build_v24.py`, `check_v24.py`, `kenneth-v23-copy.docx`).
+
+## v24.1 (2026-12-01), built on v24, every tracked change kept
+- Figure 6.3: the subprocess now says "My Borrowing (Figure 6.2)" (was 7.2). Only that digit changed; the picture was already a tracked insertion, so no extra change shows.
+- PNG pictures recompressed without changing a pixel: tracked 61 MB to 42 MB, clean 37 MB to 25 MB. Track Changes is on in the tracked file.
+- `shared/`: live team file plus `release.ps1`, which saves the next tracked and clean versions. Old figure: `archive/figures/pre-v24.1`.
+- Checked in Word: 238 pages, same text on every page as v24.
+- Sources: `v24.1-patch/build_v24_1.py`.
+
+## v25 (2026-12-01), snapshot of the live OneDrive file
+- The team had already accepted the scope removal of "System (Automatic Processes)" and rejected the new Iterative Development Model, so the curved v23 picture is back. No other difference from v24.1 (text and pictures compared).
+- Owner's request: all 338 remaining changes accepted in the live file; Track Changes stays on. The tracked record is `revised-tracked-v25` (and `revised-tracked-v24.1`).
+- Checked: 238 pages, 0 changes left, all 48 contents page numbers correct, REQ001 to REQ095 without gaps or repeats, live file text equals `v25-CLEAN`.
+- `shared/release.ps1` fixed: it wrote page 1 for every contents entry; it now reads each bookmark's page.
+
+## Live file after v25 (2026-12-01), no numbered version yet
+- Appendix C: added the ISO 25010 form of Mark Edward Rodriguez (Pre-Sales System Engineer), from the PDF he sent, after Celis's form. Tracked under Neri, Godwyn. Ratings, comment, recommendations, and signature as he gave them; his X marks are shown as check marks like the other forms. Averages: functionality 5.0, reliability 3.4, usability 4.6, portability 5.0, overall 4.50. Built by `v26-patch/build_mcr.py`.
+- Checked: 4 pages (179 to 182), all 20 ratings match the PDF, no blank pages, 242 pages with all changes accepted.
+- Not done: contents page numbers (Appendix D to G and Tables 5 to 13 are 4 too low, Scope 1 too low); Kayle is still editing.
+
+### A4 (2026-12-01), live file
+- Owner's rule: the paper is always A4. Sections 1 and 7 were already A4; sections 2 to 6 were Letter and are now A4 (two landscape pages kept landscape).
+- To fit the narrower page: 33 tables set to the text width (Table 11 gets new column widths), 10 figures scaled to 415 pt wide (Word does not track picture size), page number tables in the footers set to the text width.
+- ISO forms: filler underscores and tabs after the answers removed, spaces in the Name lines trimmed, two lines of the Santos comment joined. No words changed. Each Curriculum Vitae now starts on a new page.
+- `shared/release.ps1` stops when a section is not A4. Scripts: `v26-patch/fita4.ps1`, `fitb.ps1` (the live run stopped halfway when Word closed; fitb finished it).
+
+## v26 (2026-12-01)
+- Owner's decision: no more OneDrive live editing; back to numbered versions. v26 is the last copy of the live file and holds the two live-file entries above (ISO form, A4) plus Kayle's tracked edits.
+- Contents page numbers refreshed in both copies (25 changed).
+- Checked: 240 pages (238 portrait, 2 landscape), all A4; 54 figure and table rows and the main headings match their pages; 70 tracked changes in the tracked copy, 0 in the CLEAN copy; no change in OneDrive after the A4 edit.
+- Not decided: three slips in Kayle's tracked edits (see MISSING-ITEMS.md). The CLEAN copy shows them.
+
+## v27 (2026-12-01), from v26
+- Kenneth's request: a heading never stays at the bottom of a page without its text. 486 headings stay with the next paragraph and 400 first paragraphs are kept whole (layout setting, not tracked).
+- Abstract: researchers are last name, first name, middle initial (tracked, author Claude). Other name lists unchanged.
+- 19 page breaks placed for Letter pages and the blank lines before them removed (tracked); List of Notations starts on its own page again.
+- Three paragraph marks Kayle had deleted are restored, because accepting them joined separate paragraphs (Table 13 row and List of Notations title; Purpose and Description text, which turned bold, and Statement of the Problem; first Super Administrator objective and the next one). v26-CLEAN still shows the first two.
+- Footers: page number back at the right margin in sections 1 to 6 (wrong since the A4 change), leftover formatting marks removed (also from the CLEAN copy, which v26-CLEAN still has).
+- `release.ps1`: also refreshes the List of Figures, the tracked copy, and footer changes.
+- Checked: 238 pages, all A4; 55 figure and table rows and every footer number correct; no heading at a page bottom in the CLEAN copy. PDF sent to the Real Capstone chat.
+
+## v28 (2026-12-01), from v27
+- Owner's request, layout only (not tracked, no words changed): margins are 1 inch on every side (left was 1.5, landscape top was 1.5), contents rows and full-width tables follow the new width.
+- Line spacing is 1.5 from the Introduction on, including the References (were double) and stray 1.08 and single lines (227 paragraphs). Still single: tables, figure and table captions, the Figure 2.1 note, the CVs, front matter forms.
+- Storyboard and Prototype: pictures and captions kept, the 63 explanations are 10 pt italic. The Prototype has the same format, so it got the same change.
+- Also: lines ended with Shift+Enter are no longer stretched, Appendix D table headings stay with their tables, two ISO signatures moved with their text.
+- Checked: 233 pages, all A4; 55 figure and table rows and every footer number correct; text identical to v27; nothing past the right margin. PDF sent to the Real Capstone chat.
+
+## v29 (2026-12-01), from v28
+- Owner's request: legend under the Gantt chart (tracked, author Claude): yellow = In Progress, blue = Completed. The labels follow the bars (blue closes a bar); the original GANTT CHART.xlsx had no legend.
+- Page numbers on the two landscape pages (53 and 74) are at the right margin; v27 and v28 had them at the portrait width (footer layout, not tracked).
+- Checked: 233 pages, all A4; 55 figure and table rows and every footer number correct; no page moved.
+
+## v30 (2026-12-01), from v29
+- Owner's request: the 26 black-and-white wireframes and their text are removed; the screenshots stay and the section is called Storyboard (Wireframe). The "Prototype" heading is gone (all tracked, author Claude).
+- Matching text: "The prototype shows the actual screens" is now "The storyboard shows..."; Description of Prototype now points to the Storyboard (Wireframe) section. The "Description of Prototype" heading in Results stays.
+- Removed with the wireframes: the "Requirements covered" and "Next screen" notes, and the only pictures of the Profile Completion and Pending Approval screens.
+- Checked: 218 pages, all A4; 55 figure and table rows, contents and every footer number correct. Tracked, CLEAN and PDF sent to the Real Capstone chat.
+
+## v31 (2026-12-01), from v30
+- Kenneth's edits of v30-CLEAN, tracked under "Tolentino, Kenneth James B.": names last name first (title page, endorsement), Results and Discussion moved right after Development (before the diagrams and Storyboard), request letter to Mr. Ricardo after the Appendix C title ("Ressureccion" fixed), filler underscores removed in the Edward form, "APPENDIX G." removed from the transcript title, page breaks in References removed, Design and Development start on their own pages.
+- Not taken from that copy: formatting it changed by accident (single spacing, lost table and list alignment, stale figure page numbers, justified references).
+- Input/Output (and User's Guide Tables 12 and 13): black and white, bold headers, rows not split, header row repeats, tighter rows (layout, not tracked).
+- Data corrected against the code (tracked, Claude): Patron ID is assigned from the school email (STU-/FAC-), sample STU-123456; BS Information Technology; ISBN 9780132350884 is Clean Code by Robert C. Martin; staff cannot cancel holds in the queue view, Patrons cancel their own; Patron Type, Contact Number and Residential Address rows added.
+- Paging: contents on one page, page breaks that left gaps removed, long paragraphs may split, interview answers and references stay whole. Styles no longer "automatically update" (that setting caused the accidental formatting). Page rules are not tracked.
+- Checked: 210 pages, all A4, no blank page; 55 figure and table rows, contents and every footer number correct; 89 pictures before and after; text differs from v30 only by the edits above.
+
+## v32 (2026-12-01), from v31
+- Owner found formatting v31 missed, so every paragraph and table was rechecked. Formatting is not tracked; text edits are tracked (Claude).
+- Objectives: three Librarian objectives were bold italic, now bold like the rest. Also fixed: uneven gaps, stray bold or italic words, two bullet sizes, footers at three heights, Figure 2.1 note no longer bold, Recommendation numbers bold, User's Guide spacing, numbering of "3. Circulation Desk Functions" ("A. Borrowing a Book" heading added before B and C).
+- Tables 1 to 13: one look (same borders on every cell, 12 pt, 1.5 spacing, centered, cell margins, fixed column widths). Tables 5 to 9 share the same columns.
+- Input/Output examples now follow one real catalog record (Clean Code): ACC-00433, QR-433, 2 copies, its real Book ID.
+- ISO forms: same font and spacing in all four, rating tables that were cut in two are joined with a repeating header row; printed wording made the same ("ISO25010: SOFTWARE QUALITY STANDARDS", "Evaluator Signature", missing periods). Evaluators' words and all 80 rating ticks unchanged.
+- Text slips: "Lets/Gives the Librarian" now "This module lets/gives", "Notification Module", "10-300 character reason" (was "10?300"), "Settings.System Policies", QR-BASEDSCANNING, double spaces, a stray dot in a CV.
+- Checked: 209 pages, all A4, no blank page; 55 figure and table rows, contents and every footer number correct; 89 pictures before and after.
+
+
+## v33 (2026-12-02), from v32
+- Added a third Transcript of Interview (TOI) section at the end of Appendix G for `Ms. A` (`Librarian, STI College Alabang`, placeholder name ready to replace once confirmed) transcribed from `D:\Downloads\New Recording.m4a` (`00:38:22`), filtered strictly for system-relevant discussions (9,000-book physical inventory Excel import, in-library borrowing vs. Reserve for Pick-up, paperless QR Digital Library Card & STI College Alabang logo request, webcam QR scanning at Circulation Desk, Borrowing Logs & P5/day overdue fines/Outlook reminders/Paid & Condoned settlement, Daily/Monthly/Semestral/Annual/multi-year clearance reports & Settlement export, Attendance Check-In/Check-Out, semester O365 enrollment reset, Audit Logs & temporary Library Staff Inventory permissions, 9,000-book pagination performance, and post-graduation handover).
+- Built via `v33-patch/build_v33.py` (all 41 inserted paragraphs tracked under `Antigravity` with `<w:ins>`) and released via `shared/release.ps1` (`242` tracked changes in `revised-tracked-v33.docx`, `0` remaining changes in `v33-CLEAN.docx`).
+- Checked: `214` pages in `v33-CLEAN.docx` / `v33.pdf`, all A4, no blank page, `0` formatting mismatches, visual PDF inspection of pages 209–214 confirmed clean start, bold speaker labels, regular body text, and intact aligned signature block.
+
+## v47 (2026-12-03): Table of Contents at 1.5, front matter page numbers
+- The owner set the Table of Contents to 1.5 line spacing in v46-CLEAN. `v47-patch/build_v47.ps1` copies that spacing onto revised-tracked-v46 (93 paragraphs, tracked formatting under `Claude`).
+- The Table of Contents now runs over pages vi and vii, so List of Figures moves to viii, List of Tables to x and List of Notations to xi (3 contents page numbers corrected by `shared/release.ps1`).
+- 216 pages A4 (was 215), no blank page. Pages from Introduction onward are identical to v46, and all 33 contents entries plus 55 figure and table rows match their pages in `CAPSTONE-2-MANUSCRIPT-v47.pdf`.
+
+## v46 (2026-12-03): 1.5 line spacing throughout
+- Checked every paragraph from the Table of Contents to the TOI: body text, headings, lists and the TOI were already 1.5. Set to 1.5 (tracked formatting): the 49 List of Notations entries, the 42 figure captions, and the request letter's date and address.
+- Kept as they are: table cells (single-spaced so tables stay on their pages), the CV forms in Appendix F, and the Figure 2.1 Note (at 1.5 it spilled onto the Figure 3 page).
+- 215 pages A4; only pages x and xi changed; no figure moved page; contents, figures and tables lists unchanged.
+
+## v45 (2026-12-02): Transcript of Interview cleaned
+- Removed (tracked): the early offline-mode talk (offline was dropped later in the same transcript), the repeated second pitch (SHS/college, Koha, Dewey, ISBN fetch, Z39.50), features never built (thesis repository, map, Google Scholar, Study Body, machine learning), asides (ask AI, Big Four, Miss Bet, Platonics/Sophia), and the "two weeks left" and "weak signal" exchanges. 26 paragraphs deleted, 12 trimmed.
+- Fixed: cut-off "capable of generating...", "Qr-Based", "feature were scanning", five "?." endings.
+- The hard page break before "In our previous interviews" is now "start on a new page", so it cannot leave a blank page.
+- `v45-patch/changes.txt`. 215 pages A4 (TOI is the last appendix, so contents page numbers are unchanged), no blank pages.
+
+## v44 (2026-12-02): internet limitation removed, TOI em dashes
+- Scope and Limitations: deleted "The system requires an active internet connection to synchronize data and operate its cloud-based features."
+- Transcript of Interview: all 48 em dashes (32 paragraphs) replaced with commas. The paper now has no em dashes.
+- Tracked under `Claude` (`v44-patch/changes.txt`). 218 pages A4, contents page numbers unchanged.
+
+## v43 (2026-12-02): IT Program Head, List of Notations
+- Endorsement form (page ii) and Approval Sheet (page iii): "Program Head" now reads "IT Program Head". Mr. Richard Rodney T. Ibarreta is both Capstone Project Coordinator and IT Program Head (names were already right).
+- List of Notations: every entry was checked against the paper; all 49 are used (PK, FK and UK only in the ERD figures). PHP now reads only "Philippine Peso (fines)"; the paper never uses PHP the programming language.
+- 3 tracked edits under `Claude` (`v43-patch/changes.txt`). 218 pages A4, only pages ii, iii, x and xi changed, contents page numbers unchanged.
+
+## v42 (2026-12-02): final paging check
+- Every page of v41 checked: page numbers (title unnumbered, ii to xi, then 1 to 207, no jumps), Table of Contents, List of Figures and List of Tables all match; no heading ends a page in the body; split tables repeat their header row.
+- Fixed in Appendix E (User's Guide): a sub-heading could end a page with only step 1 under it ("Reserve a Book:" on page 169, "Key Functions" on page 174). Step 1 of the 21 lists that follow a sub-heading now keeps with step 2 (tracked formatting change).
+- The hard page break before "14. Important Reminders" is removed (tracked), so the reminders follow Table 13 instead of leaving two half-empty pages. Table 13 moves to page 179; Appendix F stays on page 180.
+- Built via `v42-patch/build_v42.py` and `shared/release.ps1`: 218 pages A4, 0 changes left in CLEAN, only pages 169 to 179 changed, pages 168 to 180 checked in `CAPSTONE-2-MANUSCRIPT-v42.pdf`.
+- Still open (content, not paging): Appendix B, Relevant Source Code, has only its title page (see `MISSING-ITEMS.md`).
+
+## v41 (2026-12-02): flowcharts made easier to follow (flowcharts-v41)
+- Every off-page connector now names the figure it stands for, for example "B (Figure 4)", so Figure 3 shows where each role goes.
+- Figure 3: connectors B, C and D line up in one column (they were staggered).
+- Figure 6.3: the jog into D is gone. Both Borrowing Records writes now go to one store, and every return line enters D at an even point.
+- Figures 4 and 5: the Note lists each module's figure (Circulation Desk 4.1 ... My Profile 4.9, Catalog 8). Figure 6: the shortcut box names Figures 6.1, 6.5 and 8.
+- Figures 4.4 and 5.4: the "Export catalog" text no longer touches the top of its shape.
+- One tracked sentence in the Flowchart section explains the connector labels (`v41-patch/changes.txt`).
+- New tidiness rules in `ocd.py`: R9 straight into the end connector, R10 no Z-steps under 40 px, R11 side connectors line up. check.py, same37.py and ocd.py all 0; flowchart tests 22 passed.
+- Built via `v41-patch/build_v41.py` and `shared/release.ps1`: 218 pages A4, 0 changes left in CLEAN, no figure moved page, List of Figures matches, all 36 chart pages checked in `CAPSTONE-2-MANUSCRIPT-v41.pdf`.
+
+## v40 (2026-12-02): crosscheck fixes, DFD v9, ERD v40
+- Fixes from `notes/CROSSCHECK-v39.md`, 34 tracked text edits under `Claude` (`v40-patch/changes.txt`): Abstract drops "securing a dedicated domain"; inventory filter is visible or archived status (not availability); Archive book and restore added to Scope and REQ016/REQ048; fourth staff permission view_admin_dashboard in Scope, REQ023 and the Quick Reference; Lost tag in REQ011; "Clear unread, and Clear read" in 16 places; archiving moves only returned, fully settled borrowings and closed attendance (REQ033, Scope, Specific Problems); SheetJS and JSZip in Technical Background; Figure 2.1 Note (every duplicate copy marked, D7 reads not drawn, hold queue, archiving).
+- Figures 2/2.1 from `dfd-v9` (42 flows, 14 two-way) and 1 to 1.3 from `erd-v40` (9 added columns).
+- Code fix in the same session: `returnBook` now rejects CONDONED from Library Staff (only Librarian or Super Administrator), so the paper's condone rule holds on the server too.
+- Built via `v40-patch/build_v40.py` and `shared/release.ps1`: 218 pages A4, 668 tracked changes, 0 in CLEAN, page numbers and List of Figures unchanged from v39, all 6 figure pages visually checked in `CAPSTONE-2-MANUSCRIPT-v40.pdf`.
+
+## v39 (2026-12-02): merged Kenneth's edits onto v38
+
+- Merged all changes from Kenneth's edited copy (`D:\Downloads\CAPSTONE-2-MANUSCRIPT-v37-CLEAN.docx` diffed against archived `v37-CLEAN`) onto `revised-tracked-v38.docx` (zero conflict with v38's DFD/flowchart/text updates).
+- 5 text edits tracked under `Tolentino, Kenneth James B.` (`v39-patch/changes.txt`): Project Context (`faculty` → `faculty members`), Appendix C request letter date (`December 01, 2026` → `December 04, 2026`), and ISO questionnaire headings 1–3 (`ISO25010` → `ISO 25010`; Form 4 still reads `ISO25010` in Kenneth's copy and was left unchanged).
+- 8 layout/spacing/signature fixes merged (not tracked): Title page spacing above `December 5, 2026`, blank paragraph before `Scope of the Study`, 2 blank paragraphs above the Methodology Iterative diagram, blank paragraph before `Calendar of Activities` (keeping 1.5 line spacing — skipped Kenneth's accidental `259` spacing), page break before `4.2.6. Portability and Deployment`, tighter single line spacing on the Appendix C request letter so it fits one page, enlarged Evaluator 4 signature (`585000×420000` → `971550×697523` EMU) split cleanly above its underline + blank line after `Evaluator Signature`, and page break before `14. Important Reminders` + blank line before `APPENDIX F`.
+- Built via `v39-patch/build_v39.py` and `shared/release.ps1`: 218 pages A4, 607 tracked changes in `revised-tracked-v39.docx`, 0 in `v39-CLEAN.docx`, List of Figures 42/42 verified against `CAPSTONE-2-MANUSCRIPT-v39.pdf`, all 11 v38 + 5 v39 text edits verified verbatim, and all 7 pages touched by Kenneth visually checked.
+
+## v38 (2026-12-02): simplified DFD Level 0/1 (37 flows), audited 36 flowcharts, aligned text
+
+- Figures 2 and 2.1 (DFD) replaced from `dfd-v8` (Level 0 context diagram + simplified portrait Level 1 with 37 flows, 9 two-way; Librarian and D4 Borrowing Records drawn twice with standard Gane and Sarson duplicate marks; D8 Audit Trail connected only to 7.0). Figure 2.1 note updated (tracked, `Antigravity`).
+- Figures 3 to 9 (36 flowcharts) replaced from `flowcharts-v38` (post-audit flowcharts: Sign in with Microsoft in Fig 3; sidebar/dashboard card and Log Out in Figs 4–5; Fine due? and no Condone for Library Staff in Figs 4.1, 5.1, 6.1, 6.3; Book still out? return-copy/keep-Receivable path in Figs 4.2, 5.2, 6.3; ownership transfer to Librarian connector C + updated note in Fig 4.5; Remove current photo? and Account Access in Figs 4.9, 5.9, 6.7, 7.4; open book before reserve or Cancel your hold? in Fig 8; Expand Activity Log, All/Unread/History tabs, Clear unread and Clear read in Fig 9). Figures 1 to 1.3 (ERDs) unchanged.
+- 11 tracked text edits (`Antigravity`; before/after in `v38-patch/changes.txt`) aligning the Figure 2.1 note, Storyboard descriptions (Super Admin User Profile, Library Staff Circulation Desk & Borrowing Logs, Patron Catalog/Book Details/Notifications/My Profile), and User's Guide (Returning a Book fine/condone restriction, User Directory ownership transfer, Logging Out `"Log Out"`). 0 occurrences of "loan" outside verbatim Appendix G transcripts.
+- Built via `v38-patch/build_v38.py` and `shared/release.ps1`: 218 pages A4, 598 tracked changes in `revised-tracked-v38.docx`, 0 in `v38-CLEAN.docx`, List of Figures 42/42 verified against `CAPSTONE-2-MANUSCRIPT-v38.pdf`, and all 38 replaced figure pages visually checked by eye (readable, centered, unstretched, captions and notes intact). v37 archived.
+
+## v37 (2026-12-02): DFD, ERDs and flowcharts redrawn
+
+- Figures 2 and 2.1 (DFD) redrawn in `dfd-v7` because the panel found them crowded. Level 0 and Level 1 only. Level 1 goes from 70 flows at about 5 pt to 56 flows at 8.2 pt: one two-headed arrow when a process reads and saves the same store, and database audit entries drawn only where users see them (1.0, 7.0). Same processes, stores and entities; Level 0 still balances with Level 1 (checked by script). The Figure 2.1 note gains two sentences explaining both (tracked).
+- Figures 1 to 1.3 (ERD) redrawn in one style with the DFD; tables, fields, keys, relationships and notes unchanged (138 field rows checked against the live schema).
+- Figures 3 to 9 (36 flowcharts): every decision is now a Yes/No question (41 decisions with several answers became chains of Yes/No questions, wording in `flowcharts-v37/source/binary.py`), and each chart ends in one connector that all paths enter. Same steps and destinations otherwise; 0 line problems, 0 logic differences, text 7.9 pt or more.
+- All figures by GPT 6.2 Sol from fixed content, checked by script. 218 pages, A4, 575 tracked changes, clean copy 0, List of Figures 42 of 42.
+
+## v36 (2026-12-02): interviewee titles and positions, stray link
+
+- Appendix G (tracked): Mrs. Elizabeth A. Bumalay, Librarian (was Ms., Faculty); Mrs. Annabelle A. Peralta, School Administrator (was Ms., Librarian); "Ms. Bumalay" in the last TOI is now "Mrs. Bumalay".
+- References (tracked): the stray zakirjournal.com link before Paul & Naikar is deleted.
+- 218 pages, A4, 563 tracked changes, clean copy 0. The PDF text differs from v35 only in these places.
+
+## v35 (2026-12-02): new flowcharts, last TOI name, plain reference links
+
+- Figures 3 to 9 (36 charts) redrawn in `flowcharts-v35`. Gemini 4 Neon, GPT 6.2 Sol and Claude drew the same six charts from one brief; three blind AI judges all ranked GPT 6.2 Sol first, so its design is used. Same decisions and destinations as v34 except: Figure 3 has its own Sign Out for Blocked and its own E after Complete profile; Figures 4.7 and 5.7 split categories and broadcast. Shorter, verb-first wording.
+- New in the charts: a cylinder where a step saves its record, named as the DFD data store. One sentence in the Flowchart intro explains it (tracked).
+- Text prints at 8 pt or more. Line rules and logic are machine checked (0 problems, 0 differences).
+- Appendix G: "Ms. A" is now "Ms. Annabelle A. Peralta" (tracked).
+- References: blue and underline removed from the links (formatting, not tracked); the links still work. Line spacing 1.5 and headings kept with their text: checked, no change needed.
+- 218 pages, A4.
+
+## v34 (2026-12-02), from v33
+- Paper brought in line with the system after the accession register import. 84 text edits and 43 pictures, all tracked (Claude); every edit before and after is in `v34-patch/changes.txt`.
+- Catalog: search by title, author, ISBN, publisher, or call number; section filter; new copies also serve the waitlist. Accession number search is Inventory only.
+- Inventory: call number (was Dewey Decimal only), edition, publisher, section, shelf, per-copy call number and location; accession numbers kept from the register or assigned (ACC-00001); Batch Operations (title list, accession register, ISBN list, covers, QR labels by range, exports with copy records). Limitation added: register titles have no ISBN or cover yet.
+- Report Builder: ready-made, saved, or custom reports; Copies dataset; field and button names match the screen. Audit logs: wider coverage, performed-by filter, export date range, order, and columns; written by database triggers.
+- Corrected: the Lifecycle text said the annual reset suspends students and faculty; it is student Patrons only. "Book cannot be reserved" now names overdue, lost, and unpaid fines. "Batch Catalog Operations" is now "Batch Operations".
+- Input/Output examples follow a record in the live catalog (College Algebra, accession 7504); two rows added to Table 6.
+- Figures redrawn: 1, 4.4, 4.6, 5.4, 5.6, 8. All 37 Storyboard screens retaken; intro says the books are the library's and the people are sample records.
+- `shared/release.ps1`: List of Figures page numbers no longer swap when one row's new number equals another row's old number.
+- Checked: 218 pages, all A4, no blank page; 55 figure and table rows match their pages; 89 pictures before and after; no demo access or "Clean Code" left outside evaluators' text.
