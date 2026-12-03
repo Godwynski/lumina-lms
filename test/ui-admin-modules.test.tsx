@@ -2,6 +2,7 @@ import * as React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SWRConfig } from 'swr';
 import { renderClient, cleanupClients, clickElement } from './helpers/render';
+import { attendancePage } from './helpers/attendance';
 
 const mockRedirect = vi.fn((url: string) => {
   throw new Error(`NEXT_REDIRECT:${url}`);
@@ -40,6 +41,7 @@ vi.mock('@/lib/actions/history', () => ({
 vi.mock('@/lib/actions/attendance', () => ({
   recordAttendanceByCard: (...args: unknown[]) => mockRecordAttendanceByCard(...args),
   getAttendanceHistory: (...args: unknown[]) => mockGetAttendanceHistory(...args),
+  getAttendanceHistoryPage: vi.fn(async () => attendancePage()),
 }));
 
 vi.mock('@/lib/actions/analytics', () => ({
@@ -223,7 +225,7 @@ describe('B6 Admin Modules (Users, Attendance, Analytics, Audit)', () => {
     const staffHandle = await renderClient(
       <AttendanceClient
         systemTodayPromise={Promise.resolve(records)}
-        systemAllPromise={Promise.resolve(records)}
+        systemHistoryPromise={Promise.resolve(attendancePage(records))}
         personalHistoryPromise={Promise.resolve([])}
         isStaff={true}
         userId="staff-1"

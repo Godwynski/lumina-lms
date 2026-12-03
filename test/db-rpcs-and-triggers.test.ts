@@ -78,6 +78,7 @@ const UNDO_ATOMIC_AUDIT_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supab
 
 const NEW_COPY_QUEUE_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261202220000_new_copies_join_hold_queue.sql'), 'utf8');
 const UNDO_NEW_COPY_QUEUE_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/rollback/20261202_undo_new_copies_join_hold_queue.sql'), 'utf8');
+const ALERTS_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261204090000_consistent_library_alerts.sql'), 'utf8');
 
 async function bootLuminaDb(): Promise<PGlite> {
   const db = new PGlite({ extensions: { pg_trgm, uuid_ossp } });
@@ -99,6 +100,7 @@ async function bootLuminaDb(): Promise<PGlite> {
   await db.exec(AUDIT_COVERAGE_SQL);
   await db.exec(ATOMIC_AUDIT_SQL);
   await db.exec(NEW_COPY_QUEUE_SQL);
+  await db.exec(ALERTS_SQL);
   return db;
 }
 
@@ -1449,6 +1451,90 @@ describe('Reservation, Search, Ownership Transfer, Analytics, Bulk & Cron RPCs',
     );
     expect(r1Status.rows[0].status).toBe('EXPIRED');
     expect(r2Status.rows[0]).toEqual({ status: 'READY', copy_id: copies[0].id });
+    const expiryAlerts = await db.query(
+      `SELECT user_id, type FROM public.notifications WHERE metadata->>'reservationId' = $1`,
+      [r1.rows[0].res.reservation_id]
+    );
+    expect(expiryAlerts.rows).toEqual([{ user_id: student1.id, type: 'RESERVATION_EXPIRED' }]);
+  });
+
+  it('expires an uncollected hold once via maintenance and releases its copy to the waitlist', async () => {
+    const { bookId, copies } = await createBookWithCopies(db, { title: 'Daily expiry', copyStatuses: ['AVAILABLE'] });
+    const reserve = (userId: string) => withRole(db, 'authenticated', userId, (tx) =>
+      tx.query<{ hold: { reservation_id: string } }>(
+        'SELECT public.create_reservation_atomic($1, $2) AS hold', [userId, bookId]
+      )
+    );
+    const { reservation_id: readyId } = (await reserve(student1.id)).rows[0].hold;
+    const { reservation_id: waitingId } = (await reserve(student2.id)).rows[0].hold;
+    const expire = (role: DbRole) => withRole(db, role, student1.id, (tx) =>
+      tx.query('SELECT public.expire_ready_reservation($1) AS expired', [readyId])
+    );
+    await expect(expire('authenticated')).rejects.toThrow(/permission denied/);
+    expect((await expire('service_role')).rows).toEqual([{ expired: false }]);
+    await db.query("UPDATE public.reservations SET reserved_at = now() - interval '4 days', hold_expires_at = now() - interval '1 minute' WHERE id = $1", [readyId]);
+    expect((await expire('service_role')).rows).toEqual([{ expired: true }]);
+    expect((await expire('service_role')).rows).toEqual([{ expired: false }]);
+    expect((await db.query('SELECT status, copy_id FROM public.reservations WHERE id = $1', [waitingId])).rows)
+      .toEqual([{ status: 'READY', copy_id: copies[0].id }]);
+    expect((await db.query("SELECT user_id, type FROM public.notifications WHERE metadata->>'reservationId' = $1", [readyId])).rows)
+      .toEqual([{ user_id: student1.id, type: 'RESERVATION_EXPIRED' }]);
+  });
+
+  it('claims each borrowing reminder, preserves the bell on retries and rejects ineligible calls', async () => {
+    const { copies } = await createBookWithCopies(db, { title: 'Reminder test', copyStatuses: ['BORROWED'] });
+    const { rows: [borrow] } = await db.query<{ id: string }>(
+      `INSERT INTO public.borrowing_records (user_id, book_copy_id, due_date)
+       VALUES ($1, $2, now() + interval '1 hour') RETURNING id`, [student1.id, copies[0].id]
+    );
+    const claim = async (role: DbRole, kind: string) => (await withRole(db, role, student1.id, (tx) =>
+      tx.query<{ lease: string | null }>(
+        `SELECT public.claim_borrowing_reminder($1, $2, 'Reminder', 'Return this book', '{}'::jsonb) AS lease`, [borrow.id, kind]
+      )
+    )).rows[0].lease;
+    await expect(claim('authenticated', 'DUE_SOON')).rejects.toThrow(/permission denied/);
+    await expect(claim('service_role', 'SYSTEM')).rejects.toThrow(/Invalid reminder type/);
+    expect(await claim('service_role', 'OVERDUE')).toBeNull();
+    expect(await claim('service_role', 'DUE_SOON')).toBeTruthy();
+    expect(await claim('service_role', 'DUE_SOON')).toBeNull();
+    await db.query("UPDATE public.borrowing_records SET reminder_claim_until = now() - interval '1 minute' WHERE id = $1", [borrow.id]);
+    expect(await claim('service_role', 'DUE_SOON')).toBeTruthy();
+    expect((await db.query("SELECT type FROM public.notifications WHERE metadata->>'borrowingId' = $1", [borrow.id])).rows)
+      .toEqual([{ type: 'DUE_SOON' }]);
+    await db.query("DELETE FROM public.notifications WHERE metadata->>'borrowingId' = $1", [borrow.id]);
+    await db.query('UPDATE public.borrowing_records SET reminder_claim_until = null WHERE id = $1', [borrow.id]);
+    expect(await claim('service_role', 'DUE_SOON')).toBeTruthy();
+    expect((await db.query("SELECT type FROM public.notifications WHERE metadata->>'borrowingId' = $1", [borrow.id])).rows).toEqual([]);
+    await db.query("UPDATE public.borrowing_records SET reminder_sent = true, reminder_claim_until = null WHERE id = $1", [borrow.id]);
+    expect(await claim('service_role', 'DUE_SOON')).toBeNull();
+    await db.query("UPDATE public.borrowing_records SET borrowed_at = now() - interval '2 days', due_date = now() - interval '1 day' WHERE id = $1", [borrow.id]);
+    expect(await claim('service_role', 'OVERDUE')).toBeTruthy();
+    await db.query('UPDATE public.borrowing_records SET reminder_claim_until = null WHERE id = $1', [borrow.id]);
+    expect(await claim('service_role', 'OVERDUE')).toBeTruthy();
+    expect((await db.query("SELECT type FROM public.notifications WHERE metadata->>'borrowingId' = $1 ORDER BY type", [borrow.id])).rows)
+      .toEqual([{ type: 'OVERDUE' }]);
+  });
+
+  it.each([false, true])('leaves a pre-upgrade bell intact when its email retries (borrowing ID present: %s)', async (hasBorrowingId) => {
+    const { bookId, copies } = await createBookWithCopies(db, { title: 'Pre-upgrade reminder', copyStatuses: ['BORROWED'] });
+    const due = new Date(Date.now() + 3600_000).toISOString();
+    const metadata = JSON.stringify({ bookId, dueDate: due });
+    const { rows: [borrow] } = await db.query<{ id: string }>(
+      'INSERT INTO public.borrowing_records (user_id, book_copy_id, due_date) VALUES ($1, $2, $3) RETURNING id',
+      [student1.id, copies[0].id, due]
+    );
+    await db.query(`INSERT INTO public.notifications (user_id, title, content, type, priority, metadata)
+      VALUES ($1, 'Original notice', 'Return this book', 'DUE_SOON', 'medium', $2)`,
+      [student1.id, hasBorrowingId ? JSON.stringify({ bookId, dueDate: due, borrowingId: borrow.id }) : metadata]);
+    const first = await withRole(db, 'service_role', null, (tx) =>
+      tx.query<{ lease: string }>(
+        `SELECT public.claim_borrowing_reminder($1, 'DUE_SOON', 'Second notice', 'Return this book', $2) AS lease`,
+        [borrow.id, metadata]
+      )
+    );
+    expect(first.rows[0].lease).toBeTruthy();
+    expect((await db.query("SELECT title FROM public.notifications WHERE user_id = $1 AND type = 'DUE_SOON'", [student1.id])).rows)
+      .toEqual([{ title: 'Original notice' }]);
   });
 
   it('compress_reservation_queue and get_next_due_date work accurately', async () => {

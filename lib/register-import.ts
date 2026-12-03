@@ -22,6 +22,7 @@ type Cells = Record<Field, string>;
 const COPY_FIELDS = ["section", "location", "call_number", "author_number"] as const;
 const HEADER_SCAN_ROWS = 15;
 export const REGISTER_BATCH_COPIES = 400;
+const MAX_REGISTER_BATCH_COPIES = 1000;
 
 const text = (max: number) => z.string().trim().max(max).nullable();
 const registerBookSchema = z.object({
@@ -49,7 +50,7 @@ export const registerBatchSchema = z.object({
   batch: z.number().int().min(1),
   batches: z.number().int().min(1),
   titles: z.array(z.object({ book: registerBookSchema, copies: z.array(registerCopySchema).min(1) })).min(1),
-}).refine(({ titles }) => titles.reduce((sum, title) => sum + title.copies.length, 0) <= 1000, "Too many copies in one batch.");
+}).refine(({ titles }) => titles.reduce((sum, title) => sum + title.copies.length, 0) <= MAX_REGISTER_BATCH_COPIES, "Too many copies in one batch.");
 
 export type RegisterBook = z.infer<typeof registerBookSchema>;
 export type RegisterCopy = z.infer<typeof registerCopySchema> & { row: RegisterRow; flags: string[] };
@@ -142,6 +143,11 @@ function cellText(cell: XLSXTypes.CellObject | undefined): string {
   return clean(cell.t === "d" ? cell.w : cell.v);
 }
 
+function registerField(header: string) {
+  const key = headerKey(header);
+  return FIELDS.find(({ aliases }) => (aliases as readonly string[]).includes(key))?.field;
+}
+
 function readSheet(XLSX: typeof XLSXTypes, name: string, sheet: XLSXTypes.WorkSheet): RegisterRow[] | null {
   if (!sheet["!ref"]) return null;
   const range = XLSX.utils.decode_range(sheet["!ref"]);
@@ -150,9 +156,8 @@ function readSheet(XLSX: typeof XLSXTypes, name: string, sheet: XLSXTypes.WorkSh
   for (let r = range.s.r; r <= range.e.r && r < range.s.r + HEADER_SCAN_ROWS && headerRow < 0; r++) {
     columns.clear();
     for (let c = range.s.c; c <= range.e.c; c++) {
-      const key = headerKey(cellText(sheet[XLSX.utils.encode_cell({ r, c })]));
-      const match = FIELDS.find(({ aliases }) => (aliases as readonly string[]).includes(key));
-      if (match && !columns.has(match.field)) columns.set(match.field, c);
+      const field = registerField(cellText(sheet[XLSX.utils.encode_cell({ r, c })]));
+      if (field && !columns.has(field)) columns.set(field, c);
     }
     if (columns.has("accession") && columns.has("title")) headerRow = r;
   }
@@ -217,6 +222,35 @@ export function parseRegisterWorkbook(XLSX: typeof XLSXTypes, workbook: XLSXType
   }
   if (!sheets.length) return null;
 
+  return reviewRegisterRows(rows, sheets, skippedSheets);
+}
+
+export function parseRegisterJson(records: Record<string, unknown>[]): RegisterParse | null {
+  const fields = new Map<string, Field>();
+  for (const record of records) {
+    for (const header of Object.keys(record)) {
+      const field = registerField(header);
+      if (field) fields.set(header, field);
+    }
+  }
+  const recognized = new Set(fields.values());
+  if (!recognized.has("accession") || !recognized.has("title")) return null;
+
+  const sheet = "JSON register";
+  const rows = records.map((record, index): RegisterRow => {
+    const cells = Object.fromEntries(FIELDS.map(({ field }) => [field, ""])) as Cells;
+    for (const [header, value] of Object.entries(record)) {
+      const field = fields.get(header);
+      if (field && !cells[field] && (typeof value === "string" || typeof value === "number")) {
+        cells[field] = clean(value);
+      }
+    }
+    return { sheet, rowNumber: index + 1, cells };
+  });
+  return reviewRegisterRows(rows, [{ name: sheet, rows: rows.length }], []);
+}
+
+function reviewRegisterRows(rows: RegisterRow[], sheets: RegisterParse["sheets"], skippedSheets: string[]): RegisterParse {
   const repeats = new Map<string, number>();
   for (const { cells } of rows) {
     const key = cells.accession.toUpperCase();
@@ -245,7 +279,9 @@ export function parseRegisterWorkbook(XLSX: typeof XLSXTypes, workbook: XLSXType
       flags: rowFlags(cells, section, call_number, copyright.odd),
     };
     const key = registerTitleKey({ title: cells.title, author: cells.author || "No author", edition: cells.edition, ...copyright });
-    groups.set(key, [...(groups.get(key) ?? []), { row, copy, copyright }]);
+    const entries = groups.get(key);
+    if (entries) entries.push({ row, copy, copyright });
+    else groups.set(key, [{ row, copy, copyright }]);
   }
 
   const titles = [...groups.values()].map((entries): RegisterTitle => {
@@ -303,12 +339,21 @@ export function withoutFlagged(titles: RegisterTitle[]): RegisterTitle[] {
   });
 }
 
-/** Groups of up to `max` copies that never split a title. */
+/** Keep a title together unless its copies exceed the server's batch limit. */
 export function planRegisterBatches(titles: RegisterTitle[], max = REGISTER_BATCH_COPIES): RegisterTitle[][] {
+  const batchSize = Math.min(Math.max(1, max), MAX_REGISTER_BATCH_COPIES);
+  const groups = titles.flatMap((title) => {
+    if (title.copies.length <= MAX_REGISTER_BATCH_COPIES) return [title];
+    const parts: RegisterTitle[] = [];
+    for (let index = 0; index < title.copies.length; index += batchSize) {
+      parts.push({ ...title, copies: title.copies.slice(index, index + batchSize) });
+    }
+    return parts;
+  });
   const batches: RegisterTitle[][] = [];
   let size = Infinity;
-  for (const title of titles) {
-    if (size + title.copies.length > max) {
+  for (const title of groups) {
+    if (size + title.copies.length > batchSize) {
       batches.push([]);
       size = 0;
     }

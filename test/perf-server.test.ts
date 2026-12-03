@@ -7,6 +7,7 @@ import {
   type MockSupabaseClientHelper,
 } from '@/test/mocks/supabase';
 import { renderClient, cleanupClients, clickElement } from '@/test/helpers/render';
+import { attendancePage } from '@/test/helpers/attendance';
 
 const mockRevalidateTag = vi.fn();
 const mockRevalidatePath = vi.fn();
@@ -276,7 +277,7 @@ describe('P1 Server Data & Caching Optimizations', () => {
     });
 
     const todayP = Promise.resolve([]);
-    const allP = Promise.resolve([]);
+    const allP = Promise.resolve(attendancePage());
     const personalP = Promise.resolve([]);
 
     await act(async () => {
@@ -286,7 +287,7 @@ describe('P1 Server Data & Caching Optimizations', () => {
           { fallback: React.createElement('div', null, 'Loading') },
           React.createElement(AttendanceClient, {
             systemTodayPromise: todayP,
-            systemAllPromise: allP,
+            systemHistoryPromise: allP,
             personalHistoryPromise: personalP,
             isStaff: true,
             userId: 'staff-1',
@@ -325,14 +326,10 @@ describe('P1 Server Data & Caching Optimizations', () => {
 
     // In-flight coalescing: if an event fires while a refresh is pending, only 1 trailing refresh runs
     serverSupa.from.mockClear();
-    let resolveInFlight!: (val: { data: unknown; error: unknown }) => void;
+    const inFlight = Promise.withResolvers<{ data: unknown; error: unknown; count: number }>();
     const inFlightBuilder = createMockQueryBuilder([]);
-    inFlightBuilder.limit = vi.fn(
-      () =>
-        new Promise((resolve) => {
-          resolveInFlight = resolve;
-        })
-    );
+    inFlightBuilder.limit = vi.fn(() => inFlight.promise);
+    inFlightBuilder.range = vi.fn(() => inFlight.promise);
     serverSupa.from.mockImplementation((table: string) => {
       if (table === 'attendance') return inFlightBuilder;
       return serverSupa.getTableBuilder(table);
@@ -357,7 +354,7 @@ describe('P1 Server Data & Caching Optimizations', () => {
     serverSupa.setTableResponse('attendance', []);
     serverSupa.from.mockImplementation((table: string) => serverSupa.getTableBuilder(table));
     await act(async () => {
-      resolveInFlight({ data: [], error: null });
+      inFlight.resolve({ data: [], error: null, count: 0 });
       await Promise.resolve();
       await Promise.resolve();
     });

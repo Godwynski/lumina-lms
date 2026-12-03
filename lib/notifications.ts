@@ -9,8 +9,6 @@ interface BorrowingRecordWithDetails {
   id: string;
   user_id: string;
   due_date: string;
-  status: string;
-  reminder_sent: boolean;
   profiles: {
     full_name: string | null;
     email: string | null;
@@ -25,246 +23,218 @@ interface BorrowingRecordWithDetails {
   } | null;
 }
 
-// ... (sendNotification and sendBulkNotifications logic stays same, just adding new functions below)
+const BORROWING_DETAILS = `
+  id, user_id, due_date,
+  profiles:user_id(full_name, email),
+  book_copy:book_copy_id(book:book_id(title, author, cover_url))
+`;
+const REMINDER_BATCH_SIZE = 5;
+const RPC_NOT_IN_SCHEMA = 'PGRST202';
+type AdminClient = ReturnType<typeof createAdminClient>;
 
-/**
- * Runs scheduled maintenance tasks to find and notify users about
- * approaching due dates, overdue books, and expired reservations.
- */
+// Preserve maintenance during rollout to databases that have yet to receive the two RPCs.
+async function claimLegacyReminder(
+  admin: AdminClient, borrowingId: string, notice: SendNotificationOptions & { type: 'DUE_SOON' | 'OVERDUE' },
+) {
+  const overdue = notice.type === 'OVERDUE';
+  const borrowing = () => admin.from('borrowing_records');
+  if (overdue) {
+    const { data, error } = await borrowing()
+      .update({ status: 'OVERDUE', overdue_notified: true, updated_at: new Date().toISOString() })
+      .eq('id', borrowingId).eq('overdue_notified', false).in('status', ['ACTIVE', 'OVERDUE'])
+      .select('id').maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!data) return null;
+  }
+
+  const finish = async (delivered: boolean) => {
+    if (overdue ? delivered : !delivered) return;
+    const { error } = await borrowing()
+      .update(overdue ? { overdue_notified: false } : { reminder_sent: true })
+      .eq('id', borrowingId);
+    if (error) throw new Error(error.message);
+  };
+
+  try {
+    const { data: posted, error } = await admin.from('notifications').select('id')
+      .eq('user_id', notice.userId).eq('type', notice.type)
+      .eq('metadata->>borrowingId', borrowingId).limit(1).maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!posted) {
+      const sent = await sendNotification({
+        ...notice, metadata: { ...notice.metadata, borrowingId },
+      });
+      if (!sent.success) throw new Error(sent.error);
+    }
+  } catch (error) {
+    await finish(false);
+    throw error;
+  }
+  return finish;
+}
+
+async function expireLegacyReservation(admin: AdminClient, id: string, now: string) {
+  const { data: hold, error } = await admin.from('reservations')
+    .update({ status: 'EXPIRED', updated_at: now })
+    .eq('id', id).eq('status', 'READY').lt('hold_expires_at', now)
+    .select('user_id, copy_id, books(title)').maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!hold) return false;
+  if (hold.copy_id) {
+    const { error: releaseError } = await admin.rpc('release_copy', { p_copy_id: hold.copy_id });
+    if (releaseError) throw new Error(releaseError.message);
+  }
+
+  const { data: posted, error: lookupError } = await admin.from('notifications').select('id')
+    .eq('user_id', hold.user_id).eq('type', 'RESERVATION_EXPIRED')
+    .eq('metadata->>reservationId', id).limit(1).maybeSingle();
+  if (lookupError) throw new Error(lookupError.message);
+  if (!posted) {
+    const book = hold.books as unknown as { title: string } | null;
+    const sent = await sendNotification({
+      userId: hold.user_id,
+      title: 'Reservation Expired',
+      content: `Your reservation for "${book?.title || 'Book'}" has expired as it was not picked up before the hold deadline.`,
+      type: 'RESERVATION_EXPIRED',
+      priority: 'low',
+      metadata: { reservationId: id },
+    });
+    if (!sent.success) throw new Error(sent.error);
+  }
+  return true;
+}
+
 export async function runMaintenanceTasks() {
-  const supabaseAdmin = createAdminClient();
+  const admin = createAdminClient();
   const now = new Date();
-  
-  // Fetch system settings
-  const { data: settingsData } = await supabaseAdmin
-    .from('system_settings')
-    .select('key, value');
-  
-  const settings = (settingsData || []).reduce((acc, curr) => {
-    acc[curr.key] = curr.value;
-    return acc;
-  }, {} as Record<string, string>);
-
-  const dueSoonDays = parseInt(settings['due_soon_reminder_days'] || '1', 10);
+  const { data: settings } = await admin.from('system_settings').select('key, value');
+  const dueSoonDays = parseInt(settings?.find((setting) => setting.key === 'due_soon_reminder_days')?.value || '1', 10);
+  const cutoff = new Date(now.getTime() + dueSoonDays * 86_400_000);
 
   const results = {
     remindersSent: 0,
     overdueTagged: 0,
     reservationsExpired: 0,
-    errors: [] as string[]
+    errors: [] as string[],
   };
 
-  // 1. Due Soon Reminders (Based on configured dueSoonDays)
-  try {
-    const dueSoonThreshold = new Date(now.getTime() + (dueSoonDays * 24 * 60 * 60 * 1000));
-    const { data: dueSoon, error: dueSoonError } = await supabaseAdmin
-      .from('borrowing_records')
-      .select(`
-        *,
-        profiles:user_id(full_name, email),
-        book_copy:book_copy_id(
-          book:book_id(title, author, cover_url)
-        )
-      `)
-      .eq('status', 'ACTIVE')
-      .eq('reminder_sent', false)
-      .lte('due_date', dueSoonThreshold.toISOString())
-      .gt('due_date', now.toISOString());
+  async function runReminders(type: 'DUE_SOON' | 'OVERDUE') {
+    const overdue = type === 'OVERDUE';
+    const label = overdue ? 'Overdue' : 'Due-soon';
+    const completedField = overdue ? 'overdue_notified' : 'reminder_sent';
+    const query = admin.from('borrowing_records').select(BORROWING_DETAILS).eq(completedField, false);
+    const { data, error } = await (overdue
+      ? query.in('status', ['ACTIVE', 'OVERDUE']).lt('due_date', now.toISOString())
+      : query.eq('status', 'ACTIVE').lte('due_date', cutoff.toISOString()).gt('due_date', now.toISOString()));
+    if (error) throw new Error(error.message);
 
-    if (dueSoonError) throw dueSoonError;
-
-    const records = (dueSoon as unknown as BorrowingRecordWithDetails[]) || [];
-    const CHUNK_SIZE = 5;
-    for (let i = 0; i < records.length; i += CHUNK_SIZE) {
-      const chunk = records.slice(i, i + CHUNK_SIZE);
-      await Promise.all(chunk.map(async (record) => {
-      const book = record.book_copy?.book;
-      const dueDate = new Date(record.due_date);
-      const { success } = await sendNotification({
-        userId: record.user_id,
-        title: 'Reminder: Book Due Soon',
-        content: `Your borrowed book "${book?.title}"${book?.author ? ` by ${book.author}` : ''} is due on ${dueDate.toLocaleDateString('en-US', { timeZone: 'Asia/Manila' })}. Please return or renew it to avoid fines.`,
-        type: 'DUE_SOON',
-        priority: 'medium',
-        metadata: {
-          bookId: record.book_copy?.book_id,
-          bookTitle: book?.title,
-          coverUrl: book?.cover_url,
-          dueDate: record.due_date
-        }
-      });
-
-      if (success) {
-        // Send Email Notification if email exists
-        if (record.profiles?.email) {
-          const email = await sendDueSoonEmail({
-            to: record.profiles.email,
-            userName: record.profiles.full_name || 'Valued Member',
-            bookTitle: book?.title || 'Borrowed Book',
-            dueDate: dueDate.toLocaleDateString('en-US', { timeZone: 'Asia/Manila' }),
-          });
-          if (!email.success) {
-            results.errors.push('Due-soon email failed; the reminder will be retried.');
-            return;
-          }
-        }
-
-        await supabaseAdmin
-          .from('borrowing_records')
-          .update({ reminder_sent: true })
-          .eq('id', record.id);
-        
-        results.remindersSent++;
-      }
-    }));
-    }
-  } catch (err: unknown) {
-    results.errors.push(`Reminders error: ${err instanceof Error ? err.message : String(err)}`);
-  }
-
-  // 2. Overdue Check (Atomically claim unnotified overdue borrows via overdue_notified)
-  try {
-    const { data: overdue, error: overdueError } = await supabaseAdmin
-      .from('borrowing_records')
-      .select(`
-        *,
-        profiles:user_id(full_name, email),
-        book_copy:book_copy_id(
-          book:book_id(title, author, cover_url)
-        )
-      `)
-      .in('status', ['ACTIVE', 'OVERDUE'])
-      .eq('overdue_notified', false)
-      .lt('due_date', now.toISOString());
-
-    if (overdueError) throw overdueError;
-
-    const records = (overdue as unknown as (BorrowingRecordWithDetails & { overdue_notified?: boolean })[]) || [];
-    const CHUNK_SIZE = 5;
-    for (let i = 0; i < records.length; i += CHUNK_SIZE) {
-      const chunk = records.slice(i, i + CHUNK_SIZE);
-      await Promise.all(chunk.map(async (record) => {
-        if (record.overdue_notified === true || (record.overdue_notified === undefined && record.status === 'OVERDUE')) {
-          return;
-        }
-
-        // Atomically claim the overdue row before sending notifications/emails
-        const { data: claimed, error: claimError } = await supabaseAdmin
-          .from('borrowing_records')
-          .update({
-            status: 'OVERDUE',
-            overdue_notified: true,
-            updated_at: now.toISOString(),
-          })
-          .eq('id', record.id)
-          .eq('overdue_notified', false)
-          .select('id')
-          .maybeSingle();
-
-        if (claimError || !claimed) {
-          return;
-        }
-
-        const book = record.book_copy?.book;
-        const dueDate = new Date(record.due_date);
-        const overdueDays = Math.floor((now.getTime() - dueDate.getTime()) / (24 * 60 * 60 * 1000));
-
+    const records = (data ?? []) as unknown as BorrowingRecordWithDetails[];
+    for (let index = 0; index < records.length; index += REMINDER_BATCH_SIZE) {
+      await Promise.all(records.slice(index, index + REMINDER_BATCH_SIZE).map(async (record) => {
         try {
-          const { success } = await sendNotification({
+          const book = record.book_copy?.book;
+          const date = new Date(record.due_date);
+          const dueDate = date.toLocaleDateString('en-US', { timeZone: 'Asia/Manila' });
+          const bookTitle = book?.title || 'Borrowed Book';
+          const overdueDays = Math.floor((now.getTime() - date.getTime()) / 86_400_000);
+          const notice = {
             userId: record.user_id,
-            title: 'URGENT: Book Overdue',
-            content: `Your borrowed book "${book?.title}"${book?.author ? ` by ${book.author}` : ''} was due on ${dueDate.toLocaleDateString('en-US', { timeZone: 'Asia/Manila' })} and is now ${overdueDays} day${overdueDays === 1 ? '' : 's'} overdue. Please return it immediately to the Main Library circulation desk.`,
-            type: 'OVERDUE',
-            priority: 'high',
+            type,
+            priority: overdue ? 'high' : 'medium',
+            title: overdue ? 'URGENT: Book Overdue' : 'Reminder: Book Due Soon',
+            content: overdue
+              ? `Your borrowed book "${bookTitle}" was due on ${dueDate} and is now ${overdueDays} day${overdueDays === 1 ? '' : 's'} overdue. Please return it immediately to the Main Library circulation desk.`
+              : `Your borrowed book "${bookTitle}"${book?.author ? ` by ${book.author}` : ''} is due on ${dueDate}. Please return it by the due date to avoid fines.`,
             metadata: {
-              bookId: record.book_copy?.book_id,
-              bookTitle: book?.title,
-              coverUrl: book?.cover_url,
-              dueDate: record.due_date,
-              overdueDays
-            }
+              bookId: record.book_copy?.book_id, bookTitle, coverUrl: book?.cover_url,
+              dueDate: record.due_date, ...(overdue ? { overdueDays } : {}),
+            },
+          } satisfies SendNotificationOptions;
+          const { data: lease, error: claimError } = await admin.rpc('claim_borrowing_reminder', {
+            p_borrowing_id: record.id,
+            p_type: type,
+            p_title: notice.title,
+            p_content: notice.content,
+            p_metadata: notice.metadata,
           });
-
-          if (!success) {
-            await supabaseAdmin
-              .from('borrowing_records')
-              .update({ overdue_notified: false, updated_at: new Date().toISOString() })
-              .eq('id', record.id);
-            return;
+          let finish;
+          if (claimError?.code === RPC_NOT_IN_SCHEMA) {
+            finish = await claimLegacyReminder(admin, record.id, notice);
+            if (!finish) return;
+          } else {
+            if (claimError) throw new Error(claimError.message);
+            if (!lease) return;
+            finish = async (delivered: boolean) => {
+              const { error: completionError } = await admin.from('borrowing_records')
+                .update({ reminder_claim_until: null, ...(delivered ? { [completedField]: true } : {}) })
+                .eq('id', record.id)
+                .eq('reminder_claim_until', lease);
+              if (completionError) throw new Error(completionError.message);
+            };
           }
 
-          if (record.profiles?.email) {
-            const email = await sendOverdueEmail({
-              to: record.profiles.email,
-              userName: record.profiles.full_name || 'Valued Member',
-              bookTitle: book?.title || 'Borrowed Book',
-              dueDate: dueDate.toLocaleDateString('en-US', { timeZone: 'Asia/Manila' }),
-              overdueDays,
-            });
-            if (!email.success) {
-              await supabaseAdmin.from('borrowing_records')
-                .update({ overdue_notified: false, updated_at: new Date().toISOString() })
-                .eq('id', record.id);
-              results.errors.push('Overdue email failed; the notification will be retried.');
-              return;
-            }
+          let delivered = false;
+          try {
+            const to = record.profiles?.email;
+            const email = to ? { to, userName: record.profiles?.full_name || 'Valued Member', bookTitle, dueDate } : null;
+            delivered = !email || (overdue ? await sendOverdueEmail({ ...email, overdueDays }) : await sendDueSoonEmail(email)).success;
+          } finally {
+            await finish(delivered);
           }
 
-          results.overdueTagged++;
-        } catch (sendErr) {
-          await supabaseAdmin
-            .from('borrowing_records')
-            .update({ overdue_notified: false, updated_at: new Date().toISOString() })
-            .eq('id', record.id);
-          throw sendErr;
+          if (!delivered) {
+            results.errors.push(`${label} email failed; the reminder will be retried.`);
+          } else if (overdue) {
+            results.overdueTagged++;
+          } else {
+            results.remindersSent++;
+          }
+        } catch (error) {
+          results.errors.push(`${label} reminder error: ${error instanceof Error ? error.message : String(error)}`);
         }
       }));
     }
-  } catch (err: unknown) {
-    results.errors.push(`Overdue check error: ${err instanceof Error ? err.message : String(err)}`);
   }
 
-  // 3. Reservation Expiry (READY holds past hold_expires_at)
   try {
-    const { data: expired, error: expiredError } = await supabaseAdmin
-      .from('reservations')
-      .select('*, books:book_id(title)')
-      .eq('status', 'READY')
-      .lt('hold_expires_at', now.toISOString());
+    await runReminders('DUE_SOON');
+  } catch (error) {
+    results.errors.push(`Reminders error: ${error instanceof Error ? error.message : String(error)}`);
+  }
 
-    if (expiredError) throw expiredError;
+  try {
+    await runReminders('OVERDUE');
+  } catch (error) {
+    results.errors.push(`Overdue check error: ${error instanceof Error ? error.message : String(error)}`);
+  }
 
-    await Promise.all((expired || []).map(async (res) => {
-      const { error: updateError } = await supabaseAdmin
-        .from('reservations')
-        .update({ status: 'EXPIRED', updated_at: now.toISOString() })
-        .eq('id', res.id);
+  try {
+    const { data, error } = await admin.from('reservations').select('id')
+      .eq('status', 'READY').lt('hold_expires_at', now.toISOString());
+    if (error) throw new Error(error.message);
 
-      if (!updateError) {
-        if (res.copy_id) {
-          await supabaseAdmin.rpc('release_copy', { p_copy_id: res.copy_id });
+    const expired = data ?? [];
+    for (let index = 0; index < expired.length; index += REMINDER_BATCH_SIZE) {
+      await Promise.all(expired.slice(index, index + REMINDER_BATCH_SIZE).map(async ({ id }) => {
+        try {
+          const { data: changed, error: expireError } = await admin.rpc('expire_ready_reservation', { p_reservation_id: id });
+          if (expireError && expireError.code !== RPC_NOT_IN_SCHEMA) throw new Error(expireError.message);
+          const completed = expireError ? await expireLegacyReservation(admin, id, now.toISOString()) : changed;
+          if (completed) results.reservationsExpired++;
+        } catch (error) {
+          results.errors.push(`Reservation expiry error: ${error instanceof Error ? error.message : String(error)}`);
         }
-        const bookTitle = (Array.isArray(res.books) ? res.books[0]?.title : res.books?.title) || 'Book';
-        await sendNotification({
-          userId: res.user_id,
-          title: 'Reservation Expired',
-          content: `Your reservation for "${bookTitle}" has expired as it was not picked up before the hold deadline.`,
-          type: 'RESERVATION_EXPIRED',
-          priority: 'low'
-        });
-        results.reservationsExpired++;
-      }
-    }));
-  } catch (err: unknown) {
-    results.errors.push(`Reservation expiry error: ${err instanceof Error ? err.message : String(err)}`);
+      }));
+    }
+  } catch (error) {
+    results.errors.push(`Reservation expiry error: ${error instanceof Error ? error.message : String(error)}`);
   }
 
-  // 4. Attendance Auto-Checkout (Forgotten checkout from previous days)
   try {
-    await supabaseAdmin.rpc('auto_checkout_forgotten_attendance');
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    results.errors.push(`Attendance auto-checkout error: ${msg}`);
+    const { error } = await admin.rpc('auto_checkout_forgotten_attendance');
+    if (error) throw new Error(error.message);
+  } catch (error) {
+    results.errors.push(`Attendance auto-checkout error: ${error instanceof Error ? error.message : String(error)}`);
   }
 
   return results;

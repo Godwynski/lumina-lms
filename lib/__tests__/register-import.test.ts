@@ -122,6 +122,14 @@ describe("reading the register", () => {
 });
 
 describe("before saving", () => {
+  it("splits a single title only when its copies exceed the server batch ceiling", () => {
+    const parsed = parse([{ name: "S", rows: [["Accession No.", "Title", "Author"],
+      ...Array.from({ length: 1_001 }, (_, index) => [String(index + 1), "Library Maps", "A. Reyes"])] }]);
+    const batches = planRegisterBatches(parsed.titles);
+    expect(batches.map((batch) => batch[0].copies.length)).toEqual([400, 400, 201]);
+    expect(batches.flatMap((batch) => batch[0].copies)).toEqual(parsed.titles[0].copies);
+    expect(batches.every((batch) => batch[0].book === parsed.titles[0].book)).toBe(true);
+  });
   it("skips copies already saved and blocks numbers used by another title", () => {
     const result = parse();
     const book = find(result, "90001").title!.book;

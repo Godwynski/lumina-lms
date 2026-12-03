@@ -8,14 +8,15 @@ export const maxDuration = 60;
 
 const PAGE_SIZE = 1000; // PostgREST returns at most 1,000 rows per request
 
-export const GET = withAuthApi(async (_req, { supabase, user }) => {
+export const GET = withAuthApi(async (req, { supabase, user }) => {
   try {
+    const includeManifest = new URL(req.url).searchParams.get("include") === "manifest";
     // Fetch all books that have cover URLs
-    const books: { title: string; cover_url: string | null; isbn: string | null }[] = [];
+    const books: { id: string; title: string; cover_url: string | null; isbn: string | null }[] = [];
     for (let from = 0; ; from += PAGE_SIZE) {
       const { data, error } = await supabase
         .from("books")
-        .select("title, cover_url, isbn")
+        .select("id, title, cover_url, isbn")
         .not("cover_url", "is", null)
         .order("id")
         .range(from, from + PAGE_SIZE - 1);
@@ -29,12 +30,13 @@ export const GET = withAuthApi(async (_req, { supabase, user }) => {
 
     const booksWithCovers = books.filter(b => b.cover_url && b.cover_url.startsWith("http"));
 
-    if (booksWithCovers.length === 0) {
+    if (booksWithCovers.length === 0 && !includeManifest) {
       return NextResponse.json({ error: "No book covers found to export" }, { status: 404 });
     }
 
     const zip = new JSZip();
     const folder = zip.folder("book-covers");
+    const filenames = new Map<string, string>();
 
     // Download images and add to zip
     let added = 0;
@@ -57,7 +59,9 @@ export const GET = withAuthApi(async (_req, { supabase, user }) => {
         else if (contentType.includes("jpeg") || contentType.includes("jpg")) ext = "jpg";
         
         // The index keeps names unique (two editions can share a title, a bad import can share an ISBN).
-        folder?.file(`${safeName}-${index + 1}.${ext}`, buffer);
+        const name = `${safeName}-${index + 1}.${ext}`;
+        folder?.file(name, buffer);
+        if (includeManifest) filenames.set(book.id, `book-covers/${name}`);
         added++;
       } catch (err) {
         console.error(`Failed to download cover for book "${book.title}":`, err);
@@ -75,10 +79,11 @@ export const GET = withAuthApi(async (_req, { supabase, user }) => {
       })
     );
 
-    if (added === 0) {
+    if (added === 0 && !includeManifest) {
       return NextResponse.json({ error: "No cover could be downloaded. Please try again." }, { status: 502 });
     }
     const failed = booksWithCovers.length - added;
+    if (includeManifest) zip.file("cover-index.json", JSON.stringify(Object.fromEntries(filenames)));
     await logAuditActivity(user.id, "system", null, "export_covers", `Exported ${added} book covers`, { rows: added, failed });
     // Streamed: a whole-catalog archive is larger than one buffered response may be.
     return new Response(await zip.generateAsync({ type: "blob" }).then((blob) => blob.stream()), {

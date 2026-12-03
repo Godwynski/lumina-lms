@@ -96,6 +96,14 @@ export async function typeIntoInput(
   });
 }
 
+export async function selectOption(el: HTMLSelectElement | null, value: string): Promise<void> {
+  if (!el) throw new Error('selectOption expected a select element');
+  await act(async () => {
+    el.value = value;
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+}
+
 /**
  * Submits an HTMLFormElement inside React act().
  */

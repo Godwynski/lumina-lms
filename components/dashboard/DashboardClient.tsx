@@ -311,7 +311,7 @@ export function DashboardClient({
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-2.5">
                 {isPendingApprovals && (
                   <CardLink
-                    href="/users"
+                    href="/users?tab=review"
                     className="group border border-border/40 bg-card hover:bg-muted/40 hover:border-border transition-colors cursor-pointer p-3.5 flex items-center justify-between rounded-lg shadow-none"
                   >
                     <div className="flex items-center gap-3 min-w-0">
@@ -341,7 +341,7 @@ export function DashboardClient({
                       <div className="min-w-0">
                         <p className="text-xs font-semibold text-foreground truncate">Overdue Borrows</p>
                         <p className="text-xs text-muted-foreground mt-0.5 truncate">
-                          <span className="font-semibold text-foreground">{stats.overdueBorrows}</span> books outstanding
+                          <span className="font-semibold text-foreground">{stats.overdueBorrows}</span> to review
                         </p>
                       </div>
                     </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -22,24 +22,60 @@ interface QRPrinterModalProps {
   /** A sheet of labels, one per copy (P5-INV-013). */
   labels?: QRLabel[];
   triggerLabel?: string;
+  directPrint?: boolean;
 }
 
-export function QRPrinterModal({ qrString, accessionNumber, labels, bookTitle, triggerLabel = 'Print QR' }: QRPrinterModalProps) {
+export function QRPrinterModal({ qrString, accessionNumber, labels, bookTitle, triggerLabel = 'Print QR', directPrint = false }: QRPrinterModalProps) {
   const [open, setOpen] = useState(false);
   const [dataUrls, setDataUrls] = useState<Record<string, string>>({});
+  const [printError, setPrintError] = useState('');
+  const printSheet = useRef<HTMLDivElement>(null);
   const items: QRLabel[] = labels ?? (qrString ? [{ qrString, accessionNumber }] : []);
   const key = items.map((l) => l.qrString).join('|');
 
   useEffect(() => {
     if (!open || !key) return;
+    let current = true;
     const codes = key.split('|');
     Promise.all(codes.map((code) => QRCode.toDataURL(code, { width: 128, margin: 1 })))
-      .then((urls: string[]) => setDataUrls(Object.fromEntries(codes.map((code, i) => [code, urls[i]]))))
-      .catch((err: Error) => console.error('Error generating QR', err));
-  }, [open, key]);
+      .then((urls: string[]) => {
+        if (current) setDataUrls(Object.fromEntries(codes.map((code, i) => [code, urls[i]])));
+      })
+      .catch((err: Error) => {
+        if (!current) return;
+        if (directPrint) {
+          setPrintError('Could not prepare the QR labels. Try printing again.');
+          setOpen(false);
+        } else {
+          console.error('Error generating QR', err);
+        }
+      });
+    return () => { current = false; };
+  }, [open, key, directPrint]);
 
-  const label = (item: QRLabel, bordered: string) => (
-    <div key={item.qrString} className={`${bordered} p-4 bg-white text-black flex flex-col items-center justify-center w-[200px] h-[200px] break-inside-avoid`}>
+  useEffect(() => {
+    if (!directPrint || !open || !key || !printSheet.current) return;
+    if (!key.split('|').every((code) => dataUrls[code])) return;
+    let current = true;
+    const finish = () => setOpen(false);
+    const images = Array.from(printSheet.current.querySelectorAll('img'));
+    void Promise.all(images.map((image) => image.decode?.())).then(() => {
+      if (!current) return;
+      window.addEventListener('afterprint', finish, { once: true });
+      window.print();
+    }).catch(() => {
+      if (!current) return;
+      setPrintError('Could not prepare the QR labels. Try printing again.');
+      finish();
+    });
+    return () => {
+      current = false;
+      window.removeEventListener('afterprint', finish);
+    };
+  }, [open, key, directPrint, dataUrls]);
+
+  const label = (item: QRLabel, bordered: string, compact = false) => (
+    <div key={item.qrString} className={`${bordered} ${compact ? 'w-[142px] min-h-[150px] p-2' : 'w-[200px] h-[200px] p-4'} shrink-0 break-inside-avoid bg-white text-black flex flex-col items-center justify-center`}>
       {dataUrls[item.qrString] && (
         <img src={dataUrls[item.qrString]} alt={bordered === 'border rounded-lg' ? `QR Code for ${item.title ?? bookTitle}${items.length > 1 ? ` (${item.qrString})` : ''}` : ''} className="w-24 h-24 mb-2" />
       )}
@@ -51,7 +87,19 @@ export function QRPrinterModal({ qrString, accessionNumber, labels, bookTitle, t
 
   return (
     <>
-      <Dialog open={open} onOpenChange={setOpen}>
+      {directPrint ? (
+        <>
+          <Button type="button" variant="outline" size="sm" disabled={open || items.length === 0} onClick={() => {
+            setPrintError('');
+            setDataUrls({});
+            setOpen(true);
+          }}>
+            <Printer className="mr-2 h-4 w-4" />
+            {open ? 'Preparing labels…' : triggerLabel}
+          </Button>
+          {printError && <p role="alert" className="basis-full text-destructive">{printError}</p>}
+        </>
+      ) : <Dialog open={open} onOpenChange={setOpen}>
         <DialogTrigger asChild>
           <Button variant="outline" size="sm" disabled={items.length === 0}>
             <Printer className="mr-2 h-4 w-4" />
@@ -78,16 +126,17 @@ export function QRPrinterModal({ qrString, accessionNumber, labels, bookTitle, t
             <Button onClick={() => window.print()}>{items.length > 1 ? 'Print Labels' : 'Print Label'}</Button>
           </div>
         </DialogContent>
-      </Dialog>
+      </Dialog>}
 
       {open && typeof document !== 'undefined' && createPortal(
         <div
+          ref={printSheet}
           data-qr-print-sheet="true"
           aria-hidden="true"
           className="hidden print:flex print:flex-wrap print:content-start print:gap-2 print:bg-white"
         >
           <style>{`@media print { body > *:not([data-qr-print-sheet="true"]) { display: none !important; } }`}</style>
-          {items.map((item) => label(item, 'border border-black'))}
+          {items.map((item) => label(item, 'border border-black', directPrint))}
         </div>,
         document.body
       )}

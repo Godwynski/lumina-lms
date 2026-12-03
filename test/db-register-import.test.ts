@@ -3,7 +3,7 @@ import * as XLSX from 'xlsx';
 import type { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockRegisterSheets } from '@/lib/demo/register';
-import { compareWithSaved, parseRegisterWorkbook, planRegisterBatches, type RegisterParse, type RegisterTitle } from '@/lib/register-import';
+import { compareWithSaved, parseRegisterJson, parseRegisterWorkbook, planRegisterBatches, type RegisterParse, type RegisterTitle } from '@/lib/register-import';
 import { bootCleanInstall, pgliteClient } from './helpers/pglite-client';
 
 const state = vi.hoisted(() => ({ client: null as unknown, role: 'librarian' }));
@@ -48,6 +48,39 @@ describe('register import on real Postgres', () => {
     state.client = pgliteClient(db, librarian);
   });
   afterAll(() => db.close());
+
+  it('imports a 9,000-copy JSON register with CSV-equivalent rows and resumes after an interruption', async () => {
+    const records = Array.from({ length: 9_000 }, (_, index) => ({
+      title: index < 1_001 ? 'Large collection' : `Volume ${Math.floor(index / 30) + 1}`,
+      author: 'A. Reyes',
+      accession_number: String(index + 1).padStart(6, '0'),
+    }));
+    const register = parseRegisterJson(records)!;
+    const csv = ['title,author,accession_number', ...records.map((row) => Object.values(row).join(','))].join('\n');
+    const csvRegister = parseRegisterWorkbook(XLSX, XLSX.read(csv, { type: 'string', raw: true }))!;
+    const accessions = (parsed: RegisterParse) => parsed.titles.flatMap(({ copies }) => copies.map((copy) => copy.accession_number));
+    expect(register.totalRows).toBe(9_000);
+    expect(register.blocked).toEqual([]);
+    expect(register.titles[0].copies).toHaveLength(1_001);
+    expect(accessions(register)).toEqual(accessions(csvRegister));
+    const planned = planRegisterBatches(register.titles);
+    expect(planned.length).toBeGreaterThan(1);
+    const save = async (batches: RegisterTitle[][]) => {
+      for (const [index, titles] of batches.entries()) {
+        const copies = titles.reduce((total, title) => total + title.copies.length, 0);
+        expect(await importRegisterBatch({ fileName: 'register.json', batch: index + 1, batches: batches.length, titles }))
+          .toMatchObject({ success: true, data: { copies } });
+      }
+    };
+    await save(planned.slice(0, 1));
+    const progress = compareWithSaved(register, await getSavedRegisterCopies());
+    expect(progress.alreadySaved).toBeGreaterThan(0);
+    expect(progress.alreadySaved).toBeLessThan(9_000);
+    await save(planRegisterBatches(progress.titles));
+    const saved = await getSavedRegisterCopies();
+    expect(new Set(saved.map((copy) => copy.accession_number))).toEqual(new Set(accessions(register)));
+    expect(compareWithSaved(register, saved)).toMatchObject({ titles: [], blocked: [], alreadySaved: 9_000 });
+  }, 60_000);
 
   it('saves every importable copy exactly, then changes nothing the second time', async () => {
     const parse = readMock();

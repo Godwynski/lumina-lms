@@ -151,19 +151,21 @@ describe('Dashboard & Analytics Server Actions', () => {
     it('returns full admin metrics for librarian and super_admin', async () => {
       serverClientHelper.auth.getUser.mockResolvedValue({ data: { user: { id: 'lib-1' } }, error: null });
       const activeBorrows = createMockQueryBuilder(null, null, 34);
+      const pendingProfiles = createMockQueryBuilder(null, null, 9);
+      const overdue = createMockQueryBuilder(null, null, 7);
       queueTableBuilders(serverClientHelper, {
         profiles: [
           createMockQueryBuilder({ id: 'lib-1', role: 'librarian', status: 'ACTIVE' }, null), // getMe
+          pendingProfiles,
           createMockQueryBuilder(null, null, 250), // totalUsers
           createMockQueryBuilder(null, null, 15), // archivedUsers
         ],
         borrowing_records: [
           activeBorrows,
-          createMockQueryBuilder(null, null, 7), // overdueBorrows
+          overdue,
         ],
         book_copies: [createMockQueryBuilder(null, null, 500)],
         books: [createMockQueryBuilder(null, null, 22)],
-        library_cards: [createMockQueryBuilder(null, null, 9)], // pendingApprovals
         attendance: [createMockQueryBuilder(null, null, 41)], // attendanceToday
         reservations: [createMockQueryBuilder(null, null, 6)], // readyHolds
       });
@@ -188,6 +190,9 @@ describe('Dashboard & Analytics Server Actions', () => {
       // Overdue copies are still out; returned and lost ones are not.
       expect(activeBorrows.in).toHaveBeenCalledWith('status', ['ACTIVE', 'OVERDUE']);
       expect(activeBorrows.eq).not.toHaveBeenCalledWith('status', 'ACTIVE');
+      expect(pendingProfiles.eq).toHaveBeenCalledWith('status', 'PENDING');
+      expect(pendingProfiles.neq).toHaveBeenCalledWith('role', 'super_admin');
+      expect(overdue.or).toHaveBeenCalledWith(expect.stringMatching(/status\.eq\.OVERDUE.*due_date\.lt\..*status\.eq\.RETURNED/));
     });
 
     it.each([
@@ -198,7 +203,7 @@ describe('Dashboard & Analytics Server Actions', () => {
       const totalUsers = createMockQueryBuilder(null, null, 23);
       const archivedUsers = createMockQueryBuilder(null, null, 2);
       queueTableBuilders(serverClientHelper, {
-        profiles: [createMockQueryBuilder({ id: 'me-1', role, status: 'ACTIVE' }, null), totalUsers, archivedUsers],
+        profiles: [createMockQueryBuilder({ id: 'me-1', role, status: 'ACTIVE' }, null), createMockQueryBuilder(null, null, 0), totalUsers, archivedUsers],
         borrowing_records: [createMockQueryBuilder(null, null, 0), createMockQueryBuilder(null, null, 0)],
         book_copies: [createMockQueryBuilder(null, null, 0)],
         books: [createMockQueryBuilder(null, null, 0)],

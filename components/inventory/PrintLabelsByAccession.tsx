@@ -2,28 +2,31 @@
 
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { QRPrinterModal } from "@/components/qr-printer-modal";
-import { getLabelsByAccession } from "@/lib/actions/catalog";
+import { getLabelsByAccession, getLabelsForSelection } from "@/lib/actions/catalog";
 
-type Labels = Extract<Awaited<ReturnType<typeof getLabelsByAccession>>, { success: true }>["labels"];
+type Selection = Extract<Awaited<ReturnType<typeof getLabelsForSelection>>, { success: true }>;
+type Preview = { labels: Selection["labels"]; missing?: Selection["missing"] };
+export type LabelRange = { first: string; last: string; copyIds?: string[] };
 
-/** `range` fills in the numbers; pass it as the key too, so a new one starts over. */
-export function PrintLabelsByAccession({ range }: { range?: { first: string; last: string } }) {
-  const [from, setFrom] = useState(range?.first ?? "");
-  const [to, setTo] = useState(range?.last ?? "");
-  const [labels, setLabels] = useState<Labels | null>(null);
+export function PrintLabelsByAccession({ range, onFindBook }: { range?: LabelRange; onFindBook?: () => void }) {
+  const [selection, setSelection] = useState(range ? `${range.first}${range.last === range.first ? "" : `–${range.last}`}` : "");
+  const [preview, setPreview] = useState<Preview | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [importedIds, setImportedIds] = useState(range?.copyIds);
 
   async function find(event: FormEvent) {
     event.preventDefault();
     setLoading(true);
-    setLabels(null);
+    setPreview(null);
     setError("");
     try {
-      const result = await getLabelsByAccession(from, to || from);
-      if (result.success) setLabels(result.labels);
+      const result = importedIds && range
+        ? { ...await getLabelsByAccession(range.first, range.last, importedIds), missing: undefined }
+        : await getLabelsForSelection(selection);
+      if (result.success) setPreview(result);
       else setError(result.error);
     } catch {
       setError("Could not load the labels.");
@@ -32,28 +35,57 @@ export function PrintLabelsByAccession({ range }: { range?: { first: string; las
     }
   }
 
+  const { labels, missing } = preview ?? {};
   return (
     <section aria-label="Print labels" className="space-y-4 text-sm">
       <div>
         <h3 className="font-semibold">Print QR labels</h3>
-        <p className="text-muted-foreground">One label per physical copy, up to 200 at a time. Sold, donated-out and lost copies are left out. To print one copy, open its title.</p>
+        <p className="text-muted-foreground">Print one label per copy, up to 200 at a time. Preview the copies before printing.</p>
+        {onFindBook && (
+          <p className="text-muted-foreground">
+            Looking for an accession number?{" "}
+            <button type="button" className="font-medium text-primary underline underline-offset-4" onClick={onFindBook}>Find a book in Inventory</button>
+            {" "}and open Copies &amp; acquisition.
+          </p>
+        )}
       </div>
-      <form onSubmit={find} className="flex flex-wrap items-end gap-2">
-        {([["First", from, setFrom], ["Last", to, setTo]] as const).map(([label, value, set]) => (
-          <label key={label} className="min-w-28 flex-1 space-y-1 text-xs font-medium">
-            <span>{label} accession number{label === "Last" ? " (optional)" : ""}</span>
-            <Input className="h-11" maxLength={20} value={value} disabled={loading}
-              onChange={(event) => { set(event.target.value); setLabels(null); setError(""); }} />
-          </label>
-        ))}
-        <Button type="submit" variant="outline" className="h-11" disabled={loading || !from.trim()}>{loading ? "Finding…" : "Find labels"}</Button>
+      {importedIds && <p className="font-medium">Preview the copies from this import. Editing the selection searches the whole inventory.</p>}
+      <form onSubmit={find} className="space-y-3">
+        <label htmlFor="qr-accession-selection" className="block font-medium">Accession numbers or ranges</label>
+        <Textarea id="qr-accession-selection" rows={2} maxLength={8000} value={selection} disabled={loading}
+          placeholder="3, 250-260, 4, 79"
+          aria-describedby="qr-selection-help"
+          onChange={(event) => {
+            setSelection(event.target.value);
+            setImportedIds(undefined);
+            setPreview(null);
+            setError("");
+          }} />
+        <p id="qr-selection-help" className="text-muted-foreground">Separate entries with commas or new lines. Include the ACC- prefix when it appears on the copy.</p>
+        <Button type="submit" className="h-11" disabled={loading || !selection.trim()}>{loading ? "Finding…" : "Preview labels"}</Button>
       </form>
       {error && <p role="alert" className="text-destructive">{error}</p>}
       {labels && (
-        <div role="status" className="flex flex-wrap items-center gap-2">
-          <p>{labels.length ? `${labels.length} ${labels.length === 1 ? "copy" : "copies"} found.` : "No copies in that range."}</p>
-          {labels.length > 0 && <QRPrinterModal labels={labels} bookTitle="" triggerLabel={`Print ${labels.length} ${labels.length === 1 ? "label" : "labels"}`} />}
-        </div>
+        <section aria-label="Label preview" className="space-y-2 border-t pt-3">
+          <div role="status" className="flex flex-wrap items-center justify-between gap-2">
+            <p className="font-medium">{labels.length ? `${labels.length} ${labels.length === 1 ? "copy" : "copies"} found.` : "No copies match this selection."}</p>
+            {labels.length > 0 && <QRPrinterModal directPrint labels={labels} bookTitle="" triggerLabel={`Print ${labels.length} ${labels.length === 1 ? "label" : "labels"}`} />}
+          </div>
+          {missing && missing.count > 0 && (
+            <p className="break-words text-muted-foreground" role="status">
+              Not found or unavailable: {missing.examples.join(", ")}
+              {missing.count > missing.examples.length ? ` and ${(missing.count - missing.examples.length).toLocaleString()} more` : ""}.
+            </p>
+          )}
+          {labels.length > 0 && <ul aria-label="Copies to print" className="max-h-44 divide-y overflow-y-auto rounded-md border">
+            {labels.map(({ qrString, accessionNumber, title }) => (
+              <li key={qrString} className="flex flex-wrap gap-x-3 px-3 py-2">
+                <span className="font-mono text-muted-foreground">{accessionNumber}</span>
+                <span className="min-w-0 break-words">{title || "Untitled copy"}</span>
+              </li>
+            ))}
+          </ul>}
+        </section>
       )}
     </section>
   );

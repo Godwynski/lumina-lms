@@ -13,16 +13,16 @@ import {
 } from "@/lib/catalog-import";
 import { toCsv } from "@/lib/csv";
 import { downloadCsv } from "@/lib/download";
-import { parseRegisterWorkbook, type RegisterParse } from "@/lib/register-import";
+import { parseRegisterJson, parseRegisterWorkbook, type RegisterParse } from "@/lib/register-import";
 import { RegisterImport } from "./RegisterImport";
+import type { LabelRange } from "./PrintLabelsByAccession";
 
-interface AccessionRange { first: string; last: string }
-interface ImportResult { imported: number; copiesAdded: number; rows: ImportRowOutcome[]; accessions?: AccessionRange }
+interface ImportResult { imported: number; copiesAdded: number; rows: ImportRowOutcome[]; accessions?: LabelRange }
 
 interface SpreadsheetImportProps {
   onBusyChange: (busy: boolean) => void;
   onSaved: () => void;
-  onPrintLabels: (range: AccessionRange) => void;
+  onPrintLabels: (range: LabelRange) => void;
 }
 
 function RowList({ title, rows, tone = "", open = false }: { title: string; rows: { row: number; text: string }[]; tone?: string; open?: boolean }) {
@@ -97,28 +97,33 @@ export function SpreadsheetImport({ onBusyChange, onSaved, onPrintLabels }: Spre
     try {
       let books: ParsedBook[];
       let ignored: string[];
+      let detectedRegister: RegisterParse | null;
       if (type === "json") {
         const parsed: unknown = JSON.parse(await readFile(chosen, "text") as string);
-        const list = (Array.isArray(parsed) ? parsed : [parsed]) as Record<string, unknown>[];
-        books = parseImportRows(list);
-        ignored = unusedImportColumns(list);
+        const list = Array.isArray(parsed) ? parsed : [parsed];
+        if (list.some((row) => !row || typeof row !== "object" || Array.isArray(row))) {
+          return fail("JSON rows must be objects with named fields.");
+        }
+        detectedRegister = parseRegisterJson(list);
+        books = detectedRegister ? [] : parseImportRows(list);
+        ignored = detectedRegister ? [] : unusedImportColumns(list);
       } else {
         const XLSX = await import("xlsx");
         const data = new Uint8Array(await readFile(chosen, "buffer") as ArrayBuffer);
         if (!current()) return;
         const workbook = XLSX.read(data, { type: "array", cellDates: true, ...(type === "csv" ? { raw: true, codepage: 65001 } : {}) });
-        const found = parseRegisterWorkbook(XLSX, workbook);
-        if (found) {
-          if (found.totalRows === 0) return fail("The register has no rows below its headings.");
-          setRegister(found);
-          setIsParsing(false);
-          return;
-        }
+        detectedRegister = parseRegisterWorkbook(XLSX, workbook);
         const sheet = workbook.Sheets[workbook.SheetNames[0]];
-        ({ books, unused: ignored } = sheet ? readImportSheet(XLSX, sheet) : { books: [], unused: [] });
-        ignored = [...ignored, ...workbook.SheetNames.slice(1).filter((name) => workbook.Sheets[name]?.["!ref"]).map((name) => `the whole sheet "${name}"`)];
+        ({ books, unused: ignored } = !detectedRegister && sheet ? readImportSheet(XLSX, sheet) : { books: [], unused: [] });
+        if (!detectedRegister) ignored = [...ignored, ...workbook.SheetNames.slice(1).filter((name) => workbook.Sheets[name]?.["!ref"]).map((name) => `the whole sheet "${name}"`)];
       }
       if (!current()) return;
+      if (detectedRegister) {
+        if (detectedRegister.totalRows === 0) return fail("The register has no rows below its headings.");
+        setRegister(detectedRegister);
+        setIsParsing(false);
+        return;
+      }
       if (!books.length) return fail("The file appears to be empty.");
       if (!filterValidImportBooks(books).length && !books.some(({ acquisitionError }) => acquisitionError)) {
         return fail("No rows with both a title and an author were found.");

@@ -256,6 +256,30 @@ describe("Catalog, Circulation, Notifications & Cron API Routes", () => {
       expect((await exportCoversGet(new Request("http://localhost/api/catalog/export/covers"))).status).toBe(500);
     });
 
+    it("indexes downloaded covers by title ID for the combined export and supports an empty bundle", async () => {
+      const url = "http://localhost/api/catalog/export/covers?include=manifest";
+      setupAuth(supabase, "patron", "ACTIVE");
+      expect((await exportCoversGet(new Request(url))).status).toBe(403);
+      setupAuth(supabase, "librarian");
+      supabase.setTableResponse("books", [
+        { id: "title-1", title: "Atlas", isbn: null, cover_url: "https://cdn.example.com/1.png" },
+        { id: "title-2", title: "Broken", isbn: null, cover_url: "https://cdn.example.com/2.png" },
+      ]);
+      mockFetchImage.mockResolvedValueOnce({ buffer: Buffer.from("png"), contentType: "image/png" });
+      mockFetchImage.mockRejectedValueOnce(new Error("offline"));
+      const response = await exportCoversGet(new Request(url));
+      expect(response.status).toBe(200);
+      expect(response.headers.get("X-Covers-Failed")).toBe("1");
+      const archive = await JSZip.loadAsync(await response.arrayBuffer());
+      expect(JSON.parse((await archive.file("cover-index.json")?.async("string"))!)).toEqual({ "title-1": "book-covers/atlas-1.png" });
+      expect(await archive.file("book-covers/atlas-1.png")?.async("string")).toBe("png");
+
+      supabase.setTableResponse("books", []);
+      const empty = await exportCoversGet(new Request(url));
+      expect(empty.status).toBe(200);
+      expect(await (await JSZip.loadAsync(await empty.arrayBuffer())).file("cover-index.json")?.async("string")).toBe("{}");
+    });
+
     it("says so instead of sending an empty archive when every download fails", async () => {
       setupAuth(supabase, "librarian");
       supabase.setTableResponse("books", [{ title: "Broken", isbn: "1", cover_url: "https://cdn.example.com/1.png" }]);

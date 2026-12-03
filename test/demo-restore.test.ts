@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { POST, demoLoginRateLimiter } from '@/app/api/demo-login/route';
+import { POST } from '@/app/api/demo-login/route';
+import { demoLoginRateLimiter } from '@/app/api/demo-login/rate-limiter';
 import { DEMO_ACCOUNTS } from '@/lib/demo/accounts';
 
 const { signIn, verifyOtp, generateLink, getProfile } = vi.hoisted(() => ({

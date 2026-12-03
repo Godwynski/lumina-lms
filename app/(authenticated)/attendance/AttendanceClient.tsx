@@ -1,7 +1,7 @@
 "use client";
 
 import { use, useState, useRef, useEffect, useMemo, useCallback, Suspense, type FormEvent, type KeyboardEvent } from "react";
-import { recordAttendanceByCard, getAttendanceHistory } from "@/lib/actions/attendance";
+import { recordAttendanceByCard, getAttendanceHistory, getAttendanceHistoryPage } from "@/lib/actions/attendance";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -47,14 +47,13 @@ import {
   DialogTitle, 
   DialogDescription 
 } from "@/components/ui/dialog";
-import type { AttendanceRecord, AttendanceSort } from "@/lib/actions/attendance";
+import type { AttendanceHistoryPage, AttendanceRecord, AttendanceSort } from "@/lib/actions/attendance";
 import { isWithinManilaDateRange } from "@/lib/date-range";
 import toolbarStyles from "./AttendanceToolbar.module.css";
 
-const ALL_HISTORY_STEP = 300;
 type PersonalSort = Exclude<AttendanceSort, `patron-${string}`>;
 const DEFAULT_SORT = 'checkin-desc';
-const INITIAL_HISTORY_REQUEST = { search: '', from: '', to: '', limit: ALL_HISTORY_STEP, sort: DEFAULT_SORT as AttendanceSort };
+const INITIAL_HISTORY_REQUEST = { search: '', from: '', to: '', page: 1, sort: DEFAULT_SORT as AttendanceSort };
 const personalSortOptions: { value: PersonalSort; label: string }[] = [
   { value: 'checkin-desc', label: 'Check-in (newest)' },
   { value: 'checkin-asc', label: 'Check-in (oldest)' },
@@ -118,19 +117,19 @@ function AttendanceModeControl({ label, mode, onChange, className }: {
 
 export function AttendanceClient({ 
   systemTodayPromise,
-  systemAllPromise,
+  systemHistoryPromise,
   personalHistoryPromise,
   isStaff = false,
   userId
 }: { 
   systemTodayPromise?: Promise<AttendanceRecord[]>,
-  systemAllPromise?: Promise<AttendanceRecord[]>,
+  systemHistoryPromise?: Promise<AttendanceHistoryPage>,
   personalHistoryPromise: Promise<AttendanceRecord[]>,
   isStaff?: boolean,
   userId: string
 }) {
   const initialSystemToday = systemTodayPromise ? use(systemTodayPromise) : [];
-  const initialSystemAll = systemAllPromise ? use(systemAllPromise) : [];
+  const initialSystemHistory = systemHistoryPromise ? use(systemHistoryPromise) : { records: [], total: 0, page: 1, pageSize: 10 };
   const initialPersonal = use(personalHistoryPromise);
 
   const [systemTodayRecords, setSystemTodayRecords] = useState(initialSystemToday);
@@ -142,28 +141,30 @@ export function AttendanceClient({
   const [searchQuery, setSearchQuery] = useState("");
   const [historyRequest, setHistoryRequest] = useState(INITIAL_HISTORY_REQUEST);
   const [historyResponse, setHistoryResponse] = useState({
-    request: INITIAL_HISTORY_REQUEST, records: initialSystemAll, failed: false,
+    ...initialSystemHistory, request: INITIAL_HISTORY_REQUEST, failed: false,
   });
   const latestHistoryRequest = useRef(INITIAL_HISTORY_REQUEST);
   const historyFetchId = useRef<symbol | null>(null);
   const fetchStaffHistory = useCallback(async (request = latestHistoryRequest.current) => {
     const fetchId = Symbol();
     historyFetchId.current = fetchId;
-    const { search, from, to, limit, sort } = request;
+    const { search, from, to, page, sort } = request;
     try {
-      const records = await getAttendanceHistory(undefined, {
-        range: 'all', limit,
+      const result = await getAttendanceHistoryPage({
+        page,
         ...(search && { search }),
         ...((from || to) && { dateRange: { from: from || undefined, to: to || undefined } }),
         ...(sort !== DEFAULT_SORT && { sort }),
       });
-      if (fetchId === historyFetchId.current) setHistoryResponse({ request, records, failed: false });
+      if (fetchId === historyFetchId.current) setHistoryResponse({ ...result, request, failed: false });
     } catch {
-      if (fetchId === historyFetchId.current) setHistoryResponse((previous) => ({
-        request,
-        records: sameHistoryQuery(previous.request, request) ? previous.records : [],
-        failed: true,
-      }));
+      if (fetchId === historyFetchId.current) setHistoryResponse((previous) => {
+        const keepPage = sameHistoryQuery(previous.request, request);
+        return {
+          ...previous, request, failed: true,
+          ...(keepPage ? {} : { records: [], total: 0, page: 1 }),
+        };
+      });
     }
   }, []);
   const [cardNumber, setCardNumber] = useState("");
@@ -194,7 +195,6 @@ export function AttendanceClient({
   const { playScanCue } = useScanFeedback();
 
   // Pagination states
-  const [staffPage, setStaffPage] = useState(1);
   const [personalPage, setPersonalPage] = useState(1);
   const PAGE_SIZE = 10;
 
@@ -460,8 +460,7 @@ export function AttendanceClient({
   useEffect(() => {
     if (!isStaff || trimmedSearch === appliedSearch) return;
     const timer = setTimeout(() => {
-      setStaffPage(1);
-      setHistoryRequest((request) => ({ ...request, search: trimmedSearch, limit: ALL_HISTORY_STEP }));
+      setHistoryRequest((request) => ({ ...request, search: trimmedSearch, page: 1 }));
     }, 300);
     return () => clearTimeout(timer);
   }, [isStaff, trimmedSearch, appliedSearch]);
@@ -486,18 +485,8 @@ export function AttendanceClient({
   }, [isScannerOpen, startScanner, stopCamera]);
 
   const historyLoading = historyRequest !== historyResponse.request;
-  const filteredStaffRecords = historyResponse.records;
   const historyFailed = !historyLoading && historyResponse.failed;
-  const historyWindowFull = filteredStaffRecords.length >= historyResponse.request.limit;
-
-  // Paginated staff records
-  const totalStaffItems = filteredStaffRecords.length;
-  const totalStaffPages = Math.max(1, Math.ceil(totalStaffItems / PAGE_SIZE));
-  const activeStaffPage = Math.min(staffPage, totalStaffPages);
-  const paginatedStaffRecords = useMemo(() => {
-    const start = (activeStaffPage - 1) * PAGE_SIZE;
-    return filteredStaffRecords.slice(start, start + PAGE_SIZE);
-  }, [filteredStaffRecords, activeStaffPage]);
+  const { records: staffRecords, total: totalStaffItems, page: activeStaffPage, pageSize: staffPageSize } = historyResponse;
 
   // Paginated personal records (for student view)
   const datedPersonalRecords = useMemo(() => {
@@ -523,8 +512,7 @@ export function AttendanceClient({
   }, [datedPersonalRecords, activePersonalPage]);
 
   const applyStaffSort = (sort: AttendanceSort) => {
-    setStaffPage(1);
-    setHistoryRequest((request) => ({ ...request, search: trimmedSearch, sort, limit: ALL_HISTORY_STEP }));
+    setHistoryRequest((request) => ({ ...request, search: trimmedSearch, sort, page: 1 }));
   };
 
   const applyPersonalSort = (sort: PersonalSort) => {
@@ -691,15 +679,13 @@ export function AttendanceClient({
         onSearchChange={(value) => {
           setSearchQuery(value);
           if (!value.trim() && appliedSearch) {
-            setStaffPage(1);
-            setHistoryRequest((request) => ({ ...request, search: '', limit: ALL_HISTORY_STEP }));
+            setHistoryRequest((request) => ({ ...request, search: '', page: 1 }));
           }
         }}
         onSortChange={applyStaffSort}
         onDateChange={(from, to) => {
           if (from === historyRequest.from && to === historyRequest.to) return;
-          setStaffPage(1);
-          setHistoryRequest((request) => ({ ...request, search: trimmedSearch, from, to, limit: ALL_HISTORY_STEP }));
+          setHistoryRequest((request) => ({ ...request, search: trimmedSearch, from, to, page: 1 }));
         }}
       />
     </div>
@@ -724,8 +710,9 @@ export function AttendanceClient({
               <CompactPagination
                 page={activeStaffPage}
                 totalItems={totalStaffItems}
-                pageSize={PAGE_SIZE}
-                onPageChange={setStaffPage}
+                pageSize={staffPageSize}
+                onPageChange={(page) => setHistoryRequest((request) => ({ ...request, page }))}
+                disabled={historyLoading}
                 variant="ghost"
                 itemLabel="records"
               />
@@ -869,28 +856,13 @@ export function AttendanceClient({
               <TableLoadingSkeleton />
             ) : (!historyFailed || totalStaffItems > 0) && (
               <Suspense fallback={<TableLoadingSkeleton />}>
-                <AttendanceTable history={paginatedStaffRecords} sort={historyRequest.sort} onSortChange={applyStaffSort} />
+                <AttendanceTable history={staffRecords} sort={historyRequest.sort} onSortChange={applyStaffSort} />
               </Suspense>
             )}
           </div>
           <p role="status" className="sr-only">
-            {historyLoading ? 'Loading attendance records…' : !historyFailed ? `${totalStaffItems} matching attendance records loaded` : ''}
+            {historyLoading ? 'Loading attendance records…' : !historyFailed ? `${totalStaffItems} matching attendance records` : ''}
           </p>
-          {historyWindowFull && !historyFailed && (
-            <div className="flex justify-end border-t border-border px-4 py-3">
-              <Button
-                type="button"
-                variant="outline"
-                className="h-11 xl:h-10"
-                disabled={historyLoading}
-                onClick={() => setHistoryRequest((request) => ({ ...request, limit: request.limit + ALL_HISTORY_STEP }))}
-              >
-                {historyLoading && historyRequest.limit > historyResponse.request.limit
-                  ? 'Loading…'
-                  : historyRequest.sort === DEFAULT_SORT ? 'Load older records' : 'Load more records'}
-              </Button>
-            </div>
-          )}
         </AdminTableShell>
       </Dialog>
     );
@@ -900,8 +872,8 @@ export function AttendanceClient({
   return (
     <AdminTableShell
       controls={
-        <div className="app-toolbar-row">
-          <p className="flex items-center gap-2 text-xs font-medium text-muted-foreground px-1 py-0.5">
+        <div className="app-toolbar-row sm:items-end">
+          <p className="flex items-center gap-2 px-1 text-xs font-medium text-muted-foreground sm:h-11">
             <CalendarIcon className="w-3.5 h-3.5 text-muted-foreground" aria-hidden="true" />
             {fromDate || toDate ? 'Filtered History' : 'All-Time History'}
           </p>
@@ -1176,6 +1148,7 @@ function AttendanceTable({
     <LuminaTable
       data={history}
       columns={columns}
+      className={isPersonal ? "record-table-head" : undefined}
       isLoading={false}
       noBorder
       layoutClasses={isPersonal ? undefined : { compact: toolbarStyles.compactLogs, table: toolbarStyles.logTable }}

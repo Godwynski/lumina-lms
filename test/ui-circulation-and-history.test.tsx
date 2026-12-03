@@ -129,6 +129,7 @@ vi.mock('@/lib/supabase/client', () => ({
 
 import { ReviewStep } from '@/components/circulation/steps/ReviewStep';
 import { CirculationWizard } from '@/components/circulation/CirculationWizard';
+import CirculationPage from '@/app/(authenticated)/circulation/page';
 import { MemberPreview } from '@/components/circulation/MemberPreview';
 import { CirculationStepper } from '@/components/circulation/CirculationStepper';
 import { ScanStep } from '@/components/circulation/steps/ScanStep';
@@ -255,6 +256,13 @@ describe('Circulation & History UI Components', () => {
   describe('CirculationWizard', () => {
     afterEach(() => {
       window.history.replaceState(null, '', '/');
+    });
+
+    it('opens the regular circulation scanner even when an old pickup URL is used', async () => {
+      mockSearchParamsString = 'view=holds';
+      const { container } = await renderClient(<CirculationPage />);
+      expect(container.querySelector('#circulation-code')).toBeInTheDocument();
+      expect(container.querySelector('#ready-holds')).toBeNull();
     });
 
     it('opens Overdue Penalty Settlement dialog when returning overdue copy (fineAmount > 0) and supports Return Only vs Mark as Paid vs Mark as Condoned', async () => {
@@ -765,6 +773,18 @@ describe('Circulation & History UI Components', () => {
       return handle;
     }
 
+    it('keeps the penalty and return control in a fixed-width desktop table with compact rows at smaller widths', async () => {
+      const record = makeRecord({ books: { id: 'long-book', title: 'A very long catalog title '.repeat(15), author: 'Author', cover_url: null } });
+      const { container } = await renderHistory({ records: [record], statusFilter: 'OVERDUE' });
+      const table = container.querySelector('table');
+      expect(table).toHaveClass('table-fixed', 'xl:table');
+      const penalty = [...table!.querySelectorAll('th')].find((heading) => heading.textContent === 'Penalty');
+      expect(penalty).toBeInTheDocument();
+      expect(table).toHaveTextContent('₱50.00');
+      expect(table!.querySelector('tbody tr td:last-child button')).toHaveTextContent(/Return/i);
+      expect(container.querySelector('.xl\\:hidden')).toHaveTextContent('₱50.00');
+    });
+
     it('renders all 5 filter tabs (including Settlements) and triggers router.replace keeping status=SETTLED', async () => {
       const { container } = await renderHistory({ records: [makeRecord()] });
 
@@ -977,6 +997,12 @@ describe('Circulation & History UI Components', () => {
       const rec = makeRecord({ id: 'rec-own', fine_amount: 0 });
       mockExportBorrowingHistory.mockResolvedValueOnce({ success: true, data: { records: [rec], totalCount: 1 } });
       const { container } = await renderHistory({ records: [rec], statusFilter: 'all', userRole: 'patron', totalCount: 1 });
+      expect(container.querySelector('.app-toolbar > div')).toHaveClass('gap-2');
+      expect(container.querySelector('.record-table-head th[aria-sort]')).toHaveTextContent('Borrowed');
+      const print = vi.spyOn(window, 'print').mockImplementation(() => {});
+      await clickElement(findButtonByText(container, 'Print'));
+      expect(print).toHaveBeenCalledOnce();
+      print.mockRestore();
 
       await clickElement(findButtonByText(container, 'Export (.xlsx)'));
       await act(async () => { await Promise.resolve(); });

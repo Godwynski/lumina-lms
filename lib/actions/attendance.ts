@@ -351,75 +351,109 @@ const staffAttendanceSorts = {
 
 export type AttendanceSort = keyof typeof staffAttendanceSorts;
 
+type AttendanceHistoryOptions = {
+  range?: 'today' | 'all';
+  limit?: number;
+  search?: string;
+  dateRange?: { from?: string; to?: string };
+  sort?: string;
+};
+
+export type AttendanceHistoryPage = {
+  records: AttendanceRecord[];
+  total: number;
+  page: number;
+  pageSize: number;
+};
+
+function canReadSystemAttendance(me: NonNullable<Awaited<ReturnType<typeof getMe>>>) {
+  return me.role === 'super_admin' || me.role === 'librarian' ||
+    (me.role === 'library_staff' && me.profile?.status?.toUpperCase() === 'ACTIVE' &&
+      me.profile.permissions?.manage_attendance);
+}
+
+function staffHistoryQuery(supabase: SupabaseClient, options?: AttendanceHistoryOptions, withCount = false) {
+  const sort = options?.sort ?? 'checkin-desc';
+  if (!Object.hasOwn(staffAttendanceSorts, sort)) throw new Error('Invalid attendance sort');
+  const dates = attendanceDateRange.safeParse(options?.dateRange === undefined ? {} : options.dateRange);
+  if (!dates.success) throw new Error('Invalid date range');
+  const range = options?.range ?? (options?.dateRange ? 'all' : 'today');
+  const today = range === 'today' ? getManilaDateString(new Date()) : '';
+  const from = dates.data.from && dates.data.from > today ? dates.data.from : today;
+  const end = dates.data.to ? new Date(`${dates.data.to}T00:00:00+08:00`) : null;
+  if (end) end.setUTCDate(end.getUTCDate() + 1);
+  const search = options?.search?.replace(/[,()%*\\:]/g, " ").trim();
+  const profiles = search ? 'profiles!inner(full_name, student_id)' : 'profiles(full_name, student_id)';
+  const fields = `id, check_in_at, check_out_at, user_id, notes, ${profiles}` as const;
+  const table = supabase.from('attendance');
+  let query = withCount ? table.select(fields, { count: 'exact' }) : table.select(fields);
+  if (from) query = query.gte('check_in_at', `${from}T00:00:00+08:00`);
+  if (end) query = query.lt('check_in_at', end.toISOString());
+  if (search) {
+    query = query.or(`full_name.ilike.%${search}%,student_id.ilike.%${search}%`, { referencedTable: 'profiles' });
+  }
+  const [column, ascending] = staffAttendanceSorts[sort as AttendanceSort];
+  return query.order(column, { ascending, nullsFirst: false }).order('id', { ascending: false });
+}
+
+function normalizeHistory(records: Record<string, unknown>[]): AttendanceRecord[] {
+  return records.map((record) => ({
+    ...record,
+    profiles: Array.isArray(record.profiles) ? record.profiles[0] : record.profiles,
+  })) as unknown as AttendanceRecord[];
+}
+
+export async function getAttendanceHistoryPage(
+  options: Pick<AttendanceHistoryOptions, 'search' | 'dateRange' | 'sort'> & { page: number },
+): Promise<AttendanceHistoryPage> {
+  const me = await getMe();
+  if (!me) throw new Error('Unauthorized');
+  if (!canReadSystemAttendance(me)) throw new Error('Forbidden');
+  const pageSize = 10;
+  let page = options.page;
+  if (!Number.isSafeInteger(page) || page < 1 || page > Math.floor(Number.MAX_SAFE_INTEGER / pageSize)) {
+    throw new Error('Invalid attendance page');
+  }
+
+  const query = () => staffHistoryQuery(me.supabase, { ...options, range: 'all' }, true);
+  const readPage = (target: number) => query().range((target - 1) * pageSize, target * pageSize - 1);
+  let result = await readPage(page);
+  if (page > 1 && result.error?.code === 'PGRST103') {
+    // Records can be archived between the count the caller saw and this request.
+    const probe = await query().limit(1);
+    if (probe.error) throw probe.error;
+    page = Math.max(1, Math.ceil((probe.count ?? 0) / pageSize));
+    result = await readPage(page);
+  }
+  if (result.error) throw result.error;
+  return { page, pageSize, total: result.count ?? 0, records: normalizeHistory(result.data ?? []) };
+}
+
 export async function getAttendanceHistory(
   userId?: string, 
-  options?: { range?: 'today' | 'all'; limit?: number; search?: string; dateRange?: { from?: string; to?: string }; sort?: string }
+  options?: AttendanceHistoryOptions,
 ) {
   const me = await getMe();
   if (!me) throw new Error("Unauthorized");
 
   const { supabase } = me;
   
-  const isStaff = me.role === 'super_admin' || 
-                  me.role === 'librarian' || 
-                  (me.role === 'library_staff' && 
-                   me.profile?.status?.toUpperCase() === 'ACTIVE' &&
-                   me.profile.permissions?.manage_attendance);
+  const isStaff = canReadSystemAttendance(me);
 
   const PAGE_SIZE = 1000;
   const MAX_ROWS = 10000;
-  const sort = options?.sort ?? 'checkin-desc';
-  if (options?.sort !== undefined) {
-    if (!isStaff || userId) throw new Error('Forbidden');
-    if (!Object.hasOwn(staffAttendanceSorts, sort)) throw new Error('Invalid attendance sort');
-  }
-
-  let dates: z.infer<typeof attendanceDateRange> | undefined;
-  if (options?.dateRange !== undefined) {
-    if (!isStaff || userId) throw new Error("Forbidden");
-    const parsed = attendanceDateRange.safeParse(options.dateRange);
-    if (!parsed.success) throw new Error("Invalid date range");
-    dates = parsed.data;
+  if ((options?.sort !== undefined || options?.dateRange !== undefined) && (!isStaff || userId)) {
+    throw new Error('Forbidden');
   }
 
   // If no userId provided and is staff, show system records (today or all)
   if (!userId && isStaff) {
-    const range = options?.range ?? (dates ? 'all' : 'today');
-    const today = range === 'today' ? getManilaDateString(new Date()) : '';
-    const from = dates?.from && dates.from > today ? dates.from : today;
-    const end = dates?.to ? new Date(`${dates.to}T00:00:00+08:00`) : null;
-    if (end) end.setUTCDate(end.getUTCDate() + 1);
-    const search = options?.search?.replace(/[,()%*\\:]/g, " ").trim();
     const limit = options?.limit ? Math.min(options.limit, MAX_ROWS) : MAX_ROWS;
-
-    const [sortColumn, ascending] = staffAttendanceSorts[sort as AttendanceSort];
-    const staffQuery = () => {
-      let query = supabase
-        .from("attendance")
-        .select(
-          search
-            ? "id, check_in_at, check_out_at, user_id, notes, profiles!inner(full_name, student_id)"
-            : "id, check_in_at, check_out_at, user_id, notes, profiles(full_name, student_id)"
-        );
-
-      if (from) query = query.gte("check_in_at", `${from}T00:00:00+08:00`);
-      if (end) query = query.lt("check_in_at", end.toISOString());
-
-      if (search) {
-        query = query.or(`full_name.ilike.%${search}%,student_id.ilike.%${search}%`, {
-          referencedTable: "profiles",
-        });
-      }
-
-      return query
-        .order(sortColumn, { ascending, nullsFirst: false })
-        .order("id", { ascending: false });
-    };
 
     const allData: Record<string, unknown>[] = [];
     for (let offset = 0; offset < limit; offset += PAGE_SIZE) {
       const batchSize = Math.min(PAGE_SIZE, limit - offset);
-      const query = staffQuery();
+      const query = staffHistoryQuery(supabase, options);
       const { data: pageData, error } = await (limit <= PAGE_SIZE
         ? query.limit(limit)
         : query.range(offset, offset + batchSize - 1));
@@ -430,10 +464,7 @@ export async function getAttendanceHistory(
       if (batch.length < batchSize) break;
     }
 
-    return allData.map(record => ({
-      ...record,
-      profiles: Array.isArray(record.profiles) ? record.profiles[0] : record.profiles
-    })) as unknown as AttendanceRecord[];
+    return normalizeHistory(allData);
   }
 
   // Otherwise show specific user's history (defaulting to current user)

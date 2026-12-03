@@ -1,4 +1,4 @@
-import { AddBookSkeleton } from "./page";
+import AddBookSkeleton from "./AddBookSkeleton";
 
 export default function Loading() {
   return (

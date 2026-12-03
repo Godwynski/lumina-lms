@@ -6,6 +6,7 @@ import { computeOverdueFine } from '@/lib/fines';
 import { unstable_cache } from 'next/cache';
 import { getMe } from '@/lib/auth-helpers';
 import { isAbortError } from '@/lib/error-utils';
+import { overdueBorrowingFilter } from '@/lib/borrowing-status';
 
 /**
  * Cache the recentBooks query for 1 hour.
@@ -109,10 +110,8 @@ export async function getDashboardStats({
     isFullScope && canReviewApprovals
       ? safeWrap(
           Promise.resolve(
-            supabase
-              .from('library_cards')
-              .select('id', { count: 'exact', head: true })
-              .ilike('status', 'pending')
+            countVisibleProfiles()
+              .eq('status', 'PENDING')
               .then(res => ({ count: res.count ?? 0 }))
           ),
           { count: 0 }
@@ -188,7 +187,7 @@ export async function getDashboardStats({
             supabase
               .from('borrowing_records')
               .select('id', { count: 'exact', head: true })
-              .eq('status', 'OVERDUE')
+              .or(overdueBorrowingFilter())
               .then(res => ({ count: res.count ?? 0 }))
           ),
           { count: 0 }

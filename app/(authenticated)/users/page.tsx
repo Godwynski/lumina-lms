@@ -1,4 +1,5 @@
 import { Suspense, use } from "react";
+import UsersSkeleton from './loading';
 import { getMe } from "@/lib/auth-helpers";
 import { redirect } from "next/navigation";
 import { UsersContent } from "./UsersContent";
@@ -7,10 +8,11 @@ import { getUsers } from "@/lib/actions/users";
 export const metadata = { title: "User Directory" };
 
 const PAGE_SIZE = 12;
+type DirectorySearch = Promise<{ tab?: string | string[] }>;
 
 // getMe() is cache()-memoized — reuses the auth result from the layout,
 // zero extra network round-trip. The .then() chain is non-blocking.
-function buildUsersPromise() {
+function buildUsersPromise(searchParams: DirectorySearch) {
   return getMe().then(async (me) => {
     if (!me) redirect("/");
     const { role } = me;
@@ -19,20 +21,22 @@ function buildUsersPromise() {
       redirect("/dashboard");
     }
 
-    const { users, total } = await getUsers({ tab: "all", page: 1, pageSize: PAGE_SIZE });
+    const initialTab: "all" | "review" = (await searchParams).tab === "review" ? "review" : "all";
+    const { users, total } = await getUsers({ tab: initialTab, page: 1, pageSize: PAGE_SIZE });
 
     return {
       users,
       count: total,
       currentRole: role,
+      initialTab,
     };
   });
 }
 
 // Synchronous page shell — responds immediately.
 // Promise fires in the background; UsersContent uses use() to consume it.
-export default function UsersPage() {
-  const usersPromise = buildUsersPromise();
+export default function UsersPage({ searchParams }: { searchParams: DirectorySearch }) {
+  const usersPromise = buildUsersPromise(searchParams);
 
   return (
     <Suspense fallback={<UsersSkeleton />}>
@@ -42,21 +46,6 @@ export default function UsersPage() {
 }
 
 function UserPageWrapper({ usersPromise }: { usersPromise: ReturnType<typeof buildUsersPromise> }) {
-  const { currentRole } = use(usersPromise);
-  
-  return <UsersContent usersPromise={usersPromise} currentRole={currentRole as "super_admin" | "librarian" | "library_staff" | "patron"} />;
-}
-
-export function UsersSkeleton() {
-  return (
-    <div className="w-full space-y-4 animate-pulse">
-      <div className="h-10 w-64 bg-muted rounded-lg" />
-      <div className="h-8 w-full bg-muted rounded-md" />
-      <div className="space-y-2">
-        {[1, 2, 3, 4, 5].map((i) => (
-          <div key={i} className="h-16 w-full bg-muted/40 rounded-xl" />
-        ))}
-      </div>
-    </div>
-  );
+  const { currentRole, initialTab } = use(usersPromise);
+  return <UsersContent key={initialTab} usersPromise={usersPromise} currentRole={currentRole} initialTab={initialTab} />;
 }

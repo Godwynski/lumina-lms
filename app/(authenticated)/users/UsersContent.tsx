@@ -41,9 +41,10 @@ const sortOptions: { value: UserDirectorySort; label: string }[] = [
 interface UsersContentProps {
   usersPromise: Promise<{ users: User[]; count: number }>;
   currentRole: UserRole;
+  initialTab?: "all" | "review";
 }
 
-export function UsersContent({ usersPromise, currentRole }: UsersContentProps) {
+export function UsersContent({ usersPromise, currentRole, initialTab = "all" }: UsersContentProps) {
   const initialData = use(usersPromise);
   const supabase = useMemo(() => createClient(), []);
   const [users, setUsers] = useState<User[]>(initialData.users);
@@ -52,7 +53,7 @@ export function UsersContent({ usersPromise, currentRole }: UsersContentProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [totalUsers, setTotalUsers] = useState(initialData.count);
-  const [activeTab, setActiveTab] = useState<"all" | "super_admin" | "librarian" | "library_staff" | "patron" | "review" | "archived">("all");
+  const [activeTab, setActiveTab] = useState<"all" | "super_admin" | "librarian" | "library_staff" | "patron" | "review" | "archived">(initialTab);
   const [sort, setSort] = useState<UserDirectorySort>("recent");
   const [currentPage, setCurrentPage] = useState(1);
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
@@ -87,7 +88,7 @@ export function UsersContent({ usersPromise, currentRole }: UsersContentProps) {
   }, [debouncedSearch, searchQuery]);
 
   const queryKey = JSON.stringify([activeTab, debouncedSearch, currentPage, sort]);
-  const lastLoadedKeyRef = React.useRef(JSON.stringify(["all", "", 1, "recent"]));
+  const lastLoadedKeyRef = React.useRef(JSON.stringify([initialTab, "", 1, "recent"]));
   const loadRequestRef = React.useRef(0);
 
   const loadUsers = useCallback(async () => {

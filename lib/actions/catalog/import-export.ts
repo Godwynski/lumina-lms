@@ -425,10 +425,10 @@ export async function batchImportBooks(
   }
 
   // Automatic accession numbers, so the labels can be printed straight away.
-  let accessions: { first: string; last: string } | undefined;
+  let accessions: { first: string; last: string; copyIds: string[] } | undefined;
   if (copyIds.length > 0 && copyIds.length <= MAX_LABELS) {
     const { data } = await createAdminClient().from('book_copies').select('accession_number').in('id', copyIds).order('accession_sort');
-    if (Array.isArray(data) && data.length) accessions = { first: data[0].accession_number, last: data[data.length - 1].accession_number };
+    if (Array.isArray(data) && data.length) accessions = { first: data[0].accession_number, last: data[data.length - 1].accession_number, copyIds };
   }
 
   let enrichmentJobId: string | undefined;
@@ -460,30 +460,118 @@ export async function batchImportBooks(
   };
 }
 
-/** Labels for a range of accession numbers. Copies that have left the library are skipped. */
-export async function getLabelsByAccession(from: string, to: string) {
+type LabelCopy = { qr_string: string; accession_number: string; books: { title: string } | null };
+
+function labelCopies(supabase: SupabaseClient) {
+  return supabase
+    .from('book_copies')
+    .select('qr_string, accession_number, books(title)')
+    .not('status', 'in', '(SOLD,DONATED_OUT,LOST)');
+}
+
+const toLabel = ({ qr_string, accession_number, books }: LabelCopy) => ({
+  qrString: qr_string, accessionNumber: accession_number, title: books?.title ?? '',
+});
+
+/** Labels for a range of accession numbers, optionally restricted to copies from a completed import. */
+export async function getLabelsByAccession(from: string, to: string, copyIds?: string[]) {
   const supabase = await assertStaffCatalogAccess();
+  const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+  if (copyIds !== undefined && (!Array.isArray(copyIds) || copyIds.length === 0 || copyIds.length > MAX_LABELS
+    || copyIds.some((id) => typeof id !== 'string' || !uuid.test(id)))) {
+    return { success: false as const, error: 'Could not identify the imported copies.' };
+  }
   const pattern = /^(ACC-)?(\d{1,12})$/i;
   const start = pattern.exec(from.trim());
   const end = pattern.exec(to.trim());
   if (!start || !end || Boolean(start[1]) !== Boolean(end[1]) || Number(start[2]) > Number(end[2])) {
     return { success: false as const, error: 'Enter a first and last accession number, for example 4622 to 4700.' };
   }
-  let query = supabase
-    .from('book_copies')
-    .select('qr_string, accession_number, books(title)')
+  let query = labelCopies(supabase)
     .gte('accession_sort', Number(start[2]))
-    .lte('accession_sort', Number(end[2]))
-    .not('status', 'in', '(SOLD,DONATED_OUT,LOST)');
+    .lte('accession_sort', Number(end[2]));
   query = start[1] ? query.ilike('accession_number', 'ACC-%') : query.not('accession_number', 'ilike', 'ACC-%');
+  if (copyIds) query = query.in('id', copyIds);
   const { data, error } = await query.order('accession_sort').order('accession_number').limit(MAX_LABELS + 1);
   if (error) return { success: false as const, error: 'Could not load the labels.' };
   if (data.length > MAX_LABELS) return { success: false as const, error: `That range has more than ${MAX_LABELS} copies. Print a smaller range.` };
-  const copies = data as unknown as { qr_string: string; accession_number: string; books: { title: string } | null }[];
+  const copies = data as unknown as LabelCopy[];
   return {
     success: true as const,
-    labels: copies.map((copy) => ({ qrString: copy.qr_string, accessionNumber: copy.accession_number, title: copy.books?.title ?? '' })),
+    labels: copies.map(toLabel),
   };
+}
+
+type AccessionSpan = { first: number; last: number; automatic: boolean };
+
+function parseLabelSelection(selection: string): AccessionSpan[] | null {
+  if (typeof selection !== 'string' || selection.length > 8000) return null;
+  const entries = selection.trim().split(/\s*[,;]\s*|\s*\n\s*/);
+
+  const spans: AccessionSpan[] = [];
+  for (const entry of entries) {
+    const match = /^(ACC-)?(\d{1,12})(?:\s*[-–]\s*(ACC-)?(\d{1,12}))?$/i.exec(entry);
+    if (!match || (!match[1] && match[3])) return null;
+    const first = Number(match[2]);
+    const last = Number(match[4] ?? match[2]);
+    if (last < first) return null;
+    spans.push({ first, last, automatic: Boolean(match[1]) });
+  }
+
+  spans.sort((a, b) => Number(a.automatic) - Number(b.automatic) || a.first - b.first);
+  const merged: AccessionSpan[] = [];
+  for (const span of spans) {
+    const previous = merged.at(-1);
+    if (previous && previous.automatic === span.automatic && span.first <= previous.last + 1) {
+      previous.last = Math.max(previous.last, span.last);
+    } else {
+      merged.push(span);
+    }
+  }
+  return merged;
+}
+
+export async function getLabelsForSelection(selection: string) {
+  const supabase = await assertStaffCatalogAccess();
+  const spans = parseLabelSelection(selection);
+  if (!spans) {
+    return { success: false as const, error: 'Enter accession numbers or ascending ranges, for example 3, 250-260, 79 or ACC-00250–ACC-00260.' };
+  }
+  if (spans.length > MAX_LABELS) {
+    return { success: false as const, error: 'Use at most 200 individual numbers or separate ranges per selection.' };
+  }
+
+  const copies: LabelCopy[] = [];
+  // Keep the encoded filters short enough for the database HTTP endpoint.
+  const rangesPerRequest = 20;
+  for (let start = 0; start < spans.length; start += rangesPerRequest) {
+    const filters = spans.slice(start, start + rangesPerRequest).map(({ first, last, automatic }) => {
+      const series = automatic ? 'imatch.^ACC-[0-9]+$' : 'match.^[0-9]+$';
+      return `and(accession_sort.gte.${first},accession_sort.lte.${last},accession_number.${series})`;
+    });
+    const { data, error } = await labelCopies(supabase).or(filters.join(','))
+      .order('accession_sort').order('accession_number').limit(MAX_LABELS + 1 - copies.length);
+    if (error) return { success: false as const, error: 'Could not load the labels.' };
+    copies.push(...data as unknown as LabelCopy[]);
+    if (copies.length > MAX_LABELS) {
+      return { success: false as const, error: 'This selection has more than 200 labels. Remove some accession numbers or use smaller ranges.' };
+    }
+  }
+
+  const accessionKey = (number: number, automatic: boolean) => automatic ? `ACC-${number}` : String(number);
+  const found = new Set(copies.map(({ accession_number }) => accessionKey(
+    Number(accession_number.replace(/^ACC-/i, '')), /^ACC-/i.test(accession_number),
+  )));
+  const requested = spans.reduce((count, { first, last }) => count + last - first + 1, 0);
+  const examples: string[] = [];
+  for (const { first, last, automatic } of spans) {
+    for (let number = first; number <= last && examples.length < 8; number++) {
+      if (!found.has(accessionKey(number, automatic))) {
+        examples.push(automatic ? `ACC-${String(number).padStart(5, '0')}` : String(number));
+      }
+    }
+  }
+  return { success: true as const, labels: copies.map(toLabel), missing: { count: requested - found.size, examples } };
 }
 
 /** Register accession numbers already in the catalog, so an import can skip them. */

@@ -9,6 +9,7 @@ import {
   submitForm,
   pressKey,
 } from './helpers/render';
+import { attendancePage } from './helpers/attendance';
 
 // ─── External Boundary Mocks ────────────────────────────────────────────────
 
@@ -124,9 +125,11 @@ vi.mock('@/lib/actions/analytics', () => ({
 }));
 
 const mockGetAttendanceHistory = vi.fn();
+const mockGetAttendanceHistoryPage = vi.fn();
 const mockRecordAttendanceByCard = vi.fn();
 vi.mock('@/lib/actions/attendance', () => ({
   getAttendanceHistory: (...args: unknown[]) => mockGetAttendanceHistory(...args),
+  getAttendanceHistoryPage: (...args: unknown[]) => mockGetAttendanceHistoryPage(...args),
   recordAttendanceByCard: (...args: unknown[]) => mockRecordAttendanceByCard(...args),
 }));
 
@@ -363,17 +366,22 @@ import {
 } from '@/app/(authenticated)/analytics/AnalyticsCharts';
 import { AnalyticsClient } from '@/app/(authenticated)/analytics/AnalyticsClient';
 import { AnalyticsDetailModal } from '@/app/(authenticated)/analytics/AnalyticsDetailModal';
-import AttendancePage, { AttendanceSkeleton } from '@/app/(authenticated)/attendance/page';
+import AttendancePage from '@/app/(authenticated)/attendance/page';
+import AttendanceSkeleton from '@/app/(authenticated)/attendance/loading';
 import { AttendanceClient } from '@/app/(authenticated)/attendance/AttendanceClient';
-import AuditPage, { AuditSkeleton } from '@/app/(authenticated)/audit/page';
+import AuditPage from '@/app/(authenticated)/audit/page';
+import AuditSkeleton from '@/app/(authenticated)/audit/loading';
 import InventoryPage from '@/app/(authenticated)/inventory/page';
 import InventoryBookDetailPage from '@/app/(authenticated)/inventory/[id]/page';
 import AddBookPage from '@/app/(authenticated)/inventory/add/page';
 import ProfilePage from '@/app/(authenticated)/profile/page';
 import StudentCatalogLayout from '@/app/(authenticated)/student-catalog/layout';
-import StudentCatalogPage, { CatalogSkeletonView } from '@/app/(authenticated)/student-catalog/page';
-import StudentBookDetailPage, { BookDetailSkeleton } from '@/app/(authenticated)/student-catalog/[id]/page';
-import UsersPage, { UsersSkeleton } from '@/app/(authenticated)/users/page';
+import StudentCatalogPage from '@/app/(authenticated)/student-catalog/page';
+import CatalogSkeletonView from '@/app/(authenticated)/student-catalog/loading';
+import StudentBookDetailPage from '@/app/(authenticated)/student-catalog/[id]/page';
+import BookDetailSkeleton from '@/app/(authenticated)/student-catalog/[id]/loading';
+import UsersPage from '@/app/(authenticated)/users/page';
+import UsersSkeleton from '@/app/(authenticated)/users/loading';
 import { CatalogContent, CatalogSkeleton } from '@/app/(authenticated)/inventory/CatalogContent';
 import { AddBookClient } from '@/app/(authenticated)/inventory/add/AddBookClient';
 import { StudentCatalogClient } from '@/app/(authenticated)/student-catalog/StudentCatalogClient';
@@ -425,6 +433,7 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
     mockGetUserRole.mockResolvedValue('super_admin');
     mockGetMyReservations.mockResolvedValue([]);
     mockGetAttendanceHistory.mockResolvedValue([]);
+    mockGetAttendanceHistoryPage.mockResolvedValue(attendancePage());
     mockScannerRef.cameraOpen = false;
     mockScannerRef.isInitializing = false;
     mockScannerRef.cameraIssue = null;
@@ -1606,7 +1615,7 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
         await Promise.resolve();
       });
       expect(mockGetAttendanceHistory).toHaveBeenCalledWith(undefined, { range: 'today' });
-      expect(mockGetAttendanceHistory).toHaveBeenCalledWith(undefined, { range: 'all', limit: 300 });
+      expect(mockGetAttendanceHistoryPage).toHaveBeenCalledWith({ page: 1 });
       expect(mockGetAttendanceHistory).toHaveBeenCalledWith('lib-1');
       expect(findButtonByText(staffRender.container, 'Date range')).toHaveAttribute('aria-expanded', 'false');
       expect(staffRender.container.querySelector('[aria-label="Attendance period"]')).not.toBeInTheDocument();
@@ -1989,14 +1998,15 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
 
       // 1. Unauthenticated -> redirect('/')
       mockGetMe.mockResolvedValueOnce(null);
-      const unauthEl = UsersPage();
+      const searchParams = Promise.resolve({});
+      const unauthEl = UsersPage({ searchParams });
       const unauthWrapper = (unauthEl.props as { children: React.ReactElement }).children;
       const unauthPromise = (unauthWrapper.props as { usersPromise: Promise<unknown> }).usersPromise;
       await expect(unauthPromise).rejects.toThrow('NEXT_REDIRECT:/');
 
       // 2. Student -> redirect('/dashboard')
       mockGetMe.mockResolvedValueOnce({ role: 'patron' });
-      const studentEl = UsersPage();
+      const studentEl = UsersPage({ searchParams });
       const studentWrapper = (studentEl.props as { children: React.ReactElement }).children;
       const studentPromise = (studentWrapper.props as { usersPromise: Promise<unknown> }).usersPromise;
       await expect(studentPromise).rejects.toThrow('NEXT_REDIRECT:/dashboard');
@@ -2023,7 +2033,7 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
         total: 1,
       });
 
-      const adminEl = UsersPage();
+      const adminEl = UsersPage({ searchParams });
       const adminRender = await renderClient(adminEl);
       await act(async () => {
         await Promise.resolve();
@@ -2031,6 +2041,15 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
       });
       expect(mockGetUsers).toHaveBeenCalledWith({ tab: 'all', page: 1, pageSize: 12 });
       expect(adminRender.container).toHaveTextContent('Ana Reyes');
+    });
+
+    it.each(['super_admin', 'librarian'] as const)('opens Pending Review directly for %s', async (role) => {
+      mockGetMe.mockResolvedValueOnce({ role });
+      mockGetUsers.mockResolvedValueOnce({ users: [], total: 0 });
+      const { container } = await renderClient(<UsersPage searchParams={Promise.resolve({ tab: 'review' })} />);
+      expect(mockGetUsers).toHaveBeenCalledTimes(1);
+      expect(mockGetUsers).toHaveBeenCalledWith({ tab: 'review', page: 1, pageSize: 12 });
+      expect(findButtonByText(container, 'Pending Review')).toBeDefined();
     });
   });
 
@@ -2292,13 +2311,12 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
       },
     });
 
-    it('shows staff history by default and supports search, recording, loading older records, and camera flows', async () => {
+    it('shows staff history by default and supports search, recording, paging through older records, and camera flows', async () => {
       const todayRecords = [
         makeRecord('1', 'Juan Dela Cruz', '2024-0001', false),
         makeRecord('2', 'Maria Santos', '2024-0002', true),
       ];
-      // A full 300-record window offers access to older records.
-      const allRecords = Array.from({ length: 300 }, (_, i) =>
+      const allRecords = Array.from({ length: 301 }, (_, i) =>
         makeRecord(`a-${i}`, `Patron ${i}`, `2024-${1000 + i}`, i % 2 === 0)
       );
 
@@ -2308,12 +2326,14 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
           return opts?.range === 'all' ? allRecords : todayRecords;
         }
       );
+      mockGetAttendanceHistoryPage.mockImplementation(async ({ page, search }: { page: number; search?: string }) =>
+        attendancePage(search === 'Maria' ? [todayRecords[1]] : allRecords, page));
 
       const { container } = await renderClient(
         <Suspense fallback={<div>Loading</div>}>
           <AttendanceClient
             systemTodayPromise={Promise.resolve(todayRecords)}
-            systemAllPromise={Promise.resolve(allRecords)}
+            systemHistoryPromise={Promise.resolve(attendancePage(allRecords))}
             personalHistoryPromise={Promise.resolve([])}
             isStaff={true}
             userId="staff-1"
@@ -2384,22 +2404,25 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
       expect(container.querySelector('[aria-label="Attendance controls"] [role="alert"]')).toHaveTextContent('Could not verify this entry');
       expect(mockToastError).not.toHaveBeenCalled();
 
-      mockGetAttendanceHistory.mockResolvedValueOnce([...allRecords, makeRecord('older-1', 'Older User', '2020-0001', true)]);
-      await clickElement(findButtonByText(container, 'Load older records'));
-      expect(mockGetAttendanceHistory).toHaveBeenCalledWith(undefined, { range: 'all', limit: 600 });
-      expect(container).toHaveTextContent('Showing 1-10 of 301');
+      const pageInput = container.querySelector<HTMLInputElement>('input[aria-label="Go to page, 1 to 31"]');
+      await typeIntoInput(pageInput, '30');
+      await pressKey(pageInput, 'Enter');
+      await clickElement(container.querySelector('[aria-label="Next page"]'));
+      expect(mockGetAttendanceHistoryPage).toHaveBeenLastCalledWith({ page: 31 });
+      expect(container).toHaveTextContent('Showing 301-301 of 301');
+      expect(container).toHaveTextContent('Patron 300');
+      expect(container.querySelector('[aria-label="Next page"]')).toBeDisabled();
       expect(findButtonByText(container, 'Load older records')).toBeUndefined();
 
       vi.useFakeTimers();
-      mockGetAttendanceHistory.mockResolvedValueOnce([makeRecord('s-1', 'Searched User', '2024-7777', true)]);
+      mockGetAttendanceHistoryPage.mockResolvedValueOnce(attendancePage([makeRecord('s-1', 'Searched User', '2024-7777', true)]));
       await typeIntoInput(searchInput, 'Searched');
       await act(async () => {
         vi.advanceTimersByTime(350);
       });
       vi.useRealTimers();
-      expect(mockGetAttendanceHistory).toHaveBeenCalledWith(undefined, {
-        range: 'all',
-        limit: 300,
+      expect(mockGetAttendanceHistoryPage).toHaveBeenLastCalledWith({
+        page: 1,
         search: 'Searched',
       });
       expect(container).toHaveTextContent('Searched User');
@@ -2466,7 +2489,7 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
         <Suspense fallback={<div>Loading</div>}>
           <AttendanceClient
             systemTodayPromise={Promise.resolve([])}
-            systemAllPromise={Promise.resolve([])}
+            systemHistoryPromise={Promise.resolve(attendancePage())}
             personalHistoryPromise={Promise.resolve([])}
             isStaff={true}
             userId="staff-2"

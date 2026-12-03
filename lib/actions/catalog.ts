@@ -44,6 +44,7 @@ export {
   previewBatchImport,
   getSavedRegisterCopies,
   getLabelsByAccession,
+  getLabelsForSelection,
   importRegisterBatch,
   lookupAndImportISBN,
 } from './catalog/import-export';

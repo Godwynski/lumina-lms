@@ -27,7 +27,7 @@ vi.mock('@/lib/logger', () => ({
   },
 }));
 
-import { recordAttendanceByCard, getAttendanceHistory } from '@/lib/actions/attendance';
+import { recordAttendanceByCard, getAttendanceHistory, getAttendanceHistoryPage } from '@/lib/actions/attendance';
 
 function makeAuthContext(
   supabase: ReturnType<typeof createMockSupabaseClient>['client'],
@@ -844,6 +844,35 @@ describe('attendance server actions', () => {
   });
 
   describe('getAttendanceHistory', () => {
+    it('counts matching staff records and fetches only the requested page', async () => {
+      const older = { id: 'older', profiles: [{ full_name: 'Maria' }] };
+      supaMock.setTableResponse('attendance', [older], null, 301);
+      await expect(getAttendanceHistoryPage({ page: 31, search: 'Maria', dateRange: { from: '2024-03-01' } }))
+        .resolves.toEqual({ page: 31, pageSize: 10, total: 301, records: [{ ...older, profiles: { full_name: 'Maria' } }] });
+      const query = supaMock.getTableBuilder('attendance');
+      expect(query.select).toHaveBeenCalledWith(expect.stringContaining('profiles!inner'), { count: 'exact' });
+      expect(query.range).toHaveBeenCalledExactlyOnceWith(300, 309);
+      expect(query.gte).toHaveBeenCalledWith('check_in_at', '2024-03-01T00:00:00+08:00');
+      expect(query.or).toHaveBeenCalledWith('full_name.ilike.%Maria%,student_id.ilike.%Maria%', { referencedTable: 'profiles' });
+    });
+
+    it('validates page numbers and enforces attendance permissions before reading', async () => {
+      await expect(getAttendanceHistoryPage({ page: 0 })).rejects.toThrow('Invalid attendance page');
+      mockGetMe.mockResolvedValue(makeAuthContext(supaMock.client, { role: 'patron' }));
+      await expect(getAttendanceHistoryPage({ page: 1 })).rejects.toThrow('Forbidden');
+      expect(supaMock.from).not.toHaveBeenCalled();
+    });
+
+    it('returns the new last page when records were archived after navigation', async () => {
+      const stale = createMockQueryBuilder(null, { code: 'PGRST103' });
+      const count = createMockQueryBuilder([{ id: 'probe' }], null, 11);
+      const last = createMockQueryBuilder([{ id: 'older' }], null, 11);
+      supaMock.from.mockReturnValueOnce(stale).mockReturnValueOnce(count).mockReturnValueOnce(last);
+      await expect(getAttendanceHistoryPage({ page: 3 })).resolves.toMatchObject({ page: 2, total: 11, records: [{ id: 'older' }] });
+      expect(stale.range).toHaveBeenCalledWith(20, 29);
+      expect(last.range).toHaveBeenCalledWith(10, 19);
+    });
+
     it.each([
       ['patron-asc', 'profiles(full_name)', true],
       ['checkin-asc', 'check_in_at', true],

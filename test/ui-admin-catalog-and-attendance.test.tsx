@@ -9,6 +9,7 @@ import {
   submitForm,
   pressKey,
 } from './helpers/render';
+import { attendancePage } from './helpers/attendance';
 
 // --- External boundary mocks ---
 const mockRouterPush = vi.fn();
@@ -36,9 +37,11 @@ vi.mock('sonner', () => ({
 
 const mockRecordAttendanceByCard = vi.fn();
 const mockGetAttendanceHistory = vi.fn();
+const mockGetAttendanceHistoryPage = vi.fn((_options: { page: number }) => Promise.resolve(attendancePage()));
 vi.mock('@/lib/actions/attendance', () => ({
   recordAttendanceByCard: (...args: unknown[]) => mockRecordAttendanceByCard(...args),
   getAttendanceHistory: (...args: unknown[]) => mockGetAttendanceHistory(...args),
+  getAttendanceHistoryPage: (options: { page: number }) => mockGetAttendanceHistoryPage(options),
 }));
 
 const mockXlsxWriteFile = vi.fn();
@@ -127,7 +130,7 @@ describe('Admin, Catalog & Attendance UI Components', () => {
       all: AttendanceRecord[] = [makeAttendance()]
     ) {
       const todayP = Promise.resolve(today);
-      const allP = Promise.resolve(all);
+      const allP = Promise.resolve(attendancePage(all));
       const personalP = Promise.resolve([]);
 
       let handle!: Awaited<ReturnType<typeof renderClient>>;
@@ -136,7 +139,7 @@ describe('Admin, Catalog & Attendance UI Components', () => {
           <Suspense fallback={<div>Loading...</div>}>
             <AttendanceClient
               systemTodayPromise={todayP}
-              systemAllPromise={allP}
+              systemHistoryPromise={allP}
               personalHistoryPromise={personalP}
               isStaff={true}
               userId="staff-1"
@@ -207,6 +210,7 @@ describe('Admin, Catalog & Attendance UI Components', () => {
         },
       });
       mockGetAttendanceHistory.mockResolvedValue([updatedRecord]);
+      mockGetAttendanceHistoryPage.mockResolvedValue(attendancePage([updatedRecord]));
       mockGetAttendanceHistory.mockRejectedValueOnce(new Error('Today summary refresh failed'));
 
       await submitForm(cardInput.closest('form'));
@@ -396,6 +400,9 @@ describe('Admin, Catalog & Attendance UI Components', () => {
       mockGetAttendanceHistory.mockResolvedValue([
         makeAttendance({ check_out_at: '2026-11-14T10:00:00Z' }),
       ]);
+      mockGetAttendanceHistoryPage.mockResolvedValue(attendancePage([
+        makeAttendance({ check_out_at: '2026-11-14T10:00:00Z' }),
+      ]));
       await submitForm(form);
 
       // Warning cleared and Check-In for LIB-1001 is no longer blocked
@@ -497,28 +504,29 @@ describe('Admin, Catalog & Attendance UI Components', () => {
       await submitForm(from.form!);
       expect(container.querySelector('[role="alert"]')).toHaveTextContent('To date on or after the From date');
       expect(mockGetAttendanceHistory).not.toHaveBeenCalled();
+      expect(mockGetAttendanceHistoryPage).not.toHaveBeenCalled();
       expect(container.querySelector('tbody')).toHaveTextContent('Earlier Patron');
 
       await typeIntoInput(from, '2024-03-01');
-      mockGetAttendanceHistory.mockResolvedValueOnce([archive]);
+      mockGetAttendanceHistoryPage.mockResolvedValueOnce(attendancePage([archive]));
       await submitForm(from.form!);
       await vi.waitFor(() => expect(container.querySelector('tbody')).toHaveTextContent('Matching Patron'));
       expect(toggle).toHaveAttribute('aria-expanded', 'false');
       expect(toggle).toHaveAccessibleName('Date range: Mar 1, 2024');
       expect(from).not.toBeVisible();
       expect(document.activeElement).toBe(toggle);
-      expect(mockGetAttendanceHistory).toHaveBeenLastCalledWith(undefined, { range: 'all', limit: 300, dateRange: { from: '2024-03-01', to: '2024-03-01' } });
+      expect(mockGetAttendanceHistoryPage).toHaveBeenLastCalledWith({ page: 1, dateRange: { from: '2024-03-01', to: '2024-03-01' } });
 
       vi.useFakeTimers();
-      mockGetAttendanceHistory.mockResolvedValueOnce([]);
+      mockGetAttendanceHistoryPage.mockResolvedValueOnce(attendancePage());
       await typeIntoInput(search, 'Earlier Patron');
       await act(async () => { await vi.advanceTimersByTimeAsync(300); });
-      expect(mockGetAttendanceHistory).toHaveBeenLastCalledWith(undefined, {
-        range: 'all', limit: 300, search: 'Earlier Patron', dateRange: { from: '2024-03-01', to: '2024-03-01' },
+      expect(mockGetAttendanceHistoryPage).toHaveBeenLastCalledWith({
+        page: 1, search: 'Earlier Patron', dateRange: { from: '2024-03-01', to: '2024-03-01' },
       });
       expect(container).toHaveTextContent('No logs found');
       expect(container).not.toHaveTextContent('Matching Patron');
-      mockGetAttendanceHistory.mockResolvedValueOnce([older]);
+      mockGetAttendanceHistoryPage.mockResolvedValueOnce(attendancePage([older]));
       await clickElement(toggle);
       expect(filters.querySelector('form[aria-label="Date range"]')).toHaveTextContent('Mar 1, 2024');
       await clickElement(findButtonByText(filters, 'Clear dates'));
@@ -542,14 +550,14 @@ describe('Admin, Catalog & Attendance UI Components', () => {
       await clickElement(toggle);
       expect(from).toHaveValue('');
       await typeIntoInput(from, '2026-11-14');
-      mockGetAttendanceHistory.mockRejectedValueOnce(new Error('Network failure'));
+      mockGetAttendanceHistoryPage.mockRejectedValueOnce(new Error('Network failure'));
       await submitForm(from.form!);
       await vi.waitFor(() => expect(container.querySelector('[role="alert"]:not([hidden])')).toHaveTextContent("Couldn't load attendance records"));
-      mockGetAttendanceHistory.mockResolvedValueOnce([record]);
+      mockGetAttendanceHistoryPage.mockResolvedValueOnce(attendancePage([record]));
       await clickElement(findButtonByText(container, 'Retry'));
       await vi.waitFor(() => expect(container.querySelector('tbody')).toHaveTextContent('Maria Clara'));
       expect(findButtonByText(container, 'Retry')).toBeUndefined();
-      expect(mockGetAttendanceHistory).toHaveBeenLastCalledWith(undefined, { range: 'all', limit: 300, dateRange: { from: '2026-11-14' } });
+      expect(mockGetAttendanceHistoryPage).toHaveBeenLastCalledWith({ page: 1, dateRange: { from: '2026-11-14' } });
     });
 
     it('keeps staff search and dates, resets pagination, and requests a newly sorted database window', async () => {
@@ -558,9 +566,10 @@ describe('Admin, Catalog & Attendance UI Components', () => {
       const { container } = await renderStaffAttendance([], initial);
       const filters = container.querySelector('[aria-label="Attendance controls"]')!;
       expect(mockGetAttendanceHistory).not.toHaveBeenCalled();
+      expect(mockGetAttendanceHistoryPage).not.toHaveBeenCalled();
 
       vi.useFakeTimers();
-      mockGetAttendanceHistory.mockResolvedValue(initial);
+      mockGetAttendanceHistoryPage.mockImplementation(async ({ page }) => attendancePage(initial, page));
       await typeIntoInput(filters.querySelector<HTMLInputElement>('input[type="search"]'), 'match');
       await act(async () => { await vi.advanceTimersByTimeAsync(300); });
       await clickElement(findButtonByText(filters, 'Date range'));
@@ -569,15 +578,15 @@ describe('Admin, Catalog & Attendance UI Components', () => {
       await submitForm(from.form!);
       await clickElement(container.querySelector('[aria-label="Next page"]'));
       expect(container.querySelector('[aria-label="Page 2 of 2"]')).toBeInTheDocument();
-      mockGetAttendanceHistory.mockClear();
-      const pending = Promise.withResolvers<AttendanceRecord[]>();
-      mockGetAttendanceHistory.mockReturnValueOnce(pending.promise);
+      mockGetAttendanceHistoryPage.mockClear();
+      const pending = Promise.withResolvers<ReturnType<typeof attendancePage>>();
+      mockGetAttendanceHistoryPage.mockReturnValueOnce(pending.promise);
       await clickElement(container.querySelector('th button[aria-label="Sort by Check Out"]'));
-      expect(mockGetAttendanceHistory).toHaveBeenCalledExactlyOnceWith(undefined, {
-        range: 'all', limit: 300, search: 'match', sort: 'checkout-desc', dateRange: { from: '2025-01-01' },
+      expect(mockGetAttendanceHistoryPage).toHaveBeenCalledExactlyOnceWith({
+        page: 1, search: 'match', sort: 'checkout-desc', dateRange: { from: '2025-01-01' },
       });
       expect(container.querySelector('[aria-busy="true"] tbody tr')).toHaveTextContent('Maria Clara');
-      await act(async () => { pending.resolve([oldest, ...initial]); });
+      await act(async () => { pending.resolve(attendancePage([oldest, ...initial])); });
       expect(container.querySelector('tbody tr')).toHaveTextContent('Oldest matching patron');
       expect(container.querySelector('[aria-label="Page 1 of 2"]')).toBeInTheDocument();
       expect(container.querySelector('th[aria-sort="descending"]')).toHaveTextContent('Check Out');
@@ -626,6 +635,13 @@ describe('Admin, Catalog & Attendance UI Components', () => {
 
       const [fromInput, toInput] = Array.from(handle.container.querySelectorAll<HTMLInputElement>('input[type="date"]'));
       const rowCount = () => handle.container.querySelectorAll('tbody tr').length;
+      expect(fromInput).toHaveAccessibleName('From');
+      expect(toInput).toHaveAccessibleName('To');
+      expect(fromInput).toHaveClass('sm:w-36');
+      expect(toInput).toHaveClass('sm:w-36');
+      expect(fromInput.closest('.app-toolbar-row')).toHaveClass('sm:items-end');
+      expect(handle.container.querySelector('.app-toolbar-row p')).toHaveClass('sm:h-11');
+      expect(handle.container.querySelector('.record-table-head th[aria-sort]')).toHaveTextContent('Check In');
       expect(rowCount()).toBe(2);
 
       await typeIntoInput(fromInput, '2024-03-01');

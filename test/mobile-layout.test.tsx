@@ -8,6 +8,7 @@ import {
   clickElement,
   pressKey,
 } from './helpers/render';
+import { attendancePage } from './helpers/attendance';
 
 // --- External boundary mocks ---
 const mockRouterPush = vi.fn();
@@ -107,6 +108,7 @@ const mockGetAttendanceHistory = vi.fn();
 vi.mock('@/lib/actions/attendance', () => ({
   recordAttendanceByCard: (...args: unknown[]) => mockRecordAttendanceByCard(...args),
   getAttendanceHistory: (...args: unknown[]) => mockGetAttendanceHistory(...args),
+  getAttendanceHistoryPage: vi.fn(async () => attendancePage()),
 }));
 
 const mockGetAnalyticsSummary = vi.fn();
@@ -462,7 +464,7 @@ describe('Mobile Layout & Progressive Disclosure Behavioral Tests', () => {
       <Suspense fallback={<div>Loading</div>}>
         <AttendanceClient
           systemTodayPromise={Promise.resolve(todayRecords)}
-          systemAllPromise={Promise.resolve(todayRecords)}
+          systemHistoryPromise={Promise.resolve(attendancePage(todayRecords))}
           personalHistoryPromise={Promise.resolve([])}
           isStaff={true}
           userId="staff-1"

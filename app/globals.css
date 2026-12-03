@@ -151,6 +151,14 @@ body [data-sonner-toaster][data-sonner-theme="light"] {
     @apply min-h-11 min-w-0 items-center gap-1 rounded-lg border border-border/50 bg-muted/30 px-1 py-0.5;
   }
 
+  .record-table-head thead th {
+    @apply text-xs text-foreground/75;
+  }
+
+  .record-table-head thead th button > svg {
+    @apply opacity-90;
+  }
+
   .status-success {
     border-color: hsl(var(--status-success) / 0.35);
     background-color: hsl(var(--status-success) / 0.15);

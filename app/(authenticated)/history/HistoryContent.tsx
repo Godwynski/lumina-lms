@@ -384,12 +384,14 @@ export default function HistoryContent({
       ? [
           {
             header: "Borrower",
+            headerClassName: "w-[15%]",
+            className: "break-words",
             sort: { direction: sortDirection("patron"), onToggle: () => toggleSort("patron") },
             accessor: (record: BorrowingRecord) => (
               <div className="flex flex-col">
                 {record.profiles ? <button type="button"
                   aria-label={`View borrower: ${record.profiles.full_name || "Unknown User"}`}
-                  className="w-fit text-left text-xs font-bold text-foreground hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                  className="w-fit max-w-full break-words text-left text-xs font-bold text-foreground hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
                   onClick={(event) => { event.stopPropagation(); detailTrigger.current = event.currentTarget; setSelectedBorrower(record.profiles); }}>
                   {record.profiles.full_name || "Unknown User"}
                 </button> : <span className="text-xs font-bold">Unknown User</span>}
@@ -468,6 +470,7 @@ export default function HistoryContent({
       : [
           {
             header: "Borrowed",
+            headerClassName: "w-[13%]",
             sort: { direction: sortDirection("borrowed"), onToggle: () => toggleSort("borrowed") },
             accessor: (record: BorrowingRecord) => (
               <div className="flex items-center gap-2">
@@ -478,6 +481,7 @@ export default function HistoryContent({
           },
           {
             header: "Timeline",
+            headerClassName: "w-[17%]",
             sort: { direction: sortDirection("due"), onToggle: () => toggleSort("due") },
             accessor: (record: BorrowingRecord) => {
               const overdue = isOverdue(record);
@@ -501,6 +505,7 @@ export default function HistoryContent({
           },
           {
             header: "Status",
+            headerClassName: "w-[11%]",
             accessor: (record: BorrowingRecord) => {
               const overdue = isOverdue(record);
               return <StatusBadge status={overdue ? "OVERDUE" : record.status} />;
@@ -511,6 +516,7 @@ export default function HistoryContent({
             : [
                 {
                   header: "Penalty",
+                  headerClassName: "w-[19%]",
                   accessor: (record: BorrowingRecord) => {
                     const fine = Number(record.fine_amount ?? 0);
                     if (fine <= 0) {
@@ -572,7 +578,7 @@ export default function HistoryContent({
   ];
 
   const filterControls = (
-    <div className="flex flex-col gap-2.5 sm:gap-3 w-full font-sans print:hidden">
+    <div className={cn("flex w-full flex-col font-sans print:hidden", showExportPrint ? "gap-2" : "gap-2.5 sm:gap-3")}>
       <div className="app-toolbar-row">
         <div className="app-toolbar-search flex items-center gap-2 max-lg:basis-full">
           <form 
@@ -667,7 +673,7 @@ export default function HistoryContent({
       </div>
 
       {(isSettlementsTab || showExportPrint) && (
-        <div className={cn("flex flex-wrap items-center justify-between gap-3 pt-0.5", !isSettlementsTab && "hidden lg:flex")}>
+        <div className={cn("flex flex-wrap items-center justify-between gap-3", !showExportPrint && "pt-0.5", !isSettlementsTab && "hidden lg:flex")}>
           {isSettlementsTab ? (
             <div className="app-toolbar-segments flex-wrap" role="group" aria-label="Filter settlements by resolution">
               {RESOLUTION_FILTERS.map((res) => (
@@ -765,6 +771,8 @@ export default function HistoryContent({
         data={records}
         columns={columns}
         noBorder
+        className={showExportPrint ? "record-table-head" : undefined}
+        layoutClasses={{ compact: "xl:hidden", table: "hidden table-fixed xl:table" }}
         onRowClick={
           hasReceivableRows
             ? (record) => {

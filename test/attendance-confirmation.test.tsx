@@ -3,10 +3,12 @@ import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { recordAttendanceByCard, getAttendanceHistory } from '@/lib/actions/attendance';
 import { AttendanceClient } from '@/app/(authenticated)/attendance/AttendanceClient';
+import { attendancePage } from './helpers/attendance';
 
 vi.mock('@/lib/actions/attendance', () => ({
   recordAttendanceByCard: vi.fn(),
   getAttendanceHistory: vi.fn(),
+  getAttendanceHistoryPage: vi.fn(async () => attendancePage()),
 }));
 vi.mock('@/lib/supabase/client', () => ({
   createClient: () => ({
@@ -40,7 +42,8 @@ it('does not register a camera read until the librarian confirms it and passes e
  });
  const el = document.body.appendChild(document.createElement('div')); const root = createRoot(el); const records = Promise.resolve([]);
  try {
-  await act(async () => root.render(<Suspense><AttendanceClient personalHistoryPromise={records} systemTodayPromise={records} systemAllPromise={records} isStaff userId="staff" /></Suspense>));
+  const history = Promise.resolve(attendancePage());
+  await act(async () => root.render(<Suspense><AttendanceClient personalHistoryPromise={records} systemTodayPromise={records} systemHistoryPromise={history} isStaff userId="staff" /></Suspense>));
   await act(async () => el.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!.click());
   await act(async () => scan.onScan('CARD-123'));
   await act(async () => scan.onScan('DIFFERENT-CARD'));

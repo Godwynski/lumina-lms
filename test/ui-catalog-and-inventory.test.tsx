@@ -6,10 +6,14 @@ import {
   renderClient,
   cleanupClients,
   clickElement,
+  selectOption,
   typeIntoInput,
   submitForm,
   pressKey,
 } from './helpers/render';
+
+const selectExportContents = (value: string) => clickElement(document.querySelector(`input[type="radio"][value="${value}"]`));
+const selectBookListFormat = (value: string) => selectOption(document.querySelector('select[aria-label="Book list format"]'), value);
 
 // --- External boundary mocks ---
 const mockRouterPush = vi.fn();
@@ -1811,8 +1815,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
 
       // The new copies' numbers are carried to the label panel
       await clickElement(findButtonByText(document.body, 'Print QR labels for these copies'));
-      const [first, last] = document.body.querySelectorAll<HTMLInputElement>('section[aria-label="Print labels"] input');
-      expect([first.value, last.value]).toEqual(['ACC-00010', 'ACC-00011']);
+      expect(document.body.querySelector('#qr-accession-selection')).toHaveValue('ACC-00010–ACC-00011');
 
       // ISBN list (queues job via BatchTaskProvider)
       await clickElement(findButtonByText(document.body, 'ISBN list'));
@@ -1834,17 +1837,19 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
 
       // Export
       await clickElement(findButtonByText(document.body, 'Export'));
+      await selectExportContents('books');
       await clickElement(findButtonByText(document.body, 'Clear'));
-      expect(findButtonByText(document.body, 'Excel file')).toBeDisabled();
+      expect(findButtonByText(document.body, 'Download book list')).toBeDisabled();
       await clickElement(findButtonByText(document.body, 'Select all'));
-      expect(findButtonByText(document.body, 'Excel file')).not.toBeDisabled();
+      expect(findButtonByText(document.body, 'Download book list')).not.toBeDisabled();
 
-      await clickElement(findButtonByText(document.body, 'Excel file'));
+      await clickElement(findButtonByText(document.body, 'Download book list'));
       await vi.waitFor(() => {
         expect(mockXlsxWriteFile).toHaveBeenCalledWith(expect.anything(), 'lumina_catalog_export.xlsx');
       });
 
-      await clickElement(findButtonByText(document.body, 'CSV file'));
+      await selectBookListFormat('csv');
+      await clickElement(findButtonByText(document.body, 'Download book list'));
       await vi.waitFor(() => {
         expect(createObjectURLSpy).toHaveBeenCalled();
         expect(anchorClickSpy).toHaveBeenCalled();
@@ -1857,7 +1862,8 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       expect(csvText).toContain('Status,Total Copies,Available Copies');
       expect(csvText).toContain('Active,4,3');
 
-      await clickElement(findButtonByText(document.body, 'JSON file'));
+      await selectBookListFormat('json');
+      await clickElement(findButtonByText(document.body, 'Download book list'));
       await flushPromises();
       expect(mockToastSuccess).toHaveBeenCalledWith('Catalog exported to JSON successfully!');
     });
@@ -1895,8 +1901,10 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       ], { addCopiesToDuplicates: false });
 
       await clickElement(findButtonByText(document.body, 'Export'));
+      await selectExportContents('books');
       await clickElement(findButtonByText(document.body, 'Clear'));
-      await clickElement(findButtonByText(document.body, 'Copy records (CSV)'));
+      await selectExportContents('copies');
+      await clickElement(findButtonByText(document.body, 'Download copy records'));
       expect(mockGetCopyRecordsForExport).toHaveBeenCalledOnce();
       expect(mockGetBooksForExport).not.toHaveBeenCalled();
       expect((download.mock.contexts[0] as HTMLAnchorElement).download).toBe('lumina_copy_records.csv');
@@ -2035,22 +2043,26 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
 
       // Export error paths + ZIP covers export
       await clickElement(findButtonByText(document.body, 'Export'));
+      await selectExportContents('books');
       mockGetBooksForExport.mockRejectedValue(new Error('Export DB down'));
-      await clickElement(findButtonByText(document.body, 'Excel file'));
+      await clickElement(findButtonByText(document.body, 'Download book list'));
       await flushPromises();
       expect(mockToastError).toHaveBeenCalledWith('Excel export failed: Export DB down');
 
-      await clickElement(findButtonByText(document.body, 'CSV file'));
+      await selectBookListFormat('csv');
+      await clickElement(findButtonByText(document.body, 'Download book list'));
       await flushPromises();
       expect(mockToastError).toHaveBeenCalledWith('CSV export failed: Export DB down');
 
-      await clickElement(findButtonByText(document.body, 'JSON file'));
+      await selectBookListFormat('json');
+      await clickElement(findButtonByText(document.body, 'Download book list'));
       await flushPromises();
       expect(mockToastError).toHaveBeenCalledWith('JSON export failed: Export DB down');
 
       // Nothing to download: the reason is shown here instead of a raw error page
       vi.mocked(fetch).mockImplementation(async () => Response.json({ error: 'No book covers found to export' }, { status: 404 }));
-      await clickElement(findButtonByText(document.body, 'Covers (ZIP)'));
+      await selectExportContents('covers');
+      await clickElement(findButtonByText(document.body, 'Download cover images'));
       await flushPromises();
       expect(fetch).toHaveBeenLastCalledWith('/api/catalog/export/covers');
       expect(mockToastError).toHaveBeenCalledWith('Covers export failed: No book covers found to export');
@@ -2207,6 +2219,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       ]);
 
       await clickElement(findButtonByText(document.body, 'Export'));
+      await selectExportContents('books');
       // Uncheck Description so preview only shows selected columns
       const descCheckbox = Array.from(document.body.querySelectorAll('label')).find((el) =>
         el.textContent?.includes('Description')

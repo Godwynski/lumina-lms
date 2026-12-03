@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockQueryBuilder, createMockSupabaseClient } from '@/test/mocks/supabase';
-import { batchImportBooks, previewBatchImport, getBooksForExport, getCopyRecordsForExport, getLabelsByAccession } from '@/lib/actions/catalog/import-export';
+import { batchImportBooks, previewBatchImport, getBooksForExport, getCopyRecordsForExport, getLabelsByAccession, getLabelsForSelection } from '@/lib/actions/catalog/import-export';
 
 let server: ReturnType<typeof createMockSupabaseClient>;
 let admin: ReturnType<typeof createMockSupabaseClient>;
@@ -70,7 +70,7 @@ describe('Copy records import and export', () => {
     admin.setTableResponse('book_copies', [{ accession_number: 'ACC-00001' }, { accession_number: 'ACC-00002' }]);
     const saved = await batchImportBooks(rows, { addCopiesToDuplicates: true });
     expect(saved.rows).toEqual(withCopies);
-    expect(saved.accessions).toEqual({ first: 'ACC-00001', last: 'ACC-00002' });
+    expect(saved.accessions).toEqual({ first: 'ACC-00001', last: 'ACC-00002', copyIds: ['c1', 'c2'] });
     expect(admin.rpc).toHaveBeenCalledWith('apply_catalog_spreadsheet', expect.objectContaining({
       p_books: [expect.objectContaining({ book: expect.objectContaining({ title: 'Fresh' }) }), expect.objectContaining({ book: expect.objectContaining({ title: 'Algebra', edition: '3rd' }) })],
       p_copies: [{ book_id: 'old' }, { book_id: 'b' }],
@@ -262,6 +262,12 @@ describe('Copy records import and export', () => {
     expect(query.not).toHaveBeenCalledWith('status', 'in', '(SOLD,DONATED_OUT,LOST)');
     await getLabelsByAccession('acc-000001', 'ACC-000009');
     expect(query.ilike).toHaveBeenCalledWith('accession_number', 'ACC-%');
+    const ids = ['11111111-1111-4111-8111-111111111111'];
+    expect(await getLabelsByAccession('1', '9', ids)).toMatchObject({ success: true });
+    expect(query.in).toHaveBeenCalledWith('id', ids);
+    for (const invalid of [[], ['not-an-id'], Array(201).fill(ids[0])]) {
+      expect(await getLabelsByAccession('1', '9', invalid)).toMatchObject({ success: false });
+    }
 
     for (const [from, to] of [['5', '4'], ['x', '4'], ['', ''], ['ACC-1', '4'], ['1%', '4']]) {
       expect(await getLabelsByAccession(from, to)).toMatchObject({ success: false, error: expect.stringContaining('first and last') });
@@ -274,6 +280,46 @@ describe('Copy records import and export', () => {
     expect(await getLabelsByAccession('1', '2')).toEqual({ success: false, error: 'Could not load the labels.' });
     signIn('library_staff');
     await expect(getLabelsByAccession('1', '2')).rejects.toThrow('Access denied');
+  });
+
+  it('combines singles and overlapping ranges, reports missing copies, and keeps accession series distinct', async () => {
+    const row = (number: string) => ({ qr_string: `QR-${number}`, accession_number: number, books: { title: `Book ${number}` } });
+    server.setTableResponse('book_copies', ['0003', '4', '250', '252', 'ACC-00250'].map(row));
+    const result = await getLabelsForSelection('3, 250-252, 4, 250, 79, ACC-00250');
+    expect(result).toMatchObject({
+      success: true,
+      labels: ['0003', '4', '250', '252', 'ACC-00250'].map((accessionNumber) => ({ accessionNumber })),
+      missing: { count: 2, examples: ['79', '251'] },
+    });
+    const query = server.getTableBuilder('book_copies');
+    expect(query.or).toHaveBeenCalledOnce();
+    const filter = String(query.or?.mock.calls[0]?.[0]);
+    expect(filter.match(/accession_sort\.gte\.250,accession_sort\.lte\.252/g)).toHaveLength(1);
+    expect(filter).toContain('accession_sort.gte.3,accession_sort.lte.4');
+    expect(filter).toContain('accession_sort.gte.79,accession_sort.lte.79');
+    expect(query.not).toHaveBeenCalledWith('status', 'in', '(SOLD,DONATED_OUT,LOST)');
+  });
+
+  it('keeps a 200-label limit and rejects invalid selections without querying the copies', async () => {
+    for (const selection of ['', '3,', '260-250', '3-ACC-4', '3,accession_sort.gte.1', Array.from({ length: 201 }, (_, index) => index * 2).join(',')]) {
+      expect(await getLabelsForSelection(selection)).toMatchObject({ success: false });
+    }
+    const query = server.getTableBuilder('book_copies');
+    expect(query.select).not.toHaveBeenCalled();
+    const rows = Array.from({ length: 201 }, (_, index) => ({ qr_string: `QR-${index + 1}`, accession_number: String(index + 1), books: { title: 'T' } }));
+    server.setTableResponse('book_copies', rows.slice(0, 200));
+    expect(await getLabelsForSelection('1-200')).toMatchObject({ success: true, missing: { count: 0, examples: [] } });
+    server.setTableResponse('book_copies', rows);
+    expect(await getLabelsForSelection('1-201')).toMatchObject({ success: false, error: expect.stringContaining('200 labels') });
+    server.setTableResponse('book_copies', []);
+    expect(await getLabelsForSelection(Array(201).fill('3').join(','))).toMatchObject({ success: true, missing: { count: 1, examples: ['3'] } });
+    expect(await getLabelsForSelection('1-999999999999')).toMatchObject({
+      success: true, missing: { count: 999999999999, examples: ['1', '2', '3', '4', '5', '6', '7', '8'] },
+    });
+    server.setTableResponse('book_copies', null, { message: 'down' });
+    expect(await getLabelsForSelection('1-201')).toMatchObject({ success: false, error: 'Could not load the labels.' });
+    signIn('library_staff');
+    await expect(getLabelsForSelection('1-10')).rejects.toThrow('Access denied');
   });
 
   it('paginates beyond the service row cap and rejects a failed subsequent page', async () => {

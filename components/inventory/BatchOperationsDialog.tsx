@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Download, ImageIcon, ListPlus, QrCode, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { CatalogExport, type ExportFilters } from "./CatalogExport";
 import { CoverImport } from "./CoverImport";
 import { IsbnImport } from "./IsbnImport";
-import { PrintLabelsByAccession } from "./PrintLabelsByAccession";
+import { PrintLabelsByAccession, type LabelRange } from "./PrintLabelsByAccession";
 import { SpreadsheetImport } from "./SpreadsheetImport";
 
 const PANELS = [
@@ -36,7 +36,8 @@ export function BatchOperationsDialog({ open, onOpenChange, filters, filterSumma
   const [active, setActive] = useState<PanelId>("import");
   const [visited, setVisited] = useState<PanelId[]>(["import"]);
   const [busy, setBusy] = useState<PanelId[]>([]);
-  const [range, setRange] = useState<{ first: string; last: string }>();
+  const [range, setRange] = useState<LabelRange>();
+  const focusInventorySearch = useRef(false);
 
   const show = (id: PanelId) => {
     setActive(id);
@@ -61,7 +62,10 @@ export function BatchOperationsDialog({ open, onOpenChange, filters, filterSumma
     import: <SpreadsheetImport onBusyChange={markBusy("import")} onSaved={onCatalogChange} onPrintLabels={(next) => { setRange(next); show("labels"); }} />,
     isbn: <IsbnImport />,
     covers: <CoverImport onBusyChange={markBusy("covers")} onSaved={onCatalogChange} />,
-    labels: <PrintLabelsByAccession key={range?.first} range={range} />,
+    labels: <PrintLabelsByAccession key={range?.first} range={range} onFindBook={() => {
+      focusInventorySearch.current = !busy.length;
+      change(false);
+    }} />,
     export: <CatalogExport filters={filters} filterSummary={filterSummary} onReport={onReport} />,
   };
 
@@ -73,7 +77,14 @@ export function BatchOperationsDialog({ open, onOpenChange, filters, filterSumma
           <span>Batch Operations</span>
         </Button>
       </DialogTrigger>
-      <DialogContent onInteractOutside={(event) => event.preventDefault()} className={cn("z-[9999] flex max-h-[calc(100dvh-2rem)] w-full flex-col gap-4 overflow-hidden p-4 sm:max-w-2xl sm:p-6", className)}>
+      <DialogContent onInteractOutside={(event) => event.preventDefault()} onCloseAutoFocus={(event) => {
+        if (!focusInventorySearch.current) return;
+        focusInventorySearch.current = false;
+        const search = document.querySelector<HTMLInputElement>('input[aria-label="Search inventory"]');
+        if (!search) return;
+        event.preventDefault();
+        search.focus();
+      }} className={cn("z-[9999] flex max-h-[calc(100dvh-2rem)] w-full flex-col gap-4 overflow-hidden p-4 sm:max-w-2xl sm:p-6", className)}>
         <DialogHeader className="pr-8 text-left">
           <DialogTitle>Batch Operations</DialogTitle>
           <DialogDescription>Add, label or export many books at once.</DialogDescription>

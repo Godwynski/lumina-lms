@@ -323,95 +323,36 @@ describe('lib/notifications', () => {
     vi.restoreAllMocks();
   });
 
-  it('runMaintenanceTasks processes due-soon reminders, overdue claims, expired reservations, and attendance RPC', async () => {
-    const dueSoonRow = {
-      id: 'br-due-1',
-      user_id: 'u-due',
-      due_date: new Date(Date.now() + 12 * 3600 * 1000).toISOString(),
-      status: 'ACTIVE',
-      reminder_sent: false,
+  it('runMaintenanceTasks processes both reminders, expired reservations, and attendance', async () => {
+    const admin = createMockSupabaseClient();
+    const due = {
+      id: 'br-due', due_date: new Date(Date.now() + 3600_000).toISOString(),
       profiles: { full_name: 'Student One', email: 's1@sti.edu.ph' },
       book_copy: { book_id: 'b1', book: { title: 'Clean Code', author: 'Robert Martin', cover_url: null } },
     };
-
-    const overdueRow = {
-      id: 'br-ov-1',
-      user_id: 'u-ov',
-      due_date: new Date(Date.now() - 3 * 24 * 3600 * 1000).toISOString(),
-      status: 'ACTIVE',
-      reminder_sent: true,
-      overdue_notified: false,
-      profiles: { full_name: 'Student Two', email: 's2@sti.edu.ph' },
-      book_copy: { book_id: 'b2', book: { title: 'Dune', author: 'Frank Herbert', cover_url: null } },
-    };
-
-    const expiredReservation = {
-      id: 'res-1',
-      user_id: 'u-res',
-      copy_id: 'copy-9',
-      status: 'READY',
-      books: { title: 'Designing Data-Intensive Applications' },
-    };
-
-    let borrowingSelectCall = 0;
-    const borrowingBuilder: Record<string, unknown> = {
-      select: vi.fn().mockImplementation(() => borrowingBuilder),
-      update: vi.fn().mockImplementation(() => borrowingBuilder),
-      eq: vi.fn().mockImplementation(() => borrowingBuilder),
-      in: vi.fn().mockImplementation(() => borrowingBuilder),
-      lte: vi.fn().mockImplementation(() => borrowingBuilder),
-      gt: vi.fn().mockImplementation(() => borrowingBuilder),
-      lt: vi.fn().mockImplementation(() => borrowingBuilder),
-      maybeSingle: vi.fn().mockResolvedValue({ data: { id: 'br-ov-1' }, error: null }),
-      then: (onfulfilled: (v: { data: unknown; error: unknown }) => unknown) => {
-        borrowingSelectCall++;
-        if (borrowingSelectCall === 1) {
-          return Promise.resolve({ data: [dueSoonRow], error: null }).then(onfulfilled);
-        }
-        if (borrowingSelectCall === 2) {
-          return Promise.resolve({ data: null, error: null }).then(onfulfilled);
-        }
-        if (borrowingSelectCall === 3) {
-          return Promise.resolve({ data: [overdueRow], error: null }).then(onfulfilled);
-        }
-        return Promise.resolve({ data: null, error: null }).then(onfulfilled);
-      },
-    };
-
-    const settingsBuilder = createMockSupabaseClient().getTableBuilder('system_settings');
-    settingsBuilder.setResolveValue([{ key: 'due_soon_reminder_days', value: '2' }]);
-
-    const reservationsBuilder = createMockSupabaseClient().getTableBuilder('reservations');
-    reservationsBuilder.setResolveValue([expiredReservation]);
-
-    const notificationsBuilder = createMockSupabaseClient().getTableBuilder('notifications');
-    notificationsBuilder.setResolveValue(null, null);
-
-    const rpc = vi.fn().mockResolvedValue({ data: null, error: null });
-    const adminClient = {
-      from: vi.fn((table: string) => {
-        if (table === 'system_settings') return settingsBuilder;
-        if (table === 'borrowing_records') return borrowingBuilder;
-        if (table === 'reservations') return reservationsBuilder;
-        if (table === 'notifications') return notificationsBuilder;
-        return createMockSupabaseClient().getTableBuilder(table);
-      }),
-      rpc,
-    };
-
-    mockCreateAdminClient.mockReturnValue(adminClient);
+    const overdue = { ...due, id: 'br-overdue', due_date: new Date(Date.now() - 86_400_000).toISOString() };
+    const borrowings = admin.getTableBuilder('borrowing_records');
+    borrowings.select.mockReturnValueOnce({ ...borrowings, then: (resolve: (result: unknown) => void) => resolve({ data: [due] }) });
+    borrowings.select.mockReturnValueOnce({ ...borrowings, then: (resolve: (result: unknown) => void) => resolve({ data: [overdue] }) });
+    admin.setTableResponse('reservations', [{ id: 'res-1' }, { id: 'already-expired' }]);
+    admin.setRpcResponse('lease', null, 'claim_borrowing_reminder');
+    admin.rpc.mockImplementation(async (name, args) => {
+      if (name === 'claim_borrowing_reminder') return { data: 'lease' };
+      if (name === 'expire_ready_reservation') return { data: args.p_reservation_id === 'res-1' };
+      return { data: null };
+    });
+    mockCreateAdminClient.mockReturnValue(admin.client);
     mockSendMail.mockResolvedValue({ messageId: 'mail-ok' });
 
-    const summary = await runMaintenanceTasks();
-
-    expect(summary).toEqual({
-      remindersSent: 1,
-      overdueTagged: 1,
-      reservationsExpired: 1,
-      errors: [],
-    });
-    expect(rpc).toHaveBeenCalledWith('release_copy', { p_copy_id: 'copy-9' });
-    expect(rpc).toHaveBeenCalledWith('auto_checkout_forgotten_attendance');
+    expect(await runMaintenanceTasks()).toEqual({ remindersSent: 1, overdueTagged: 1, reservationsExpired: 1, errors: [] });
+    expect(admin.rpc).toHaveBeenCalledWith('expire_ready_reservation', { p_reservation_id: 'res-1' });
+    expect(admin.rpc).toHaveBeenCalledWith('auto_checkout_forgotten_attendance');
+    expect(admin.rpc).toHaveBeenCalledWith('claim_borrowing_reminder', expect.objectContaining({
+      p_borrowing_id: due.id, p_type: 'DUE_SOON', p_content: expect.stringContaining('Please return it by the due date'),
+    }));
+    expect(borrowings.update).toHaveBeenCalledWith({ reminder_claim_until: null, reminder_sent: true });
+    expect(borrowings.update).toHaveBeenCalledWith({ reminder_claim_until: null, overdue_notified: true });
+    expect(borrowings.eq).toHaveBeenCalledWith('reminder_claim_until', 'lease');
     expect(mockSendMail).toHaveBeenCalledTimes(2);
   });
 
@@ -431,150 +372,120 @@ describe('lib/notifications', () => {
     expect(summary.errors[3]).toContain('attendance rpc failed');
   });
 
-  it('runMaintenanceTasks rolls back overdue_notified when email fails or notification throws, and skips already-claimed rows', async () => {
-    const dueSoonRow = {
-      id: 'br-due-fail',
-      user_id: 'u-due',
-      due_date: new Date(Date.now() + 12 * 3600 * 1000).toISOString(),
-      status: 'ACTIVE',
-      reminder_sent: false,
-      profiles: { full_name: 'Student One', email: 's1@sti.edu.ph' },
-      book_copy: { book_id: 'b1', book: { title: 'Clean Code', author: 'Robert Martin', cover_url: null } },
+  it.each(['DUE_SOON', 'OVERDUE'])('retries %s email with the same borrowing identity and skips held claims', async (type) => {
+    const admin = createMockSupabaseClient();
+    const isOverdue = type === 'OVERDUE';
+    const record = {
+      id: 'br-retry', due_date: new Date(Date.now() + (isOverdue ? -1 : 1) * 3600_000).toISOString(),
+      profiles: { email: 'student@sti.edu.ph' },
     };
+    const borrowings = admin.getTableBuilder('borrowing_records');
+    const selected = (data: unknown[]) => ({ ...borrowings, then: (resolve: (result: unknown) => void) => resolve({ data }) });
+    for (let index = 0; index < 3; index++) {
+      borrowings.select.mockReturnValueOnce(selected(isOverdue ? [] : [record]));
+      borrowings.select.mockReturnValueOnce(selected(isOverdue ? [record] : []));
+    }
+    admin.rpc.mockImplementation(async (name) => {
+      if (name !== 'claim_borrowing_reminder') return { data: null };
+      return { data: admin.rpc.mock.calls.filter(([rpc]) => rpc === name).length === 3 ? null : 'lease' };
+    });
+    mockCreateAdminClient.mockReturnValue(admin.client);
+    mockSendMail.mockRejectedValueOnce(new Error('SMTP timeout')).mockResolvedValue({ messageId: 'mail-ok' });
 
-    const overdueEmailFailRow = {
-      id: 'br-ov-email-fail',
-      user_id: 'u-ov-1',
-      due_date: new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString(),
-      status: 'ACTIVE',
-      reminder_sent: true,
-      overdue_notified: false,
-      profiles: { full_name: 'Student Two', email: 's2@sti.edu.ph' },
-      book_copy: { book_id: 'b2', book: { title: 'Dune', author: 'Frank Herbert', cover_url: null } },
+    const failed = await runMaintenanceTasks();
+    expect(failed.errors).toEqual([expect.stringContaining('email failed')]);
+    expect(borrowings.update).toHaveBeenNthCalledWith(1, { reminder_claim_until: null });
+    expect((await runMaintenanceTasks()).errors).toEqual([]);
+    expect(borrowings.update).toHaveBeenNthCalledWith(2, {
+      reminder_claim_until: null, [isOverdue ? 'overdue_notified' : 'reminder_sent']: true,
+    });
+    await runMaintenanceTasks();
+    expect(admin.rpc.mock.calls.filter(([name]) => name === 'claim_borrowing_reminder')).toHaveLength(3);
+    expect(admin.rpc).toHaveBeenCalledWith('claim_borrowing_reminder', expect.objectContaining({
+      p_borrowing_id: record.id, p_type: type,
+    }));
+    expect(mockSendMail).toHaveBeenCalledTimes(2);
+  });
+
+  it('completes the bell-only path without SMTP and reports a failed claim', async () => {
+    const admin = createMockSupabaseClient();
+    const borrowings = admin.getTableBuilder('borrowing_records');
+    const due = { id: 'no-inbox', due_date: new Date(Date.now() + 3600_000).toISOString() };
+    borrowings.select.mockReturnValueOnce({
+      ...borrowings, then: (resolve: (result: unknown) => void) => resolve({ data: [due, { ...due, id: 'failed' }] }),
+    });
+    admin.rpc.mockImplementation(async (name, args) => {
+      if (name !== 'claim_borrowing_reminder') return { data: null };
+      return args.p_borrowing_id === 'failed' ? { error: { message: 'database error' } } : { data: 'lease' };
+    });
+    mockCreateAdminClient.mockReturnValue(admin.client);
+    const result = await runMaintenanceTasks();
+    expect(result.remindersSent).toBe(1);
+    expect(result.errors).toEqual([expect.stringContaining('database error')]);
+    expect(mockSendMail).not.toHaveBeenCalled();
+  });
+
+
+
+  it('continues reminders and hold expiry before the database migration is installed', async () => {
+    const admin = createMockSupabaseClient();
+    const due = {
+      id: 'old-due', user_id: 'patron-1', due_date: new Date(Date.now() + 3_600_000).toISOString(),
+      profiles: { email: 'student@sti.edu.ph' },
     };
-
-    const overdueThrowRow = {
-      id: 'br-ov-throw',
-      user_id: 'u-ov-2',
-      due_date: new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString(),
-      status: 'ACTIVE',
-      reminder_sent: true,
-      overdue_notified: false,
-      profiles: { full_name: 'Student Three', email: null },
-      book_copy: { book_id: 'b3', book: { title: 'SICP', author: null, cover_url: null } },
+    const overdue = {
+      ...due, id: 'old-overdue', due_date: new Date(Date.now() - 86_400_000).toISOString(),
     };
+    const borrowing = admin.getTableBuilder('borrowing_records');
+    const selected = (data: unknown[]) => ({ ...borrowing, then: (resolve: (result: unknown) => void) => resolve({ data }) });
+    borrowing.select.mockReturnValueOnce(selected([due])).mockReturnValueOnce(selected([overdue]));
+    borrowing.maybeSingle.mockResolvedValue({ data: { id: overdue.id }, error: null });
+    admin.setTableResponse('reservations', [{ id: 'old-hold' }]);
+    const holdings = admin.getTableBuilder('reservations');
+    holdings.maybeSingle.mockResolvedValue({ data: { user_id: 'patron-2', copy_id: 'copy-1', books: { title: 'Library Maps' } }, error: null });
+    const bell = admin.getTableBuilder('notifications');
+    bell.maybeSingle.mockResolvedValueOnce({ data: { id: 'existing-due-bell' }, error: null });
+    const missing = { code: 'PGRST202', message: 'Function is not in the schema cache' };
+    admin.setRpcResponse(null, missing, 'claim_borrowing_reminder');
+    admin.setRpcResponse(null, missing, 'expire_ready_reservation');
+    mockCreateAdminClient.mockReturnValue(admin.client);
+    mockSendMail.mockResolvedValue({ messageId: 'mail-ok' });
 
-    const overdueUnclaimedRow = {
-      id: 'br-ov-unclaimed',
-      user_id: 'u-ov-3',
-      due_date: new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString(),
-      status: 'ACTIVE',
-      reminder_sent: true,
-      overdue_notified: false,
-      profiles: null,
-      book_copy: null,
+    expect(await runMaintenanceTasks()).toEqual({ remindersSent: 1, overdueTagged: 1, reservationsExpired: 1, errors: [] });
+    expect(mockSendMail).toHaveBeenCalledTimes(2);
+    expect(borrowing.update).toHaveBeenCalledWith({ reminder_sent: true });
+    expect(borrowing.update).toHaveBeenCalledWith(expect.objectContaining({ status: 'OVERDUE', overdue_notified: true }));
+    expect(holdings.eq).toHaveBeenCalledWith('status', 'READY');
+    expect(admin.rpc).toHaveBeenCalledWith('release_copy', { p_copy_id: 'copy-1' });
+    expect(bell.insert).toHaveBeenCalledTimes(2);
+    expect(bell.insert).toHaveBeenCalledWith(expect.objectContaining({ type: 'OVERDUE', user_id: 'patron-1' }));
+    expect(bell.insert).toHaveBeenCalledWith(expect.objectContaining({ type: 'RESERVATION_EXPIRED', user_id: 'patron-2' }));
+  });
+
+  it('releases the old overdue claim after SMTP failure and leaves a hold claimed by another run alone', async () => {
+    const admin = createMockSupabaseClient();
+    const borrowing = admin.getTableBuilder('borrowing_records');
+    const overdue = {
+      id: 'old-overdue', user_id: 'patron-1', due_date: new Date(Date.now() - 86_400_000).toISOString(),
+      profiles: { email: 'student@sti.edu.ph' },
     };
+    const selected = (data: unknown[]) => ({ ...borrowing, then: (resolve: (result: unknown) => void) => resolve({ data }) });
+    borrowing.select.mockReturnValueOnce(selected([])).mockReturnValueOnce(selected([overdue]));
+    borrowing.maybeSingle.mockResolvedValue({ data: { id: overdue.id }, error: null });
+    admin.setTableResponse('reservations', [{ id: 'already-claimed' }]);
+    admin.getTableBuilder('reservations').maybeSingle.mockResolvedValue({ data: null, error: null });
+    const missing = { code: 'PGRST202', message: 'Function is not in the schema cache' };
+    admin.setRpcResponse(null, missing, 'claim_borrowing_reminder');
+    admin.setRpcResponse(null, missing, 'expire_ready_reservation');
+    mockCreateAdminClient.mockReturnValue(admin.client);
+    mockSendMail.mockRejectedValueOnce(new Error('SMTP timeout'));
 
-    const overdueAlreadyNotifiedRow = {
-      id: 'br-ov-done',
-      user_id: 'u-ov-4',
-      due_date: new Date(Date.now() - 2 * 24 * 3600 * 1000).toISOString(),
-      status: 'OVERDUE',
-      reminder_sent: true,
-      overdue_notified: true,
-      profiles: null,
-      book_copy: null,
-    };
-
-    const updatePayloads: Array<{ payload: Record<string, unknown>; id?: string }> = [];
-    let pendingPayload: Record<string, unknown> | null = null;
-    let borrowingSelectCall = 0;
-    let claimCount = 0;
-
-    const borrowingBuilder: Record<string, unknown> = {
-      select: vi.fn().mockImplementation(() => borrowingBuilder),
-      update: vi.fn().mockImplementation((p: Record<string, unknown>) => {
-        pendingPayload = p;
-        return borrowingBuilder;
-      }),
-      eq: vi.fn().mockImplementation((col: string, val: string) => {
-        if (col === 'id' && pendingPayload) {
-          updatePayloads.push({ payload: pendingPayload, id: val });
-          pendingPayload = null;
-        }
-        return borrowingBuilder;
-      }),
-      in: vi.fn().mockImplementation(() => borrowingBuilder),
-      lte: vi.fn().mockImplementation(() => borrowingBuilder),
-      gt: vi.fn().mockImplementation(() => borrowingBuilder),
-      lt: vi.fn().mockImplementation(() => borrowingBuilder),
-      maybeSingle: vi.fn().mockImplementation(async () => {
-        claimCount += 1;
-        if (claimCount === 1) return { data: { id: 'br-ov-email-fail' }, error: null };
-        if (claimCount === 2) return { data: { id: 'br-ov-throw' }, error: null };
-        return { data: null, error: null };
-      }),
-      then: (onfulfilled: (v: { data: unknown; error: unknown }) => unknown) => {
-        borrowingSelectCall++;
-        if (borrowingSelectCall === 1) {
-          return Promise.resolve({ data: [dueSoonRow], error: null }).then(onfulfilled);
-        }
-        if (borrowingSelectCall === 2) {
-          return Promise.resolve({
-            data: [overdueEmailFailRow, overdueThrowRow, overdueUnclaimedRow, overdueAlreadyNotifiedRow],
-            error: null,
-          }).then(onfulfilled);
-        }
-        return Promise.resolve({ data: null, error: null }).then(onfulfilled);
-      },
-    };
-
-    let notifInsertCount = 0;
-    const notificationsBuilder = {
-      insert: vi.fn().mockImplementation(async () => {
-        notifInsertCount += 1;
-        // 1st: dueSoon ok, 2nd: overdueEmailFail ok, 3rd: overdueThrow throws
-        if (notifInsertCount === 3) {
-          throw new Error('Notification insert crashed');
-        }
-        return { error: null };
-      }),
-    };
-
-    const settingsBuilder = createMockSupabaseClient().getTableBuilder('system_settings');
-    settingsBuilder.setResolveValue([]);
-    const reservationsBuilder = createMockSupabaseClient().getTableBuilder('reservations');
-    reservationsBuilder.setResolveValue([]);
-
-    const adminClient = {
-      from: vi.fn((table: string) => {
-        if (table === 'system_settings') return settingsBuilder;
-        if (table === 'borrowing_records') return borrowingBuilder;
-        if (table === 'reservations') return reservationsBuilder;
-        if (table === 'notifications') return notificationsBuilder;
-        return createMockSupabaseClient().getTableBuilder(table);
-      }),
-      rpc: vi.fn().mockResolvedValue({ data: null, error: null }),
-    };
-
-    mockCreateAdminClient.mockReturnValue(adminClient);
-    mockSendMail.mockRejectedValue(new Error('SMTP timeout'));
-    const consoleErrSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-
-    const summary = await runMaintenanceTasks();
-
-    expect(summary.remindersSent).toBe(0);
-    expect(summary.overdueTagged).toBe(0);
-    expect(summary.errors).toContain('Due-soon email failed; the reminder will be retried.');
-    expect(summary.errors).toContain('Overdue email failed; the notification will be retried.');
-    expect(summary.errors).toHaveLength(2);
-    expect(
-      updatePayloads.some((u) => u.id === 'br-ov-email-fail' && u.payload.overdue_notified === false)
-    ).toBe(true);
-    expect(
-      updatePayloads.some((u) => u.id === 'br-ov-throw' && u.payload.overdue_notified === false)
-    ).toBe(true);
-    consoleErrSpy.mockRestore();
+    const results = await runMaintenanceTasks();
+    expect(results.overdueTagged).toBe(0);
+    expect(results.reservationsExpired).toBe(0);
+    expect(results.errors).toEqual([expect.stringContaining('Overdue email failed')]);
+    expect(borrowing.update).toHaveBeenCalledWith({ overdue_notified: false });
+    expect(admin.rpc).not.toHaveBeenCalledWith('release_copy', expect.anything());
   });
 });
 

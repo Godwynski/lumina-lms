@@ -14,7 +14,7 @@ export function MainHeader() {
   const isCollapsed = state === "collapsed"
 
   return (
-    <header className="sticky top-0 z-40 flex min-h-14 min-w-0 shrink-0 items-center border-b border-border bg-background/90 backdrop-blur-md md:min-h-16 md:border-border/20 md:bg-background/60 md:backdrop-blur-2xl print:hidden">
+    <header className="sticky top-0 z-40 flex min-h-14 min-w-0 shrink-0 items-center border-b border-border bg-background/90 backdrop-blur-md md:min-h-16 md:border-border/50 md:bg-background/60 md:backdrop-blur-2xl print:hidden">
       <div className="app-content-frame flex items-center gap-1 md:gap-4">
         <SidebarTrigger className="size-11 shrink-0 md:hidden" />
         <div className="flex min-w-0 flex-1 items-center">

@@ -338,7 +338,7 @@ describe('history server actions', () => {
       const result = await getBorrowingHistory(null, 1, 10, 'overdue', 'Ibarra');
       const borrowBuilder = supaMock.getTableBuilder('borrowing_records');
 
-      expect(borrowBuilder.eq).toHaveBeenCalledWith('status', 'OVERDUE');
+      expect(borrowBuilder.or).toHaveBeenCalledWith(expect.stringMatching(/status\.eq\.OVERDUE.*due_date\.lt\..*status\.eq\.RETURNED/));
       expect(borrowBuilder.or).toHaveBeenCalledWith('user_id.in.(student-1),book_copy_id.in.(copy-1)');
       expect(borrowBuilder.range).toHaveBeenCalledWith(0, 9);
       expect(result.totalCount).toBe(1);

@@ -44,6 +44,8 @@ interface AuthOptions {
   allowedPermissions?: string[];
 }
 
+type AuthRouteContext = { params: Promise<Record<string, string>> };
+
 /**
  * A higher-order function to wrap API route handlers with authentication and role checks.
  * Handles common error cases like 401 Unauthorized and 403 Forbidden.
@@ -65,11 +67,9 @@ export function withAuthApi(
   ) => Promise<Response>,
   options: AuthOptions = {}
 ) {
-  // Next.js always passes the context; the default lets static routes be called directly (tests).
-  return async (
-    req: Request,
-    context: { params: Promise<Record<string, string>> } & Record<string, unknown> = { params: Promise.resolve({}) }
-  ) => {
+  function handle(req: Request): Promise<Response>;
+  function handle(req: Request, context: AuthRouteContext): Promise<Response>;
+  async function handle(req: Request, context: AuthRouteContext = { params: Promise.resolve({}) }) {
     try {
       const me = await getMe();
 
@@ -161,5 +161,6 @@ export function withAuthApi(
         500
       );
     }
-  };
+  }
+  return handle;
 }

@@ -114,27 +114,28 @@ export function CoverImport({ onBusyChange, onSaved }: CoverImportProps) {
     <div className="space-y-5 text-sm">
       <div className="space-y-1">
         <p className="font-medium">{summary ? `${summary.missing.toLocaleString()} of ${count(summary.titles, "title")} have no cover.` : "Counting covers…"}</p>
-        <p className="text-muted-foreground">A title with no cover, or with a broken image, shows a plain placeholder. Covers are optional.</p>
       </div>
 
       <section aria-label="Upload covers" className="space-y-3">
         <div>
           <h3 className="font-semibold">Upload cover photos</h3>
-          <p className="text-muted-foreground">Name each photo after any accession number of the title, such as <span className="font-mono">4622.jpg</span>, or after its ISBN. JPG, PNG, WEBP or GIF, up to 20 MB each, {MAX_COVER_FILES} at a time.</p>
+          <p className="text-muted-foreground">Use a copy’s accession number or the title’s ISBN as the filename, for example <span className="font-mono">4622.jpg</span>. Review the matched titles before saving.</p>
         </div>
-        <Button type="button" variant="outline" className="h-11" disabled={Boolean(working)} onClick={() => void downloadList()}>
-          {working === "listing" && <Loader2 className="animate-spin" />}Download list of titles with no cover
-        </Button>
         <label className="block space-y-1.5">
-          <span className="font-medium">Cover images</span>
-          <input type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif" disabled={Boolean(working)}
+          <span className="font-medium">Choose cover images</span>
+          <input type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif" disabled={Boolean(working)} aria-describedby="cover-file-limits"
             onChange={(event) => void choose(event.target.files)}
             className="block w-full rounded-lg border p-2 file:mr-3 file:min-h-9 file:rounded-md file:border-0 file:bg-muted file:px-3 file:font-medium" />
         </label>
+        <p id="cover-file-limits" className="text-xs text-muted-foreground">JPG, PNG, WEBP or GIF. Up to {MAX_COVER_FILES} images, 20 MB each.</p>
+        <Button type="button" variant="link" className="min-h-10 px-0" disabled={Boolean(working)} onClick={() => void downloadList()}>
+          {working === "listing" && <Loader2 className="animate-spin" />}Download list of titles with no cover
+        </Button>
         {working === "matching" && <p role="status">Matching file names…</p>}
 
         {files.length > 0 && (
           <>
+            <h4 className="font-semibold">Review cover matches</h4>
             <p role="status" className="font-medium">
               {results.size ? `${saved} saved${failed ? `, ${failed} failed` : ""}. ` : ""}
               {waiting.length ? `${waiting.length} ready to save.` : results.size ? "" : "Nothing to save."}

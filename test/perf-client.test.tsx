@@ -3,7 +3,7 @@ import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as XLSX from 'xlsx';
 import { SWRConfig } from 'swr';
-import { renderClient, cleanupClients, clickElement } from './helpers/render';
+import { renderClient, cleanupClients, clickElement, selectOption } from './helpers/render';
 import { createMockSupabaseClient } from './mocks/supabase';
 
 // Polyfills for jsdom + Radix UI
@@ -292,8 +292,10 @@ describe('P2 client performance and duplicate work', () => {
     );
     await clickElement(exportTab);
 
+    await clickElement(document.querySelector('input[type="radio"][value="books"]'));
+    await selectOption(document.querySelector('select[aria-label="Book list format"]'), 'csv');
     const csvBtn = Array.from(document.body.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('CSV file')
+      b.textContent?.includes('Download book list')
     );
     await clickElement(csvBtn);
 

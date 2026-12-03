@@ -1017,6 +1017,10 @@ describe('Dashboard Components', () => {
     expect(container.textContent).toContain('Card Applications');
     expect(container.textContent).toContain('Overdue Borrows');
     expect(container.textContent).toContain('Holds Ready');
+    const taskLink = (label: string) => [...container.querySelectorAll('a')].find((link) => link.textContent?.includes(label));
+    expect(taskLink('Card Applications')).toHaveAttribute('href', '/users?tab=review');
+    expect(taskLink('Overdue Borrows')).toHaveAttribute('href', '/history?view=logs&status=OVERDUE');
+    expect(taskLink('Holds Ready')).toHaveAttribute('href', '/circulation');
     expect(container.textContent).toContain('42');
     expect(container.textContent).toContain('500');
     expect(container.textContent).toContain('Inventory');
@@ -1504,6 +1508,7 @@ describe('Layout Components', () => {
     );
 
     expect(container.textContent).toContain('Dashboard');
+    expect(container.querySelector('header')).toHaveClass('md:border-border/50');
     expect(container.querySelector('header button[data-sidebar="trigger"]')).toHaveAccessibleName('Toggle Sidebar');
     expect(
       container.querySelector('button[aria-label="Notifications"]')

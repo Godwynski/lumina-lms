@@ -10,6 +10,7 @@ import { createSafeAction } from "./action-utils";
 import { SupabaseClient } from "@supabase/supabase-js";
 import { computeOverdueFine } from "@/lib/fines";
 import { logAuditActivity } from "@/lib/audit";
+import { overdueBorrowingFilter } from "@/lib/borrowing-status";
 
 type BookInfo = {
   id: string;
@@ -179,6 +180,8 @@ export async function getBorrowingHistory(
       query = query.not("fine_settled_at", "is", null).gt("fine_amount", 0);
     } else if (upperStatus === "CURRENT") {
       query = query.or("status.in.(ACTIVE,OVERDUE),and(status.eq.RETURNED,fine_amount.gt.0,fine_settled_at.is.null)");
+    } else if (upperStatus === "OVERDUE") {
+      query = query.or(overdueBorrowingFilter());
     } else {
       // Normalize to uppercase to match BorrowStatus enum in Postgres
       query = query.eq("status", upperStatus);
