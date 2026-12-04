@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { getDemoLoginUrl } from "./lib/demo/config";
 
 let supabaseHostname = '';
 if (process.env.NEXT_PUBLIC_SUPABASE_URL) {
@@ -112,7 +113,8 @@ const nextConfig: NextConfig = {
     ],
   },
   async headers() {
-    return [
+    const demoLoginUrl = getDemoLoginUrl();
+    const headers = [
       {
         source: '/(.*)',
         headers: [
@@ -129,6 +131,16 @@ const nextConfig: NextConfig = {
         ],
       },
     ];
+    if (demoLoginUrl) {
+      headers.push({
+        source: '/demo',
+        headers: [{
+          key: 'Content-Security-Policy',
+          value: cspHeader.replace("form-action 'self';", `form-action 'self' ${new URL(demoLoginUrl).origin};`),
+        }],
+      });
+    }
+    return headers;
   },
   async redirects() {
     return [

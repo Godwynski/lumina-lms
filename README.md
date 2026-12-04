@@ -75,18 +75,18 @@ Cash fine payments and official receipts are handled manually in a physical ledg
 
 ### Capstone evaluation
 
-Run `npm run dev:demo` to use the four Quick Demo Access buttons on localhost.
+Run `npm run dev:demo`, then open `http://127.0.0.1:3000/demo` for Quick Demo Access.
 The local server binds to `127.0.0.1:3000` and signs in existing demo accounts
 with the configured Supabase service role. The accounts must be active and
 have their fixture roles. No shared demo password is needed for this command.
 The demo roles use the database configured in `.env.local`.
 
 Set server-only `DEMO_PASSWORD` (at least 12 characters) to show the four
-one-click Quick Demo Access buttons next to Microsoft sign-in. No access code
-or extra flag is needed. Optional `DEMO_ONLY=true` also disables outbound mail. On the institutional deployment, set `DEMO_SITE_ORIGIN`
+one-click Quick Demo Access buttons on `/demo`. No access code or extra flag
+is needed. Optional `DEMO_ONLY=true` also disables outbound mail. On the institutional deployment, set `DEMO_SITE_ORIGIN`
 to the demo deployment's HTTPS origin. On the demo deployment, set
-`DEMO_LANDING_ORIGIN` to the institutional origin so users can click through and
-sign in from the main site.
+`DEMO_LANDING_ORIGIN` to the institutional origin to accept sign-in from its
+`/demo` page.
 
 Against the explicitly selected Supabase host, run
 `npx ts-node -T scripts/seed-demo.ts <supabase-host>`. This stops if any account is
