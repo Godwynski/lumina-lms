@@ -146,6 +146,11 @@ export function createSafeAction<TInput, TOutput>(
           return { success: false, error: "Input validation error" };
       }
 
+      // A malformed record ID reaches Postgres as text it cannot read as a uuid.
+      if (/invalid input syntax for type uuid/i.test(err?.message ?? "")) {
+        return { success: false, error: "That record could not be found. Refresh the page and try again." };
+      }
+
       return { 
         success: false, 
         error: err?.message || "An unexpected error occurred. Please try again." 

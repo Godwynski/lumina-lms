@@ -164,7 +164,7 @@ describe("Auth, Card, Preferences, Upload & User API Routes", () => {
       });
     });
 
-    it.each(["https://evil.com", "//evil.com", "/\\evil.com", "/@evil.com"])(
+    it.each(["https://evil.com", "//evil.com", "/\\evil.com", "/@evil.com", "/\t/evil.com", "/\n/evil.com"])(
       "blocks open redirect target %s and defaults to /dashboard",
       async (unsafeNext) => {
         (supabase.auth.exchangeCodeForSession as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
@@ -239,7 +239,7 @@ describe("Auth, Card, Preferences, Upload & User API Routes", () => {
       });
     });
 
-    it.each(["https://evil.com", "//evil.com", "/\\evil.com", "/@evil.com"])(
+    it.each(["https://evil.com", "//evil.com", "/\\evil.com", "/@evil.com", "/\t/evil.com", "/\n/evil.com"])(
       "blocks open redirect %s and redirects to /dashboard",
       async (unsafeNext) => {
         (supabase.auth.verifyOtp as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ data: { user: { id: "user-1" } }, error: null });
@@ -505,7 +505,7 @@ describe("Auth, Card, Preferences, Upload & User API Routes", () => {
         new Request("http://localhost/api/upload", { method: "POST", body: pdfForm })
       );
       expect(pdfRes.status).toBe(400);
-      expect((await pdfRes.json()).error).toContain("Invalid file type");
+      expect((await pdfRes.json()).error).toBe("Invalid file type. Only JPEG, PNG, WebP and GIF are allowed.");
 
       // Oversized file (> 5MB)
       const bigForm = new FormData();

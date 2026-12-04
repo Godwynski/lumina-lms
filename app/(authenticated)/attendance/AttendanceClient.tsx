@@ -566,6 +566,7 @@ export function AttendanceClient({
           <Input
             ref={cardInput}
             id="attendance-card-id"
+            maxLength={64}
             value={cardNumber}
             onChange={(e) => {
               setCardNumber(e.target.value);
@@ -956,6 +957,7 @@ function AttendanceHistoryFilters({ isOpen, onOpenChange, search, from, to, sort
         <Search className="pointer-events-none absolute left-2 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <Input
           type="search"
+          maxLength={120}
           aria-label="Search attendance by patron name or ID"
           value={search}
           onChange={(event) => onSearchChange(event.target.value)}
@@ -1002,12 +1004,12 @@ function AttendanceHistoryFilters({ isOpen, onOpenChange, search, from, to, sort
           {hasRange && <p className="basis-full text-xs font-medium text-muted-foreground">{label}</p>}
           <label className="grid min-w-0 flex-1 basis-36 gap-1 text-xs font-medium text-muted-foreground sm:max-w-40">
             From
-            <Input type="date" value={draftFrom} max="9999-12-31" className="h-11 w-full min-w-0 px-2"
+            <Input type="date" value={draftFrom} max={draftTo || "9999-12-31"} className="h-11 w-full min-w-0 px-2"
               onChange={(event) => { setDraftFrom(event.target.value); setDateError(''); }} />
           </label>
           <label className="grid min-w-0 flex-1 basis-36 gap-1 text-xs font-medium text-muted-foreground sm:max-w-40">
             To
-            <Input ref={toInput} type="date" value={draftTo} max="9999-12-31" className="h-11 w-full min-w-0 px-2"
+            <Input ref={toInput} type="date" value={draftTo} min={draftFrom || undefined} max="9999-12-31" className="h-11 w-full min-w-0 px-2"
               aria-invalid={Boolean(dateError)} aria-describedby={dateError ? 'attendance-history-date-error' : undefined}
               onChange={(event) => { setDraftTo(event.target.value); setDateError(''); }} />
           </label>

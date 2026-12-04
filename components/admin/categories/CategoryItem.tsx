@@ -3,7 +3,8 @@
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Edit2, Archive, Check, RotateCcw, Hash, Type, AlignLeft } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { cn, toSlug } from "@/lib/utils";
+import { CATEGORY_DESCRIPTION_MAX, CATEGORY_NAME_MAX, CATEGORY_SLUG_MAX } from "@/lib/validations/api";
 import { Category } from "@/types/admin";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Label, Field } from "@/components/ui/label";
@@ -51,6 +52,7 @@ export function CategoryItem({
                 Category Name
               </Label>
               <Input
+                maxLength={CATEGORY_NAME_MAX}
                 value={draftCategory.name}
                 onChange={(e) => onDraftChange("name", e.target.value)}
                 className="h-9 rounded-lg bg-background border-border text-xs font-semibold focus:ring-2 focus:ring-primary/20 transition-all"
@@ -63,8 +65,9 @@ export function CategoryItem({
                 Slug (URL Identifier)
               </Label>
               <Input
+                maxLength={CATEGORY_SLUG_MAX}
                 value={draftCategory.slug}
-                onChange={(e) => onDraftChange("slug", e.target.value)}
+                onChange={(e) => onDraftChange("slug", toSlug(e.target.value))}
                 className="h-9 rounded-lg bg-background border-border text-xs font-mono font-medium focus:ring-2 focus:ring-primary/20 transition-all"
                 placeholder="slug-identifier"
               />
@@ -75,6 +78,7 @@ export function CategoryItem({
                 Description
               </Label>
               <Input
+                maxLength={CATEGORY_DESCRIPTION_MAX}
                 value={draftCategory.description || ""}
                 onChange={(e) => onDraftChange("description", e.target.value)}
                 className="h-9 rounded-lg bg-background border-border text-xs font-medium focus:ring-2 focus:ring-primary/20 transition-all"

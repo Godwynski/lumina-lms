@@ -23,6 +23,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { getAcademicPrograms, submitOnboarding } from "@/lib/actions/onboarding";
 import { toast } from "sonner";
 import { useLogout } from "@/hooks/use-logout";
+import {
+  isValidPhoneNumber,
+  PHONE_INPUT_MAX_LENGTH,
+  PHONE_NUMBER_MESSAGE,
+  sanitizePhoneInput,
+} from "@/lib/input-sanitizers";
 
 
 interface OnboardingFormProps {
@@ -61,16 +67,23 @@ export function OnboardingForm({ initialData, activeAccount = false }: Onboardin
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!formData.address || !formData.phone || (formData.patron_type === "student" && !formData.department)) {
+    const trimmedAddress = formData.address.trim();
+    const cleanedPhone = sanitizePhoneInput(formData.phone);
+    if (!trimmedAddress || !cleanedPhone || (formData.patron_type === "student" && !formData.department.trim())) {
       toast.error("Please fill in all required fields");
+      return;
+    }
+
+    if (!isValidPhoneNumber(cleanedPhone)) {
+      toast.error(PHONE_NUMBER_MESSAGE);
       return;
     }
 
     setIsSubmitting(true);
     try {
       await submitOnboarding({
-        address: formData.address,
-        phone: formData.phone,
+        address: trimmedAddress,
+        phone: cleanedPhone,
         patron_type: formData.patron_type,
         department: formData.patron_type === "faculty" ? undefined : formData.department,
       });
@@ -129,6 +142,7 @@ export function OnboardingForm({ initialData, activeAccount = false }: Onboardin
             <Input 
               id="address"
               autoComplete="street-address"
+              maxLength={250}
               placeholder="House No., Street, Brgy, City"
               value={formData.address}
               onChange={(e) => setFormData(prev => ({ ...prev, address: e.target.value }))}
@@ -146,13 +160,12 @@ export function OnboardingForm({ initialData, activeAccount = false }: Onboardin
               id="phone"
               autoComplete="tel"
               type="tel"
+              inputMode="numeric"
+              maxLength={PHONE_INPUT_MAX_LENGTH}
               placeholder="e.g. 09123456789"
               value={formData.phone}
               onChange={(e) => {
-                const value = e.target.value.replace(/\D/g, "");
-                if (value.length <= 11) {
-                  setFormData(prev => ({ ...prev, phone: value }));
-                }
+                setFormData(prev => ({ ...prev, phone: sanitizePhoneInput(e.target.value) }));
               }}
               className="h-11 rounded-xl transition-all focus-visible:ring-primary/20"
               required

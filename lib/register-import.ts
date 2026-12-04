@@ -36,7 +36,8 @@ const registerBookSchema = z.object({
   section: text(80),
   location: text(80),
   dewey_decimal: text(40),
-  category: text(120),
+  // Same limit as the category API, so a category made by the import can be edited.
+  category: text(100),
 });
 const registerCopySchema = z.object({
   accession_number: newAccessionNumberSchema,

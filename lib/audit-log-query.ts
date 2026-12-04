@@ -7,9 +7,10 @@ export function auditSearchPattern(input: string) {
   return JSON.stringify(`%${input.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_')}%`);
 }
 
-// Quotes, separators, operators and control characters can break the PostgREST `or` filter; drop them.
+// auditSearchPattern quotes the value, so punctuation (O'Brien, Barnes & Noble, "Title: Subtitle")
+// is searched as typed. Only invisible control characters are dropped.
 export function auditSearchTerm(input: string) {
-  return input.replace(/[\u0000-\u001f\u007f'"`\\,()=;*:<>|&!]/g, '').replace(/\s+/g, ' ').trim().slice(0, 150);
+  return input.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 150);
 }
 
 const filtersSchema = z.object({

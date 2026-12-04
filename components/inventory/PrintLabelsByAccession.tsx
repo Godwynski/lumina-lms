@@ -53,7 +53,7 @@ export function PrintLabelsByAccession({ range, onFindBook }: { range?: LabelRan
       <form onSubmit={find} className="space-y-3">
         <label htmlFor="qr-accession-selection" className="block font-medium">Accession numbers or ranges</label>
         <Textarea id="qr-accession-selection" rows={2} maxLength={8000} value={selection} disabled={loading}
-          placeholder="3, 250-260, 4, 79"
+          placeholder="3, 250-260, 4, 79, F-1203"
           aria-describedby="qr-selection-help"
           onChange={(event) => {
             setSelection(event.target.value);

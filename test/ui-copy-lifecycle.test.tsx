@@ -397,4 +397,20 @@ describe('acquisition details for new copies', () => {
       publisher: 'Vibal', edition: null, author_number: 'L97', copyright_text: '1998-99',
     }) });
   });
+
+  it('normalizes hyphenated ISBN input to clean digits when saving a title without an ISBN', async () => {
+    actions.updateBook.mockResolvedValue({ success: true, data: { ...book, isbn: '9780132350884' } });
+    const { container } = await renderClient(
+      <AdminManagementContent initialBook={{ ...book, isbn: undefined }} initialCopies={[copy(1)]} canManage onClose={vi.fn()} />
+    );
+    const tab = Array.from(container.querySelectorAll('[role="tab"]')).find((item) => item.textContent === 'Book information');
+    await pressKey(tab, 'Enter');
+    await clickElement(button(container, 'Edit book information'));
+    await typeIntoInput(input(container, 'ISBN'), '978-0-13-235088-4');
+    await submitForm(input(container, 'ISBN')?.form);
+    expect(actions.updateBook).toHaveBeenCalledWith({
+      id: book.id,
+      bookData: expect.objectContaining({ isbn: '9780132350884' }),
+    });
+  });
 });

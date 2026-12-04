@@ -142,6 +142,7 @@ export default function NotificationsPage() {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
             <Input
               type="search"
+              maxLength={120}
               aria-label="Search all notifications"
               placeholder="Filter events..."
               className="app-toolbar-control h-11 pl-9 border-border/50"

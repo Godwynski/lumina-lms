@@ -3,7 +3,8 @@
 import { z } from 'zod';
 import { createSafeAction } from '@/lib/actions/action-utils';
 import { revalidateTag } from 'next/cache';
-import { BookSchema } from '@/lib/validations/catalog';
+import { BookSchema, BookUpdateSchema } from '@/lib/validations/catalog';
+import { cleanIsbn, isIsbnShaped } from '@/lib/isbn';
 import { logger } from '@/lib/logger';
 import { assertStaffCatalogAccess } from './auth';
 import { fetchBooksCore } from '@/lib/actions/books-core';
@@ -32,8 +33,13 @@ export async function getBooks(
   return { data: books, count: total };
 }
 
+const ISBN_SHAPE_MESSAGE = 'ISBN must have 10 or 13 digits (the last may be X).';
+
+/** A typed ISBN must be complete. A wrong check digit is allowed, as in the imports: some books are printed with one. */
+const completeIsbn = (isbn: string | null | undefined) => !isbn?.trim() || isIsbnShaped(isbn);
+
 const CreateBookSchema = z.object({
-  bookData: BookSchema,
+  bookData: BookSchema.refine((book) => completeIsbn(book.isbn), { path: ['isbn'], message: ISBN_SHAPE_MESSAGE }),
   copiesCount: z.number().int().min(0).max(100).default(1),
   acquisition: copyAcquisitionSchema.optional(),
 });
@@ -107,8 +113,15 @@ export const createBook = createSafeAction(
 );
 
 export const updateBook = createSafeAction(
-  z.object({ id: z.string(), bookData: BookSchema.partial() }),
+  z.object({ id: z.string(), bookData: BookUpdateSchema }),
   async ({ id, bookData }, { supabase }) => {
+    // Only a changed ISBN is checked, so a title saved with an older ISBN can still be edited.
+    if (typeof bookData.isbn === 'string' && bookData.isbn.trim() && !isIsbnShaped(bookData.isbn)) {
+      const { data: saved, error: readError } = await supabase.from('books').select('isbn').eq('id', id).single();
+      if (readError) throw new Error(readError.message);
+      if (cleanIsbn(saved?.isbn ?? '') !== cleanIsbn(bookData.isbn)) throw new Error(ISBN_SHAPE_MESSAGE);
+    }
+
     // The audit_books_update trigger records the old and new values.
     const { data, error } = await supabase
       .from('books')

@@ -3,6 +3,7 @@
 import { z } from 'zod';
 import { createSafeAction } from './action-utils';
 import { accessionNumberSchema } from '@/lib/validations/catalog';
+import { toIdentifier } from '@/lib/identifiers';
 import { logger } from '@/lib/logger';
 import { revalidateTag, revalidatePath } from 'next/cache';
 import { SupabaseClient } from '@supabase/supabase-js';
@@ -102,7 +103,9 @@ const isAccessionNumber = (value: string) => accessionNumberSchema.safeParse(val
 /** Typed entry: staff often key in the accession number printed on the label instead of the QR text. */
 async function toCopyQr(supabase: SupabaseClient, value: string): Promise<string> {
   const trimmed = value.trim();
-  if (/^QR-/i.test(trimmed) || !isAccessionNumber(trimmed)) return trimmed;
+  // QR codes are saved in capitals (QR-6010), so a typed "qr-6010" is the same copy.
+  if (/^QR-/i.test(trimmed)) return trimmed.toUpperCase();
+  if (!isAccessionNumber(trimmed)) return trimmed;
   const { data } = await supabase
     .from('book_copies')
     .select('qr_string')
@@ -131,7 +134,8 @@ export const resolveScan = createSafeAction(
     isManual: z.boolean().default(false)
   }),
   async ({ scanValue, expectedType, isManual }, { supabase, userId: staffUserId }) => {
-    const value = scanValue.trim();
+    // Card numbers, patron IDs and QR codes are saved in capitals; a typed lowercase ID is the same ID.
+    const value = toIdentifier(scanValue);
 
     // 1. Try resolving as Library Card (Student)
     if (expectedType !== 'book') {
@@ -280,6 +284,7 @@ export const checkoutBook = createSafeAction(
   }),
   async ({ studentCardQr, bookQr: rawBookQr, idempotencyKey, previewOnly, isManual, overrideReason }, { supabase, profile: staff, role: staffRole }) => {
     const bookQr = await toCopyQr(supabase, rawBookQr);
+    const cardNumber = toIdentifier(studentCardQr);
     const trimmedOverride = overrideReason?.trim() || null;
 
     // 1. Pre-validation: Eligibility & Override Check (only if not preview)
@@ -296,7 +301,7 @@ export const checkoutBook = createSafeAction(
        const { data: card } = await supabase
          .from('library_cards')
          .select('user_id')
-         .eq('card_number', studentCardQr.trim())
+         .eq('card_number', cardNumber)
          .single();
        
        if (card) {
@@ -317,7 +322,7 @@ export const checkoutBook = createSafeAction(
     const hasOverride = !previewOnly && isBlocked && Boolean(trimmedOverride);
     const { data, error } = await admin.rpc('process_qr_checkout', {
       p_librarian_id: String(staff.id),
-      p_card_qr: studentCardQr.trim(),
+      p_card_qr: cardNumber,
       p_book_qr: bookQr.trim(),
       p_idempotency_key: idempotencyKey ?? null,
       p_preview_only: previewOnly,

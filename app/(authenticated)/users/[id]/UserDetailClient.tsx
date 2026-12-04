@@ -29,6 +29,12 @@ import { createClient } from "@/lib/supabase/client";
 import { mapProfileToUser } from "@/lib/utils/mappers";
 import { bustAvatarCache } from "@/lib/utils/avatar-cache";
 import type { User } from "@/lib/types";
+import {
+  isValidPhoneNumber,
+  PHONE_INPUT_MAX_LENGTH,
+  PHONE_NUMBER_MESSAGE,
+  sanitizePhoneInput,
+} from "@/lib/input-sanitizers";
 
 function profileForm(user: User) {
   return {
@@ -163,6 +169,16 @@ export function UserDetailClient({
 
   const handleUpdateProfile = async () => {
     if (!isDirty || isSaving) return;
+    if (!form.name.trim()) {
+      toast.error("Display name is required.");
+      return;
+    }
+    const cleanedPhone = sanitizePhoneInput(form.phone);
+    // Only a changed number is checked, so an older saved number does not block other edits.
+    if (cleanedPhone && !sameField("phone", form, savedForm) && !isValidPhoneNumber(cleanedPhone)) {
+      toast.error(PHONE_NUMBER_MESSAGE);
+      return;
+    }
     setIsSaving(true);
 
     try {
@@ -336,6 +352,7 @@ export function UserDetailClient({
                 <div className="grid gap-4 sm:grid-cols-2">
                   <FieldGroup label="Display Name">
                     <Input
+                      maxLength={120}
                       value={form.name}
                       onChange={e => setForm(prev => ({ ...prev, name: e.target.value }))}
                       placeholder="Full name"
@@ -347,6 +364,7 @@ export function UserDetailClient({
                     <div className="relative">
                       <Building className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                       <Input
+                        maxLength={120}
                         value={form.department || ""}
                         onChange={e => setForm(prev => ({ ...prev, department: e.target.value }))}
                         placeholder="e.g. IT, Admin"
@@ -362,12 +380,12 @@ export function UserDetailClient({
                     <div className="relative">
                       <Phone className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                       <Input
+                        type="tel"
+                        inputMode="numeric"
+                        maxLength={PHONE_INPUT_MAX_LENGTH}
                         value={form.phone}
                         onChange={(e) => {
-                          const value = e.target.value.replace(/\D/g, "");
-                          if (value.length <= 11) {
-                            setForm(prev => ({ ...prev, phone: value }));
-                          }
+                          setForm(prev => ({ ...prev, phone: sanitizePhoneInput(e.target.value) }));
                         }}
                         placeholder="Contact number"
                         className="h-10 rounded-lg pl-9 text-sm"
@@ -379,6 +397,7 @@ export function UserDetailClient({
                     <div className="relative">
                       <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                       <Input
+                        maxLength={250}
                         value={form.address}
                         onChange={e => setForm(prev => ({ ...prev, address: e.target.value }))}
                         placeholder="Street, City"

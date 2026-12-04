@@ -20,6 +20,7 @@ import {
   Zap
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { blockNonIntegerKeys } from "@/lib/input-sanitizers";
 import { DEFAULT_POLICIES, type PolicyConfig } from "@/lib/actions/policy-constants";
 import { IdentityListManager } from "./IdentityListManager";
 import { SupportFAQManager } from "./SupportFAQManager";
@@ -270,6 +271,7 @@ export function PolicyField({
                 max={validation?.max}
                 step={validation?.type === "number" ? 1 : undefined}
                 value={draft ?? value ?? ""}
+                onKeyDown={validation?.type === "number" ? blockNonIntegerKeys : undefined}
                 onChange={(e) => handleValueChange(e.target.value)}
                 onBlur={() => { if (!fieldError) setDraft(null); }}
                 disabled={loading || disabled}

@@ -166,12 +166,13 @@ export function PolicyCommitModal({
                   "text-[11px] font-semibold uppercase transition-colors",
                   isFormValid ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"
                 )}>
-                  {reason.length < 10 ? `${10 - reason.length} chars min` : 'Validated'}
+                  {reason.trim().length < 10 ? `${10 - reason.trim().length} chars min` : 'Validated'}
                 </span>
               </div>
               <div className="relative group">
                 <Textarea
                   id={reasonId}
+                  maxLength={500}
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   placeholder="Provide a detailed reason for these changes for the audit log..."

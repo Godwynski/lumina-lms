@@ -504,14 +504,27 @@ export async function getLabelsByAccession(from: string, to: string, copyIds?: s
 
 type AccessionSpan = { first: number; last: number; automatic: boolean };
 
-function parseLabelSelection(selection: string): AccessionSpan[] | null {
+/**
+ * A register number with letters, such as F-1203 or 7504A, typed on its own. Only numbers can
+ * form a range. "ACC-" stays reserved for the system's numbers, so "3-ACC-4" is still a mistake.
+ */
+const isLetteredAccession = (entry: string) =>
+  /^[A-Za-z0-9-]{1,20}$/.test(entry) && /[A-Za-z]/.test(entry) && !/acc-/i.test(entry);
+
+function parseLabelSelection(selection: string): { spans: AccessionSpan[]; lettered: string[] } | null {
   if (typeof selection !== 'string' || selection.length > 8000) return null;
   const entries = selection.trim().split(/\s*[,;]\s*|\s*\n\s*/);
 
   const spans: AccessionSpan[] = [];
+  const lettered = new Map<string, string>();
   for (const entry of entries) {
     const match = /^(ACC-)?(\d{1,12})(?:\s*[-–]\s*(ACC-)?(\d{1,12}))?$/i.exec(entry);
-    if (!match || (!match[1] && match[3])) return null;
+    if (!match) {
+      if (!isLetteredAccession(entry)) return null;
+      lettered.set(entry.toUpperCase(), entry);
+      continue;
+    }
+    if (!match[1] && match[3]) return null;
     const first = Number(match[2]);
     const last = Number(match[4] ?? match[2]);
     if (last < first) return null;
@@ -528,27 +541,33 @@ function parseLabelSelection(selection: string): AccessionSpan[] | null {
       merged.push(span);
     }
   }
-  return merged;
+  return { spans: merged, lettered: [...lettered.values()] };
 }
 
 export async function getLabelsForSelection(selection: string) {
   const supabase = await assertStaffCatalogAccess();
-  const spans = parseLabelSelection(selection);
-  if (!spans) {
-    return { success: false as const, error: 'Enter accession numbers or ascending ranges, for example 3, 250-260, 79 or ACC-00250–ACC-00260.' };
+  const parsed = parseLabelSelection(selection);
+  if (!parsed) {
+    return { success: false as const, error: 'Enter accession numbers or ascending ranges, for example 3, 250-260, 79, F-1203 or ACC-00250–ACC-00260.' };
   }
-  if (spans.length > MAX_LABELS) {
+  const { spans, lettered } = parsed;
+  if (spans.length + lettered.length > MAX_LABELS) {
     return { success: false as const, error: 'Use at most 200 individual numbers or separate ranges per selection.' };
   }
 
   const copies: LabelCopy[] = [];
   // Keep the encoded filters short enough for the database HTTP endpoint.
   const rangesPerRequest = 20;
-  for (let start = 0; start < spans.length; start += rangesPerRequest) {
-    const filters = spans.slice(start, start + rangesPerRequest).map(({ first, last, automatic }) => {
+  // Lettered numbers hold only letters, digits and "-", so they are safe in the filter; matched in any letter case.
+  const filtersAll = [
+    ...spans.map(({ first, last, automatic }) => {
       const series = automatic ? 'imatch.^ACC-[0-9]+$' : 'match.^[0-9]+$';
       return `and(accession_sort.gte.${first},accession_sort.lte.${last},accession_number.${series})`;
-    });
+    }),
+    ...lettered.map((accession) => `accession_number.ilike.${accession}`),
+  ];
+  for (let start = 0; start < filtersAll.length; start += rangesPerRequest) {
+    const filters = filtersAll.slice(start, start + rangesPerRequest);
     const { data, error } = await labelCopies(supabase).or(filters.join(','))
       .order('accession_sort').order('accession_number').limit(MAX_LABELS + 1 - copies.length);
     if (error) return { success: false as const, error: 'Could not load the labels.' };
@@ -559,11 +578,13 @@ export async function getLabelsForSelection(selection: string) {
   }
 
   const accessionKey = (number: number, automatic: boolean) => automatic ? `ACC-${number}` : String(number);
-  const found = new Set(copies.map(({ accession_number }) => accessionKey(
+  const found = new Set(copies.filter(({ accession_number }) => /^(ACC-)?\d+$/i.test(accession_number)).map(({ accession_number }) => accessionKey(
     Number(accession_number.replace(/^ACC-/i, '')), /^ACC-/i.test(accession_number),
   )));
+  const foundLettered = new Set(copies.map(({ accession_number }) => accession_number.toUpperCase()));
+  const missingLettered = lettered.filter((accession) => !foundLettered.has(accession.toUpperCase()));
   const requested = spans.reduce((count, { first, last }) => count + last - first + 1, 0);
-  const examples: string[] = [];
+  const examples: string[] = missingLettered.slice(0, 8);
   for (const { first, last, automatic } of spans) {
     for (let number = first; number <= last && examples.length < 8; number++) {
       if (!found.has(accessionKey(number, automatic))) {
@@ -571,7 +592,7 @@ export async function getLabelsForSelection(selection: string) {
       }
     }
   }
-  return { success: true as const, labels: copies.map(toLabel), missing: { count: requested - found.size, examples } };
+  return { success: true as const, labels: copies.map(toLabel), missing: { count: requested - found.size + missingLettered.length, examples } };
 }
 
 /** Register accession numbers already in the catalog, so an import can skip them. */

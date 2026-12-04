@@ -322,6 +322,23 @@ describe('lib/actions/action-utils', () => {
     expect(await action({ ok: true })).toEqual({ success: true, data: { ok: true } });
   });
 
+  it('explains a malformed record ID instead of showing the database message', async () => {
+    mockGetMe.mockResolvedValueOnce(makeMe('librarian'));
+    const action = createSafeAction(null, async () => {
+      throw new Error('invalid input syntax for type uuid: "book-x"');
+    });
+    expect(await action({})).toEqual({
+      success: false,
+      error: 'That record could not be found. Refresh the page and try again.',
+    });
+
+    mockGetMe.mockResolvedValueOnce(makeMe('librarian'));
+    const other = createSafeAction(null, async () => {
+      throw new Error('Copy not found.');
+    });
+    expect(await other({})).toEqual({ success: false, error: 'Copy not found.' });
+  });
+
   it('maps Zod validation issues into validationErrors keyed by dotted path', async () => {
     mockGetMe.mockResolvedValueOnce(makeMe('librarian'));
     const action = createSafeAction(TestSchema, async () => ({ id: '1' }));

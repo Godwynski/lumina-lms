@@ -1,27 +1,38 @@
 import { z } from "zod";
 
+/** Same limit as the accession register import, so imported titles can be edited. */
+export const MAX_BOOK_TITLE_LENGTH = 500;
+
 export const BookSchema = z.object({
-  title: z.string().min(1, "Title is required").max(255),
-  author: z.string().min(1, "Author is required").max(255),
+  title: z.string().trim().min(1, "Title is required").max(MAX_BOOK_TITLE_LENGTH, `Title must be ${MAX_BOOK_TITLE_LENGTH} characters or fewer`),
+  author: z.string().trim().min(1, "Author is required").max(255),
   isbn: z.string()
     .optional()
     .nullable()
-    .refine((val) => !val || /^[\d-]+X?$/i.test(val.trim()), {
-      message: "ISBN must contain only numbers, hyphens, or a trailing X",
+    .refine((val) => !val || /^[\d\s-]+X?$/i.test(val.trim()), {
+      message: "ISBN must contain only numbers, spaces, hyphens, or a trailing X",
     }),
   category_id: z.string().uuid("Invalid category ID").optional().nullable(),
-  description: z.string().optional().nullable(),
+  description: z.string().max(4000).optional().nullable(),
   published_year: z.number().int().min(1000).max(new Date().getFullYear() + 1).optional().nullable(),
   is_active: z.boolean().default(true),
   cover_url: z.string().optional().nullable(),
   tags: z.array(z.string()).optional(),
-  location: z.string().optional().nullable(),
-  section: z.string().optional().nullable(),
-  dewey_decimal: z.string().optional().nullable(),
+  location: z.string().trim().max(80).optional().nullable(),
+  section: z.string().trim().max(80).optional().nullable(),
+  dewey_decimal: z.string().trim().max(40).optional().nullable(),
   edition: z.string().trim().max(120).optional().nullable(),
   publisher: z.string().trim().max(255).optional().nullable(),
   author_number: z.string().trim().max(40).optional().nullable(),
   copyright_text: z.string().trim().max(40).optional().nullable(),
+});
+
+/**
+ * For edits: every field optional and nothing filled in by default. A default here would
+ * overwrite the saved value, e.g. is_active: true would restore an archived title.
+ */
+export const BookUpdateSchema = BookSchema.omit({ is_active: true }).partial().extend({
+  is_active: z.boolean().optional(),
 });
 
 export const accessionNumberSchema = z.string().trim()

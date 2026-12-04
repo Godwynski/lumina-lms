@@ -107,6 +107,36 @@ export const DEFAULT_POLICIES: Record<string, PolicyConfig> = {
 
 export const DEFAULT_STUDENT_FAQS = JSON.parse(DEFAULT_POLICIES.student_faq_list.value) as { question: string; answer: string }[];
 
+// Same limits as the Policies screen (IdentityListManager, SupportFAQManager).
+export const MAX_PROGRAMS = 100;
+export const MAX_PROGRAM_LENGTH = 60;
+export const MAX_FAQS = 50;
+export const MAX_FAQ_QUESTION_LENGTH = 120;
+export const MAX_FAQ_ANSWER_LENGTH = 600;
+
+const isText = (value: unknown, max: number): value is string =>
+  typeof value === "string" && value.trim().length > 0 && value.length <= max;
+
+/** The program list: 1 to 100 different names, each up to 60 characters. */
+export function isValidProgramList(value: unknown): value is string[] {
+  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_PROGRAMS) return false;
+  if (!value.every((name) => isText(name, MAX_PROGRAM_LENGTH))) return false;
+  return new Set(value.map((name: string) => name.trim().toLowerCase())).size === value.length;
+}
+
+/** The FAQ: up to 50 question and answer pairs (questions up to 120 characters, answers up to 600). */
+export function isValidFaqList(value: unknown): value is { question: string; answer: string }[] {
+  return Array.isArray(value) && value.length <= MAX_FAQS && value.every((item) =>
+    typeof item === "object" && item !== null && !Array.isArray(item) &&
+    isText((item as Record<string, unknown>).question, MAX_FAQ_QUESTION_LENGTH) &&
+    isText((item as Record<string, unknown>).answer, MAX_FAQ_ANSWER_LENGTH));
+}
+
+const JSON_SHAPES: Record<string, (value: unknown) => boolean> = {
+  academic_programs: isValidProgramList,
+  student_faq_list: isValidFaqList,
+};
+
 // Used by the policy-settings route. Exported so test/db-real.test.ts can check
 // that every accepted value still works in the real checkout SQL.
 export function isValidPolicyValue(key: string, value: string) {
@@ -130,9 +160,10 @@ export function isValidPolicyValue(key: string, value: string) {
   }
 
   if (validation.type === "json") {
+    // The screens that read these settings expect a particular shape; any other JSON would break them.
     try {
-      JSON.parse(value);
-      return true;
+      const parsed: unknown = JSON.parse(value);
+      return JSON_SHAPES[key]?.(parsed) ?? true;
     } catch {
       return false;
     }

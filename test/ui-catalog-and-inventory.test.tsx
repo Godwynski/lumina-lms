@@ -1185,7 +1185,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
         expect(mockUpdateBook).not.toHaveBeenCalled();
         await typeIntoInput(isbn, '978-0132350884');
         await save(container);
-        expect(mockUpdateBook).toHaveBeenCalledWith({ id: 'book-1', bookData: expect.objectContaining({ cover_url: null, isbn: '978-0132350884' }) });
+        expect(mockUpdateBook).toHaveBeenCalledWith({ id: 'book-1', bookData: expect.objectContaining({ cover_url: null, isbn: '9780132350884' }) });
       });
 
       it('does not let a recorded ISBN be changed', async () => {

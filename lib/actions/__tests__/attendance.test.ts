@@ -158,6 +158,42 @@ describe('attendance server actions', () => {
     });
   });
 
+  describe('recordAttendanceByCard typed IDs in any letter case', () => {
+    it('checks in a library card typed in lowercase', async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-06-15T03:00:00Z'));
+      supaMock.setTableResponse('library_cards', {
+        user_id: 'patron-1',
+        profiles: { full_name: 'Ana Santos', status: 'ACTIVE' },
+      });
+      const activeCheck = createMockQueryBuilder(null);
+      const insertBuilder = createMockQueryBuilder(null);
+      let attCalls = 0;
+      supaMock.from.mockImplementation((table: string) => {
+        if (table === 'attendance') {
+          attCalls += 1;
+          return attCalls === 1 ? activeCheck : insertBuilder;
+        }
+        return supaMock.getTableBuilder(table);
+      });
+
+      const res = await recordAttendanceByCard({ cardNumber: ' lib-2026-a1b2c3d4 ', mode: 'in', isManual: true });
+      expect(res.success).toBe(true);
+      expect(supaMock.getTableBuilder('library_cards').eq).toHaveBeenCalledWith('card_number', 'LIB-2026-A1B2C3D4');
+    });
+
+    it('looks up a lowercase patron ID in capitals and still rejects an unknown one', async () => {
+      supaMock.setTableResponse('library_cards', null);
+      supaMock.setTableResponse('profiles', null);
+      const res = await recordAttendanceByCard({ cardNumber: 'stu-999999', mode: 'in', isManual: true });
+      expect(res).toEqual({
+        success: false,
+        error: 'The identifier is not recognized by the system. Please ensure the user has an active account.',
+      });
+      expect(supaMock.getTableBuilder('profiles').eq).toHaveBeenCalledWith('student_id', 'STU-999999');
+    });
+  });
+
   describe('recordAttendanceByCard 5 mode outcomes (QR and manual)', () => {
     it.each([false, true])(
       '1) mode=in, no open record -> checks in (isManual=%s)',

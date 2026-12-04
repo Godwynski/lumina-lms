@@ -1,7 +1,7 @@
 'use server';
 
 import { getMe } from '@/lib/auth-helpers';
-import { sanitizeFilterInput } from '@/lib/utils';
+import { ilikeFilterValue } from '@/lib/utils';
 import { mapProfileToUser } from '@/lib/utils/mappers';
 
 import type { User } from '@/lib/types';
@@ -65,7 +65,7 @@ export async function getUsers(options: {
 
   if (options.search?.trim()) {
     const raw = options.search.trim();
-    const safe = sanitizeFilterInput(raw);
+    const safe = ilikeFilterValue(raw);
     const safeEmail = raw.replace(/["(),\\]/g, '');
     const orConditions = [
       `full_name.ilike.%${safe}%`,

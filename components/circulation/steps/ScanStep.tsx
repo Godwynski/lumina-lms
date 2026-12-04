@@ -109,6 +109,7 @@ export function ScanStep({
               aria-describedby={entryHintId}
               id="circulation-code"
               ref={inputRef}
+              maxLength={64}
               value={manualValue}
               onChange={(e) => setManualValue(e.target.value.toUpperCase())}
               placeholder={placeholder}

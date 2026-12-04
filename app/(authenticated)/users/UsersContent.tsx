@@ -215,6 +215,7 @@ export function UsersContent({ usersPromise, currentRole, initialTab = "all" }: 
               <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <Input
                 type="search"
+                maxLength={120}
                 aria-label="Search users by name or email"
                 placeholder="Search by name or email"
                 className="app-toolbar-control pl-9"

@@ -166,8 +166,8 @@ export function AnalyticsClient({ statsPromise, initialSummaryPromise, initialDa
               }}>
                 <p className="text-sm font-medium">Custom range</p>
                 <div className="grid grid-cols-2 gap-2">
-                  <label className="min-w-0 text-xs">From<input type="date" name="from" required value={draft.from} onChange={event => setDraft({ ...draft, from: event.target.value })} className="mt-1 block w-full rounded-md border bg-background p-1.5 text-sm" /></label>
-                  <label className="min-w-0 text-xs">To<input type="date" name="to" required min={draft.from} value={draft.to} onChange={event => setDraft({ ...draft, to: event.target.value })} className="mt-1 block w-full rounded-md border bg-background p-1.5 text-sm" /></label>
+                  <label className="min-w-0 text-xs">From<input type="date" name="from" required max={draft.to || undefined} value={draft.from} onChange={event => setDraft({ ...draft, from: event.target.value })} className="mt-1 block w-full rounded-md border bg-background p-1.5 text-sm" /></label>
+                  <label className="min-w-0 text-xs">To<input type="date" name="to" required min={draft.from || undefined} value={draft.to} onChange={event => setDraft({ ...draft, to: event.target.value })} className="mt-1 block w-full rounded-md border bg-background p-1.5 text-sm" /></label>
                 </div>
                 {dateError && <p role="alert" className="text-xs text-destructive">{dateError}</p>}
                 <Button type="submit" size="sm" variant="outline" className="w-full">Apply dates</Button>

@@ -300,6 +300,28 @@ describe('Copy records import and export', () => {
     expect(query.not).toHaveBeenCalledWith('status', 'in', '(SOLD,DONATED_OUT,LOST)');
   });
 
+  it('prints labels for register numbers with letters, typed one at a time in any letter case', async () => {
+    server.setTableResponse('book_copies', [
+      { qr_string: 'QR-1', accession_number: '4', books: { title: 'A' } },
+      { qr_string: 'QR-2', accession_number: 'F-1203', books: { title: 'B' } },
+    ]);
+    const result = await getLabelsForSelection('4, f-1203, 7504A');
+    expect(result).toMatchObject({
+      success: true,
+      labels: [{ accessionNumber: '4' }, { accessionNumber: 'F-1203' }],
+      missing: { count: 1, examples: ['7504A'] },
+    });
+    const filter = String(server.getTableBuilder('book_copies').or?.mock.calls[0]?.[0]);
+    expect(filter).toContain('accession_number.ilike.f-1203');
+    expect(filter).toContain('accession_number.ilike.7504A');
+    expect(filter).toContain('accession_sort.gte.4,accession_sort.lte.4');
+
+    // Spaces and symbols are refused, and ACC- stays reserved for the system's numbers.
+    for (const selection of ['3-ACC-4', 'F 1203', 'F-1203%', 'F-1203(x)']) {
+      expect(await getLabelsForSelection(selection)).toMatchObject({ success: false });
+    }
+  });
+
   it('keeps a 200-label limit and rejects invalid selections without querying the copies', async () => {
     for (const selection of ['', '3,', '260-250', '3-ACC-4', '3,accession_sort.gte.1', Array.from({ length: 201 }, (_, index) => index * 2).join(',')]) {
       expect(await getLabelsForSelection(selection)).toMatchObject({ success: false });

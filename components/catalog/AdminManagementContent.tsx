@@ -33,6 +33,12 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import {
+  blockNonIntegerKeys,
+  sanitizeAccessionInput,
+  sanitizeIntegerInput,
+  sanitizeIsbnInput,
+} from '@/lib/input-sanitizers';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
@@ -45,9 +51,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { CopyDetails } from './admin/CopyDetails';
 import { EMPTY_ACQUISITION, OptionalCopyAcquisition } from './CopyAcquisitionFields';
 import { coverFileError } from '@/lib/cover-files';
-import { isValidIsbn } from '@/lib/isbn';
+import { cleanIsbn, isValidIsbn } from '@/lib/isbn';
 import { uploadCover } from '@/lib/upload-cover';
 import { copyAcquisitionSchema, hasCopyAcquisition } from '@/lib/copy-acquisition';
+import { actionErrorMessage } from '@/lib/action-error';
+import { MAX_BOOK_TITLE_LENGTH } from '@/lib/validations/catalog';
 
 // ─── Config ────────────────────────────────────────────────────────────────
 
@@ -257,7 +265,7 @@ export function AdminManagementContent({
       const submissionData = {
         title: editForm.title,
         author: editForm.author,
-        isbn: editForm.isbn.trim() || null,
+        isbn: book.isbn ? editForm.isbn.trim() || null : cleanIsbn(editForm.isbn) || null,
         category_id: editForm.category_id || null,
         description: editForm.description || null,
         published_year: year,
@@ -272,7 +280,7 @@ export function AdminManagementContent({
       };
 
       const result = await updateBook({ id: book.id, bookData: submissionData });
-      if (!result.success) throw new Error(result.error);
+      if (!result.success) throw new Error(actionErrorMessage(result));
       
       setIsEditing(false);
       toast.success('Book metadata updated');
@@ -474,11 +482,11 @@ export function AdminManagementContent({
                   <legend className="mb-3 text-sm font-semibold">Catalog details</legend>
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6 [&_label]:text-sm">
                     <FieldGroup label="Title" className="min-w-0 sm:col-span-2 lg:col-span-6">
-                      <Input value={editForm.title} onChange={(e) => setEditForm((draft) => ({ ...draft, title: e.target.value }))}
+                      <Input maxLength={MAX_BOOK_TITLE_LENGTH} value={editForm.title} onChange={(e) => setEditForm((draft) => ({ ...draft, title: e.target.value }))}
                         className={BOOK_FIELD_CLASS} />
                     </FieldGroup>
                     <FieldGroup label="Author" className="min-w-0 lg:col-span-2">
-                      <Input value={editForm.author} onChange={(e) => setEditForm((draft) => ({ ...draft, author: e.target.value }))}
+                      <Input maxLength={255} value={editForm.author} onChange={(e) => setEditForm((draft) => ({ ...draft, author: e.target.value }))}
                         className={BOOK_FIELD_CLASS} />
                     </FieldGroup>
                     <FieldGroup label="Category" className="min-w-0 lg:col-span-2">
@@ -495,32 +503,34 @@ export function AdminManagementContent({
                     </FieldGroup>
                     <FieldGroup label="Published year" className="min-w-0 sm:col-span-2 lg:col-span-2">
                       <Input type="number" inputMode="numeric" min={1000} max={new Date().getFullYear() + 1}
-                        value={editForm.published_year} onChange={(e) => setEditForm((draft) => ({ ...draft, published_year: e.target.value }))}
+                        value={editForm.published_year}
+                        onKeyDown={blockNonIntegerKeys}
+                        onChange={(e) => setEditForm((draft) => ({ ...draft, published_year: sanitizeIntegerInput(e.target.value, 4) }))}
                         className={BOOK_FIELD_CLASS} />
                     </FieldGroup>
                     <FieldGroup label="ISBN" className="min-w-0 lg:col-span-3">
                       <Input value={editForm.isbn} readOnly={Boolean(book.isbn)} placeholder="Not recorded" maxLength={17}
-                        onChange={(e) => setEditForm((draft) => ({ ...draft, isbn: e.target.value }))}
+                        onChange={(e) => setEditForm((draft) => ({ ...draft, isbn: sanitizeIsbnInput(e.target.value, true) }))}
                         className={cn(BOOK_FIELD_CLASS, book.isbn && 'bg-muted/40 text-muted-foreground')} />
                     </FieldGroup>
                     <FieldGroup label="Call number" className="min-w-0 lg:col-span-3">
-                      <Input value={editForm.dewey_decimal} onChange={(e) => setEditForm((draft) => ({ ...draft, dewey_decimal: e.target.value }))}
+                      <Input maxLength={40} value={editForm.dewey_decimal} onChange={(e) => setEditForm((draft) => ({ ...draft, dewey_decimal: e.target.value }))}
                         className={BOOK_FIELD_CLASS} />
                     </FieldGroup>
                     <FieldGroup label="Edition or volume" className="min-w-0 lg:col-span-3">
-                      <Input value={editForm.edition} onChange={(e) => setEditForm((draft) => ({ ...draft, edition: e.target.value }))}
+                      <Input maxLength={120} value={editForm.edition} onChange={(e) => setEditForm((draft) => ({ ...draft, edition: e.target.value }))}
                         className={BOOK_FIELD_CLASS} placeholder="e.g. 2nd or Vol 1" />
                     </FieldGroup>
                     <FieldGroup label="Publisher" className="min-w-0 lg:col-span-3">
-                      <Input value={editForm.publisher} onChange={(e) => setEditForm((draft) => ({ ...draft, publisher: e.target.value }))}
+                      <Input maxLength={255} value={editForm.publisher} onChange={(e) => setEditForm((draft) => ({ ...draft, publisher: e.target.value }))}
                         className={BOOK_FIELD_CLASS} />
                     </FieldGroup>
                     <FieldGroup label="Author number" className="min-w-0 lg:col-span-3">
-                      <Input value={editForm.author_number} onChange={(e) => setEditForm((draft) => ({ ...draft, author_number: e.target.value }))}
+                      <Input maxLength={40} value={editForm.author_number} onChange={(e) => setEditForm((draft) => ({ ...draft, author_number: e.target.value }))}
                         className={BOOK_FIELD_CLASS} placeholder="e.g. M37c" />
                     </FieldGroup>
                     <FieldGroup label="Copyright (if not a single year)" className="min-w-0 lg:col-span-3">
-                      <Input value={editForm.copyright_text} onChange={(e) => setEditForm((draft) => ({ ...draft, copyright_text: e.target.value }))}
+                      <Input maxLength={40} value={editForm.copyright_text} onChange={(e) => setEditForm((draft) => ({ ...draft, copyright_text: e.target.value }))}
                         className={BOOK_FIELD_CLASS} placeholder="e.g. 1998-99" />
                     </FieldGroup>
                   </div>
@@ -549,15 +559,15 @@ export function AdminManagementContent({
                   <legend className="mb-3 text-sm font-semibold">Shelf placement and description</legend>
                   <div className="grid gap-3 sm:grid-cols-2 [&_label]:text-sm">
                     <FieldGroup label="Shelf location">
-                      <Input value={editForm.location} onChange={(e) => setEditForm((draft) => ({ ...draft, location: e.target.value }))}
+                      <Input maxLength={80} value={editForm.location} onChange={(e) => setEditForm((draft) => ({ ...draft, location: e.target.value }))}
                         className={BOOK_FIELD_CLASS} placeholder="e.g. Second Floor" />
                     </FieldGroup>
                     <FieldGroup label="Section">
-                      <Input value={editForm.section} onChange={(e) => setEditForm((draft) => ({ ...draft, section: e.target.value }))}
+                      <Input maxLength={80} value={editForm.section} onChange={(e) => setEditForm((draft) => ({ ...draft, section: e.target.value }))}
                         className={BOOK_FIELD_CLASS} placeholder="e.g. Fiction" />
                     </FieldGroup>
                     <FieldGroup label="Description" className="sm:col-span-2">
-                      <Textarea value={editForm.description} onChange={(e) => setEditForm((draft) => ({ ...draft, description: e.target.value }))}
+                      <Textarea maxLength={4000} value={editForm.description} onChange={(e) => setEditForm((draft) => ({ ...draft, description: e.target.value }))}
                         className="min-h-24 rounded-lg border-border bg-background text-base shadow-none sm:text-sm" />
                     </FieldGroup>
                   </div>
@@ -645,18 +655,20 @@ export function AdminManagementContent({
                   <FieldGroup label="Number of copies to add">
                     <Input
                       type="number"
+                      inputMode="numeric"
                       min={1}
                       max={50}
                       value={copiesToAdd}
                       aria-label="Number of copies to add"
                       disabled={addCopiesLoading}
-                      onChange={(event) => { setCopiesToAdd(event.target.value); setAddCopiesError(null); }}
+                      onKeyDown={blockNonIntegerKeys}
+                      onChange={(event) => { setCopiesToAdd(sanitizeIntegerInput(event.target.value, 2)); setAddCopiesError(null); }}
                       className="h-9 w-24"
                     />
                   </FieldGroup>
                   <FieldGroup label="First accession number (optional)" className="min-w-0 flex-1 sm:max-w-64">
                     <Input value={firstAccession} maxLength={20} placeholder="Automatic" disabled={addCopiesLoading} aria-label="First accession number"
-                      onChange={(event) => { setFirstAccession(event.target.value); setAddCopiesError(null); }} className="h-9" />
+                      onChange={(event) => { setFirstAccession(sanitizeAccessionInput(event.target.value)); setAddCopiesError(null); }} className="h-9" />
                   </FieldGroup>
                   <div className="flex flex-wrap gap-2">
                     <Button type="button" variant="ghost" size="sm" onClick={closeAddCopies} disabled={addCopiesLoading}>Cancel</Button>

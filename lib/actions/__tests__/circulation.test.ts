@@ -533,7 +533,8 @@ describe('circulation server actions', () => {
       supaMock.from.mockClear();
       expect((await checkoutBook({ studentCardQr: 'LIB-1001', bookQr: 'qr-5', previewOnly: true })).success).toBe(true);
       expect(supaMock.from).not.toHaveBeenCalled();
-      expect(adminMock.rpc).toHaveBeenLastCalledWith('process_qr_checkout', expect.objectContaining({ p_book_qr: 'qr-5' }));
+      // QR codes are saved in capitals, so a typed lowercase code is sent as the saved one.
+      expect(adminMock.rpc).toHaveBeenLastCalledWith('process_qr_checkout', expect.objectContaining({ p_book_qr: 'QR-5' }));
 
       // Unknown value: passed through unchanged so the RPC reports COPY_NOT_FOUND.
       supaMock.setTableResponse('book_copies', null);
@@ -1111,6 +1112,56 @@ describe('circulation server actions', () => {
         success: false,
         error: 'The identifier is not recognized by the circulation system.',
       });
+    });
+  });
+
+  describe('typed IDs in any letter case', () => {
+    it('finds a library card typed in lowercase', async () => {
+      supaMock.setTableResponse('library_cards', {
+        card_number: 'LIB-2026-A1B2C3D4',
+        status: 'ACTIVE',
+        user_id: 'student-1',
+        profiles: { full_name: 'Maria Clara', student_id: 'STU-123456', status: 'ACTIVE' },
+      });
+      const res = await resolveScan({ scanValue: ' lib-2026-a1b2c3d4 ', expectedType: 'student', isManual: true });
+      expect(res.success).toBe(true);
+      expect(supaMock.getTableBuilder('library_cards').eq).toHaveBeenCalledWith('card_number', 'LIB-2026-A1B2C3D4');
+    });
+
+    it('finds a patron ID typed in lowercase', async () => {
+      const ownCard = createMockQueryBuilder({
+        card_number: 'LIB-2026-0000AAAA', status: 'ACTIVE', user_id: 'student-2',
+        profiles: { full_name: 'Jose Rizal', student_id: 'STU-123456', status: 'ACTIVE' },
+      });
+      const noCard = createMockQueryBuilder(null, null);
+      const profileBuilder = createMockQueryBuilder({ id: 'student-2' });
+      let cardCalls = 0;
+      supaMock.from.mockImplementation((table: string) => {
+        if (table === 'library_cards') return cardCalls++ === 0 ? noCard : ownCard;
+        if (table === 'profiles') return profileBuilder;
+        return createMockQueryBuilder([], null);
+      });
+      const res = await resolveScan({ scanValue: 'stu-123456', expectedType: 'student', isManual: true });
+      expect(res.success).toBe(true);
+      expect(profileBuilder.eq).toHaveBeenCalledWith('student_id', 'STU-123456');
+    });
+
+    it('sends a lowercase card number and QR code to checkout in capitals', async () => {
+      adminMock.setRpcResponse({ ok: true, preview: true, book_title: 'T', student_name: 'S', due_date: '2026-12-01T00:00:00Z' }, null, 'process_qr_checkout');
+      expect((await checkoutBook({ studentCardQr: ' lib-2026-a1b2c3d4 ', bookQr: 'qr-6010', previewOnly: true })).success).toBe(true);
+      expect(adminMock.rpc).toHaveBeenLastCalledWith('process_qr_checkout', expect.objectContaining({
+        p_card_qr: 'LIB-2026-A1B2C3D4',
+        p_book_qr: 'QR-6010',
+      }));
+    });
+
+    it('still rejects an ID with different letters or numbers', async () => {
+      supaMock.setTableResponse('library_cards', null);
+      supaMock.setTableResponse('profiles', null);
+      supaMock.setTableResponse('book_copies', null);
+      const res = await resolveScan({ scanValue: 'stu-123457', expectedType: 'student', isManual: true });
+      expect(res).toEqual({ success: false, error: 'The identifier is not recognized by the circulation system.' });
+      expect(supaMock.getTableBuilder('profiles').eq).toHaveBeenCalledWith('student_id', 'STU-123457');
     });
   });
 });

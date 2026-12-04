@@ -111,6 +111,8 @@ export const POST = withAuthApi(async (request, { supabase, user, profile }) => 
   }
 });
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 // GET: Get reservations for a book or user
 export const GET = withAuthApi(async (request, { supabase, user, profile }) => {
   try {
@@ -122,6 +124,9 @@ export const GET = withAuthApi(async (request, { supabase, user, profile }) => {
     const status = searchParams.get("status")?.toUpperCase();
     if (status && status !== "ACTIVE" && status !== "READY") {
       return NextResponse.json({ error: "status must be ACTIVE or READY" }, { status: 400 });
+    }
+    if ((bookId && !UUID.test(bookId)) || (userId && !UUID.test(userId))) {
+      return NextResponse.json({ error: "bookId and userId must be valid IDs" }, { status: 400 });
     }
 
     // Open holds: queued (ACTIVE) and waiting at the desk (READY) (P4-CIR-022)

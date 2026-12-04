@@ -161,7 +161,8 @@ describe('Users, Onboarding & Profile Server Actions', () => {
       expect(listBuilder.eq).toHaveBeenCalledWith('status', 'PENDING');
       expect(listBuilder.neq).toHaveBeenCalledWith('role', 'super_admin');
       expect(listBuilder.or).toHaveBeenCalledWith(
-        'full_name.ilike.%johndoe@schooledu1%,email.ilike.%johndoe@schooledu1%,student_id.ilike.%johndoe@schooledu1%,email.eq.john.doe@school.edu1'
+        // Punctuation becomes "_" (any one character) instead of being deleted, so dotted emails still match.
+        'full_name.ilike.%john_doe@school_edu_1_%,email.ilike.%john_doe@school_edu_1_%,student_id.ilike.%john_doe@school_edu_1_%,email.eq.john.doe@school.edu1'
       );
       expect(listBuilder.range).toHaveBeenCalledWith(5, 9);
     });
@@ -368,6 +369,43 @@ describe('Users, Onboarding & Profile Server Actions', () => {
       );
     });
 
+    it('submitOnboarding accepts only a program from the saved list (any letter case) or the one already on the profile', async () => {
+      serverClientHelper.auth.getUser.mockResolvedValue({ data: { user: { id: 'stu-1' } }, error: null });
+      serverClientHelper.setTableResponse('system_settings', { value: '["BS Information Technology","BS Computer Science"]' }, null);
+      serverClientHelper.setTableResponse('profiles', { onboarding_completed: false, status: 'PENDING', department: 'Old Program' }, null);
+
+      await expect(submitOnboarding({ address: 'Alabang', phone: '09171234567', patron_type: 'student', department: 'Made Up Program' }))
+        .rejects.toThrow('Choose an academic program from the list');
+      expect(serverClientHelper.getTableBuilder('profiles').update).not.toHaveBeenCalled();
+
+      await expect(submitOnboarding({ address: 'Alabang', phone: '09171234567', patron_type: 'student', department: 'bs computer science' }))
+        .resolves.toEqual({ success: true });
+      await expect(submitOnboarding({ address: 'Alabang', phone: '09171234567', patron_type: 'student', department: 'Old Program' }))
+        .resolves.toEqual({ success: true });
+
+      // A broken saved list cannot be checked against, so it does not block onboarding.
+      serverClientHelper.setTableResponse('system_settings', { value: '{"mode":"compact"}' }, null);
+      await expect(submitOnboarding({ address: 'Alabang', phone: '09171234567', patron_type: 'student', department: 'Made Up Program' }))
+        .resolves.toEqual({ success: true });
+    });
+
+    it('submitOnboarding refuses a contact number that is not 09 + 11 digits and cleans +63 numbers', async () => {
+      serverClientHelper.auth.getUser.mockResolvedValue({ data: { user: { id: 'fac-1' } }, error: null });
+      serverClientHelper.setTableResponse('profiles', { onboarding_completed: false, status: 'PENDING' }, null);
+      await expect(submitOnboarding({ address: 'Alabang', phone: '8123456', patron_type: 'faculty' }))
+        .rejects.toThrow('Contact number must start with 09 and have 11 digits.');
+      await expect(submitOnboarding({ address: 'Alabang', phone: '+63 917 123 4567', patron_type: 'faculty' }))
+        .resolves.toEqual({ success: true });
+      expect(serverClientHelper.getTableBuilder('profiles').update).toHaveBeenCalledWith(expect.objectContaining({ phone: '09171234567' }));
+    });
+
+    it('getAcademicPrograms falls back to the default list when the saved list holds no names', async () => {
+      serverClientHelper.setTableResponse('system_settings', { value: '[1, null, ""]' }, null);
+      expect(await getAcademicPrograms()).toEqual(['Information Technology', 'Computer Science', 'Business Administration', 'Engineering']);
+      serverClientHelper.setTableResponse('system_settings', { value: '[" BSIT ", 5]' }, null);
+      expect(await getAcademicPrograms()).toEqual(['BSIT']);
+    });
+
     it('submitOnboarding throws when database update fails', async () => {
       serverClientHelper.auth.getUser.mockResolvedValue({ data: { user: { id: 'stu-1' } }, error: null });
       const read = createMockQueryBuilder({ onboarding_completed: false, status: 'PENDING' });
@@ -375,7 +413,7 @@ describe('Users, Onboarding & Profile Server Actions', () => {
       queueProfileBuilders(serverClientHelper, [read, update]);
 
       await expect(
-        submitOnboarding({ address: '123', phone: '456', department: 'CS' })
+        submitOnboarding({ address: '123', phone: '09171234567', department: 'CS' })
       ).rejects.toThrow('Profile update blocked');
       expect(update.update).toHaveBeenCalled();
     });

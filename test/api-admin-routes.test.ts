@@ -275,7 +275,8 @@ describe("Admin API Route Handlers", () => {
       expect(auditBuilder.or).toHaveBeenCalledWith(`subject_copy_id.eq.${copyId},details->copyIds.cs.${JSON.stringify([copyId])}`);
       expect(auditBuilder.eq).toHaveBeenCalledWith("admin_id", userId);
 
-      const expectedPattern = JSON.stringify("%alice\\_50\\%%");
+      // Punctuation is searched as typed inside the quoted pattern; wildcards are literal.
+      const expectedPattern = JSON.stringify("%al(ice):\\_50\\%%");
       const expectedSearchOr = [
         "entity_type",
         "action",
@@ -340,7 +341,8 @@ describe("Admin API Route Handlers", () => {
     const res = await auditLogsGet(new NextRequest(`http://localhost/api/admin/audit-logs?query=${encodeURIComponent("' OR 1=1 --")}`));
     expect(res.status).toBe(200);
     expect((await res.json()).logs).toEqual([]);
-    expect(supabase.getTableBuilder("audit_log_records").or).toHaveBeenCalledWith(expect.stringContaining('OR 11 --'));
+    // The whole text sits inside one quoted value, so it is searched literally and adds no filter.
+    expect(supabase.getTableBuilder("audit_log_records").or).toHaveBeenCalledWith(expect.stringContaining(`reason.ilike.${JSON.stringify("%' OR 1=1 --%")}`));
   });
 
   describe("GET /api/admin/audit-logs/export", () => {
@@ -1093,17 +1095,9 @@ describe("Admin API Route Handlers", () => {
         p_reason: "Updated academic_programs to a list of 2 items (modified)",
       }));
 
-      // 4. JSON object value -> "a configuration object"
-      settingsBuilder.maybeSingle.mockResolvedValueOnce({
-        data: { id: "set-faq", key: "student_faq_list", value: "not-json" },
-        error: null,
-      });
-      adminSupabase.setRpcResponse(
-        { id: "set-faq", key: "student_faq_list", value: JSON.stringify({ mode: "compact" }) },
-        null,
-        "upsert_system_setting"
-      );
-      await policySettingsPost(
+      // 4. A JSON object is not a FAQ list: refused before saving, so the FAQ screen keeps working.
+      adminSupabase.rpc.mockClear();
+      const objectRes = await policySettingsPost(
         new Request("http://localhost/api/admin/policy-settings", {
           method: "POST",
           body: JSON.stringify({
@@ -1113,10 +1107,9 @@ describe("Admin API Route Handlers", () => {
           }),
         })
       );
-      expect(adminSupabase.rpc).toHaveBeenLastCalledWith("upsert_system_setting", expect.objectContaining({
-        p_reason: "Updated student_faq_list to a configuration object",
-        p_description: "Custom description",
-      }));
+      expect(objectRes.status).toBe(400);
+      expect((await objectRes.json()).error).toBe("Invalid policy value");
+      expect(adminSupabase.rpc).not.toHaveBeenCalled();
     });
 
     it("POST returns 500 when admin DB mutation fails", async () => {

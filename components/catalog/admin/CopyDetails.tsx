@@ -8,6 +8,10 @@ import { CopyAcquisitionFields, CopyLifecycleSelect } from '@/components/catalog
 import { recordCopyDisposition, updateCopyAcquisition, updateCopyDetails } from '@/lib/actions/catalog';
 import { copyAcquisitionSchema, copyDispositionSchema, libraryDate, type CopyAcquisition } from '@/lib/copy-acquisition';
 import { copyDetailsSchema } from '@/lib/validations/catalog';
+import {
+  blockNonDecimalKeys,
+  sanitizeDecimalInput,
+} from '@/lib/input-sanitizers';
 import type { Book, BookCopyWithReservation } from '@/lib/types';
 
 const DISPOSITION_LABELS = { SOLD: 'Sold', DONATED_OUT: 'Donated out', LOST: 'Lost' } as const;
@@ -221,7 +225,7 @@ export function CopyDetails({ copy, title, canManage, reportLost, editAcquisitio
             </FieldGroup>
             {PLACE_FIELDS.map(({ key, label, titleKey }) => (
               <FieldGroup key={key} label={label}>
-                <Input className="h-11 min-w-0" value={place[key]} placeholder={title?.[titleKey] ? `Same as title: ${title[titleKey]}` : 'Same as title'}
+                <Input maxLength={key === 'section' || key === 'location' ? 80 : 40} className="h-11 min-w-0" value={place[key]} placeholder={title?.[titleKey] ? `Same as title: ${title[titleKey]}` : 'Same as title'}
                   onChange={(event) => { setPlace({ ...place, [key]: event.target.value }); setError(null); }} />
               </FieldGroup>
             ))}
@@ -267,7 +271,9 @@ export function CopyDetails({ copy, title, canManage, reportLost, editAcquisitio
                 <Input type="date" max={libraryDate()} required className="h-11 min-w-0" value={date} onChange={(event) => { setDate(event.target.value); setError(null); }} />
               </FieldGroup>
               {status === 'SOLD' && <FieldGroup label="Sale amount (₱)">
-                  <Input type="number" inputMode="decimal" min={0} step="0.01" required className="h-11" value={saleAmount} onChange={(event) => { setSaleAmount(event.target.value); setError(null); }} />
+                  <Input type="number" inputMode="decimal" min={0} step="0.01" required className="h-11" value={saleAmount}
+                    onKeyDown={blockNonDecimalKeys}
+                    onChange={(event) => { setSaleAmount(sanitizeDecimalInput(event.target.value)); setError(null); }} />
               </FieldGroup>}
             </fieldset>
             {status && <p className="text-xs text-muted-foreground">{copy.status === 'LOST' ? 'This adds the date to the existing loss record.' : `This copy will be marked ${DISPOSITION_LABELS[status].toLowerCase()}.`}</p>}

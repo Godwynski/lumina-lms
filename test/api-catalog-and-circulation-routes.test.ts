@@ -449,6 +449,9 @@ describe("Catalog, Circulation, Notifications & Cron API Routes", () => {
       expect(readyRes.status).toBe(200);
       expect(supabase.getTableBuilder("reservations").in).toHaveBeenLastCalledWith("status", ["READY"]);
       expect((await reservationsGet(new Request("http://localhost/api/circulation/reservations?status=CANCELLED"))).status).toBe(400);
+      // IDs that are not UUIDs are refused before the database is asked.
+      expect((await reservationsGet(new Request("http://localhost/api/circulation/reservations?bookId=book-1"))).status).toBe(400);
+      expect((await reservationsGet(new Request("http://localhost/api/circulation/reservations?userId=1%20OR%201=1"))).status).toBe(400);
 
       supabase.setTableResponse("reservations", null, { message: "Query error" });
       const errRes = await reservationsGet(

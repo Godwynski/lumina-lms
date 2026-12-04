@@ -3,6 +3,7 @@
 import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { sanitizeIsbnInput } from "@/lib/input-sanitizers";
 
 interface ISBNLookupBarProps {
   isbn: string;
@@ -30,8 +31,9 @@ export function ISBNLookupBar({
             aria-label="ISBN quick lookup"
             onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); if (!isbnLoading && isbn) onFetchData(); } }}
             type="text" 
+            maxLength={17}
             value={isbn}
-            onChange={(e) => onIsbnChange(e.target.value.replace(/[^0-9Xx]/g, '').toUpperCase())}
+            onChange={(e) => onIsbnChange(sanitizeIsbnInput(e.target.value, false))}
             className="h-10 w-full rounded-lg border-border/60 bg-background px-3 text-sm"
             placeholder="Enter ISBN-10 or ISBN-13"
           />

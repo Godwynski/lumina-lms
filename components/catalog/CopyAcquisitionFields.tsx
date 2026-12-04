@@ -8,6 +8,10 @@ import { useFieldControlId } from '@/components/ui/field-context';
 import { FieldGroup } from '@/components/common/FieldGroup';
 import { libraryDate, type CopyAcquisition } from '@/lib/copy-acquisition';
 import { cn } from '@/lib/utils';
+import {
+  blockNonDecimalKeys,
+  sanitizeDecimalInput,
+} from '@/lib/input-sanitizers';
 
 export const EMPTY_ACQUISITION: CopyAcquisition = { method: null, acquiredOn: null, purchasePrice: null };
 
@@ -49,7 +53,16 @@ export function CopyAcquisitionFields({ value, onChange, disabled }: Acquisition
       </FieldGroup>
       {value.method === 'PURCHASED' && (
         <FieldGroup label="Price per copy (₱)">
-          <Input type="number" inputMode="decimal" min={0} step="0.01" className="h-11" value={value.purchasePrice ?? ''} onChange={(event) => onChange({ ...value, purchasePrice: event.target.value || null })} />
+          <Input
+            type="number"
+            inputMode="decimal"
+            min={0}
+            step="0.01"
+            className="h-11"
+            value={value.purchasePrice ?? ''}
+            onKeyDown={blockNonDecimalKeys}
+            onChange={(event) => onChange({ ...value, purchasePrice: sanitizeDecimalInput(event.target.value) || null })}
+          />
         </FieldGroup>
       )}
     </fieldset>

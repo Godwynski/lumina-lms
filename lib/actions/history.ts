@@ -4,7 +4,7 @@ import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { sanitizeFilterInput } from "@/lib/utils";
+import { escapeLikePattern, ilikeFilterValue } from "@/lib/utils";
 import { isAbortError } from "../error-utils";
 import { createSafeAction } from "./action-utils";
 import { SupabaseClient } from "@supabase/supabase-js";
@@ -91,7 +91,8 @@ export async function getBorrowingHistory(
   // Fast path: PostgreSQL RPC covering all fields (timeline dates, status, barcodes, books, patrons) in 1 query
   if (typeof supabase.rpc === 'function') {
     try {
-      const sanitized = searchQuery ? sanitizeFilterInput(searchQuery) : '';
+      // The RPC takes the text as a parameter, so punctuation can stay; only LIKE wildcards are escaped.
+      const sanitized = searchQuery ? escapeLikePattern(searchQuery) : '';
       const rpcParams: Record<string, unknown> = {
         p_user_id: userId,
         p_page: page,
@@ -193,7 +194,7 @@ export async function getBorrowingHistory(
   }
 
   if (searchQuery) {
-    const sanitized = sanitizeFilterInput(searchQuery);
+    const sanitized = ilikeFilterValue(searchQuery);
     if (!userId) {
       const { data: matchingProfiles } = await supabase
         .from("profiles")

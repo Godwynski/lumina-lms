@@ -3,6 +3,9 @@
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { OnboardingSchema } from "@/lib/validations/api";
+import { isValidProgramList } from "@/lib/actions/policy-constants";
+
+const FALLBACK_PROGRAMS = ["Information Technology", "Computer Science", "Business Administration", "Engineering"];
 
 export async function getAcademicPrograms() {
   const supabase = await createClient();
@@ -13,18 +16,34 @@ export async function getAcademicPrograms() {
     .single();
 
   if (error || !data) {
-    return ["Information Technology", "Computer Science", "Business Administration", "Engineering"];
+    return FALLBACK_PROGRAMS;
   }
 
   try {
-    // Try JSON first
+    // Try JSON first. A saved list that is not a list of names falls back to the defaults.
     if (data.value.startsWith('[') && data.value.endsWith(']')) {
-      return JSON.parse(data.value) as string[];
+      const parsed: unknown = JSON.parse(data.value);
+      const names = Array.isArray(parsed)
+        ? parsed.filter((name): name is string => typeof name === 'string' && name.trim().length > 0).map((name) => name.trim())
+        : [];
+      return names.length > 0 ? names : FALLBACK_PROGRAMS;
     }
     // Fallback to comma-separated
     return data.value.split(',').map((s: string) => s.trim()).filter(Boolean);
   } catch {
     return data.value.split(',').map((s: string) => s.trim()).filter(Boolean);
+  }
+}
+
+/** The saved program list, or null when there is none to check against. */
+async function savedProgramList(supabase: Awaited<ReturnType<typeof createClient>>): Promise<string[] | null> {
+  const { data, error } = await supabase.from('system_settings').select('value').eq('key', 'academic_programs').maybeSingle();
+  if (error || typeof data?.value !== 'string') return null;
+  try {
+    const parsed: unknown = JSON.parse(data.value);
+    return isValidProgramList(parsed) ? parsed : null;
+  } catch {
+    return null;
   }
 }
 
@@ -45,13 +64,23 @@ export async function submitOnboarding(formData: {
   }
 
   const { data: profile, error: profileError } = await supabase
-    .from('profiles').select('onboarding_completed, status').eq('id', user.id).single();
+    .from('profiles').select('onboarding_completed, status, department').eq('id', user.id).single();
   if (profileError) throw new Error(profileError.message);
   if (!profile) throw new Error('Profile not found');
   if (profile.onboarding_completed && profile.status !== 'PENDING') throw new Error('Onboarding already completed');
 
   const { address, phone, patron_type, department } = parsed.data;
   const resolvedDepartment = patron_type === "faculty" ? (department?.trim() || null) : department!.trim();
+
+  // A student picks a program from the library's list. The form also offers the program
+  // already saved on the profile, so that one is accepted too.
+  if (patron_type === "student" && resolvedDepartment && resolvedDepartment !== profile.department) {
+    const programs = await savedProgramList(supabase);
+    const chosen = resolvedDepartment.toLowerCase();
+    if (programs && !programs.some((name) => name.trim().toLowerCase() === chosen)) {
+      throw new Error('Choose an academic program from the list');
+    }
+  }
 
   // student_id is not set here: the sign-up trigger and card provisioning assign it,
   // and the profile guard trigger rejects users setting it themselves.

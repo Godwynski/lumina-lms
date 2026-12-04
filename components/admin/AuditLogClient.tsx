@@ -558,6 +558,7 @@ export function AuditLogClient() {
             <div className="app-toolbar-search lg:max-w-md">
               <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input 
+                maxLength={120}
                 aria-label="Search audit records"
                 placeholder="Search records, names, or actions…"
                 value={search}

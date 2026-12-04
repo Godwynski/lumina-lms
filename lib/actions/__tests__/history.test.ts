@@ -255,7 +255,8 @@ describe('history server actions', () => {
           p_page: 2,
           p_page_size: 15,
           p_status: status === 'all' ? null : status,
-          p_search: 'Noli Me',
+          // Passed as a parameter, so punctuation stays; only the LIKE escape character is escaped.
+          p_search: 'Noli (Me),:*\\\\"',
         });
       }
 
@@ -381,7 +382,7 @@ describe('history server actions', () => {
       const borrowBuilder = supaMock.getTableBuilder('borrowing_records');
       expect(borrowBuilder.eq).toHaveBeenCalledWith('user_id', 'student-1');
       expect(borrowBuilder.or).toHaveBeenCalledWith(
-        'title.ilike.%Rizal%,author.ilike.%Rizal%',
+        'title.ilike.%Rizal_%,author.ilike.%Rizal_%',
         { referencedTable: 'book_copies.books' }
       );
     });

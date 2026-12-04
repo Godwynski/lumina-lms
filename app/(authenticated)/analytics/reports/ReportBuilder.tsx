@@ -70,8 +70,8 @@ function Dates({ dates, change }: {
   const error = reportRangeError(dates);
   return <>
     <div className="grid grid-cols-2 gap-2 max-[359px]:grid-cols-1">
-      <Field label="Start date"><Input type="date" className="min-w-0 px-2" value={dates.from} aria-invalid={!!error} aria-describedby={error ? errorId : undefined} onChange={event => change({ ...dates, from: event.target.value })} /></Field>
-      <Field label="End date"><Input type="date" className="min-w-0 px-2" value={dates.to} aria-invalid={!!error} aria-describedby={error ? errorId : undefined} onChange={event => change({ ...dates, to: event.target.value })} /></Field>
+      <Field label="Start date"><Input type="date" max={dates.to || undefined} className="min-w-0 px-2" value={dates.from} aria-invalid={!!error} aria-describedby={error ? errorId : undefined} onChange={event => change({ ...dates, from: event.target.value })} /></Field>
+      <Field label="End date"><Input type="date" min={dates.from || undefined} className="min-w-0 px-2" value={dates.to} aria-invalid={!!error} aria-describedby={error ? errorId : undefined} onChange={event => change({ ...dates, to: event.target.value })} /></Field>
     </div>
     {error && <p id={errorId} role="alert" className="mt-2 text-sm text-destructive">{error}</p>}
   </>;

@@ -18,7 +18,7 @@ export const POST = withAuthApi(async (_req, { supabase }) => {
 
     if (file) {
       if (!ALLOWED_MIME_TYPES.includes(file.type)) {
-        return NextResponse.json({ error: "Invalid file type. Only JPEG, PNG, and WebP are allowed." }, { status: 400 });
+        return NextResponse.json({ error: "Invalid file type. Only JPEG, PNG, WebP and GIF are allowed." }, { status: 400 });
       }
       if (file.size > MAX_UPLOAD_SIZE_BYTES) {
         return NextResponse.json({ error: "File too large. Maximum upload size is 5MB." }, { status: 400 });

@@ -129,3 +129,25 @@ it('persists manage_inventory toggle on save for super_admin and disables permis
   const [, libReq] = patchCalls[patchCalls.length - 1];
   expect(JSON.parse(libReq.body)).not.toHaveProperty('permissions');
 });
+
+it('lets staff save other edits while an older saved number stays, but checks a changed number (09 + 11 digits)', async () => {
+  const legacy = { ...initial, phone: '8123456' };
+  await act(async () => root.render(<UserDetailClient initialUser={legacy} currentRole="super_admin" />));
+  await edit('input[placeholder="Full name"]', 'Renamed Staff');
+  mocks.fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true, user: { ...legacy, name: 'Renamed Staff' } }) });
+  await act(async () => save().click());
+  expect(mocks.fetch.mock.calls.filter(([url]) => url === '/api/users')).toHaveLength(1);
+
+  // A pasted number with dashes is kept whole and cleaned, not cut off at 11 characters.
+  const phone = host.querySelector<HTMLInputElement>('input[placeholder="Contact number"]')!;
+  expect(phone.maxLength).toBeGreaterThanOrEqual(17);
+  await edit('input[placeholder="Contact number"]', '0917-123-4567');
+  expect(phone).toHaveValue('09171234567');
+  await edit('input[placeholder="Contact number"]', '+63 917 123 4567');
+  expect(phone).toHaveValue('09171234567');
+
+  // A changed number that is too short is stopped before saving.
+  await edit('input[placeholder="Contact number"]', '0917123');
+  await act(async () => save().click());
+  expect(mocks.fetch.mock.calls.filter(([url]) => url === '/api/users')).toHaveLength(1);
+});

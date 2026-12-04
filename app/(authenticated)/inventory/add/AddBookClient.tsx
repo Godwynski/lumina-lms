@@ -15,6 +15,7 @@ import { toast } from 'sonner';
 import { NavigationGuard } from '@/components/layout/NavigationGuard';
 import { EMPTY_ACQUISITION } from '@/components/catalog/CopyAcquisitionFields';
 import { copyAcquisitionSchema, hasCopyAcquisition } from '@/lib/copy-acquisition';
+import { actionErrorMessage } from '@/lib/action-error';
 
 const EMPTY_FORM = {
   title: '',
@@ -146,7 +147,7 @@ export function AddBookClient() {
         ...(hasAcquisition ? { acquisition } : {}),
       });
 
-      if (!result.success) throw new Error(result.error);
+      if (!result.success) throw new Error(actionErrorMessage(result));
 
       setSaved(true);
       toast.success('Book added successfully', { description: `${formData.title} has been added to the catalog.` });

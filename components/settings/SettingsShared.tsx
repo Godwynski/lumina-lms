@@ -23,6 +23,7 @@ import {
   getSchoolYearCutoffOptions,
   parseArchiveCutoffDate,
 } from "@/lib/archive";
+import { isValidEmailAddress } from "@/lib/input-sanitizers";
 export { FieldGroup };
 
 export const Section = memo(({ 
@@ -590,8 +591,13 @@ export function TestEmailTool() {
   const [emailType, setEmailType] = useState("test");
 
   const handleTest = async () => {
-    if (!targetEmail.trim()) {
+    const trimmedEmail = targetEmail.trim();
+    if (!trimmedEmail) {
       toast.error("Please enter an email address first.");
+      return;
+    }
+    if (!isValidEmailAddress(trimmedEmail)) {
+      toast.error("Please enter a valid email address.");
       return;
     }
 
@@ -600,7 +606,7 @@ export function TestEmailTool() {
       const res = await fetch("/api/test-email", { 
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: targetEmail.trim(), type: emailType })
+        body: JSON.stringify({ email: trimmedEmail, type: emailType })
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
@@ -638,6 +644,7 @@ export function TestEmailTool() {
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
           <Input 
             type="email"
+            maxLength={254}
             placeholder="Recipient email address" 
             aria-label="Recipient email address"
             value={targetEmail}

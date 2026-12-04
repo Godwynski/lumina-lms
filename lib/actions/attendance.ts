@@ -4,6 +4,7 @@ import { getMe } from "@/lib/auth-helpers";
 import { revalidatePath } from "next/cache";
 import { createSafeAction } from "./action-utils";
 import { z } from "zod";
+import { toIdentifier } from "@/lib/identifiers";
 import { logger } from "@/lib/logger";
 import { sendNotification } from "@/lib/notifications";
 import { isValidPolicyValue } from "./policy-constants";
@@ -98,7 +99,8 @@ export const recordAttendanceByCard = createSafeAction(
     isManual: z.boolean().default(false),
   }),
   async ({ cardNumber, mode, isManual }, { supabase }): Promise<AttendanceActionResult> => {
-    const cleanCardNumber = cardNumber.trim();
+    // Card numbers and patron IDs are saved in capitals; a typed lowercase ID is the same ID.
+    const cleanCardNumber = toIdentifier(cardNumber);
 
     // 1. Find user by card number
     const { data: card, error: cardError } = await supabase

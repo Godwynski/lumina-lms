@@ -311,6 +311,7 @@ export function SupportFAQManager({
               </div>
               <Input
                 id={questionId}
+                maxLength={MAX_Q_LENGTH}
                 placeholder="How do I borrow a book?"
                 value={newQ}
                 onChange={(e) => setNewQ(e.target.value)}
@@ -335,6 +336,7 @@ export function SupportFAQManager({
               </div>
               <Textarea
                 id={answerId}
+                maxLength={MAX_A_LENGTH}
                 placeholder="Enter the detailed answer here..."
                 value={newA}
                 onChange={(e) => setNewA(e.target.value)}

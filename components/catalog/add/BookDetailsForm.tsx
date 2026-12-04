@@ -5,9 +5,15 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { FieldGroup } from "@/components/common/FieldGroup";
 import { cn } from "@/lib/utils";
+import {
+  blockNonIntegerKeys,
+  sanitizeIntegerInput,
+  sanitizeIsbnInput,
+} from "@/lib/input-sanitizers";
 import { BookText, MapPin, Layers, Tag } from "lucide-react";
 import { OptionalCopyAcquisition } from "@/components/catalog/CopyAcquisitionFields";
 import type { CopyAcquisition } from "@/lib/copy-acquisition";
+import { MAX_BOOK_TITLE_LENGTH } from "@/lib/validations/catalog";
 
 interface BookDetailsFormProps {
   formData: {
@@ -63,6 +69,7 @@ export function BookDetailsForm({
             <Input
               type="text"
               required
+              maxLength={MAX_BOOK_TITLE_LENGTH}
               aria-invalid={validationAttempted && !formData.title.trim() ? true : undefined}
               value={formData.title}
               onChange={e => onUpdate({ title: e.target.value })}
@@ -75,6 +82,7 @@ export function BookDetailsForm({
             <Input
               type="text"
               required
+              maxLength={255}
               aria-invalid={validationAttempted && !formData.author.trim() ? true : undefined}
               value={formData.author}
               onChange={e => onUpdate({ author: e.target.value })}
@@ -98,10 +106,12 @@ export function BookDetailsForm({
           <FieldGroup label="Publication Year">
             <Input
               type="number"
+              inputMode="numeric"
               min="1000"
               max={new Date().getFullYear() + 1}
               value={formData.published_year}
-              onChange={event => onUpdate({ published_year: event.target.value })}
+              onKeyDown={blockNonIntegerKeys}
+              onChange={event => onUpdate({ published_year: sanitizeIntegerInput(event.target.value, 4) })}
               placeholder="When available from the ISBN lookup"
               className={UNIFIED_INPUT_CLASS}
             />
@@ -110,6 +120,7 @@ export function BookDetailsForm({
           <FieldGroup label="Description" className="md:col-span-2">
             <Textarea
               rows={4}
+              maxLength={4000}
               value={formData.description}
               onChange={event => onUpdate({ description: event.target.value })}
               placeholder="Book summary or description"
@@ -140,6 +151,7 @@ export function BookDetailsForm({
           <FieldGroup label="Call number">
             <Input
               type="text"
+              maxLength={40}
               value={formData.dewey_decimal}
               onChange={e => onUpdate({ dewey_decimal: e.target.value })}
               placeholder="e.g. 621.389"
@@ -155,8 +167,9 @@ export function BookDetailsForm({
             <FieldGroup label="ISBN Reference">
               <Input
                 type="text"
+                maxLength={17}
                 value={formData.isbn}
-                onChange={e => onUpdate({ isbn: e.target.value.replace(/[^0-9Xx]/g, '').toUpperCase() })}
+                onChange={e => onUpdate({ isbn: sanitizeIsbnInput(e.target.value, false) })}
                 placeholder="9780132350884"
                 className={UNIFIED_INPUT_CLASS}
               />
@@ -169,6 +182,7 @@ export function BookDetailsForm({
             <Tag className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground group-focus-within:text-primary transition-colors" aria-hidden="true" />
             <Input
               type="text"
+              maxLength={300}
               value={formData.tags}
               onChange={e => onUpdate({ tags: e.target.value })}
               placeholder="Programming, Best Practices, Engineering"
@@ -185,6 +199,7 @@ export function BookDetailsForm({
           <FieldGroup label="Section">
             <Input
               type="text"
+              maxLength={80}
               value={formData.section}
               onChange={e => onUpdate({ section: e.target.value })}
               placeholder="e.g. Reference"
@@ -195,6 +210,7 @@ export function BookDetailsForm({
           <FieldGroup label="Exact Location">
             <Input
               type="text"
+              maxLength={80}
               value={formData.location}
               onChange={e => onUpdate({ location: e.target.value })}
               placeholder="e.g. Shelf A-5"
@@ -205,15 +221,15 @@ export function BookDetailsForm({
           <FieldGroup label="Initial Copies">
             <Input
               type="number"
+              inputMode="numeric"
               min="1"
               max="100"
               value={formData.copies}
-              onKeyDown={(e) => {
-                if (['.', 'e', 'E', '+', '-'].includes(e.key)) {
-                  e.preventDefault();
-                }
+              onKeyDown={blockNonIntegerKeys}
+              onChange={e => {
+                const clean = sanitizeIntegerInput(e.target.value, 3);
+                onUpdate({ copies: clean ? Number.parseInt(clean, 10) : 0 });
               }}
-              onChange={e => onUpdate({ copies: parseInt(e.target.value) || 0 })}
               className="h-10 w-full rounded-lg border-border/60 bg-background px-3 text-sm font-semibold text-foreground"
             />
           </FieldGroup>

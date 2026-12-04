@@ -565,6 +565,72 @@ describe('Catalog & Books Server Actions', () => {
       errSpy.mockRestore();
     });
 
+    it('updateBook never fills in is_active, so editing an archived title keeps it archived', async () => {
+      setAuthUser(serverClientHelper, { id: 'lib-1' }, { id: 'lib-1', role: 'librarian', status: 'ACTIVE' });
+      const updateBookBuilder = createMockQueryBuilder({ id: 'book-1', title: 'Edited', is_active: false }, null);
+      queueTableBuilders(serverClientHelper, 'books', [updateBookBuilder]);
+
+      const res = await updateBook({ id: 'book-1', bookData: { title: 'Edited', author: 'A. Author', isbn: null } });
+      expect(res.success).toBe(true);
+      const sent = updateBookBuilder.update.mock.calls[0][0];
+      expect(sent).toEqual({ title: 'Edited', author: 'A. Author', isbn: null });
+      expect(sent).not.toHaveProperty('is_active');
+
+      // Archive and restore can still set it on purpose.
+      const archiveBuilder = createMockQueryBuilder({ id: 'book-1', is_active: false }, null);
+      queueTableBuilders(serverClientHelper, 'books', [archiveBuilder]);
+      expect((await updateBook({ id: 'book-1', bookData: { is_active: false } })).success).toBe(true);
+      expect(archiveBuilder.update).toHaveBeenCalledWith({ is_active: false });
+    });
+
+    it('updateBook accepts titles up to 500 characters, like the register import', async () => {
+      setAuthUser(serverClientHelper, { id: 'lib-1' }, { id: 'lib-1', role: 'librarian', status: 'ACTIVE' });
+      queueTableBuilders(serverClientHelper, 'books', [createMockQueryBuilder({ id: 'book-1' }, null)]);
+      expect((await updateBook({ id: 'book-1', bookData: { title: 'T'.repeat(500) } })).success).toBe(true);
+
+      const tooLong = await updateBook({ id: 'book-1', bookData: { title: 'T'.repeat(501) } });
+      expect(tooLong.success).toBe(false);
+      if (!tooLong.success) expect(tooLong.validationErrors?.['bookData.title']?.[0]).toBe('Title must be 500 characters or fewer');
+    });
+
+    it('createBook requires a complete ISBN; a wrong check digit is still allowed', async () => {
+      setAuthUser(serverClientHelper, { id: 'lib-1' }, { id: 'lib-1', role: 'librarian', status: 'ACTIVE' });
+      for (const isbn of ['1', '12-3', '978013449416']) {
+        const res = await createBook({ bookData: { title: 'T', author: 'A', isbn, is_active: true }, copiesCount: 0 });
+        expect(res.success).toBe(false);
+        if (!res.success) expect(res.validationErrors?.['bookData.isbn']?.[0]).toBe('ISBN must have 10 or 13 digits (the last may be X).');
+      }
+
+      for (const isbn of ['978-0-13-449416-6', '9780134494160', '0-306-40615-X', null, '']) {
+        queueTableBuilders(serverClientHelper, 'books', [
+          createMockQueryBuilder({ id: 'book-ok', title: 'T' }, null),
+          createMockQueryBuilder({ id: 'book-ok', title: 'T' }, null),
+        ]);
+        const res = await createBook({ bookData: { title: 'T', author: 'A', isbn, is_active: true }, copiesCount: 0 });
+        expect(res.success).toBe(true);
+      }
+    });
+
+    it('updateBook checks only a changed ISBN, so a title with an older short ISBN can still be saved', async () => {
+      setAuthUser(serverClientHelper, { id: 'lib-1' }, { id: 'lib-1', role: 'librarian', status: 'ACTIVE' });
+      // Unchanged short ISBN: read, compared, saved.
+      const readOld = createMockQueryBuilder({ isbn: '12345' }, null);
+      const save = createMockQueryBuilder({ id: 'book-1', isbn: '12345' }, null);
+      queueTableBuilders(serverClientHelper, 'books', [readOld, save]);
+      expect((await updateBook({ id: 'book-1', bookData: { title: 'Kept', isbn: '12345' } })).success).toBe(true);
+      expect(save.update).toHaveBeenCalledWith({ title: 'Kept', isbn: '12345' });
+
+      // Changed to an incomplete ISBN: refused before saving.
+      const readOther = createMockQueryBuilder({ isbn: '9780134494166' }, null);
+      const notSaved = createMockQueryBuilder(null, null);
+      queueTableBuilders(serverClientHelper, 'books', [readOther, notSaved]);
+      expect(await updateBook({ id: 'book-1', bookData: { isbn: '12345' } })).toEqual({
+        success: false,
+        error: 'ISBN must have 10 or 13 digits (the last may be X).',
+      });
+      expect(notSaved.update).not.toHaveBeenCalled();
+    });
+
     it('softDeleteBook blocks deletion when copies are BORROWED or reservations are ACTIVE/READY', async () => {
       const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
       setAuthUser(serverClientHelper, { id: 'lib-1' }, { id: 'lib-1', role: 'librarian', status: 'ACTIVE' });

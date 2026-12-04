@@ -2,8 +2,9 @@ import { z } from "zod";
 import { withAuthApi, apiSuccess, apiError } from "@/lib/api-utils";
 import { normalizeUserRole, UserRole } from "@/lib/auth-helpers";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { UserPatchSchema } from "@/lib/validations/api";
+import { isValidPatronId, PATRON_ID_MESSAGE, UserPatchSchema } from "@/lib/validations/api";
 import { mapProfileToUser } from "@/lib/utils/mappers";
+import { isValidPhoneNumber, PHONE_NUMBER_MESSAGE } from "@/lib/input-sanitizers";
 
 const MANAGER_ROLES: UserRole[] = ["super_admin", "librarian"];
 
@@ -86,6 +87,10 @@ export const PATCH = withAuthApi(
       body.student_id !== undefined &&
       "student_id" in profile
     ) {
+      const savedStudentId = typeof profile.student_id === "string" ? profile.student_id.toUpperCase() : "";
+      if (nextStudentId && nextStudentId !== savedStudentId && !isValidPatronId(nextStudentId)) {
+        return apiError(PATRON_ID_MESSAGE, "VALIDATION_ERROR", 400);
+      }
       updates.student_id = nextStudentId || null;
     }
 
@@ -189,6 +194,10 @@ export const PATCH = withAuthApi(
 
     const nextPhone = typeof body.phone === "string" ? body.phone.trim() : null;
     if (body.phone !== undefined && "phone" in profile) {
+      // A new number must be a mobile number; an older saved number can stay while other fields change.
+      if (nextPhone && nextPhone !== profile.phone && !isValidPhoneNumber(nextPhone)) {
+        return apiError(PHONE_NUMBER_MESSAGE, "VALIDATION_ERROR", 400);
+      }
       updates.phone = nextPhone || null;
     }
 
@@ -207,6 +216,9 @@ export const PATCH = withAuthApi(
     });
 
     if (updateError) {
+      if ((updateError as { code?: string }).code === "23505" && /student_id/i.test(updateError.message ?? "")) {
+        return apiError("That patron ID is already used by another account.", "DUPLICATE_PATRON_ID", 409);
+      }
       return apiError(updateError.message, "DATABASE_ERROR", 400);
     }
 

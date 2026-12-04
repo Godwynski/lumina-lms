@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Loader2, Layers, Type, Hash, AlignLeft, Check, HelpCircle } from "lucide-react";
 import { cn, toSlug } from "@/lib/utils";
+import { CATEGORY_DESCRIPTION_MAX, CATEGORY_NAME_MAX, CATEGORY_SLUG_MAX } from "@/lib/validations/api";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 interface CategoryFormData {
@@ -99,14 +100,15 @@ export function CategoryDialog({
                   </div>
                   <span className={cn(
                     "text-xs font-medium tabular-nums",
-                    formData.name.length > 50 ? "text-rose-500 font-bold" : "text-muted-foreground"
+                    formData.name.length > CATEGORY_NAME_MAX ? "text-rose-500 font-bold" : "text-muted-foreground"
                   )}>
-                    {formData.name.length}/50
+                    {formData.name.length}/{CATEGORY_NAME_MAX}
                   </span>
                 </div>
                 <Input
                   id="name"
                   autoFocus
+                  maxLength={CATEGORY_NAME_MAX}
                   placeholder="e.g. Theoretical Physics"
                   value={formData.name}
                   onChange={(e) =>
@@ -126,7 +128,7 @@ export function CategoryDialog({
                   disabled={loading}
                   className={cn(
                     "h-10 rounded-lg bg-background border-border text-sm font-medium focus:ring-2 focus:ring-primary/20 transition-all",
-                    formData.name.length > 50 && "border-rose-500 focus:ring-rose-500/20"
+                    formData.name.length > CATEGORY_NAME_MAX && "border-rose-500 focus:ring-rose-500/20"
                   )}
                 />
               </div>
@@ -151,13 +153,14 @@ export function CategoryDialog({
                   </div>
                   <span className={cn(
                     "text-xs font-medium tabular-nums",
-                    formData.slug.length > 60 ? "text-rose-500 font-bold" : "text-muted-foreground"
+                    formData.slug.length > CATEGORY_SLUG_MAX ? "text-rose-500 font-bold" : "text-muted-foreground"
                   )}>
-                    {formData.slug.length}/60
+                    {formData.slug.length}/{CATEGORY_SLUG_MAX}
                   </span>
                 </div>
                 <Input
                   id="slug"
+                  maxLength={CATEGORY_SLUG_MAX}
                   placeholder="e.g. theoretical-physics"
                   value={formData.slug}
                   onChange={(e) =>
@@ -166,7 +169,7 @@ export function CategoryDialog({
                   disabled={loading}
                   className={cn(
                     "h-10 rounded-lg bg-background border-border text-xs font-mono font-medium focus:ring-2 focus:ring-primary/20 transition-all",
-                    formData.slug.length > 60 && "border-rose-500 focus:ring-rose-500/20"
+                    formData.slug.length > CATEGORY_SLUG_MAX && "border-rose-500 focus:ring-rose-500/20"
                   )}
                 />
               </div>
@@ -191,13 +194,14 @@ export function CategoryDialog({
                   </div>
                   <span className={cn(
                     "text-xs font-medium tabular-nums",
-                    formData.description.length > 200 ? "text-rose-500 font-bold" : "text-muted-foreground"
+                    formData.description.length > CATEGORY_DESCRIPTION_MAX ? "text-rose-500 font-bold" : "text-muted-foreground"
                   )}>
-                    {formData.description.length}/200
+                    {formData.description.length}/{CATEGORY_DESCRIPTION_MAX}
                   </span>
                 </div>
                 <Input
                   id="description"
+                  maxLength={CATEGORY_DESCRIPTION_MAX}
                   placeholder="Brief summary of this category..."
                   value={formData.description}
                   onChange={(e) =>
@@ -206,7 +210,7 @@ export function CategoryDialog({
                   disabled={loading}
                   className={cn(
                     "h-10 rounded-lg bg-background border-border text-sm font-medium focus:ring-2 focus:ring-primary/20 transition-all",
-                    formData.description.length > 200 && "border-rose-500 focus:ring-rose-500/20"
+                    formData.description.length > CATEGORY_DESCRIPTION_MAX && "border-rose-500 focus:ring-rose-500/20"
                   )}
                 />
               </div>
@@ -227,9 +231,9 @@ export function CategoryDialog({
             onClick={onSave}
             disabled={
               loading ||
-              formData.name.length > 50 ||
-              formData.slug.length > 60 ||
-              formData.description.length > 200 ||
+              formData.name.length > CATEGORY_NAME_MAX ||
+              formData.slug.length > CATEGORY_SLUG_MAX ||
+              formData.description.length > CATEGORY_DESCRIPTION_MAX ||
               !formData.name.trim() ||
               (editingId !== null && !isChanged)
             }

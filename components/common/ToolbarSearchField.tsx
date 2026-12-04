@@ -28,6 +28,7 @@ export function ToolbarSearchField({
       />
       <Input
         type="search"
+        maxLength={120}
         aria-label={label}
         placeholder={placeholder}
         value={value}
