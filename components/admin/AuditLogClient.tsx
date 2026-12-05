@@ -868,7 +868,7 @@ export function AuditLogClient() {
                     <th scope="col" className="px-4 py-3 whitespace-nowrap">Action</th>
                     <th scope="col" className="px-4 py-3 whitespace-nowrap">Book / student / copy</th>
                     <th scope="col" className="px-4 py-3 whitespace-nowrap">Reason</th>
-                    <th scope="col" className="px-4 py-3 text-center whitespace-nowrap">Diff</th>
+                    <th scope="col" className="sticky right-0 z-10 bg-muted px-4 py-3 text-center whitespace-nowrap shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.12)]">Diff</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/15">
@@ -892,14 +892,14 @@ export function AuditLogClient() {
                           </td>
                           <td className="px-4 py-3">
                             <div className="flex flex-col min-w-0">
-                              <span className="font-semibold text-foreground truncate max-w-[160px]" title={log.profiles?.full_name || log.profiles?.email || log.admin_id}>
+                              <span className="font-semibold text-foreground line-clamp-2 break-words max-w-[150px]" title={log.profiles?.full_name || log.profiles?.email || log.admin_id}>
                                 {log.profiles?.full_name || log.profiles?.email || "System"}
                               </span>
                             </div>
                           </td>
                           <td className="px-4 py-3">
                             <Badge variant="outline" className={cn(
-                              "font-semibold text-xs px-2 py-0.5 rounded-lg border-transparent whitespace-nowrap",
+                              "font-semibold text-xs px-2 py-0.5 rounded-lg border-transparent whitespace-normal text-left max-w-[150px]",
                               log.action === "create" ? "status-success" :
                               log.action === "archive" ? "status-warning" :
                               log.action === "delete" ? "status-danger" :
@@ -909,7 +909,7 @@ export function AuditLogClient() {
                             </Badge>
                           </td>
                           <td className="px-4 py-3 font-medium text-muted-foreground">
-                            <div className="space-y-1 max-w-64">
+                            <div className="space-y-1 max-w-52 break-words">
                               {log.subject_book_id ? <button type="button" className="block text-left font-semibold text-primary hover:underline" onClick={event => { event.stopPropagation(); setDetailBookId(log.subject_book_id!); }}>{log.book_title || "View book"}</button> : log.book_title && <span className="block">{log.book_title}</span>}
                               {log.subject_student_id ? <Link className="block text-primary hover:underline" href={`/users/${log.subject_student_id}`} onClick={event => event.stopPropagation()}>{log.student_name || "View student"}{log.student_number ? ` · ${log.student_number}` : ""}</Link> : log.student_name && <span className="block">{log.student_name}</span>}
                               {log.copy_barcode && <span className="block text-xs font-mono">{log.copy_barcode}{log.copy_accession ? ` · ${log.copy_accession}` : ""}</span>}
@@ -917,11 +917,11 @@ export function AuditLogClient() {
                             </div>
                           </td>
                           <td className="px-4 py-3">
-                            <span className="truncate block max-w-[240px] font-medium" title={log.reason || ""}>
+                            <span className="line-clamp-2 break-words block max-w-[200px] font-medium" title={log.reason || ""}>
                               {log.reason || <span className="italic text-muted-foreground">No reason</span>}
                             </span>
                           </td>
-                          <td className="px-4 py-3 text-center">
+                          <td className={cn("sticky right-0 bg-card px-4 py-3 text-center shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.12)] group-hover:bg-muted", isExpanded && "bg-muted")}>
                             {hasDetails ? (
                               <Button 
                                 variant="outline" 

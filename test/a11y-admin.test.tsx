@@ -266,6 +266,45 @@ describe('Accessibility A1 fixes (admin, policies, catalog, inventory)', () => {
     expect(container.querySelector('.text-red-600')).toBeNull();
   });
 
+  it('AuditLogClient keeps the Diff column reachable beside the sidebar: long text wraps and Diff is pinned right', async () => {
+    const longAction = 'Updated policy: overdue_fine_per_day';
+    const longReason = 'I just want to test if this will work and see whether the change is logged with every detail';
+    const logs = [{
+      id: 'l-9', admin_id: 'a-1', entity_type: 'policy', entity_id: null, action: longAction, reason: longReason,
+      details: null, old_value: { key: 'overdue_fine_per_day', value: '5' }, new_value: { key: 'overdue_fine_per_day', value: '10' },
+      created_at: '2026-12-05T03:00:45.000Z',
+      profiles: { full_name: 'Floriano, Kayle Andrew (Student)', email: 'k@lumina.edu', role: 'super_admin' },
+    }];
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ logs, total: 1 }), { status: 200 })));
+
+    const { container } = await renderClient(
+      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+        <AuditLogClient />
+      </SWRConfig>
+    );
+    await vi.waitFor(() => expect(container.querySelectorAll('table tbody tr')).toHaveLength(1));
+
+    const diffHeader = Array.from(container.querySelectorAll('table thead th')).at(-1)!;
+    expect(diffHeader).toHaveTextContent('Diff');
+    expect(diffHeader).toHaveClass('sticky', 'right-0');
+    const diffCell = container.querySelector('table tbody tr td:last-child')!;
+    expect(diffCell).toHaveClass('sticky', 'right-0');
+
+    // Long action, actor and reason wrap instead of forcing the row wider; full text stays available.
+    const badge = Array.from(container.querySelectorAll('table tbody td div'))
+      .find((el) => el.textContent === longAction.replace(/_/g, ' '))!;
+    expect(badge).not.toHaveClass('whitespace-nowrap');
+    expect(badge).toHaveClass('whitespace-normal');
+    expect(container.querySelector(`table [title="${longReason}"]`)).toHaveTextContent(longReason);
+    expect(container.querySelector('table [title="Floriano, Kayle Andrew (Student)"]')).not.toHaveClass('truncate');
+
+    // The pinned View button still opens the value change.
+    await clickElement(diffCell.querySelector('button'));
+    expect(diffCell.querySelector('button')).toHaveTextContent('Hide');
+    expect(container).toHaveTextContent('Value Changes');
+    expect(container.querySelector('table tbody tr td:last-child')).toHaveClass('bg-muted');
+  });
+
   it('Item 1 & 4: AdminManagementContent exposes accessible names on edit button, add-copies input, and status selects, plus high-contrast available count', async () => {
     const book = makeBook({ title: 'Clean Architecture', available_copies: 1 });
     const copies = [makeCopy({ id: 'c-1', accession_number: 'ACC-001', qr_string: 'QR-001', status: 'AVAILABLE' })];
