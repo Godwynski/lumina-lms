@@ -17,7 +17,7 @@ assertSafeTarget(supabaseUrl);
 
 const supabase = createClient(supabaseUrl, supabaseServiceRoleKey);
 
-// `--core` seeds categories, books and copies only. Users come from `npm run demo:on`.
+// `--core` seeds categories, books and copies only. Users sign in with Microsoft.
 const CORE = process.argv.includes('--core');
 
 // Define all profiles/users in the database
