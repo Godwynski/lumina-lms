@@ -61,7 +61,7 @@ export function PrintLabelsByAccession({ range, onFindBook }: { range?: LabelRan
             setPreview(null);
             setError("");
           }} />
-        <p id="qr-selection-help" className="text-muted-foreground">Separate entries with commas or new lines. Include the ACC- prefix when it appears on the copy.</p>
+        <p id="qr-selection-help" className="text-muted-foreground">Separate entries with commas or new lines. A range also includes copies with a letter after the number, such as 6368a in 6360-6370. Include the ACC- prefix when it appears on the copy.</p>
         <Button type="submit" className="h-11" disabled={loading || !selection.trim()}>{loading ? "Finding…" : "Preview labels"}</Button>
       </form>
       {error && <p role="alert" className="text-destructive">{error}</p>}

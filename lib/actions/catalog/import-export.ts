@@ -502,7 +502,8 @@ export async function getLabelsByAccession(from: string, to: string, copyIds?: s
   };
 }
 
-type AccessionSpan = { first: number; last: number; automatic: boolean };
+/** withLetters: a typed register range, which also takes copies with a letter after the number (6368a). */
+type AccessionSpan = { first: number; last: number; automatic: boolean; withLetters: boolean };
 
 /**
  * A register number with letters, such as F-1203 or 7504A, typed on its own. Only numbers can
@@ -528,20 +529,25 @@ function parseLabelSelection(selection: string): { spans: AccessionSpan[]; lette
     const first = Number(match[2]);
     const last = Number(match[4] ?? match[2]);
     if (last < first) return null;
-    spans.push({ first, last, automatic: Boolean(match[1]) });
+    spans.push({ first, last, automatic: Boolean(match[1]), withLetters: !match[1] && match[4] !== undefined });
   }
 
-  spans.sort((a, b) => Number(a.automatic) - Number(b.automatic) || a.first - b.first);
+  return { spans: mergeSpans(spans, true), lettered: [...lettered.values()] };
+}
+
+/**
+ * Joins touching or overlapping spans of one series. With byLetters, spans that take lettered
+ * copies stay apart from exact ones (what to query); without it, they join (what was requested).
+ */
+function mergeSpans(spans: AccessionSpan[], byLetters = false) {
+  const group = (span: AccessionSpan) => Number(span.automatic) * 2 + Number(byLetters && span.withLetters);
   const merged: AccessionSpan[] = [];
-  for (const span of spans) {
+  for (const span of [...spans].sort((a, b) => group(a) - group(b) || a.first - b.first)) {
     const previous = merged.at(-1);
-    if (previous && previous.automatic === span.automatic && span.first <= previous.last + 1) {
-      previous.last = Math.max(previous.last, span.last);
-    } else {
-      merged.push(span);
-    }
+    if (previous && group(previous) === group(span) && span.first <= previous.last + 1) previous.last = Math.max(previous.last, span.last);
+    else merged.push({ ...span });
   }
-  return { spans: merged, lettered: [...lettered.values()] };
+  return merged;
 }
 
 export async function getLabelsForSelection(selection: string) {
@@ -560,8 +566,8 @@ export async function getLabelsForSelection(selection: string) {
   const rangesPerRequest = 20;
   // Lettered numbers hold only letters, digits and "-", so they are safe in the filter; matched in any letter case.
   const filtersAll = [
-    ...spans.map(({ first, last, automatic }) => {
-      const series = automatic ? 'imatch.^ACC-[0-9]+$' : 'match.^[0-9]+$';
+    ...spans.map(({ first, last, automatic, withLetters }) => {
+      const series = automatic ? 'imatch.^ACC-[0-9]+$' : withLetters ? 'match.^[0-9]+[A-Za-z]*$' : 'match.^[0-9]+$';
       return `and(accession_sort.gte.${first},accession_sort.lte.${last},accession_number.${series})`;
     }),
     ...lettered.map((accession) => `accession_number.ilike.${accession}`),
@@ -571,7 +577,9 @@ export async function getLabelsForSelection(selection: string) {
     const { data, error } = await labelCopies(supabase).or(filters.join(','))
       .order('accession_sort').order('accession_number').limit(MAX_LABELS + 1 - copies.length);
     if (error) return { success: false as const, error: 'Could not load the labels.' };
-    copies.push(...data as unknown as LabelCopy[]);
+    // A copy can match a range and a single (6360-6370 and 6368a); print it once.
+    const seen = new Set(copies.map(({ qr_string }) => qr_string));
+    copies.push(...(data as unknown as LabelCopy[]).filter(({ qr_string }) => !seen.has(qr_string) && seen.add(qr_string)));
     if (copies.length > MAX_LABELS) {
       return { success: false as const, error: 'This selection has more than 200 labels. Remove some accession numbers or use smaller ranges.' };
     }
@@ -583,9 +591,10 @@ export async function getLabelsForSelection(selection: string) {
   )));
   const foundLettered = new Set(copies.map(({ accession_number }) => accession_number.toUpperCase()));
   const missingLettered = lettered.filter((accession) => !foundLettered.has(accession.toUpperCase()));
-  const requested = spans.reduce((count, { first, last }) => count + last - first + 1, 0);
+  // Two spans of the same series can overlap when only one takes lettered copies (5 and 1-10).
+  const requested = mergeSpans(spans).reduce((count, { first, last }) => count + last - first + 1, 0);
   const examples: string[] = missingLettered.slice(0, 8);
-  for (const { first, last, automatic } of spans) {
+  for (const { first, last, automatic } of mergeSpans(spans)) {
     for (let number = first; number <= last && examples.length < 8; number++) {
       if (!found.has(accessionKey(number, automatic))) {
         examples.push(automatic ? `ACC-${String(number).padStart(5, '0')}` : String(number));

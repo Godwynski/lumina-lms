@@ -300,6 +300,32 @@ describe('Copy records import and export', () => {
     expect(query.not).toHaveBeenCalledWith('status', 'in', '(SOLD,DONATED_OUT,LOST)');
   });
 
+  it('includes copies with a letter after the number in a typed range, but keeps a typed single exact', async () => {
+    const row = (number: string) => ({ qr_string: `QR-${number}`, accession_number: number, books: { title: `Book ${number}` } });
+    server.setTableResponse('book_copies', ['6367', '6368', '6368a', '6368b', '6369', '6370', '6368a'].map(row));
+    const result = await getLabelsForSelection('6367-6370, 9000, 6368a');
+    expect(result).toMatchObject({
+      success: true,
+      labels: ['6367', '6368', '6368a', '6368b', '6369', '6370'].map((accessionNumber) => ({ accessionNumber })),
+      missing: { count: 1, examples: ['9000'] },
+    });
+    const filter = String(server.getTableBuilder('book_copies').or?.mock.calls[0]?.[0]);
+    expect(filter).toContain('and(accession_sort.gte.6367,accession_sort.lte.6370,accession_number.match.^[0-9]+[A-Za-z]*$)');
+    expect(filter).toContain('and(accession_sort.gte.9000,accession_sort.lte.9000,accession_number.match.^[0-9]+$)');
+    expect(filter).toContain('accession_number.ilike.6368a');
+  });
+
+  it('counts a single inside a range once when reporting missing copies, and keeps ACC- ranges exact', async () => {
+    server.setTableResponse('book_copies', []);
+    expect(await getLabelsForSelection('5, 1-10, 4-6')).toMatchObject({ success: true, missing: { count: 10, examples: ['1', '2', '3', '4', '5', '6', '7', '8'] } });
+    const filter = String(server.getTableBuilder('book_copies').or?.mock.calls[0]?.[0]);
+    expect(filter).toContain('and(accession_sort.gte.5,accession_sort.lte.5,accession_number.match.^[0-9]+$)');
+    expect(filter).toContain('and(accession_sort.gte.1,accession_sort.lte.10,accession_number.match.^[0-9]+[A-Za-z]*$)');
+    expect(filter.match(/accession_sort/g)).toHaveLength(4);
+    await getLabelsForSelection('ACC-00001-ACC-00009');
+    expect(String(server.getTableBuilder('book_copies').or?.mock.calls.at(-1)?.[0])).toBe('and(accession_sort.gte.1,accession_sort.lte.9,accession_number.imatch.^ACC-[0-9]+$)');
+  });
+
   it('prints labels for register numbers with letters, typed one at a time in any letter case', async () => {
     server.setTableResponse('book_copies', [
       { qr_string: 'QR-1', accession_number: '4', books: { title: 'A' } },
