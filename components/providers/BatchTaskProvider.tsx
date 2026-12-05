@@ -34,9 +34,20 @@ interface BatchTaskContextType {
 const BatchTaskContext = createContext<BatchTaskContextType | undefined>(undefined);
 const dismissedKey = "catalog-import-dismissed-job";
 const isActive = (item: ImportItem) => ["queued", "processing", "retry"].includes(item.status);
-const needsReview = (item: ImportItem) => item.status === "review" || (item.status === "complete" && (item.metadata_status !== "complete" || item.cover_status !== "complete"));
+// A book that reached the catalog is saved, even without online details or a cover: it shows the default
+// cover and its details can be added by hand. Only a book that was never saved needs attention.
+const isSaved = (item: ImportItem) => !!item.book_id && (item.status === "complete" || item.status === "review");
+const isFailed = (item: ImportItem) => item.status === "failed" || (item.status === "review" && !item.book_id);
+const missingDetails = (item: ImportItem) => isSaved(item) && (item.metadata_status !== "complete" || item.cover_status !== "complete");
 const activeJob = (job: ImportJob) => job.items.some(isActive);
-const jobNeedsAttention = (job: ImportJob) => job.items.some(item => item.status === "failed" || needsReview(item));
+const jobNeedsAttention = (job: ImportJob) => job.items.some(isFailed);
+function itemMessage(item: ImportItem, label: string) {
+  const name = `${label}${item.isbn && item.title ? ` — ${item.title}` : ""}`;
+  if (isSaved(item)) {
+    return `${name}: saved.${item.metadata_status !== "complete" ? " Some details were not found online; add them on the book page if needed." : ""}${item.cover_status !== "complete" ? " Uses the default cover." : ""}`;
+  }
+  return `${name}: ${item.status}.${item.error ? ` ${item.error}` : ""}${item.status === "retry" && item.next_attempt_at ? ` Retry after ${new Date(item.next_attempt_at).toLocaleString()}.` : ""}`;
+}
 const itemLabel = (item: ImportItem) => item.isbn || item.title || "No ISBN";
 
 async function request(url: string, body?: object) {
@@ -89,9 +100,11 @@ export function BatchTaskProvider({ children }: { children: ReactNode }) {
       const finished = next.filter(job => !activeJob(job) && previousJobs.current.some(previous => previous.id === job.id && activeJob(previous)));
       if (finished.length) {
         startTransition(() => router.refresh());
-        const warning = finished.some(jobNeedsAttention);
-        if (warning) toast.warning("Catalog import finished with items needing attention. Review metadata and covers.");
-        else toast.success("Catalog import complete. Metadata and covers are ready.");
+        const finishedItems = finished.flatMap(job => job.items);
+        const failed = finishedItems.filter(isFailed).length;
+        const saved = finishedItems.filter(isSaved).length;
+        if (failed) toast.warning(`Catalog import finished: ${saved} saved, ${failed} could not be saved. Retry the failed ${failed === 1 ? "item" : "items"}.`);
+        else toast.success(`Catalog import complete: ${saved} ${saved === 1 ? "book" : "books"} saved.${finishedItems.some(missingDetails) ? " Books without online details or covers use the default cover." : ""}`);
       }
       const newActiveJob = next.find(candidate => activeJob(candidate) && !previousJobs.current.some(previous => previous.id === candidate.id));
       if (!jobId && newActiveJob) setSelectedId(newActiveJob.id);
@@ -142,15 +155,15 @@ export function BatchTaskProvider({ children }: { children: ReactNode }) {
   const activeItems = items.filter(isActive);
   const waiting = activeItems.length > 0 && activeItems.every(item => item.status === "retry" && new Date(item.next_attempt_at || 0).getTime() > now);
   const nextRetry = waiting ? new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(Math.min(...activeItems.map(item => new Date(item.next_attempt_at!).getTime()))) : null;
-  const completeCount = items.filter(item => item.status === "complete" && !needsReview(item)).length;
-  const reviewCount = items.filter(needsReview).length;
-  const failedCount = items.filter(item => item.status === "failed").length;
+  const savedCount = items.filter(isSaved).length;
+  const incompleteCount = items.filter(missingDetails).length;
+  const failedCount = items.filter(isFailed).length;
   const currentItem = items.find(isActive);
   const isbnProgress = { current: items.filter(item => !isActive(item)).length, total: items.length, currentIsbn: currentItem ? itemLabel(currentItem) : "" };
   const isbnLogs: IsbnLog[] = items.map(item => ({
     isbn: itemLabel(item),
-    status: isActive(item) ? "pending" : item.status === "failed" ? "error" : needsReview(item) ? "exists" : "success",
-    message: `${itemLabel(item)}${item.isbn && item.title ? ` — ${item.title}` : ""}: ${item.status}. Metadata: ${item.metadata_status}. Cover: ${item.cover_status}.${item.error ? ` ${item.error}` : ""}${item.status === "retry" && item.next_attempt_at ? ` Retry after ${new Date(item.next_attempt_at).toLocaleString()}.` : ""}`,
+    status: isActive(item) ? "pending" : isFailed(item) ? "error" : "success",
+    message: itemMessage(item, itemLabel(item)),
   }));
 
   const clearTask = useCallback(() => {
@@ -192,7 +205,7 @@ export function BatchTaskProvider({ children }: { children: ReactNode }) {
     if (!isbns.length || isbns.length > MAX_ISBNS) { toast.error("Enter between 1 and 500 ISBN entries per import."); return false; }
     return submitJob({ isbns, requestId: crypto.randomUUID(), addToExisting });
   };
-  const warning = reviewCount + failedCount > 0;
+  const warning = failedCount > 0;
 
   return (
     <BatchTaskContext.Provider value={{ isISBNProcessing: canManageImports && (isSubmitting || hasActiveJobs), isbnProgress, isbnLogs, startISBNLookup, refreshJobs, clearTask }}>
@@ -207,7 +220,7 @@ export function BatchTaskProvider({ children }: { children: ReactNode }) {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-bold">{waiting ? "Waiting for provider" : processing ? "Catalog import in progress" : warning ? "Catalog import needs attention" : "Catalog import complete"}</span>
-                  <span role="status" className="block text-xs text-muted-foreground mt-0.5">{waiting ? `Next retry: ${nextRetry} · Manila time` : processing ? `${isbnProgress.current} of ${isbnProgress.total} finished` : `${completeCount} complete · ${reviewCount} need review · ${failedCount} failed`}</span>
+                  <span role="status" className="block text-xs text-muted-foreground mt-0.5">{waiting ? `Next retry: ${nextRetry} · Manila time` : processing ? `${isbnProgress.current} of ${isbnProgress.total} finished` : `${savedCount} saved${incompleteCount ? ` · ${incompleteCount} with default cover or missing details` : ""} · ${failedCount} failed`}</span>
                 </span>
                 {isExpanded ? <ChevronDown className="h-4 w-4 shrink-0" /> : <ChevronUp className="h-4 w-4 shrink-0" />}
               </button>
@@ -215,7 +228,7 @@ export function BatchTaskProvider({ children }: { children: ReactNode }) {
             </div>
             {processing && <div role="progressbar" aria-label="Import items finished" aria-valuenow={isbnProgress.current} aria-valuemin={0} aria-valuemax={isbnProgress.total} className="h-1 w-full bg-muted"><div className="h-full bg-primary transition-all duration-300" style={{ width: `${Math.max(2, isbnProgress.current / (isbnProgress.total || 1) * 100)}%` }} /></div>}
             {isExpanded && <div className="p-4 border-t border-border/10 space-y-3">
-              <p className="text-xs text-muted-foreground">Saved imports continue on the server when this tab closes. Missing metadata or covers need review.</p>
+              <p className="text-xs text-muted-foreground">Imports keep running on the server when this tab closes. A book is saved even when no details or cover are found online; it uses the default cover and can be edited later.</p>
               {jobs.length > 1 && <label className="block text-xs text-muted-foreground">Recent imports<select aria-label="Recent imports" value={job.id} onChange={event => { setSelectedId(event.target.value); setDismissedId(null); }} className="block mt-1 w-full bg-background border border-border rounded-lg p-2 text-foreground">{jobs.map(candidate => <option key={candidate.id} value={candidate.id}>{candidate.label} — {new Date(candidate.created_at).toLocaleString()}</option>)}</select></label>}
               {queueError && <p role="alert" className="text-xs text-destructive">{queueError} <button type="button" className="underline" onClick={() => { void refreshJobs(); void wakeWorker(); }}>Reconnect</button></p>}
               <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><ListPlus className="h-3.5 w-3.5" /> {items.length} items</div>

@@ -2376,17 +2376,17 @@ describe('Provider Components', () => {
       expect(container.querySelector('[data-testid="processing"]')?.textContent).toBe('false');
       expect(container.querySelector('[data-testid="log-count"]')?.textContent).toBe('3');
       expect(container.textContent).toContain('Catalog import needs attention');
-      expect(container.textContent).toContain('1 complete · 1 need review · 1 failed');
+      expect(container.textContent).toContain('2 saved · 1 with default cover or missing details · 1 failed');
       expect(mockToastWarning).toHaveBeenCalledWith(
-        'Catalog import finished with items needing attention. Review metadata and covers.'
+        'Catalog import finished: 2 saved, 1 could not be saved. Retry the failed item.'
       );
       expect(mockRouterRefresh).toHaveBeenCalled();
 
       // Expand details drawer
       await clickElement(container.querySelector('button[aria-label="Expand import details"]'));
-      expect(container.textContent).toContain('111 — Dune: complete. Metadata: complete. Cover: complete.');
-      expect(container.textContent).toContain('222 — Foundation: review. Metadata: missing. Cover: complete.');
-      expect(container.textContent).toContain('333: failed. Metadata: missing. Cover: missing. Not found');
+      expect(container.textContent).toContain('111 — Dune: saved.');
+      expect(container.textContent).toContain('222 — Foundation: saved. Some details were not found online; add them on the book page if needed.');
+      expect(container.textContent).toContain('333: failed. Not found');
       expect(findButtonByText(container, 'Retry failed items')).toBeDefined();
 
       // Dismiss completed import banner

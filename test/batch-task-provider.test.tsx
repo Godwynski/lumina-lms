@@ -17,30 +17,64 @@ function Probe() {
   return <><button onClick={() => task.startISBNLookup(['9780743273565', '9780743273565'])}>Start test</button><span data-testid="processing">{String(task.isISBNProcessing)}</span></>;
 }
 const item = { id: 'item1', isbn: '9780743273565', book_id: 'book1', status: 'review', metadata_status: 'complete', cover_status: 'missing', title: 'Test book', attempts: 3, error: 'Cover unavailable', next_attempt_at: null };
+// Never reached the catalog: the only kind of item that needs attention.
+const failedItem = { ...item, id: 'failed1', isbn: '9780000000002', book_id: null, status: 'failed', metadata_status: 'missing', cover_status: 'missing', title: null, error: 'ISBN not found' };
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   preferences.role = 'librarian'; preferences.profile.status = 'ACTIVE';
   const storage = new Map<string, string>(); vi.stubGlobal('localStorage', { getItem: (key: string) => storage.get(key) ?? null, setItem: (key: string, value: string) => storage.set(key, value) });
-  jobs = [{ id: 'job1', label: 'ISBN import', created_at: '2026-11-13', items: [item] }];
+  jobs = [{ id: 'job1', label: 'ISBN import', created_at: '2026-11-13', items: [failedItem] }];
   fetchMock = vi.fn(async (_url, options) => ({ ok: true, json: async () => options?.method === 'POST' ? { jobId: 'job1' } : { jobs } }));
   vi.stubGlobal('fetch', fetchMock);
   host = document.body.appendChild(document.createElement('div'));
   root = createRoot(host);
 });
 afterEach(() => { act(() => root.unmount()); host.remove(); vi.useRealTimers(); vi.unstubAllGlobals(); });
-it('recovers review items, shows missing covers, and dismisses without deleting the persistent job', async () => {
+it('recovers a job with an unsaved book, offers retry, and dismisses without deleting the persistent job', async () => {
+  jobs = [{ id: 'job1', label: 'ISBN import', created_at: '2026-11-13', items: [item, failedItem] }];
   await act(async () => root.render(<BatchTaskProvider><Probe /></BatchTaskProvider>));
-  expect(host.textContent).toContain('1 need review');
+  expect(host.textContent).toContain('Catalog import needs attention');
+  expect(host.textContent).toContain('1 saved · 1 with default cover or missing details · 1 failed');
   await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Expand import details"]')!.click());
-  expect(host.textContent).toContain('Metadata: complete');
-  expect(host.textContent).toContain('Cover: missing');
+  expect(host.textContent).toContain('9780743273565 — Test book: saved. Uses the default cover.');
+  expect(host.textContent).toContain('9780000000002: failed. ISBN not found');
   expect(host.textContent).toContain('Retry failed items');
   await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Dismiss completed import"]')!.click());
   expect(host.textContent).not.toContain('Catalog import needs attention');
   expect(localStorage.getItem('catalog-import-dismissed-job')).toBe('job1');
   expect(fetchMock.mock.calls.every(([, options]) => options?.method !== 'DELETE')).toBe(true);
 });
+
+it('counts a saved book without online details or a cover as complete, not as needing attention', async () => {
+  vi.mocked(toast.success).mockClear(); vi.mocked(toast.warning).mockClear();
+  jobs = [{ id: 'job1', label: 'ISBN import', items: [{ ...item, status: 'queued', cover_status: 'pending' }] }];
+  await act(async () => root.render(<BatchTaskProvider><Probe /></BatchTaskProvider>));
+  const noDetails = { ...item, id: 'item2', isbn: '9780062316097', title: 'Sapiens', metadata_status: 'missing', cover_status: 'complete', error: 'Some metadata is unavailable from online sources.' };
+  jobs = [{ id: 'job1', label: 'ISBN import', items: [item, noDetails] }];
+  await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+  expect(toast.success).toHaveBeenCalledWith('Catalog import complete: 2 books saved. Books without online details or covers use the default cover.');
+  expect(toast.warning).not.toHaveBeenCalled();
+  expect(host.textContent).toContain('Catalog import complete');
+  expect(host.textContent).not.toContain('needs attention');
+  expect(host.textContent).toContain('2 saved · 2 with default cover or missing details · 0 failed');
+  await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Expand import details"]')!.click());
+  expect(host.textContent).toContain('9780062316097 — Sapiens: saved. Some details were not found online; add them on the book page if needed.');
+  expect(host.textContent).not.toContain('Sapiens: saved. Some details were not found online; add them on the book page if needed. Uses the default cover.');
+  expect(host.textContent).not.toContain('Retry failed items');
+  expect(host.querySelectorAll('li.text-destructive, li[class*="amber"]')).toHaveLength(0);
+});
+
+it('warns with the failed count when an import finishes with an unsaved book', async () => {
+  vi.mocked(toast.success).mockClear(); vi.mocked(toast.warning).mockClear();
+  jobs = [{ id: 'job1', label: 'ISBN import', items: [{ ...item, status: 'queued' }, { ...failedItem, status: 'queued' }] }];
+  await act(async () => root.render(<BatchTaskProvider><Probe /></BatchTaskProvider>));
+  jobs = [{ id: 'job1', label: 'ISBN import', items: [{ ...item, status: 'complete', cover_status: 'complete' }, failedItem] }];
+  await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+  expect(toast.warning).toHaveBeenCalledWith('Catalog import finished: 1 saved, 1 could not be saved. Retry the failed item.');
+  expect(toast.success).not.toHaveBeenCalled();
+});
+
 it('polls an unfinished job and stops polling once it finishes', async () => {
   jobs = [{ id: 'job1', label: 'ISBN import', items: [{ ...item, status: 'queued', cover_status: 'pending' }] }];
   await act(async () => root.render(<BatchTaskProvider><Probe /></BatchTaskProvider>));
@@ -83,7 +117,7 @@ it('shows provider waiting time instead of an active spinner and wakes when the 
 
 it('hides a waiting import across refreshes while the saved job continues', async () => {
   vi.setSystemTime(new Date('2026-11-13T03:30:00Z'));
-  jobs = [{ id: 'job1', label: 'ISBN import', items: [item, { ...item, id: 'waiting', status: 'retry', next_attempt_at: '2026-11-13T04:06:00Z' }] }];
+  jobs = [{ id: 'job1', label: 'ISBN import', items: [failedItem, { ...item, id: 'waiting', status: 'retry', next_attempt_at: '2026-11-13T04:06:00Z' }] }];
   await act(async () => root.render(<BatchTaskProvider><Probe /></BatchTaskProvider>));
   await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Expand import details"]')!.click());
   expect(Array.from(host.querySelectorAll('button')).find(button => button.textContent === 'Retry failed items')).toBeEnabled();
@@ -154,9 +188,10 @@ it('ignores a staff request that finishes after demotion', async () => {
   expect(fetchMock).toHaveBeenCalledTimes(1);
 });
 it('shows the title for spreadsheet enrichment without an ISBN', async () => {
-  jobs = [{ id: 'job1', label: 'Spreadsheet enrichment', items: [{ ...item, isbn: null }] }];
+  jobs = [{ id: 'job1', label: 'Spreadsheet enrichment', items: [{ ...item, isbn: null }, { ...failedItem, isbn: null, title: 'Unsaved title' }] }];
   await act(async () => root.render(<BatchTaskProvider><Probe /></BatchTaskProvider>));
   await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Expand import details"]')!.click());
-  expect(host.textContent).toContain('Test book: review.');
+  expect(host.textContent).toContain('Test book: saved. Uses the default cover.');
+  expect(host.textContent).toContain('Unsaved title: failed. ISBN not found');
   expect(host.textContent).not.toContain('null');
 });

@@ -1833,7 +1833,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       );
       expect(fetchSpy).toHaveBeenCalledWith('/api/catalog/import-jobs/process', expect.objectContaining({ method: 'POST' }));
       expect(document.body).toHaveTextContent('Import item status');
-      expect(document.body).toHaveTextContent('9780135957059 — The Pragmatic Programmer: complete.');
+      expect(document.body).toHaveTextContent('9780135957059 — The Pragmatic Programmer: saved.');
 
       // Export
       await clickElement(findButtonByText(document.body, 'Export'));
