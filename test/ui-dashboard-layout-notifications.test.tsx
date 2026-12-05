@@ -1144,19 +1144,46 @@ describe('Dashboard Components', () => {
     expect(container.textContent).toContain('Attendance Logs');
     expect(container.textContent).toContain('Custom FAQ Q?');
 
-    // Cancel reservation success
     const cancelBtn = container.querySelector(
       'button[aria-label="Cancel reservation for SICP"]'
     );
+    const dialogButton = (text: string) =>
+      Array.from(document.body.querySelectorAll('[role="dialog"] button')).find((b) => b.textContent?.trim() === text);
+
+    // Cancel only asks first; a READY hold explains that the copy goes back to the shelf.
     await clickElement(cancelBtn);
+    expect(mockCancelReservation).not.toHaveBeenCalled();
+    expect(document.body).toHaveTextContent('Cancel Reservation?');
+    expect(document.body).toHaveTextContent('is currently held for you');
+
+    // Keep Reservation closes without cancelling.
+    await clickElement(dialogButton('Keep Reservation'));
+    expect(mockCancelReservation).not.toHaveBeenCalled();
+    expect(document.body).not.toHaveTextContent('Cancel Reservation?');
+
+    // Confirmed -> cancelled, dialog closes, page refreshes.
+    await clickElement(cancelBtn);
+    await clickElement(dialogButton('Yes, Cancel'));
+    expect(mockCancelReservation).toHaveBeenCalledTimes(1);
     expect(mockCancelReservation).toHaveBeenCalledWith('res-9');
     expect(mockToastSuccess).toHaveBeenCalledWith('Reservation for "SICP" cancelled.');
     expect(mockRouterRefresh).toHaveBeenCalled();
+    expect(document.body).not.toHaveTextContent('Cancel Reservation?');
 
-    // Cancel reservation failure
-    mockCancelReservation.mockRejectedValueOnce(new Error('Network down'));
+    // A refused cancel ({ success: false }) is reported, not silently ignored, and the dialog stays open.
+    mockToastSuccess.mockClear();
+    mockCancelReservation.mockResolvedValueOnce({ success: false, error: 'Unauthorized' });
     await clickElement(cancelBtn);
+    await clickElement(dialogButton('Yes, Cancel'));
+    expect(mockToastError).toHaveBeenCalledWith('Unauthorized');
+    expect(mockToastSuccess).not.toHaveBeenCalled();
+    expect(document.body).toHaveTextContent('Cancel Reservation?');
+
+    // A thrown error is reported too.
+    mockCancelReservation.mockRejectedValueOnce(new Error('Network down'));
+    await clickElement(dialogButton('Yes, Cancel'));
     expect(mockToastError).toHaveBeenCalledWith('Network down');
+    await clickElement(dialogButton('Keep Reservation'));
 
     // Missing profile -> "No Digital Card Available"
     await rerender(

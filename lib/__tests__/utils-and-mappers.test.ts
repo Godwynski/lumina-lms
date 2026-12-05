@@ -11,7 +11,7 @@ import {
 } from '@/lib/utils';
 import { mapProfileToUser } from '@/lib/utils/mappers';
 import { bustAvatarCache } from '@/lib/utils/avatar-cache';
-import { compressImage, getCroppedImg, validateImageFile } from '@/lib/image-utils';
+import { compressImage, getCroppedImg, hasImageSignature, validateImageFile } from '@/lib/image-utils';
 
 describe('lib/utils', () => {
   describe('cn', () => {
@@ -207,6 +207,35 @@ describe('lib/utils/avatar-cache', () => {
     expect(bustAvatarCache('https://cdn.example.com/a.webp?size=sm', iso)).toBe(
       `https://cdn.example.com/a.webp?size=sm&v=${ts}`
     );
+  });
+});
+
+describe('hasImageSignature', () => {
+  const bytes = (...parts: (number[] | string)[]) =>
+    new Blob(parts.map((p) => (typeof p === 'string' ? new TextEncoder().encode(p) : new Uint8Array(p))));
+
+  it.each([
+    ['JPEG', bytes([0xff, 0xd8, 0xff, 0xe0, 0, 0x10])],
+    ['PNG', bytes([0x89], 'PNG', [0x0d, 0x0a, 0x1a, 0x0a])],
+    ['GIF', bytes('GIF89a', [1, 0])],
+    ['BMP', bytes('BM', [0, 0, 0, 0])],
+    ['WebP', bytes('RIFF', [0x24, 0, 0, 0], 'WEBP')],
+    ['AVIF', bytes([0, 0, 0, 0x1c], 'ftypavif')],
+  ])('accepts a real %s header', async (_name, blob) => {
+    expect(await hasImageSignature(blob)).toBe(true);
+  });
+
+  it.each([
+    ['empty file', bytes()],
+    ['too short', bytes([0xff, 0xd8])],
+    ['plain text renamed to .png', bytes('just some notes')],
+    ['PDF', bytes('%PDF-1.7')],
+    ['SVG markup', bytes('<svg xmlns="http://www.w3.org/2000/svg">')],
+    ['RIFF that is not WebP (WAV)', bytes('RIFF', [0, 0, 0, 0], 'WAVE')],
+    ['MP4 ftyp, not AVIF', bytes([0, 0, 0, 0x18], 'ftypmp42')],
+    ['PNG magic without the 0x89 byte', bytes('PNG', [0x0d, 0x0a])],
+  ])('rejects %s', async (_name, blob) => {
+    expect(await hasImageSignature(blob)).toBe(false);
   });
 });
 

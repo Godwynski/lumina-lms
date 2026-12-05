@@ -18,6 +18,22 @@ export function validateImageFile(
   return null;
 }
 /**
+ * True when the file's first bytes are a real JPEG, PNG, GIF, WebP, BMP or AVIF image, whatever its name
+ * or reported type says. Stops a renamed text/PDF file from opening a blank cropper.
+ */
+export async function hasImageSignature(file: Blob): Promise<boolean> {
+  const b = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  const ascii = (from: number, to: number) => String.fromCharCode(...b.slice(from, to));
+  if (b.length < 4) return false;
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return true; // JPEG
+  if (b[0] === 0x89 && ascii(1, 4) === "PNG") return true; // PNG
+  if (ascii(0, 4) === "GIF8") return true; // GIF
+  if (ascii(0, 2) === "BM") return true; // BMP
+  if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return true; // WebP
+  return ascii(4, 8) === "ftyp" && /^avi[fs]$/.test(ascii(8, 12)); // AVIF
+}
+
+/**
  * Options for image compression
  */
 interface CompressOptions {

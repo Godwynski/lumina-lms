@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { ImageCropper } from "./ImageCropper";
 import { usePreferences } from "@/components/providers/PreferencesProvider";
 import { bustAvatarCache } from "@/lib/utils/avatar-cache";
-import { validateImageFile } from "@/lib/image-utils";
+import { hasImageSignature, validateImageFile } from "@/lib/image-utils";
 
 const MAX_AVATAR_MB = 5;
 
@@ -32,15 +32,21 @@ export function AvatarManager({ initialAvatarUrl, fullName }: AvatarManagerProps
   const rawAvatarUrl = profile?.avatar_url ?? initialAvatarUrl;
   const avatarUrl = bustAvatarCache(rawAvatarUrl, profile?.updated_at);
 
-  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelect = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
+    // Reset input value so the same file can be selected again
+    if (fileInputRef.current) fileInputRef.current.value = '';
 
     // Check type and size before reading the file so an oversized photo never reaches the cropper.
     const validationError = validateImageFile(file, { maxMB: MAX_AVATAR_MB });
     if (validationError) {
       toast.error(validationError);
-      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+    // A renamed non-image (e.g. notes.txt saved as photo.png) would open a blank cropper.
+    if (!(await hasImageSignature(file))) {
+      toast.error("This file is not a readable image. Choose a JPG, PNG, GIF or WebP photo.");
       return;
     }
 
@@ -49,9 +55,6 @@ export function AvatarManager({ initialAvatarUrl, fullName }: AvatarManagerProps
       setTempImage(reader.result as string);
     };
     reader.readAsDataURL(file);
-    
-    // Reset input value so same file can be selected again
-    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   const handleCropComplete = async (croppedBlob: Blob) => {

@@ -893,7 +893,7 @@ describe('Catalog & Books Server Actions', () => {
     });
 
     it('getBookPublicDetails merges public book info and user availability status', async () => {
-      const book = { id: 'book-1', title: 'Public Book' };
+      const book = { id: '7c9e6679-7425-40de-944b-e07fc1f90ae7', title: 'Public Book' };
       safeClientHelper.setTableResponse('books', book, null);
       serverClientHelper.auth.getUser.mockResolvedValue({ data: { user: { id: 'stu-1' } }, error: null });
       serverClientHelper.setRpcResponse('2026-12-01T00:00:00Z', null, 'get_next_due_date');
@@ -905,7 +905,7 @@ describe('Catalog & Books Server Actions', () => {
 
       serverClientHelper.setTableResponse('book_copies', null, null, 2);
 
-      const res = await getBookPublicDetails('book-1');
+      const res = await getBookPublicDetails('7c9e6679-7425-40de-944b-e07fc1f90ae7');
       expect(res.book).toEqual(book);
       expect(res.availability).toEqual({
         nextAvailableDate: '2026-12-02T00:00:00Z',
@@ -919,7 +919,7 @@ describe('Catalog & Books Server Actions', () => {
       // The modal needs description and DDC (P3-CAT-017); maintenance/lost copies are counted (P3-CAT-019)
       expect(safeClientHelper.getTableBuilder('books').select).toHaveBeenCalledWith(expect.stringContaining('description, dewey_decimal'));
       const copyCount = serverClientHelper.getTableBuilder('book_copies');
-      expect(copyCount.eq).toHaveBeenCalledWith('book_id', 'book-1');
+      expect(copyCount.eq).toHaveBeenCalledWith('book_id', '7c9e6679-7425-40de-944b-e07fc1f90ae7');
       expect(copyCount.in).toHaveBeenCalledWith('status', ['MAINTENANCE', 'LOST']);
 
       // Archived book is hidden for students, visible to staff via fallback query, and propagates DB error
@@ -1316,17 +1316,27 @@ describe('Catalog & Books Server Actions', () => {
     });
 
     it('getPublicBookById fetches active book by ID and throws on error', async () => {
-      const book = { id: 'pub-1', title: 'Dune' };
+      const id = '0f8fad5b-d9cb-469f-a165-70867728950e';
+      const book = { id, title: 'Dune' };
       safeClientHelper.setTableResponse('books', book, null);
 
-      expect(await getPublicBookById('pub-1')).toEqual(book);
+      expect(await getPublicBookById(id)).toEqual(book);
       const b = safeClientHelper.getTableBuilder('books');
-      expect(b.eq).toHaveBeenCalledWith('id', 'pub-1');
+      expect(b.eq).toHaveBeenCalledWith('id', id);
       expect(b.eq).toHaveBeenCalledWith('is_active', true);
 
       safeClientHelper.setTableResponse('books', null, { message: 'Public lookup failed' });
-      await expect(getPublicBookById('pub-1')).rejects.toThrow('Public lookup failed');
+      await expect(getPublicBookById(id.toUpperCase())).rejects.toThrow('Public lookup failed');
     });
+
+    it.each(['not-a-real-id', '', '123', "0f8fad5b-d9cb-469f-a165-70867728950e' OR 1=1", '0f8fad5b-d9cb-469f-a165-70867728950'])(
+      'getPublicBookById returns null without querying for malformed id %j',
+      async (badId) => {
+        safeClientHelper.from.mockClear();
+        expect(await getPublicBookById(badId)).toBeNull();
+        expect(safeClientHelper.from).not.toHaveBeenCalled();
+      },
+    );
 
     it('getCategoriesCached returns categories from fetchCategoriesCore', async () => {
       const cats = [{ id: 'c1', name: 'Literature' }];

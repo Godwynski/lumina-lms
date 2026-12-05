@@ -37,6 +37,8 @@ const MAX_ITEM_LENGTH = 60;
  * Minimalist management interface for academic programs under System Data > Identity.
  * Provides visual parity with Categories: itemized list, inline edit dialog, and bulk management.
  */
+const programKey = (name: string) => name.trim().toLowerCase();
+
 export function IdentityListManager({
   value,
   initialValue,
@@ -103,7 +105,9 @@ export function IdentityListManager({
 
   const saveBulkEdit = () => {
     const cleaned = draftItems.map((i) => i.trim()).filter(Boolean);
-    const unique = Array.from(new Set(cleaned));
+    // Same rule as the server: names differing only in letter case are one program (first kept).
+    const seen = new Set<string>();
+    const unique = cleaned.filter((name) => !seen.has(programKey(name)) && seen.add(programKey(name)));
     onChange(JSON.stringify(unique));
     setIsBulkEditing(false);
     toast.success(`Updated ${unique.length} academic programs`);
@@ -133,6 +137,12 @@ export function IdentityListManager({
       return;
     }
 
+    const clash = currentItems.find((name, i) => i !== editingIndex && programKey(name) === programKey(trimmed));
+    if (clash) {
+      toast.error(`"${clash}" is already in the list`);
+      return;
+    }
+
     if (editingIndex !== null) {
       // If nothing was modified, simply close without dirtying state or showing false toast
       if (currentItems[editingIndex] === trimmed) {
@@ -144,10 +154,6 @@ export function IdentityListManager({
       onChange(JSON.stringify(updated));
       toast.success("Program updated");
     } else {
-      if (currentItems.includes(trimmed)) {
-        toast.error("Program already exists in the list");
-        return;
-      }
       const updated = [...currentItems, trimmed];
       onChange(JSON.stringify(updated));
       toast.success("Program added");

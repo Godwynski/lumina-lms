@@ -610,8 +610,8 @@ describe('Auth & Settings UI Components', () => {
       expect(container).toHaveTextContent('Section Body');
     });
 
-    it('AnnualResetTool checks confirmation, calls POST /api/admin/annual-reset, and handles success/error', async () => {
-      const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValueOnce(false);
+    it('AnnualResetTool needs the typed RESET phrase (not a browser confirm), then POSTs and handles success/error', async () => {
+      const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
       const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({
         ok: true,
         json: async () => ({ success: true }),
@@ -621,25 +621,51 @@ describe('Auth & Settings UI Components', () => {
       expect(container).toHaveTextContent('student patron accounts');
       expect(container).toHaveTextContent('Faculty accounts stay active');
       const resetBtn = findButtonByText(container, 'Execute Reset')!;
+      const confirmBtn = () => findButtonByText(document.body, 'Suspend student accounts') as HTMLButtonElement;
+      const phraseInput = () => document.getElementById('annual-reset-phrase') as HTMLInputElement;
 
-      // Cancelled confirmation -> no fetch
+      // Clicking the button only opens the dialog: an auto-accepted confirm() must not run the reset.
       await clickElement(resetBtn);
+      expect(confirmSpy).not.toHaveBeenCalled();
+      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(document.body).toHaveTextContent('Suspend all student accounts?');
+
+      // Empty, wrong and lowercase phrases keep the button disabled.
+      expect(confirmBtn()).toBeDisabled();
+      await typeIntoInput(phraseInput(), 'reset');
+      expect(confirmBtn()).toBeDisabled();
+      await typeIntoInput(phraseInput(), 'RESE');
+      expect(confirmBtn()).toBeDisabled();
+      await clickElement(confirmBtn());
       expect(fetchSpy).not.toHaveBeenCalled();
 
-      // Confirmed -> fetch succeeds
-      confirmSpy.mockReturnValueOnce(true);
+      // Cancel closes without a request.
+      await clickElement(findButtonByText(document.body, 'Cancel'));
+      expect(document.body).not.toHaveTextContent('Suspend all student accounts?');
+      expect(fetchSpy).not.toHaveBeenCalled();
+
+      // Reopening clears the earlier text; the exact phrase enables the reset.
       await clickElement(resetBtn);
+      expect(phraseInput().value).toBe('');
+      await typeIntoInput(phraseInput(), 'RESET');
+      expect(confirmBtn()).toBeEnabled();
+      await clickElement(confirmBtn());
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
       expect(fetchSpy).toHaveBeenCalledWith('/api/admin/annual-reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: 'RESET' }) });
       expect(mockToastSuccess).toHaveBeenCalledWith('Reset complete.');
+      expect(document.body).not.toHaveTextContent('Suspend all student accounts?');
 
-      // Confirmed -> fetch error
-      confirmSpy.mockReturnValueOnce(true);
+      // Server error -> toast, dialog stays open for another try.
       fetchSpy.mockResolvedValueOnce({
         ok: false,
         json: async () => ({ error: 'Forbidden' }),
       } as Response);
       await clickElement(resetBtn);
+      await typeIntoInput(phraseInput(), 'RESET');
+      await clickElement(confirmBtn());
       expect(mockToastError).toHaveBeenCalledWith('Forbidden');
+      expect(document.body).toHaveTextContent('Suspend all student accounts?');
+      expect(confirmSpy).not.toHaveBeenCalled();
     });
 
     it('ArchiveLogsTool requires cutoff -> counts -> backup download before enabling Archive confirm dialog', async () => {
@@ -1181,8 +1207,19 @@ describe('Auth & Settings UI Components', () => {
         expect(mockToastError).toHaveBeenCalledWith('Please upload an image file.');
         expect(document.body.querySelector('[role="dialog"]')).toBeNull();
 
+        // 1b. A renamed non-image (right name and type, wrong bytes) is refused before the cropper opens
+        const fakePng = new File(['just some notes'], 'avatar.png', { type: 'image/png' });
+        await act(async () => {
+          Object.defineProperty(fileInput, 'files', { value: [fakePng], configurable: true });
+          fileInput.dispatchEvent(new Event('change', { bubbles: true }));
+          await new Promise((r) => setTimeout(r, 30));
+        });
+        expect(mockToastError).toHaveBeenCalledWith('This file is not a readable image. Choose a JPG, PNG, GIF or WebP photo.');
+        expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+        expect(fileInput.value).toBe('');
+
         // 2. Accept image file -> FileReader opens ImageCropper -> Save Changes uploads & updates profile
-        const imgFile = new File(['png-bytes'], 'avatar.png', { type: 'image/png' });
+        const imgFile = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d])], 'avatar.png', { type: 'image/png' });
         await act(async () => {
           Object.defineProperty(fileInput, 'files', { value: [imgFile], configurable: true });
           fileInput.dispatchEvent(new Event('change', { bubbles: true }));

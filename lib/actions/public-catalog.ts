@@ -51,7 +51,11 @@ async function getCategories() {
   return fetchCategoriesCore();
 }
 
+const BOOK_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Returns null for a malformed id (e.g. a mistyped URL) instead of a Postgres uuid error. */
 export async function getPublicBookById(id: string) {
+  if (!BOOK_ID_RE.test(id)) return null;
   const supabase = createSafeClient();
   const { data, error } = await supabase
     .from('books')

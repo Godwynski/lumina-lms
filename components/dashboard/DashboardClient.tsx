@@ -30,6 +30,7 @@ import type { BorrowingRecord } from '@/lib/actions/history';
 
 import { LiveActivityTicker } from './LiveActivityTicker';
 import { BookDetailModal } from '@/components/catalog/BookDetailModal';
+import { CancelReservationDialog } from '@/components/catalog/CancelReservationDialog';
 import { ActivitySection } from './ActivitySection';
 import { AnnouncementBanner } from './AnnouncementBanner';
 import { SupportSection } from './SupportSection';
@@ -251,13 +252,26 @@ export function DashboardClient({
     return { studentCard: card, studentFaqs: faqs };
   }, [profileData, cardResult, faqResult, user, role]);
 
+  // The Cancel button only asks; the reservation is released after the patron confirms in the dialog.
+  const [pendingCancel, setPendingCancel] = useState<{ id: string; title: string; isReady: boolean } | null>(null);
+
   const handleCancelReservation = (id: string, title: string) => {
+    const isReady = reservations.some((r) => r.id === id && r.status === 'READY');
+    setPendingCancel({ id, title, isReady });
+  };
+
+  const confirmCancelReservation = () => {
+    if (!pendingCancel) return;
+    const { id, title } = pendingCancel;
     startTransition(async () => {
       try {
         const res = await cancelReservation(id);
         if (res.success) {
           toast.success(`Reservation for "${title}" cancelled.`);
+          setPendingCancel(null);
           router.refresh();
+        } else {
+          toast.error(res.error || "Cancellation failed");
         }
       } catch (e: unknown) {
         toast.error(e instanceof Error ? e.message : "Cancellation failed");
@@ -646,6 +660,15 @@ export function DashboardClient({
         onCancelReservation={handleCancelReservation}
         isPending={isPending}
         mounted={mounted}
+      />
+
+      <CancelReservationDialog
+        open={pendingCancel !== null}
+        onOpenChange={(open) => { if (!open && !isPending) setPendingCancel(null); }}
+        bookTitle={pendingCancel?.title ?? ''}
+        isReady={pendingCancel?.isReady ?? false}
+        isCancelling={isPending}
+        onConfirmCancel={confirmCancelReservation}
       />
 
       {/* ==================== SUPPORT SECTION (FAQS) ==================== */}

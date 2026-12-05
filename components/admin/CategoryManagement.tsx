@@ -16,6 +16,12 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
  * Main management interface for system categories.
  * Handles CRUD operations and bulk modifications.
  */
+/** The API's own reason (e.g. a duplicate name) beats a generic failure message. */
+async function responseError(response: Response, fallback: string): Promise<string> {
+  const body = await response.json().catch(() => null) as { error?: unknown } | null;
+  return typeof body?.error === "string" && body.error.trim() ? body.error : fallback;
+}
+
 export function CategoryManagement({ initialCategories }: { initialCategories: Category[] }) {
   const [categories, setCategories] = useState<Category[]>(initialCategories);
   const [draftCategories, setDraftCategories] = useState<Category[]>(initialCategories);
@@ -90,7 +96,7 @@ export function CategoryManagement({ initialCategories }: { initialCategories: C
           }),
         });
 
-        if (!response.ok) throw new Error("Failed to update category");
+        if (!response.ok) throw new Error(await responseError(response, "Failed to update category"));
 
         const updated = await response.json();
         setCategories((prev) => prev.map((c) => (c.id === editingId ? updated : c)));
@@ -103,7 +109,7 @@ export function CategoryManagement({ initialCategories }: { initialCategories: C
           body: JSON.stringify({ ...formData, slug: normalizedSlug }),
         });
 
-        if (!response.ok) throw new Error("Failed to create category");
+        if (!response.ok) throw new Error(await responseError(response, "Failed to create category"));
 
         const newCategory = await response.json();
         setCategories((prev) => [...prev, newCategory]);

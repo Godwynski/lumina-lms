@@ -34,7 +34,7 @@ it('preserves the processed profile picture while removing old uploads and refre
   try {
     await act(async () => root.render(<AvatarManager initialAvatarUrl={null} fullName="User" />));
     const input = el.querySelector('input')!;
-    Object.defineProperty(input, 'files', { value: [new File(['image'], 'photo.jpg', { type: 'image/jpeg' })] });
+    Object.defineProperty(input, 'files', { value: [new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10])], 'photo.jpg', { type: 'image/jpeg' })] });
     await act(async () => {
       input.dispatchEvent(new Event('change', { bubbles: true }));
       await new Promise(resolve => setTimeout(resolve, 20));

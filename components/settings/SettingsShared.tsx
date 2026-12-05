@@ -57,13 +57,22 @@ export const Section = memo(({
 Section.displayName = "Section";
 
 
+export const ANNUAL_RESET_PHRASE = "RESET";
+
 export function AnnualResetTool() {
   const [isResetting, setIsResetting] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [typed, setTyped] = useState("");
+  const phraseMatches = typed.trim() === ANNUAL_RESET_PHRASE;
 
+  const openConfirm = () => {
+    setTyped("");
+    setConfirmOpen(true);
+  };
+
+  // A typed phrase, not a browser confirm(): one stray click (or an automated tool) cannot suspend every student.
   const handleReset = async () => {
-    if (!confirm("This will suspend all student patron accounts. Faculty accounts are not affected. Proceed?")) {
-      return;
-    }
+    if (!phraseMatches) return;
 
     setIsResetting(true);
     try {
@@ -75,6 +84,7 @@ export function AnnualResetTool() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       toast.success("Reset complete.");
+      setConfirmOpen(false);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Reset failed");
     } finally {
@@ -105,8 +115,8 @@ export function AnnualResetTool() {
         </div>
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button 
-              onClick={handleReset} 
+            <Button
+              onClick={openConfirm}
               disabled={isResetting}
               variant="outline"
               size="sm"
@@ -119,6 +129,37 @@ export function AnnualResetTool() {
             Start the end-of-year student account freeze.
           </TooltipContent>
         </Tooltip>
+
+        <Dialog open={confirmOpen} onOpenChange={(open) => !isResetting && setConfirmOpen(open)}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Suspend all student accounts?</DialogTitle>
+              <DialogDescription>
+                Every student patron account and library card will be suspended until access is renewed. Faculty accounts are not affected. There is no undo button in the app.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-1.5">
+              <label htmlFor="annual-reset-phrase" className="block text-xs font-medium text-foreground">
+                {`Type ${ANNUAL_RESET_PHRASE} to confirm`}
+              </label>
+              <Input
+                id="annual-reset-phrase"
+                autoComplete="off"
+                value={typed}
+                onChange={(e) => setTyped(e.target.value)}
+                className="h-9 rounded-xl text-xs"
+              />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" size="sm" disabled={isResetting} onClick={() => setConfirmOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="button" variant="destructive" size="sm" disabled={!phraseMatches || isResetting} onClick={handleReset}>
+                {isResetting ? "Resetting..." : "Suspend student accounts"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </TooltipProvider>
   );

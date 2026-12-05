@@ -210,7 +210,7 @@ describe('Admin & Policies UI Components', () => {
       await typeIntoInput(dialogInput, 'BS Computer Science');
       expect(submitAddBtn).not.toBeDisabled();
       await clickElement(submitAddBtn);
-      expect(mockToastError).toHaveBeenCalledWith('Program already exists in the list');
+      expect(mockToastError).toHaveBeenCalledWith('"BS Computer Science" is already in the list');
       expect(onChange).not.toHaveBeenCalled();
 
       // Valid new entry via Enter key
@@ -280,6 +280,51 @@ describe('Admin & Policies UI Components', () => {
       await clickElement(findButtonByText(handle.container, 'Save Changes'));
       expect(onChange).toHaveBeenCalledWith(JSON.stringify(['BSCS', 'BSIT', 'BSIS']));
       expect(mockToastSuccess).toHaveBeenCalledWith('Updated 3 academic programs');
+    });
+
+    it('treats names differing only in letter case as the same program, like the server does', async () => {
+      const onChange = vi.fn();
+      const initial = JSON.stringify(['BSIT', 'BS Computer Science']);
+      const handle = await renderClient(
+        <IdentityListManager value={initial} initialValue={initial} onChange={onChange} disabled={false} />
+      );
+      const input = () => document.body.querySelector('input[placeholder="e.g. BS Information Technology"]') as HTMLInputElement;
+      const dialogBtn = (text: string) => Array.from(document.body.querySelectorAll('[role="dialog"] button'))
+        .find((b) => b.textContent?.trim() === text) as HTMLButtonElement;
+
+      // Add: case/space-only variant is refused and names the existing entry.
+      await clickElement(findButtonByText(handle.container, 'Add Program'));
+      await typeIntoInput(input(), '  bsit ');
+      await clickElement(dialogBtn('Add Program'));
+      expect(mockToastError).toHaveBeenCalledWith('"BSIT" is already in the list');
+      expect(onChange).not.toHaveBeenCalled();
+      expect(document.body).toHaveTextContent('Add Academic Program');
+      await pressKey(input(), 'Escape');
+
+      // Edit: renaming one program onto another (different case) is refused.
+      const editBtns = handle.container.querySelectorAll('button[aria-label="Edit program name"]');
+      await clickElement(editBtns[1]);
+      await typeIntoInput(input(), 'Bsit');
+      await clickElement(dialogBtn('Save Changes'));
+      expect(mockToastError).toHaveBeenLastCalledWith('"BSIT" is already in the list');
+      expect(onChange).not.toHaveBeenCalled();
+
+      // Edit: fixing the case of the same program is allowed.
+      await typeIntoInput(input(), 'BS COMPUTER SCIENCE');
+      await clickElement(dialogBtn('Save Changes'));
+      expect(onChange).toHaveBeenCalledWith(JSON.stringify(['BSIT', 'BS COMPUTER SCIENCE']));
+      expect(mockToastSuccess).toHaveBeenCalledWith('Program updated');
+
+      // Bulk save keeps only the first of case-only duplicates.
+      await clickElement(findButtonByText(handle.container, 'Bulk Management'));
+      await clickElement(findButtonByText(handle.container, 'Add Row'));
+      await clickElement(findButtonByText(handle.container, 'Add Row'));
+      const rows = handle.container.querySelectorAll('input');
+      await typeIntoInput(rows[2] as HTMLInputElement, 'bsit');
+      await typeIntoInput(rows[3] as HTMLInputElement, 'BS Nursing');
+      await clickElement(findButtonByText(handle.container, 'Save Changes'));
+      expect(onChange).toHaveBeenLastCalledWith(JSON.stringify(['BSIT', 'BS Computer Science', 'BS Nursing']));
+      expect(mockToastSuccess).toHaveBeenLastCalledWith('Updated 3 academic programs');
     });
   });
 
@@ -1051,6 +1096,32 @@ describe('Admin & Policies UI Components', () => {
       await clickElement(findButtonByText(handle.container, 'Save Changes'));
       expect(handle.container).toHaveTextContent('Modern Fiction');
       expect(mockToastSuccess).toHaveBeenCalledWith('Successfully updated 1 categories');
+    });
+
+    it('shows the server reason when a category save is refused, else a generic message', async () => {
+      const fetchMock = vi.fn()
+        .mockResolvedValueOnce(new Response(
+          JSON.stringify({ error: 'A category with this name or slug already exists.' }), { status: 409 }))
+        .mockResolvedValueOnce(new Response('<html>Bad gateway</html>', { status: 502 }));
+      vi.stubGlobal('fetch', fetchMock);
+      const handle = await renderClient(<CategoryManagement initialCategories={[]} />);
+
+      const submit = async () => {
+        await clickElement(Array.from(document.body.querySelectorAll('[role="dialog"] button'))
+          .find((b) => b.textContent?.includes('Add Category')) as HTMLButtonElement);
+      };
+      await clickElement(findButtonByText(handle.container, 'Add Category'));
+      await typeIntoInput(document.body.querySelector('#name') as HTMLInputElement, 'History');
+      await submit();
+      expect(mockToastError).toHaveBeenCalledWith('A category with this name or slug already exists.');
+      expect(mockToastSuccess).not.toHaveBeenCalled();
+      // Dialog stays open with the typed name so the librarian can correct it.
+      expect((document.body.querySelector('#name') as HTMLInputElement).value).toBe('History');
+
+      await submit();
+      expect(mockToastError).toHaveBeenLastCalledWith('Failed to create category');
+      expect(handle.container).toHaveTextContent('No categories defined');
+      handle.unmount();
     });
   });
 
