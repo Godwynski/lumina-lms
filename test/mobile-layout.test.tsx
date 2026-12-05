@@ -7,6 +7,7 @@ import {
   cleanupClients,
   clickElement,
   pressKey,
+  typeIntoInput,
 } from './helpers/render';
 import { attendancePage } from './helpers/attendance';
 
@@ -477,6 +478,78 @@ describe('Mobile Layout & Progressive Disclosure Behavioral Tests', () => {
 
     expect(container.querySelector('[aria-label="Search attendance by patron name or ID"]')).toBeInTheDocument();
     expect(container.querySelector('[aria-label="Attendance log actions"]')).toBeNull();
+  });
+
+  it('student My Attendance header: title, sort and a calendar icon on one phone row; dates fold away on phone only', async () => {
+    const records = [
+      { id: 'a2', user_id: 'stu-1', check_in_at: '2026-12-05T01:00:00.000Z', check_out_at: null, notes: null },
+      { id: 'a1', user_id: 'stu-1', check_in_at: '2026-12-04T01:00:00.000Z', check_out_at: '2026-12-04T04:00:00.000Z', notes: null },
+    ];
+    const { container } = await renderClient(
+      <Suspense fallback={<div>Loading</div>}>
+        <AttendanceClient personalHistoryPromise={Promise.resolve(records)} userId="stu-1" />
+      </Suspense>
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    const toolbar = container.querySelector('[data-testid="personal-attendance-toolbar"]') as HTMLElement;
+    expect(toolbar).toBeInTheDocument();
+    // Phone: three-column grid. From sm up the original flex row is untouched; nothing targets lg/xl.
+    expect(toolbar.className).toContain('max-sm:grid');
+    expect(toolbar.className).toContain('app-toolbar-row');
+    expect(toolbar.className).toContain('sm:items-end');
+    expect(toolbar.innerHTML).not.toMatch(/(lg|xl):/);
+
+    expect(toolbar.querySelector('p')).toHaveTextContent('All-Time History');
+    const sort = toolbar.querySelector('select[aria-label="Sort by"]') as HTMLSelectElement;
+    // Phone: the picker is invisible over a sort icon; from sm up it is the normal select.
+    const sortBox = toolbar.querySelector('[data-testid="personal-attendance-sort"]') as HTMLElement;
+    expect(sortBox).toContainElement(sort);
+    expect(sortBox.className).toContain('md:hidden');
+    expect(sortBox.className).toContain('max-sm:row-start-1');
+    expect(sort.className).toContain('max-sm:opacity-0');
+    expect(sort.className).not.toMatch(/(^|\s)opacity-0/);
+    expect(sortBox.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+
+    const dates = toolbar.querySelector('#personal-attendance-dates') as HTMLElement;
+    expect(dates).toHaveAttribute('role', 'group');
+    expect(dates.querySelectorAll('input[type="date"]')).toHaveLength(2);
+    // Hidden on phone until opened, but never hidden from sm up.
+    expect(dates.className).toContain('max-sm:hidden');
+    expect(dates.className).not.toMatch(/(^|\s)hidden(\s|$)/);
+    expect(dates.className).toContain('sm:flex');
+
+    const toggle = toolbar.querySelector('button[aria-label="Filter by date"]') as HTMLButtonElement;
+    expect(toggle.className).toContain('sm:hidden');
+    expect(toggle).toHaveAttribute('aria-controls', 'personal-attendance-dates');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await clickElement(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(dates.className).not.toContain('max-sm:hidden');
+    expect(dates.className).toContain('max-sm:col-span-3');
+    expect(toggle.querySelector('span.rounded-full')).toBeNull();
+
+    // Picking a date flags the icon and switches the title, even after folding the dates away.
+    const from = dates.querySelector('input[type="date"]') as HTMLInputElement;
+    await typeIntoInput(from, '2026-12-05');
+    expect(toolbar.querySelector('p')).toHaveTextContent('Filtered History');
+    await clickElement(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(dates.className).toContain('max-sm:hidden');
+    expect(toggle.querySelector('span.rounded-full')).toBeInTheDocument();
+    expect(container.querySelectorAll('article')).toHaveLength(1);
+
+    // The phone sort still reorders the cards.
+    await typeIntoInput(from, '');
+    const firstCardDate = () => container.querySelector('article time')?.getAttribute('dateTime');
+    expect(firstCardDate()).toBe('2026-12-05T01:00:00.000Z');
+    await act(async () => {
+      sort.value = 'checkin-asc';
+      sort.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(firstCardDate()).toBe('2026-12-04T01:00:00.000Z');
   });
 
   it('shows Borrowing Logs controls on mobile without duplicate report actions', async () => {

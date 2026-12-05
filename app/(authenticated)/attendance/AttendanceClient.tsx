@@ -28,6 +28,7 @@ import {
   AlertTriangle,
   CircleCheck,
   ListFilter,
+  ArrowUpDown,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -196,6 +197,8 @@ export function AttendanceClient({
 
   // Pagination states
   const [personalPage, setPersonalPage] = useState(1);
+  // Phone only: the date range folds behind a calendar button (always shown from sm up).
+  const [phoneDatesOpen, setPhoneDatesOpen] = useState(false);
   const PAGE_SIZE = 10;
 
   const isIdentifierBlockedForCheckIn = useCallback(
@@ -525,6 +528,7 @@ export function AttendanceClient({
       from={fromDate}
       to={toDate}
       onChange={(from, to) => { setFromDate(from); setToDate(to); setPersonalPage(1); }}
+      className={cn("max-sm:col-span-3", !phoneDatesOpen && "max-sm:hidden")}
     />
   );
 
@@ -873,14 +877,25 @@ export function AttendanceClient({
   return (
     <AdminTableShell
       controls={
-        <div className="app-toolbar-row sm:items-end">
-          <p className="flex items-center gap-2 px-1 text-xs font-medium text-muted-foreground sm:h-11">
-            <CalendarIcon className="w-3.5 h-3.5 text-muted-foreground" aria-hidden="true" />
-            {fromDate || toDate ? 'Filtered History' : 'All-Time History'}
+        <div data-testid="personal-attendance-toolbar" className="app-toolbar-row sm:items-end max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+          <p className="flex items-center gap-2 px-1 text-xs font-medium text-muted-foreground sm:h-11 max-sm:min-w-0 max-sm:text-sm max-sm:font-semibold max-sm:text-foreground">
+            <CalendarIcon className="w-3.5 h-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <span className="max-sm:truncate">{fromDate || toDate ? 'Filtered History' : 'All-Time History'}</span>
           </p>
           {dateRangeControls}
-          <TableSortSelect className="md:hidden" value={personalSort} options={personalSortOptions}
-            onChange={(value) => applyPersonalSort(value as PersonalSort)} />
+          {/* Phone: the native sort picker sits invisibly over an icon, so a tap still opens it. */}
+          <div data-testid="personal-attendance-sort" className="relative md:hidden max-sm:col-start-2 max-sm:row-start-1 max-sm:size-11 max-sm:rounded-lg max-sm:border max-sm:border-border max-sm:bg-background max-sm:has-[:focus-visible]:ring-2 max-sm:has-[:focus-visible]:ring-ring">
+            <TableSortSelect className="max-sm:absolute max-sm:inset-0 max-sm:size-full max-sm:cursor-pointer max-sm:opacity-0" value={personalSort} options={personalSortOptions}
+              onChange={(value) => applyPersonalSort(value as PersonalSort)} />
+            <ArrowUpDown className="pointer-events-none absolute left-1/2 top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 sm:hidden" aria-hidden="true" />
+          </div>
+          <Button type="button" variant="outline" aria-label="Filter by date" title="Filter by date"
+            aria-expanded={phoneDatesOpen} aria-controls="personal-attendance-dates"
+            onClick={() => setPhoneDatesOpen(open => !open)}
+            className="app-toolbar-control relative w-11 px-0 sm:hidden max-sm:col-start-3 max-sm:row-start-1">
+            <CalendarIcon className="size-4" aria-hidden="true" />
+            {(fromDate || toDate) && <span aria-hidden="true" className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-primary" />}
+          </Button>
         </div>
       }
       pagination={
@@ -1030,9 +1045,9 @@ function AttendanceHistoryFilters({ isOpen, onOpenChange, search, from, to, sort
   );
 }
 
-function DateRangeFilter({ from, to, onChange }: { from: string; to: string; onChange: (from: string, to: string) => void }) {
+function DateRangeFilter({ from, to, onChange, className }: { from: string; to: string; onChange: (from: string, to: string) => void; className?: string }) {
   return (
-    <div role="group" aria-label="Date range" className="grid min-w-0 grid-cols-2 items-end gap-x-2 gap-y-1 text-xs font-medium text-muted-foreground sm:flex sm:flex-wrap">
+    <div id="personal-attendance-dates" role="group" aria-label="Date range" className={cn("grid min-w-0 grid-cols-2 items-end gap-x-2 gap-y-1 text-xs font-medium text-muted-foreground sm:flex sm:flex-wrap", className)}>
       <label className="grid min-w-0 gap-1">
         From
         <Input type="date" value={from} max={to || undefined} onChange={e => onChange(e.target.value, to)} className="app-toolbar-control w-full min-w-0 px-2 sm:w-36" />
