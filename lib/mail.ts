@@ -259,7 +259,7 @@ export async function sendTestEmail(to: string, userName: string) {
         </tr>
         <tr>
           <td style="padding: 4px 0; font-size: 14px; color: #475569;">Timestamp</td>
-          <td style="padding: 4px 0; font-size: 14px; color: #0f172a; font-family: monospace;">${new Date().toLocaleString()}</td>
+          <td style="padding: 4px 0; font-size: 14px; color: #0f172a; font-family: monospace;">${new Date().toLocaleString('en-US', { timeZone: 'Asia/Manila' })} (Manila)</td>
         </tr>
       </table>
     </div>

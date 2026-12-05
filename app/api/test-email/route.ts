@@ -31,7 +31,7 @@ export const POST = withAuthApi(async (request, { profile, user }) => {
 
     let result;
     if (type === 'due_soon') {
-      const dueDate = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toLocaleDateString();
+      const dueDate = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toLocaleDateString('en-US', { timeZone: 'Asia/Manila' });
       result = await sendDueSoonEmail({
         to,
         userName: name,
@@ -41,7 +41,7 @@ export const POST = withAuthApi(async (request, { profile, user }) => {
     } else if (type === 'test') {
       result = await sendTestEmail(to, name);
     } else {
-      const dueDate = new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toLocaleDateString();
+      const dueDate = new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toLocaleDateString('en-US', { timeZone: 'Asia/Manila' });
       result = await sendOverdueEmail({
         to,
         userName: name,

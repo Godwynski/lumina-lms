@@ -802,5 +802,27 @@ describe("Catalog, Circulation, Notifications & Cron API Routes", () => {
       expect(refusedRes.status).toBe(500);
       expect((await refusedRes.json()).error).toContain("SMTP Connection refused");
     });
+
+    it("dates the sample due-soon and overdue emails in Manila time on a UTC server", async () => {
+      setupAuth(supabase, "super_admin", "ACTIVE", VALID_USER_UUID, "lib@alabang.sti.edu.ph");
+      vi.stubEnv("TZ", "UTC");
+      vi.useFakeTimers({ toFake: ["Date"] });
+      // 20:30 UTC on Dec 5 is already Dec 6 in Manila.
+      vi.setSystemTime(new Date("2026-12-05T20:30:00Z"));
+      try {
+        mockSendDueSoonEmail.mockResolvedValueOnce({ success: true, messageId: "tz-1" });
+        mockSendOverdueEmail.mockResolvedValueOnce({ success: true, messageId: "tz-2" });
+        const post = (type: string) => testEmailPost(
+          new Request("http://localhost/api/test-email", { method: "POST", body: JSON.stringify({ type }) })
+        );
+        expect((await post("due_soon")).status).toBe(200);
+        expect((await post("overdue")).status).toBe(200);
+        expect(mockSendDueSoonEmail).toHaveBeenLastCalledWith(expect.objectContaining({ dueDate: "12/9/2026" }));
+        expect(mockSendOverdueEmail).toHaveBeenLastCalledWith(expect.objectContaining({ dueDate: "12/1/2026", overdueDays: 5 }));
+      } finally {
+        vi.useRealTimers();
+        vi.unstubAllEnvs();
+      }
+    });
   });
 });

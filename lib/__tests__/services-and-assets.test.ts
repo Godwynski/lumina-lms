@@ -245,6 +245,23 @@ describe('lib/mail', () => {
     });
     vi.restoreAllMocks();
   });
+
+  it('stamps the test email in Manila time even when the server runs on UTC', async () => {
+    vi.stubEnv('TZ', 'UTC');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    // 20:30 UTC is already 4:30 AM the next day in Manila.
+    vi.setSystemTime(new Date('2026-12-05T20:30:00Z'));
+    try {
+      mockSendMail.mockResolvedValueOnce({ messageId: 'test-tz' });
+      expect(await sendTestEmail('admin@sti.edu.ph', 'Admin')).toEqual({ success: true, messageId: 'test-tz' });
+      const html = mockSendMail.mock.calls.at(-1)![0].html as string;
+      expect(html).toContain('12/6/2026, 4:30:00 AM (Manila)');
+      expect(html).not.toContain('12/5/2026, 8:30:00 PM');
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllEnvs();
+    }
+  });
 });
 
 describe('lib/notifications', () => {
