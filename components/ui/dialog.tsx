@@ -5,6 +5,7 @@ import { XIcon } from "lucide-react"
 import * as DialogPrimitive from "@radix-ui/react-dialog"
 
 import { cn } from "@/lib/utils"
+import { keepOpenForFloatingPanel } from "@/lib/floating-panel"
 import { Button } from "@/components/ui/button"
 
 function Dialog({
@@ -54,6 +55,7 @@ function DialogContent({
   portalContainer,
   onOpenAutoFocus,
   onCloseAutoFocus,
+  onInteractOutside,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
@@ -82,6 +84,7 @@ function DialogContent({
           className
         )}
         {...props}
+        onInteractOutside={keepOpenForFloatingPanel(onInteractOutside)}
       >
         {children}
         {showCloseButton && (

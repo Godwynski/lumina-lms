@@ -211,7 +211,7 @@ export function BatchTaskProvider({ children }: { children: ReactNode }) {
     <BatchTaskContext.Provider value={{ isISBNProcessing: canManageImports && (isSubmitting || hasActiveJobs), isbnProgress, isbnLogs, startISBNLookup, refreshJobs, clearTask }}>
       {children}
       {job && (
-        <aside aria-label="Catalog import progress" className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] w-[90vw] max-w-lg">
+        <aside aria-label="Catalog import progress" data-floating-panel="" className="pointer-events-auto fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] w-[90vw] max-w-lg">
           <div className="bg-background/95 backdrop-blur-xl border border-border/20 shadow-2xl rounded-3xl overflow-hidden">
             <div className="p-4 flex items-center justify-between gap-3">
               <button type="button" aria-label={isExpanded ? "Collapse import details" : "Expand import details"} aria-expanded={isExpanded} onClick={() => setIsExpanded(!isExpanded)} className="flex items-center gap-3 text-left min-w-0 flex-1 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">

@@ -3,6 +3,8 @@ import { createRoot, Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { BatchTaskProvider, useBatchTask } from '@/components/providers/BatchTaskProvider';
 import { toast } from 'sonner';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 
 const { refresh, preferences } = vi.hoisted(() => ({ refresh: vi.fn(), preferences: { role: 'librarian', profile: { status: 'ACTIVE' } } }));
 vi.mock('@/components/providers/PreferencesProvider', () => ({ usePreferences: () => preferences }));
@@ -194,4 +196,34 @@ it('shows the title for spreadsheet enrichment without an ISBN', async () => {
   expect(host.textContent).toContain('Test book: saved. Uses the default cover.');
   expect(host.textContent).toContain('Unsaved title: failed. ISBN not found');
   expect(host.textContent).not.toContain('null');
+});
+
+function pointerDown(target: Element) { act(() => { target.dispatchEvent(new Event('pointerdown', { bubbles: true })); }); }
+
+it.each(['dialog', 'sheet'] as const)('keeps the import panel usable while a %s is open, and outside clicks still close it', async (kind) => {
+  const onOpenChange = vi.fn();
+  const modal = kind === 'dialog'
+    ? <Dialog open onOpenChange={onOpenChange}><DialogContent aria-describedby={undefined}><DialogTitle>Edit book</DialogTitle></DialogContent></Dialog>
+    : <Sheet open onOpenChange={onOpenChange}><SheetContent aria-describedby={undefined}><SheetTitle>Filters</SheetTitle></SheetContent></Sheet>;
+  await act(async () => root.render(<BatchTaskProvider><div data-testid="page">page</div>{modal}</BatchTaskProvider>));
+  await act(async () => { await vi.advanceTimersByTimeAsync(10); });
+  const panel = host.querySelector('aside[aria-label="Catalog import progress"]')!;
+  expect(panel).toHaveAttribute('data-floating-panel');
+  expect(panel.className).toContain('pointer-events-auto');
+  const expand = panel.querySelector<HTMLButtonElement>('[aria-label="Expand import details"]')!;
+  pointerDown(expand);
+  await act(async () => expand.click());
+  expect(onOpenChange).not.toHaveBeenCalled();
+  expect(document.body.textContent).toContain(kind === 'dialog' ? 'Edit book' : 'Filters');
+  expect(host.textContent).toContain('9780000000002: failed. ISBN not found');
+  pointerDown(host.querySelector('[data-testid="page"]')!);
+  expect(onOpenChange).toHaveBeenCalledWith(false);
+});
+
+it("still runs a dialog's own outside-click handler when the import panel is clicked", async () => {
+  const onInteractOutside = vi.fn((event: Event) => event.preventDefault());
+  await act(async () => root.render(<BatchTaskProvider><Dialog open><DialogContent aria-describedby={undefined} onInteractOutside={onInteractOutside}><DialogTitle>Batch</DialogTitle></DialogContent></Dialog></BatchTaskProvider>));
+  await act(async () => { await vi.advanceTimersByTimeAsync(10); });
+  pointerDown(host.querySelector('[aria-label="Expand import details"]')!);
+  expect(onInteractOutside).toHaveBeenCalledTimes(1);
 });

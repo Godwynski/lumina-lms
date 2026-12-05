@@ -5,6 +5,7 @@ import { XIcon } from "lucide-react"
 import * as SheetPrimitive from "@radix-ui/react-dialog"
 
 import { cn } from "@/lib/utils"
+import { keepOpenForFloatingPanel } from "@/lib/floating-panel"
 
 function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
   return <SheetPrimitive.Root data-slot="sheet" {...props} />
@@ -50,6 +51,7 @@ function SheetContent({
   side = "right",
   showCloseButton = true,
   responsiveBottom = false,
+  onInteractOutside,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   side?: "top" | "right" | "bottom" | "left"
@@ -78,6 +80,7 @@ function SheetContent({
           className
         )}
         {...props}
+        onInteractOutside={keepOpenForFloatingPanel(onInteractOutside)}
       >
         {children}
         {showCloseButton && (
