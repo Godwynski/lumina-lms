@@ -2,7 +2,6 @@
 
 import { useId, useState } from "react";
 import { Input } from "@/components/ui/input";
-import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
 import { 
   Calendar, 
@@ -43,7 +42,7 @@ const ICONS = {
 
 /**
  * Individual policy field component with high-fidelity administrative styling.
- * Supports various input types (Sliders, Switches, Custom Managers) based on policy key.
+ * Supports various input types (number boxes, Switches, Custom Managers) based on policy key.
  */
 export function PolicyField({
   policyKey,
@@ -69,7 +68,6 @@ export function PolicyField({
   // Type detection logic
   const validation = config.validation;
   const isCorePolicy = config.category === "circulation" || config.category === "reservations";
-  const isSlider = !isCorePolicy && validation?.type === "number" && validation?.max !== undefined && validation.max <= 50;
   const isDays = policyKey.includes("days") || policyKey.includes("period");
   const unit = isDays
     ? "Days"
@@ -214,25 +212,7 @@ export function PolicyField({
           "shrink-0",
           !isComplex ? "md:w-52" : "pt-2"
         )}>
-          {isSlider ? (
-            <div className="flex items-center gap-4 px-1">
-              <Slider
-                min={validation?.min ?? 0}
-                max={validation?.max ?? 50}
-                step={validation?.step ?? 1}
-                value={[parseInt(value || "0")]}
-                onValueChange={(vals) => onChange(vals[0].toString())}
-                aria-label={labelText}
-                disabled={loading || disabled}
-                className="flex-1"
-              />
-              <div className="h-10 w-14 rounded-lg bg-muted/30 flex items-center justify-center border border-border/60">
-                <span className="text-xs font-semibold tabular-nums text-primary">
-                  {value || "0"}
-                </span>
-              </div>
-            </div>
-          ) : isIdentityList ? (
+          {isIdentityList ? (
             <IdentityListManager
               value={value || ""}
               initialValue={initialValue || ""}

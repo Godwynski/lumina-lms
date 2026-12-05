@@ -1526,7 +1526,7 @@ describe('Admin & Policies UI Components', () => {
       expect(details.open).toBe(false);
     });
 
-    it('PolicyField renders slider, Modified badge, and onBlur cleanup; PolicyLayout handles broadcast discard, server conflict keep, and commit failure', async () => {
+    it('PolicyField renders reminder days as a number box, Modified badge, and onBlur cleanup; PolicyLayout handles broadcast discard, server conflict keep, and commit failure', async () => {
       const onChange = vi.fn();
       const fieldHandle = await renderClient(
         <TooltipProvider>
@@ -1553,7 +1553,27 @@ describe('Admin & Policies UI Components', () => {
       );
 
       expect(fieldHandle.container).toHaveTextContent('Modified');
-      expect(fieldHandle.container).toHaveTextContent('3');
+
+      // Reminder timing is a plain number box with a "Days" unit, not a slider.
+      expect(fieldHandle.container.querySelector('[role="slider"]')).toBeNull();
+      const reminderInput = fieldHandle.container.querySelector(
+        'input[aria-label="Due Date Reminder Timing (days)"]'
+      ) as HTMLInputElement;
+      expect(reminderInput).not.toBeNull();
+      expect(reminderInput.type).toBe('number');
+      expect(reminderInput.value).toBe('3');
+      expect(reminderInput.min).toBe('1');
+      expect(reminderInput.max).toBe('7');
+
+      await typeIntoInput(reminderInput, '8');
+      expect(fieldHandle.container).toHaveTextContent('Only up to 7 allowed');
+      expect(onChange).not.toHaveBeenCalledWith('8');
+      await typeIntoInput(reminderInput, '0');
+      expect(fieldHandle.container).toHaveTextContent('Minimum is 1.');
+      expect(onChange).not.toHaveBeenCalledWith('0');
+      await typeIntoInput(reminderInput, '5');
+      expect(onChange).toHaveBeenCalledWith('5');
+      expect(fieldHandle.container).not.toHaveTextContent('Only up to 7 allowed');
 
       const numInput = fieldHandle.container.querySelector(
         'input[aria-label="Borrowing Duration (days)"]'
