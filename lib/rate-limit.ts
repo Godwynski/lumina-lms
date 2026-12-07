@@ -1,5 +1,6 @@
 // Minimal in-memory fixed-window rate limiter for server routes.
-// Scope: single-process throttling (e.g. limiting failed sign-in audit writes). State lives in this module's memory, so it does not coordinate across
+// Scope: single-process throttling (e.g. brute-force protection on the demo-login
+// endpoint). State lives in this module's memory, so it does not coordinate across
 // serverless instances — adequate for slowing credential guessing, not a billing gate.
 
 export type RateLimitResult = {
