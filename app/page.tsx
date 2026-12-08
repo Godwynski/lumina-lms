@@ -26,7 +26,7 @@ const STEPS = [
   },
   {
     title: "Borrow and return at the circulation desk",
-    body: "Checkout is not done online. Show the library card from your dashboard at the desk. Staff scan your card and the QR label on the book. Bring the book back to the desk to return it.",
+    body: "Borrowing is not done online. Show the library card from your dashboard at the desk. Staff scan your card and the QR label on the book. Bring the book back to the desk to return it.",
   },
 ];
 

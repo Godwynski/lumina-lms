@@ -138,7 +138,7 @@ export function CirculationWizard({ userRole }: CirculationWizardProps = {}) {
     }
   }, [mode, stageKey]);
   const stageLabel = isConfirmed
-    ? (mode === 'checkout' ? 'Checkout complete' : 'Return complete')
+    ? (mode === 'checkout' ? 'Borrow complete' : 'Return complete')
     : `Step ${step} of ${steps.length}: ${steps[step - 1].label}`;
   const showBack = step > 1 && !isConfirmed;
   const showReset = !isConfirmed && (reachedStep > 1 || isProcessing);
@@ -164,7 +164,7 @@ export function CirculationWizard({ userRole }: CirculationWizardProps = {}) {
             disabled={isCommitting}
             onClick={() => handleSwitchMode('checkout')}
           >
-            Checkout
+            Borrow
           </Button>
           <Button
             type="button"
@@ -191,11 +191,11 @@ export function CirculationWizard({ userRole }: CirculationWizardProps = {}) {
         <section id={stageId} ref={stageRef} tabIndex={-1} aria-label={stageLabel} className="rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
           {isConfirmed ? (
             <SuccessStep 
-              title={mode === 'checkout' ? 'Checkout Complete' : 'Return Complete'}
+              title={mode === 'checkout' ? 'Borrow Complete' : 'Return Complete'}
               message={mode === 'checkout' 
                 ? `The resource has been successfully assigned to ${activeStudent?.fullName}.`
                 : `The resource has been successfully returned.`}
-              nextLabel={mode === 'checkout' ? 'New checkout' : 'New return'}
+              nextLabel={mode === 'checkout' ? 'New borrow' : 'New return'}
               onReset={handleReset}
               reservationReady={reservationData.ready}
               reservedFor={reservationData.studentName}
@@ -210,7 +210,7 @@ export function CirculationWizard({ userRole }: CirculationWizardProps = {}) {
                 <div className="rounded-2xl border border-border/20 bg-muted/10 p-5 space-y-4">
                   <div className="space-y-1">
                     <p className="text-sm font-semibold text-foreground">
-                      Checkout cannot proceed while this patron has overdue books or unpaid fines.
+                      Borrowing cannot proceed while this patron has overdue books or unpaid fines.
                     </p>
                     {!canOverrideBlock && (
                       <p className="text-xs text-muted-foreground">
@@ -350,7 +350,7 @@ export function CirculationWizard({ userRole }: CirculationWizardProps = {}) {
                     disabled={isProcessing}
                     className="rounded-lg px-8 h-10"
                   >
-                    {isProcessing ? 'Finalizing...' : `Confirm ${mode === 'checkout' ? 'Checkout' : 'Return'}`}
+                    {isProcessing ? 'Finalizing...' : `Confirm ${mode === 'checkout' ? 'Borrow' : 'Return'}`}
                   </Button>
               </div>
 

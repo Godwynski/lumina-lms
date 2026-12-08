@@ -652,7 +652,7 @@ describe('Auth & Settings UI Components', () => {
       await clickElement(confirmBtn());
       expect(fetchSpy).toHaveBeenCalledTimes(1);
       expect(fetchSpy).toHaveBeenCalledWith('/api/admin/annual-reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: 'RESET' }) });
-      expect(mockToastSuccess).toHaveBeenCalledWith('Reset complete.');
+      expect(mockToastSuccess).toHaveBeenCalledWith('Semestral reset complete.');
       expect(document.body).not.toHaveTextContent('Suspend all student accounts?');
 
       // Server error -> toast, dialog stays open for another try.
@@ -1493,7 +1493,7 @@ describe('Auth & Settings UI Components', () => {
       });
 
       await clickElement(findButtonByText(handle.container, 'Lifecycle'));
-      expect(handle.container).toHaveTextContent('Batch Account Reset');
+      expect(handle.container).toHaveTextContent('Semestral Account Reset');
       expect(handle.container).toHaveTextContent('Archive Old Records');
       expect(handle.container).toHaveTextContent('Email Dispatch');
       expect(handle.container).toHaveTextContent('Email Configuration Test');

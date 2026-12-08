@@ -176,7 +176,7 @@ describe("Admin API Route Handlers", () => {
       const body = await res.json();
 
       expect(res.status).toBe(500);
-      expect(body.error).toBe("Failed to execute annual reset");
+      expect(body.error).toBe("Failed to execute semestral reset");
     });
   });
 

@@ -64,7 +64,7 @@ export const DEFAULT_POLICIES: Record<string, PolicyConfig> = {
   },
   student_faq_list: { 
     value: JSON.stringify([
-      { question: "How do I borrow a book?", answer: "Open the catalog, find a title, then present your digital library card QR at the circulation desk for checkout." },
+      { question: "How do I borrow a book?", answer: "Open the catalog, find a title, then present your digital library card QR at the circulation desk to borrow it." },
       { question: "What if the catalog says available but I cannot find it?", answer: "Tell the circulation desk or a librarian so they can verify the shelf." },
       { question: "Can I use the card on my phone only?", answer: "Yes. The QR on your digital card is valid. You can also export a copy from the My Card page if needed." },
       { question: "Where can I see my current borrows?", answer: "Use My Borrowing from the dashboard quick actions to review active and past borrowing records." }

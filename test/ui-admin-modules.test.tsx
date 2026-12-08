@@ -329,6 +329,22 @@ describe('B6 Admin Modules (Users, Attendance, Analytics, Audit)', () => {
     expect(demandBarFill).toBeInTheDocument();
   });
 
+  it('AuditLogClient shows stored checkout and annual_reset actions in the paper wording (borrow, semestral reset)', async () => {
+    const entry = { admin_id: 'admin-1', entity_id: null, created_at: '2026-11-16T10:00:00.000Z', reason: null, details: null, old_value: null, new_value: null, profiles: { full_name: 'Elena Reyes', email: 'elena@lumina.edu', role: 'super_admin' } };
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => new Response(JSON.stringify({ total: 3, logs: [
+      { ...entry, id: 'log-a', entity_type: 'borrowing_record', action: 'checkout' },
+      { ...entry, id: 'log-b', entity_type: 'system', action: 'annual_reset' },
+      { ...entry, id: 'log-c', entity_type: 'book', action: 'update_copy_details' },
+    ] }), { status: 200 })));
+    const { container } = await renderClient(<SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}><AuditLogClient /></SWRConfig>);
+    await vi.waitFor(() => expect(container.querySelector('table')).toBeInTheDocument());
+    const table = container.querySelector('table')!;
+    expect(table).toHaveTextContent('borrow');
+    expect(table).toHaveTextContent('semestral reset');
+    expect(table).toHaveTextContent('update copy details');
+    expect(table).not.toHaveTextContent(/checkout|annual/i);
+  });
+
   it('AuditLogClient names the new book and copy fields, and shows who changed an accession number', async () => {
     const entry = { admin_id: 'admin-1', entity_id: null, created_at: '2026-11-16T10:00:00.000Z', profiles: { full_name: 'Elena Reyes', email: 'elena@lumina.edu', role: 'librarian' } };
     vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => new Response(JSON.stringify({ total: 2, logs: [
@@ -344,7 +360,7 @@ describe('B6 Admin Modules (Users, Attendance, Analytics, Audit)', () => {
     expect(table).toHaveTextContent('register import');
     const names: (string | undefined)[] = [];
     for (const action of ['update_copy_details', 'register_import']) {
-      await clickElement(table.querySelector(`button[aria-label^="View details for ${action}"]`));
+      await clickElement(table.querySelector(`button[aria-label^="View details for ${action.replace(/_/g, " ")}"]`));
       names.push(...Array.from(table.querySelectorAll('span')).map((span) => span.textContent?.replace(/:$/, '')));
     }
     expect(names).toEqual(expect.arrayContaining(['accession number', 'shelf', '12-C', '12-D', '4622', '4622a', 'file name', 'first accession number', 'last accession number', 'book ids', '3 items']));

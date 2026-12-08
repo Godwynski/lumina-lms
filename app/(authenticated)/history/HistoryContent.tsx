@@ -811,7 +811,7 @@ export default function HistoryContent({
               <span className="font-semibold text-foreground">
                 {pendingAction.record.books?.title || "This book"}
               </span>{" "}
-              is still checked out with an accruing penalty of{" "}
+              is still borrowed with an accruing penalty of{" "}
               <span className="font-bold text-destructive tabular-nums">
                 ₱{Number(pendingAction.record.fine_amount ?? 0).toFixed(2)}
               </span>

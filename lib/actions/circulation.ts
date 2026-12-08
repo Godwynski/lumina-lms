@@ -11,6 +11,8 @@ import { sendNotification } from '@/lib/notifications';
 import { format } from 'date-fns';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { computeOverdueFine } from '@/lib/fines';
+import { SELF_BORROW_MESSAGE, toBorrowWording } from '@/lib/circulation-wording';
+
 
 export interface BorrowingBlock {
   overdueCount: number;
@@ -181,7 +183,7 @@ export const resolveScan = createSafeAction(
 
       if (card) {
         if (card.user_id === staffUserId) {
-          throw new Error('You cannot check out a book to yourself. Another staff member must process your checkout.');
+          throw new Error(SELF_BORROW_MESSAGE);
         }
 
         // Validation logic
@@ -306,7 +308,7 @@ export const checkoutBook = createSafeAction(
        
        if (card) {
          if (card.user_id === String(staff.id)) {
-           throw new Error('You cannot check out a book to yourself. Another staff member must process your checkout.');
+           throw new Error(SELF_BORROW_MESSAGE);
          }
          studentUserId = card.user_id;
          eligibility = await checkUserBorrowingEligibility(supabase, card.user_id);
@@ -339,7 +341,7 @@ export const checkoutBook = createSafeAction(
 
     if (error) {
       logger.error('circulation', 'Checkout RPC error', { error: error.message, bookQr });
-      throw new Error(error.message || 'Checkout failed.');
+      throw new Error(toBorrowWording(error.message) || 'Borrowing failed.');
     }
 
     const result = (data ?? {}) as { 
@@ -355,7 +357,7 @@ export const checkoutBook = createSafeAction(
     if (!result.ok) {
       logger.warn('circulation', `Checkout failed: ${result.message}`, { bookQr, code: result.code });
       
-      let message = result.message || 'Checkout failed.';
+      let message = toBorrowWording(result.message) || 'Borrowing failed.';
       if (isManual && message.toLowerCase().includes('not found')) {
         message = 'The identifier is not recognized by the circulation system.';
       }

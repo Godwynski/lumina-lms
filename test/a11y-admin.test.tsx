@@ -450,7 +450,7 @@ describe('Accessibility A1 fixes (admin, policies, catalog, inventory)', () => {
       </TooltipProvider>
     );
 
-    for (const label of ['Batch reset info', 'Email dispatch info', 'Email test info']) {
+    for (const label of ['Semestral reset info', 'Email dispatch info', 'Email test info']) {
       const btn = container.querySelector(`button[aria-label="${label}"]`) as HTMLButtonElement;
       expect(btn).toBeInTheDocument();
       expect(btn).toHaveClass('grid', 'size-6', 'place-items-center');

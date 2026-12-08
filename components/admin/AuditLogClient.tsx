@@ -166,8 +166,8 @@ export const ENTITY_GROUPS: EntityGroup[] = [
       {
         value: "borrowing_record",
         label: "Borrowing Records",
-        description: "Front-desk checkouts and return logs",
-        tooltip: "Active: Circulation desk checkouts, returns, and borrow tracking."
+        description: "Front-desk borrows and return logs",
+        tooltip: "Active: Circulation desk borrows, returns, and borrow tracking."
       },
       {
         value: "reservation",
@@ -207,8 +207,8 @@ export const ENTITY_GROUPS: EntityGroup[] = [
       {
         value: "system",
         label: "System Operations",
-        description: "Annual resets, maintenance & transfers",
-        tooltip: "Active: Academic year transitions, ownership transfers, and system jobs."
+        description: "Semestral resets, maintenance & transfers",
+        tooltip: "Active: Semestral resets, ownership transfers, and system jobs."
       }
     ]
   }
@@ -220,6 +220,14 @@ export interface ActionOption {
   description: string;
   tooltip: string;
 }
+
+// Stored action names stay as they are; these show the paper's wording.
+const ACTION_DISPLAY: Record<string, string> = {
+  checkout: "borrow",
+  annual_reset: "semestral reset",
+};
+
+export const auditActionLabel = (action: string) => ACTION_DISPLAY[action] ?? action.replace(/_/g, " ");
 
 export const ACTION_OPTIONS: ActionOption[] = [
   {
@@ -248,9 +256,9 @@ export const ACTION_OPTIONS: ActionOption[] = [
   },
   {
     value: "checkout",
-    label: "Circulation Checkout",
-    description: "Front-desk book checkouts to patrons",
-    tooltip: "Active: Desk checkouts and barcode scans for patrons."
+    label: "Circulation Borrow",
+    description: "Front-desk books borrowed by patrons",
+    tooltip: "Active: Desk borrows and QR scans for patrons."
   },
   {
     value: "return",
@@ -720,7 +728,7 @@ export function AuditLogClient() {
                                 : "bg-primary/10 text-primary"
                         )}
                       >
-                        <span className="truncate">{log.action.replace(/_/g, " ")}</span>
+                        <span className="truncate">{auditActionLabel(log.action)}</span>
                       </Badge>
                     </div>
 
@@ -766,7 +774,7 @@ export function AuditLogClient() {
                           size="sm"
                           className="h-11 lg:h-8 px-3 lg:px-2.5 text-xs font-medium shrink-0 rounded-lg"
                           aria-expanded={isExpanded}
-                          aria-label={`${isExpanded ? "Hide" : "View"} details for ${log.action} at ${dateString}`}
+                          aria-label={`${isExpanded ? "Hide" : "View"} details for ${auditActionLabel(log.action)} at ${dateString}`}
                           onClick={() => setExpandedRowId(isExpanded ? null : log.id)}
                         >
                           {isExpanded ? "Hide" : "View"}
@@ -905,7 +913,7 @@ export function AuditLogClient() {
                               log.action === "delete" ? "status-danger" :
                               "bg-primary/10 text-primary"
                             )}>
-                              {log.action.replace(/_/g, " ")}
+                              {auditActionLabel(log.action)}
                             </Badge>
                           </td>
                           <td className="px-4 py-3 font-medium text-muted-foreground">
@@ -928,7 +936,7 @@ export function AuditLogClient() {
                                 size="sm" 
                                 className="h-7 px-2.5 text-xs font-medium rounded-lg"
                                 aria-expanded={isExpanded}
-                                aria-label={`${isExpanded ? "Hide" : "View"} details for ${log.action} at ${dateString}`}
+                                aria-label={`${isExpanded ? "Hide" : "View"} details for ${auditActionLabel(log.action)} at ${dateString}`}
                                 onClick={(e) => { e.stopPropagation(); setExpandedRowId(isExpanded ? null : log.id); }}
                               >
                                 {isExpanded ? "Hide" : "View"}

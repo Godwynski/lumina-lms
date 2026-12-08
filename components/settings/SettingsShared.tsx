@@ -83,7 +83,7 @@ export function AnnualResetTool() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
-      toast.success("Reset complete.");
+      toast.success("Semestral reset complete.");
       setConfirmOpen(false);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Reset failed");
@@ -97,20 +97,20 @@ export function AnnualResetTool() {
       <div className="space-y-4 py-2">
         <div className="space-y-1">
           <div className="flex items-center gap-1.5">
-            <h4 className="text-sm font-medium">Batch Account Reset</h4>
+            <h4 className="text-sm font-medium">Semestral Account Reset</h4>
             <Tooltip>
               <TooltipTrigger asChild>
-                <button type="button" className="text-muted-foreground hover:text-foreground transition-colors grid size-6 place-items-center" aria-label="Batch reset info">
+                <button type="button" className="text-muted-foreground hover:text-foreground transition-colors grid size-6 place-items-center" aria-label="Semestral reset info">
                   <HelpCircle className="h-3 w-3" />
                 </button>
               </TooltipTrigger>
               <TooltipContent side="top" className="text-xs max-w-xs">
-                Temporarily freezes student patron accounts at the end of the academic year until their access is renewed. Faculty accounts are not affected.
+                Temporarily freezes student patron accounts at the end of each semester until their access is renewed. Faculty accounts are not affected.
               </TooltipContent>
             </Tooltip>
           </div>
           <p className="text-xs text-muted-foreground">
-            Suspends all student patron accounts for the new academic year. Faculty accounts stay active.
+            Suspends all student patron accounts for the new semester. Faculty accounts stay active.
           </p>
         </div>
         <Tooltip>
@@ -126,7 +126,7 @@ export function AnnualResetTool() {
             </Button>
           </TooltipTrigger>
           <TooltipContent side="top" className="text-xs">
-            Start the end-of-year student account freeze.
+            Start the end-of-semester student account freeze.
           </TooltipContent>
         </Tooltip>
 

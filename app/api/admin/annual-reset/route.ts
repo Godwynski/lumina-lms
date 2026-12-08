@@ -7,7 +7,7 @@ export const POST = withAuthApi(async (req, { supabase, user }) => {
   const body = await req.json().catch(() => null);
   if (!body || typeof body !== "object" || (body as { confirm?: unknown }).confirm !== "RESET") {
     return NextResponse.json(
-      { error: "Confirmation required: send {\"confirm\":\"RESET\"} to run the annual reset." },
+      { error: "Confirmation required: send {\"confirm\":\"RESET\"} to run the semestral reset." },
       { status: 400 }
     );
   }
@@ -17,8 +17,8 @@ export const POST = withAuthApi(async (req, { supabase, user }) => {
   const { data: affectedCount, error } = await supabase.rpc("annual_student_reset");
 
   if (error) {
-    console.error("Annual reset RPC error:", error);
-    return NextResponse.json({ error: "Failed to execute annual reset" }, { status: 500 });
+    console.error("Semestral reset RPC error:", error);
+    return NextResponse.json({ error: "Failed to execute semestral reset" }, { status: 500 });
   }
 
   await logAuditActivity(
@@ -26,7 +26,7 @@ export const POST = withAuthApi(async (req, { supabase, user }) => {
     "system",
     null,
     "annual_reset",
-    "Mass suspension of student patron accounts for the new school year (faculty not affected).",
+    "Mass suspension of student patron accounts for the new semester (faculty not affected).",
     {
       affectedCount: affectedCount ?? 0,
       role: "patron",
@@ -38,6 +38,6 @@ export const POST = withAuthApi(async (req, { supabase, user }) => {
 
   return NextResponse.json({
     success: true,
-    message: "Annual reset complete. All student patron accounts have been suspended. Faculty accounts were not changed."
+    message: "Semestral reset complete. All student patron accounts have been suspended. Faculty accounts were not changed."
   });
 }, { allowedRoles: ["super_admin"] });

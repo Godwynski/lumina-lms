@@ -1460,7 +1460,8 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
 
       expect(handle.container).toHaveTextContent('Clean Architecture');
       expect(handle.container).toHaveTextContent('by Robert C. Martin');
-      expect(handle.container).toHaveTextContent('OUT');
+      expect(handle.container).toHaveTextContent('Borrowed');
+      expect(handle.container).not.toHaveTextContent(/OUT/);
       expect(handle.container).toHaveTextContent('0 / 3 In Pool');
       const metadata = handle.container.querySelector('dl')!;
       expect(Array.from(metadata.querySelectorAll('dt'), (label) => label.textContent?.trim())).toEqual(['Location:', 'ISBN:', 'Call no.:']);

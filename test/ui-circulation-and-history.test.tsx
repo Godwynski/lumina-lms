@@ -193,7 +193,7 @@ describe('Circulation & History UI Components', () => {
         />
       );
 
-      expect(container).toHaveTextContent('Review Checkout');
+      expect(container).toHaveTextContent('Review Borrow');
       expect(container).toHaveTextContent('Maria Clara');
       expect(container).toHaveTextContent('2024-1001');
       expect(container).toHaveTextContent('COPY-001');
@@ -436,11 +436,11 @@ describe('Circulation & History UI Components', () => {
       await typeIntoInput(input, 'BK-NOLI');
       await submitForm(input.closest('form'));
 
-      expect(container).toHaveTextContent('Review Checkout');
+      expect(container).toHaveTextContent('Review Borrow');
       mockCheckoutBook.mockResolvedValueOnce({ success: true, data: {} });
-      await clickElement(findButtonByText(container, 'Confirm Checkout'));
+      await clickElement(findButtonByText(container, 'Confirm Borrow'));
 
-      expect(container).toHaveTextContent('Checkout Complete');
+      expect(container).toHaveTextContent('Borrow Complete');
     });
 
     it('supports Back navigation, Continue from MemberPreview, stepper step clicks, and Start over reset', async () => {
@@ -509,7 +509,7 @@ describe('Circulation & History UI Components', () => {
       const bookInput = container.querySelector('#circulation-code') as HTMLInputElement;
       await typeIntoInput(bookInput, 'BK-FILI');
       await submitForm(bookInput.closest('form'));
-      expect(container).toHaveTextContent('Review Checkout');
+      expect(container).toHaveTextContent('Review Borrow');
       expect(container).toHaveTextContent('Book / Item');
       expect(container).toHaveTextContent('Patron ID');
 
@@ -535,7 +535,7 @@ describe('Circulation & History UI Components', () => {
       const handle = await renderClient(<CirculationWizard />);
       const modeControls = handle.container.querySelector('[role="group"][aria-label="Circulation mode"]')!;
       expect(modeControls).toBeInTheDocument();
-      const checkoutButton = findButtonByExactText(modeControls, 'Checkout')!;
+      const checkoutButton = findButtonByExactText(modeControls, 'Borrow')!;
       const returnButton = findButtonByExactText(modeControls, 'Return')!;
       const checkoutStep = handle.container.querySelector<HTMLElement>('[aria-current="step"]')!;
       const header = modeControls.closest('header');
@@ -557,7 +557,7 @@ describe('Circulation & History UI Components', () => {
         expect(returnButton).toHaveAttribute('aria-pressed', 'true');
         expect(handle.container.querySelector('section')).toBe(stage);
         expect(handle.container.querySelector('[role="group"][aria-label="Circulation mode"]')).toBe(modeControls);
-        expect(findButtonByExactText(handle.container, 'Checkout')).toBe(checkoutButton);
+        expect(findButtonByExactText(handle.container, 'Borrow')).toBe(checkoutButton);
         expect(findButtonByExactText(handle.container, 'Return')).toBe(returnButton);
         expect(handle.container.querySelector('[aria-current="step"]')).toHaveTextContent('Book / Item');
         expect(returnInput).toHaveValue('');
@@ -590,7 +590,7 @@ describe('Circulation & History UI Components', () => {
         expect(findButtonByExactText(reloaded.container, 'Return')).toHaveAttribute('aria-pressed', 'true');
         expect(reloaded.container).toHaveTextContent('Scan item');
 
-        await clickElement(findButtonByExactText(reloaded.container, 'Checkout'));
+        await clickElement(findButtonByExactText(reloaded.container, 'Borrow'));
         expect(reloaded.container).toHaveTextContent('Scan library card');
         expect(window.location.search).toBe('?mode=checkout');
       } finally {
@@ -695,9 +695,9 @@ describe('Circulation & History UI Components', () => {
       await typeIntoInput(bookInput, 'BK-CA-1');
       await submitForm(bookInput.closest('form'));
 
-      expect(container).toHaveTextContent('Review Checkout');
+      expect(container).toHaveTextContent('Review Borrow');
       mockCheckoutBook.mockResolvedValueOnce({ success: true, data: {} });
-      await clickElement(findButtonByText(container, 'Confirm Checkout'));
+      await clickElement(findButtonByText(container, 'Confirm Borrow'));
 
       expect(mockCheckoutBook).toHaveBeenLastCalledWith({
         studentCardQr: 'CARD-BLOCK-2',
@@ -707,7 +707,7 @@ describe('Circulation & History UI Components', () => {
         isManual: true,
         overrideReason: 'Librarian approved override for clearance',
       });
-      expect(container).toHaveTextContent('Checkout Complete');
+      expect(container).toHaveTextContent('Borrow Complete');
     });
   });
 

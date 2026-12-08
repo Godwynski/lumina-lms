@@ -609,7 +609,7 @@ export function DashboardClient({
                   </div>
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-foreground truncate">Circulation Desk</p>
-                    <p className="text-xs text-muted-foreground mt-0.5 truncate">Checkout &amp; return books</p>
+                    <p className="text-xs text-muted-foreground mt-0.5 truncate">Borrow &amp; return books</p>
                   </div>
                 </CardLink>
               )}

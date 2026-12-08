@@ -331,7 +331,7 @@ describe('circulation server actions', () => {
       const res = await resolveScan({ scanValue: 'LIB-STAFF-1' });
       expect(res).toEqual({
         success: false,
-        error: 'You cannot check out a book to yourself. Another staff member must process your checkout.',
+        error: 'You cannot borrow a book for yourself. Another staff member must process it.',
       });
     });
   });
@@ -348,7 +348,7 @@ describe('circulation server actions', () => {
 
       expect(res).toEqual({
         success: false,
-        error: 'You cannot check out a book to yourself. Another staff member must process your checkout.',
+        error: 'You cannot borrow a book for yourself. Another staff member must process it.',
       });
       expect(adminMock.rpc).not.toHaveBeenCalled();
     });
@@ -521,6 +521,23 @@ describe('circulation server actions', () => {
       ]);
       adminMock.setRpcResponse({ ok: true, borrowing_id: 'n-1', book_title: 'T', student_name: 'Maria Clara', due_date: future }, null, 'process_qr_checkout');
       expect((await checkoutBook({ studentCardQr: 'LIB-1001', bookQr: 'QR-1' })).success).toBe(true);
+    });
+
+    it('shows borrow wording for the older RPC checkout messages and passes other messages through', async () => {
+      const cases: [string, string][] = [
+        ['This copy is not available for checkout.', 'This copy is not available to borrow.'],
+        ['This title is archived and cannot be checked out.', 'This title is archived and cannot be borrowed.'],
+        ['You cannot check out a book to yourself. Another staff member must process your checkout.', 'You cannot borrow a book for yourself. Another staff member must process it.'],
+        ['This request key was already used for a different checkout. Please scan again.', 'This request key was already used for a different borrow. Please scan again.'],
+        ['Borrowing limit reached.', 'Borrowing limit reached.'],
+      ];
+      for (const [rpcMessage, shown] of cases) {
+        adminMock.setRpcResponse({ ok: false, code: 'X', message: rpcMessage }, null, 'process_qr_checkout');
+        expect(await checkoutBook({ studentCardQr: 'LIB-1001', bookQr: 'QR-1' })).toEqual({ success: false, error: shown });
+      }
+      // No message at all falls back to borrow wording, never "Checkout failed."
+      adminMock.setRpcResponse({ ok: false, code: 'X' }, null, 'process_qr_checkout');
+      expect(await checkoutBook({ studentCardQr: 'LIB-1001', bookQr: 'QR-1' })).toEqual({ success: false, error: 'Borrowing failed.' });
     });
 
     it('accepts a typed accession number and sends the copy QR to the RPC; QR- codes skip the lookup', async () => {

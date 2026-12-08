@@ -657,7 +657,7 @@ export default function MyCardContainer({ initialData, variant = "page" }: MyCar
         <ul className="space-y-3 text-sm text-muted-foreground">
           <li className="flex gap-3">
             <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-muted border border-border/40 text-[11px] font-bold text-foreground">1</span>
-            Present this QR code to the librarian during checkout.
+            Present this QR code to the librarian when you borrow a book.
           </li>
           <li className="flex gap-3">
             <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-muted border border-border/40 text-[11px] font-bold text-foreground">2</span>

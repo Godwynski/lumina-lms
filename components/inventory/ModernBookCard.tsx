@@ -90,7 +90,7 @@ export function ModernBookCard({ book, priority = false, canManage = true }: Mod
               />
               {isOutOfStock && (
                 <div className="absolute inset-0 bg-background/60 backdrop-blur-[1px] flex items-center justify-center">
-                   <span className="text-[11px] font-black uppercase tracking-tighter text-destructive rotate-[-15deg] border-2 border-destructive px-1 py-0.5 rounded-sm">OUT</span>
+                   <span className="text-[9px] font-black uppercase tracking-tighter text-destructive rotate-[-15deg] border-2 border-destructive px-1 py-0.5 rounded-sm">Borrowed</span>
                 </div>
               )}
             </div>

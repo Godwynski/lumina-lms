@@ -40,7 +40,7 @@ export function ReviewStep({
       <div className="flex flex-col gap-1">
         <h2 className="text-base font-bold text-foreground flex items-center gap-2">
           {isCheckout ? <FileText className="h-4 w-4 text-primary" /> : <CheckCircle2 className="h-4 w-4 text-emerald-500" />}
-          {isCheckout ? 'Review Checkout' : 'Review Return'}
+          {isCheckout ? 'Review Borrow' : 'Review Return'}
         </h2>
         <p className="text-sm text-muted-foreground">
           {isCheckout 

@@ -196,7 +196,7 @@ export function AnalyticsClient({ statsPromise, initialSummaryPromise, initialDa
             label: "Books borrowed",
             value: isPeriodCurrent && summary ? summary.borrowingTrends.reduce((total, item) => total + item.count, 0) : "—",
             icon: BookOpen, 
-            desc: "Checkouts in selected period",
+            desc: "Books borrowed in selected period",
             href: "/history?view=logs"
           },
           { 

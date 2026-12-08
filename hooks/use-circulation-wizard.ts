@@ -35,7 +35,7 @@ export interface PendingReturn {
 export const CHECKOUT_STEPS = [
   { id: 1, label: 'Library card' },
   { id: 2, label: 'Book / Item' },
-  { id: 3, label: 'Review checkout' },
+  { id: 3, label: 'Review borrow' },
 ];
 
 export const RETURN_STEPS = [
@@ -244,7 +244,7 @@ export function useCirculationWizard() {
             description: 'Ensure the physical copy matches.',
           });
         } else {
-          toast.error(result.error || 'Failed to confirm checkout.');
+          toast.error(result.error || 'Failed to confirm borrow.');
         }
       } else if (mode === 'return' && pendingReturn) {
         const returnPayload: {

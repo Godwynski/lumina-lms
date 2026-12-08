@@ -607,7 +607,7 @@ describe('Admin & Policies UI Components', () => {
         />
       );
       await clickElement(findButtonByText(handle.container, 'Lifecycle'));
-      expect(handle.container).toHaveTextContent('Batch Account Reset');
+      expect(handle.container).toHaveTextContent('Semestral Account Reset');
 
       handle.unmount();
       expect(removeChannel).toHaveBeenCalledWith(channelObj);
