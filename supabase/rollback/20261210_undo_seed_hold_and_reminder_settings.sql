@@ -1,0 +1,3 @@
+-- Nothing to undo safely: the rows may hold values the library set since.
+-- The code falls back to 3 holds and 1 day when the rows are missing, so deleting them is optional:
+-- DELETE FROM public.system_settings WHERE key IN ('max_reservations_per_student', 'due_soon_reminder_days');

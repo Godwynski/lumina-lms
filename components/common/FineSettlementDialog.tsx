@@ -13,6 +13,8 @@ import {
 import { Field, Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { FineResolution } from "@/lib/actions/history";
+import { BookConditionCheck } from "@/components/circulation/BookConditionCheck";
+import { isBookConditionComplete, type BookConditionInput } from "@/lib/book-condition";
 
 interface FineSettlementDialogProps {
   open: boolean;
@@ -22,8 +24,12 @@ interface FineSettlementDialogProps {
   fineAmount: number;
   isSubmitting?: boolean;
   allowReturnOnly?: boolean;
-  onReturnOnly?: () => void;
-  onResolve: (resolution: FineResolution, remarks: string) => void;
+  onReturnOnly?: (condition?: BookConditionInput) => void;
+  onResolve: (resolution: FineResolution, remarks: string, condition?: BookConditionInput) => void;
+  /** Set when this dialog also returns the book: the condition check must be filled in first (REQ008). */
+  requireCondition?: boolean;
+  /** At return: the condition recorded when the copy was borrowed. */
+  borrowCondition?: string | null;
   /** Only librarians and super admins may condone (waive) a fine. */
   allowCondone?: boolean;
 }
@@ -39,20 +45,27 @@ export function FineSettlementDialog({
   onReturnOnly,
   onResolve,
   allowCondone = true,
+  requireCondition = false,
+  borrowCondition,
 }: FineSettlementDialogProps) {
   const [remarks, setRemarks] = useState("");
   const [remarkError, setRemarkError] = useState<string | null>(null);
+  const [condition, setCondition] = useState<BookConditionInput | null>(null);
 
   useEffect(() => {
     if (!open) {
       setRemarks("");
       setRemarkError(null);
+      setCondition(null);
     }
   }, [open]);
 
+  const conditionReady = !requireCondition || isBookConditionComplete(condition);
+  const conditionArg = requireCondition && condition ? condition : undefined;
+
   const handlePaid = () => {
     setRemarkError(null);
-    onResolve("PAID", remarks.trim());
+    onResolve("PAID", remarks.trim(), conditionArg);
   };
 
   const handleCondoned = () => {
@@ -62,7 +75,7 @@ export function FineSettlementDialog({
       return;
     }
     setRemarkError(null);
-    onResolve("CONDONED", trimmed);
+    onResolve("CONDONED", trimmed, conditionArg);
   };
 
   return (
@@ -78,6 +91,16 @@ export function FineSettlementDialog({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
+
+        {requireCondition && (
+          <BookConditionCheck
+            stage="return"
+            value={condition}
+            onChange={setCondition}
+            borrowCondition={borrowCondition ?? null}
+            disabled={isSubmitting}
+          />
+        )}
 
         <Field className="space-y-1.5 py-1">
           <div className="flex items-center justify-between">
@@ -121,8 +144,8 @@ export function FineSettlementDialog({
                 type="button"
                 variant="outline"
                 size="sm"
-                disabled={isSubmitting}
-                onClick={onReturnOnly}
+                disabled={isSubmitting || !conditionReady}
+                onClick={() => onReturnOnly(conditionArg)}
               >
                 Return Only (Pay Later)
               </Button>
@@ -134,7 +157,7 @@ export function FineSettlementDialog({
                 type="button"
                 variant="secondary"
                 size="sm"
-                disabled={isSubmitting}
+                disabled={isSubmitting || !conditionReady}
                 onClick={handleCondoned}
               >
                 Mark as Condoned
@@ -143,7 +166,7 @@ export function FineSettlementDialog({
             <Button
               type="button"
               size="sm"
-              disabled={isSubmitting}
+              disabled={isSubmitting || !conditionReady}
               onClick={handlePaid}
             >
               Mark as Paid (₱{Number(fineAmount).toFixed(2)})

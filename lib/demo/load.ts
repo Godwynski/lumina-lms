@@ -13,7 +13,7 @@ export type DemoStore = {
 // Accounts, library cards, system settings and UI preferences are kept.
 export const CLEARED_TABLES = [
   'audit_logs', 'notifications', 'attendance', 'attendance_archive', 'reservations', 'borrowing_records',
-  'borrowing_records_archive', 'checkout_idempotency', 'return_idempotency', 'catalog_import_items',
+  'borrowing_records_archive', 'borrow_idempotency', 'return_idempotency', 'catalog_import_items',
   'catalog_import_jobs', 'book_copies', 'books', 'categories',
 ] as const;
 

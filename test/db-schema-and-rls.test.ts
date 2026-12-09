@@ -161,12 +161,12 @@ describe('DB Schema, Constraints, Seeds & Triggers', () => {
       'book_copies',
       'book_copy_lifecycle',
       'books',
+      'borrow_idempotency',
       'borrowing_records',
       'borrowing_records_archive',
       'catalog_import_items',
       'catalog_import_jobs',
       'categories',
-      'checkout_idempotency',
       'library_cards',
       'notifications',
       'profiles',
@@ -239,6 +239,9 @@ describe('DB Schema, Constraints, Seeds & Triggers', () => {
     expect(settings.get('max_borrow_limit')).toMatchObject({ value: '2', data_type: 'number' });
     expect(settings.get('borrow_period_days')).toMatchObject({ value: '5', data_type: 'number' });
     expect(settings.get('hold_expiry_days')).toMatchObject({ value: '3', data_type: 'number' });
+    // Every number setting on System Configuration has a row on a fresh install, matching the form default.
+    expect(settings.get('max_reservations_per_student')).toMatchObject({ value: DEFAULT_POLICIES.max_reservations_per_student.value, data_type: 'number' });
+    expect(settings.get('due_soon_reminder_days')).toMatchObject({ value: DEFAULT_POLICIES.due_soon_reminder_days.value, data_type: 'number' });
     // The form defaults match the seed: 5-day borrows, 2 books at a time.
     expect(DEFAULT_POLICIES.borrow_period_days.value).toBe(settings.get('borrow_period_days')!.value);
     expect(DEFAULT_POLICIES.max_borrow_limit.value).toBe(settings.get('max_borrow_limit')!.value);
@@ -1205,12 +1208,12 @@ describe('Helper Functions, Privilege Revocations & Row-Level Security (RLS)', (
       db,
       'authenticated',
       student1Id,
-      `INSERT INTO public.checkout_idempotency (idempotency_key, response) VALUES ('k1', '{}'::jsonb)`
+      `INSERT INTO public.borrow_idempotency (idempotency_key, response) VALUES ('k1', '{}'::jsonb)`
     );
     await withRole(db, 'authenticated', saId, (tx) =>
-      tx.query(`INSERT INTO public.checkout_idempotency (idempotency_key, response) VALUES ('k1', '{"ok":true}'::jsonb)`)
+      tx.query(`INSERT INTO public.borrow_idempotency (idempotency_key, response) VALUES ('k1', '{"ok":true}'::jsonb)`)
     );
-    expect((await withRole(db, 'authenticated', student1Id, (tx) => tx.query(`SELECT id FROM public.checkout_idempotency`))).rows).toHaveLength(0);
+    expect((await withRole(db, 'authenticated', student1Id, (tx) => tx.query(`SELECT id FROM public.borrow_idempotency`))).rows).toHaveLength(0);
 
     // Storage buckets seeded properly
     const buckets = await db.query<{ id: string; public: boolean }>(`SELECT id, public FROM storage.buckets ORDER BY id`);

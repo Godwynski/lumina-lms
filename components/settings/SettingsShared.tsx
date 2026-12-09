@@ -105,12 +105,12 @@ export function AnnualResetTool() {
                 </button>
               </TooltipTrigger>
               <TooltipContent side="top" className="text-xs max-w-xs">
-                Temporarily freezes student patron accounts at the end of each semester until their access is renewed. Faculty accounts are not affected.
+                Returns student patron accounts to Pending at the end of each semester until they show proof of enrollment. Faculty accounts are not affected.
               </TooltipContent>
             </Tooltip>
           </div>
           <p className="text-xs text-muted-foreground">
-            Suspends all student patron accounts for the new semester. Faculty accounts stay active.
+            Returns all student patron accounts to Pending for the new semester. Faculty accounts stay active.
           </p>
         </div>
         <Tooltip>
@@ -126,16 +126,16 @@ export function AnnualResetTool() {
             </Button>
           </TooltipTrigger>
           <TooltipContent side="top" className="text-xs">
-            Start the end-of-semester student account freeze.
+            Start the end-of-semester student account reset.
           </TooltipContent>
         </Tooltip>
 
         <Dialog open={confirmOpen} onOpenChange={(open) => !isResetting && setConfirmOpen(open)}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Suspend all student accounts?</DialogTitle>
+              <DialogTitle>Return all student accounts to Pending?</DialogTitle>
               <DialogDescription>
-                Every student patron account and library card will be suspended until access is renewed. Faculty accounts are not affected. There is no undo button in the app.
+                Every student patron account and library card goes back to Pending. Each student is approved again after showing proof of enrollment. Faculty accounts are not affected. There is no undo button in the app.
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-1.5">
@@ -155,7 +155,7 @@ export function AnnualResetTool() {
                 Cancel
               </Button>
               <Button type="button" variant="destructive" size="sm" disabled={!phraseMatches || isResetting} onClick={handleReset}>
-                {isResetting ? "Resetting..." : "Suspend student accounts"}
+                {isResetting ? "Resetting..." : "Reset student accounts"}
               </Button>
             </DialogFooter>
           </DialogContent>

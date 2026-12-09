@@ -232,6 +232,9 @@ describe('history server actions', () => {
             fine_resolution: 'PAID',
             fine_remarks: 'Paid at desk',
             fine_settled_by: 'staff-1',
+            borrow_condition: 'GOOD',
+            return_condition: 'OTHER',
+            return_condition_remarks: 'Coffee stain',
             copy_qr: 'QR-BOOK-001',
             total_count: '25',
             book_id: 'book-1',
@@ -277,6 +280,11 @@ describe('history server actions', () => {
           fine_resolution: 'PAID',
           fine_remarks: 'Paid at desk',
           fine_settled_by: 'staff-1',
+          // Recorded conditions pass through; a missing remark comes back as null.
+          borrow_condition: 'GOOD',
+          borrow_condition_remarks: null,
+          return_condition: 'OTHER',
+          return_condition_remarks: 'Coffee stain',
           books: {
             id: 'book-1',
             title: 'Noli Me Tangere',
@@ -531,9 +539,21 @@ describe('history server actions', () => {
         fine_settled_at: null,
       });
 
+      // REQ008: no return without the book-condition check, and nothing is touched.
+      expect(await settleBorrowingFine({ recordId: VALID_RECORD_ID, mode: 'return_and_settle' })).toEqual({
+        success: false,
+        error: 'Check the book condition before confirming the return.',
+      });
+      expect(adminMock.rpc).not.toHaveBeenCalledWith('process_qr_return', expect.anything());
+      // "Other" without a description is rejected by validation.
+      const vague = await settleBorrowingFine({ recordId: VALID_RECORD_ID, mode: 'return_and_settle', condition: { condition: 'OTHER', remarks: ' ' } });
+      expect(vague.success).toBe(false);
+      expect(adminMock.rpc).not.toHaveBeenCalledWith('process_qr_return', expect.anything());
+
+      const good = { condition: 'GOOD' as const };
       // Copy not found
       adminMock.setTableResponse('book_copies', null);
-      expect(await settleBorrowingFine({ recordId: VALID_RECORD_ID, mode: 'return_and_settle' })).toEqual({
+      expect(await settleBorrowingFine({ recordId: VALID_RECORD_ID, mode: 'return_and_settle', condition: good })).toEqual({
         success: false,
         error: 'Book copy QR code not found.',
       });
@@ -541,7 +561,7 @@ describe('history server actions', () => {
       // RPC error
       adminMock.setTableResponse('book_copies', { qr_string: 'QR-COPY-1' });
       adminMock.setRpcResponse(null, { message: 'RPC failure' }, 'process_qr_return');
-      expect(await settleBorrowingFine({ recordId: VALID_RECORD_ID, mode: 'return_and_settle' })).toEqual({
+      expect(await settleBorrowingFine({ recordId: VALID_RECORD_ID, mode: 'return_and_settle', condition: good })).toEqual({
         success: false,
         error: 'RPC failure',
       });
@@ -554,7 +574,7 @@ describe('history server actions', () => {
       );
       adminMock.setTableResponse('system_settings', { value: '5' });
 
-      const res = await settleBorrowingFine({ recordId: VALID_RECORD_ID, mode: 'return_and_settle' });
+      const res = await settleBorrowingFine({ recordId: VALID_RECORD_ID, mode: 'return_and_settle', condition: good });
 
       expect(adminMock.rpc).toHaveBeenCalledWith('process_qr_return', {
         p_librarian_id: 'staff-1',
@@ -579,11 +599,34 @@ describe('history server actions', () => {
           fine_settled_by: 'staff-1',
         })
       );
+      // The return condition is saved on the record before the fine is settled.
+      expect(adminMock.getTableBuilder('borrowing_records').update).toHaveBeenCalledWith({
+        return_condition: 'GOOD',
+        return_condition_remarks: null,
+      });
       expect(mockRevalidatePath).toHaveBeenCalledWith('/history');
       expect(mockRevalidatePath).toHaveBeenCalledWith('/circulation');
     });
 
-    it('mode return_only: rejects already returned, calls process_qr_return, and returns fine_settled_at: null without updating borrowing_records', async () => {
+    it('mode settle on a returned book does not need or write a condition', async () => {
+      adminMock.setTableResponse('borrowing_records', {
+        id: VALID_RECORD_ID,
+        book_copy_id: 'copy-1',
+        due_date: '2026-06-01T00:00:00Z',
+        returned_at: '2026-06-05T00:00:00Z',
+        status: 'RETURNED',
+        fine_amount: 20,
+        fine_settled_at: null,
+      });
+      const res = await settleBorrowingFine({ recordId: VALID_RECORD_ID, mode: 'settle' });
+      expect(res.success).toBe(true);
+      expect(adminMock.rpc).not.toHaveBeenCalledWith('process_qr_return', expect.anything());
+      expect(adminMock.getTableBuilder('borrowing_records').update).not.toHaveBeenCalledWith(
+        expect.objectContaining({ return_condition: expect.anything() })
+      );
+    });
+
+    it('mode return_only: rejects already returned, calls process_qr_return, saves only the return condition, and returns fine_settled_at: null', async () => {
       adminMock.setTableResponse('borrowing_records', {
         id: VALID_RECORD_ID,
         book_copy_id: 'copy-1',
@@ -619,7 +662,16 @@ describe('history server actions', () => {
         'process_qr_return'
       );
 
-      const res = await settleBorrowingFine({ recordId: VALID_RECORD_ID, mode: 'return_only' });
+      expect(await settleBorrowingFine({ recordId: VALID_RECORD_ID, mode: 'return_only' })).toEqual({
+        success: false,
+        error: 'Check the book condition before confirming the return.',
+      });
+
+      const res = await settleBorrowingFine({
+        recordId: VALID_RECORD_ID,
+        mode: 'return_only',
+        condition: { condition: 'TORN', remarks: '  spine split  ' },
+      });
 
       expect(adminMock.rpc).toHaveBeenCalledWith('process_qr_return', {
         p_librarian_id: 'staff-1',
@@ -635,7 +687,9 @@ describe('history server actions', () => {
           fine_settled_at: null,
         },
       });
-      expect(selectBuilder.update).not.toHaveBeenCalled();
+      // Only the condition is written: the fine stays receivable.
+      expect(selectBuilder.update).toHaveBeenCalledTimes(1);
+      expect(selectBuilder.update).toHaveBeenCalledWith({ return_condition: 'TORN', return_condition_remarks: 'spine split' });
       expect(mockLogAuditActivity).not.toHaveBeenCalled();
       expect(mockRevalidatePath).toHaveBeenCalledWith('/history');
       expect(mockRevalidatePath).toHaveBeenCalledWith('/circulation');

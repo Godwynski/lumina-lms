@@ -639,7 +639,7 @@ describe('Catalog & Books Server Actions', () => {
       const borrowedRes = await softDeleteBook('book-1');
       expect(borrowedRes).toEqual({
         success: false,
-        error: 'Cannot delete book: There are active borrowed copies.',
+        error: 'Cannot archive this title: some of its copies are still borrowed.',
       });
 
       serverClientHelper.setTableResponse('book_copies', null, null, 0);
@@ -647,7 +647,7 @@ describe('Catalog & Books Server Actions', () => {
       const reservedRes = await softDeleteBook('book-1');
       expect(reservedRes).toEqual({
         success: false,
-        error: 'Cannot delete book: There are active or ready reservations waiting.',
+        error: 'Cannot archive this title: it has active or ready holds.',
       });
       errSpy.mockRestore();
     });

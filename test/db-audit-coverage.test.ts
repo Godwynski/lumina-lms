@@ -8,7 +8,9 @@ import { uuid_ossp } from '@electric-sql/pglite/contrib/uuid_ossp';
 
 const sql = (file: string) => fs.readFileSync(path.resolve(process.cwd(), 'supabase', file), 'utf8');
 const MIGRATION = sql('migrations/20261202180000_audit_coverage.sql');
-const MIGRATION_ATOMIC = sql('migrations/20261202200000_atomic_audit_writes.sql');
+const MIGRATION_ATOMIC_ONLY = sql('migrations/20261202200000_atomic_audit_writes.sql');
+// Later migration that renames the borrow replay table; replay it after the older atomic-writes migration.
+const MIGRATION_ATOMIC = MIGRATION_ATOMIC_ONLY + '\n' + sql('migrations/20261209180000_rename_checkout_idempotency_to_borrow.sql');
 const ROLLBACK_ATOMIC = sql('rollback/20261202_undo_atomic_audit_writes.sql');
 
 const PRELUDE = `

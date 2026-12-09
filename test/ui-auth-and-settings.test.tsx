@@ -620,15 +620,17 @@ describe('Auth & Settings UI Components', () => {
       const { container } = await renderClient(<AnnualResetTool />);
       expect(container).toHaveTextContent('student patron accounts');
       expect(container).toHaveTextContent('Faculty accounts stay active');
+      expect(container).toHaveTextContent('Returns all student patron accounts to Pending');
+      expect(container).not.toHaveTextContent(/suspend/i);
       const resetBtn = findButtonByText(container, 'Execute Reset')!;
-      const confirmBtn = () => findButtonByText(document.body, 'Suspend student accounts') as HTMLButtonElement;
+      const confirmBtn = () => findButtonByText(document.body, 'Reset student accounts') as HTMLButtonElement;
       const phraseInput = () => document.getElementById('annual-reset-phrase') as HTMLInputElement;
 
       // Clicking the button only opens the dialog: an auto-accepted confirm() must not run the reset.
       await clickElement(resetBtn);
       expect(confirmSpy).not.toHaveBeenCalled();
       expect(fetchSpy).not.toHaveBeenCalled();
-      expect(document.body).toHaveTextContent('Suspend all student accounts?');
+      expect(document.body).toHaveTextContent('Return all student accounts to Pending?');
 
       // Empty, wrong and lowercase phrases keep the button disabled.
       expect(confirmBtn()).toBeDisabled();
@@ -641,7 +643,7 @@ describe('Auth & Settings UI Components', () => {
 
       // Cancel closes without a request.
       await clickElement(findButtonByText(document.body, 'Cancel'));
-      expect(document.body).not.toHaveTextContent('Suspend all student accounts?');
+      expect(document.body).not.toHaveTextContent('Return all student accounts to Pending?');
       expect(fetchSpy).not.toHaveBeenCalled();
 
       // Reopening clears the earlier text; the exact phrase enables the reset.
@@ -653,7 +655,7 @@ describe('Auth & Settings UI Components', () => {
       expect(fetchSpy).toHaveBeenCalledTimes(1);
       expect(fetchSpy).toHaveBeenCalledWith('/api/admin/annual-reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: 'RESET' }) });
       expect(mockToastSuccess).toHaveBeenCalledWith('Semestral reset complete.');
-      expect(document.body).not.toHaveTextContent('Suspend all student accounts?');
+      expect(document.body).not.toHaveTextContent('Return all student accounts to Pending?');
 
       // Server error -> toast, dialog stays open for another try.
       fetchSpy.mockResolvedValueOnce({
@@ -664,7 +666,7 @@ describe('Auth & Settings UI Components', () => {
       await typeIntoInput(phraseInput(), 'RESET');
       await clickElement(confirmBtn());
       expect(mockToastError).toHaveBeenCalledWith('Forbidden');
-      expect(document.body).toHaveTextContent('Suspend all student accounts?');
+      expect(document.body).toHaveTextContent('Return all student accounts to Pending?');
       expect(confirmSpy).not.toHaveBeenCalled();
     });
 

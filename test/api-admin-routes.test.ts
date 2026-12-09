@@ -156,6 +156,7 @@ describe("Admin API Route Handlers", () => {
       expect(body.success).toBe(true);
       expect(body.message).toMatch(/student patron accounts/i);
       expect(body.message).toMatch(/faculty accounts were not changed/i);
+      expect(body.message).toMatch(/back to Pending/);
       expect(supabase.rpc).toHaveBeenCalledWith("annual_student_reset");
       expect(adminSupabase.from).toHaveBeenCalledWith("audit_logs");
       expect(adminSupabase.getTableBuilder("audit_logs").insert).toHaveBeenCalledWith(
@@ -163,7 +164,8 @@ describe("Admin API Route Handlers", () => {
           admin_id: "admin-42",
           entity_type: "system",
           action: "annual_reset",
-          details: expect.objectContaining({ affectedCount: 125, action: "SUSPENDED" }),
+          details: expect.objectContaining({ affectedCount: 125, action: "PENDING" }),
+          new_value: { status: "PENDING" },
         })
       );
     });

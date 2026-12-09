@@ -25,6 +25,7 @@ import { type UserRole } from "@/lib/auth-helpers";
 import { AdminTableShell } from "@/components/admin/AdminTableShell";
 import { CompactPagination } from "@/components/ui/compact-pagination";
 import { OverflowActionsMenu } from "@/components/common/OverflowActionsMenu";
+import { describeBookCondition, type BookConditionInput } from "@/lib/book-condition";
 
 interface HistoryContentProps {
   historyPromise: Promise<{ records: BorrowingRecord[]; totalCount: number }>;
@@ -239,7 +240,8 @@ export default function HistoryContent({
     recordId: string,
     mode: "settle" | "return_and_settle" | "return_only" = "settle",
     resolution: FineResolution = "PAID",
-    remarks?: string
+    remarks?: string,
+    condition?: BookConditionInput
   ) => {
     setSettlingId(recordId);
     try {
@@ -248,7 +250,11 @@ export default function HistoryContent({
         mode: "settle" | "return_and_settle" | "return_only";
         resolution?: FineResolution;
         remarks?: string;
+        condition?: BookConditionInput;
       } = { recordId, mode };
+      if (mode !== "settle" && condition) {
+        payload.condition = condition;
+      }
       if (mode !== "return_only") {
         payload.resolution = resolution;
         if (remarks && remarks.trim().length > 0) {
@@ -327,6 +333,10 @@ export default function HistoryContent({
           "Fine Amount (PHP)": fine.toFixed(2),
           "Fine Resolution": fineStatus,
           Remarks: r.fine_remarks || "—",
+          "Condition at Borrow": describeBookCondition(r.borrow_condition, r.borrow_condition_remarks) || "Not recorded",
+          "Condition at Return": r.returned_at
+            ? describeBookCondition(r.return_condition, r.return_condition_remarks) || "Not recorded"
+            : "—",
           "Settled Date": r.fine_settled_at ? formatDate(r.fine_settled_at) : "—",
         };
       });
@@ -499,6 +509,7 @@ export default function HistoryContent({
                       Returned {formatDate(record.returned_at)}
                     </div>
                   )}
+                  <BookConditionLines record={record} />
                 </div>
               );
             },
@@ -834,13 +845,19 @@ export default function HistoryContent({
         fineAmount={Number(pendingAction?.record.fine_amount ?? 0)}
         isSubmitting={Boolean(pendingAction && settlingId === pendingAction.record.id)}
         allowReturnOnly={Boolean(pendingAction && !pendingAction.record.returned_at)}
-        onReturnOnly={() => {
-          if (pendingAction) void handleSettle(pendingAction.record.id, "return_only");
+        requireCondition={Boolean(pendingAction && !pendingAction.record.returned_at)}
+        borrowCondition={
+          pendingAction
+            ? describeBookCondition(pendingAction.record.borrow_condition, pendingAction.record.borrow_condition_remarks)
+            : null
+        }
+        onReturnOnly={(condition) => {
+          if (pendingAction) void handleSettle(pendingAction.record.id, "return_only", "PAID", undefined, condition);
         }}
-        onResolve={(resolution, remarks) => {
+        onResolve={(resolution, remarks, condition) => {
           if (!pendingAction) return;
           const mode = pendingAction.record.returned_at ? "settle" : "return_and_settle";
-          void handleSettle(pendingAction.record.id, mode, resolution, remarks);
+          void handleSettle(pendingAction.record.id, mode, resolution, remarks, condition);
         }}
       />
     </AdminTableShell>
@@ -850,5 +867,26 @@ export default function HistoryContent({
     <BorrowerDetailsModal borrower={selectedBorrower} onClose={() => setSelectedBorrower(null)}
       canOpenProfile={userRole === 'super_admin' || userRole === 'librarian'} onCloseAutoFocus={restoreFocus} />
     </>
+  );
+}
+
+/** Book condition checked at the desk (REQ008), shown with each borrow when it was recorded. */
+function BookConditionLines({ record }: { record: BorrowingRecord }) {
+  const atBorrow = describeBookCondition(record.borrow_condition, record.borrow_condition_remarks);
+  const atReturn = describeBookCondition(record.return_condition, record.return_condition_remarks);
+  if (!atBorrow && !atReturn) return null;
+  return (
+    <div className="flex flex-col gap-0.5 text-xs text-muted-foreground" data-testid="book-condition">
+      {atBorrow && (
+        <span className="line-clamp-2" title={atBorrow}>
+          Condition when borrowed: <span className="font-medium text-foreground">{atBorrow}</span>
+        </span>
+      )}
+      {atReturn && (
+        <span className="line-clamp-2" title={atReturn}>
+          Condition when returned: <span className="font-medium text-foreground">{atReturn}</span>
+        </span>
+      )}
+    </div>
   );
 }

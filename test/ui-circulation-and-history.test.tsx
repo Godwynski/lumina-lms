@@ -937,7 +937,7 @@ describe('Circulation & History UI Components', () => {
     });
 
     it('shows Receivable badge + Return & Penalty Settlement dialog for unreturned overdue borrows with Mark as Paid, Mark as Condoned, and Return Only', async () => {
-      const record = makeRecord({ id: 'rec-accruing', returned_at: null, fine_amount: 50, fine_settled_at: null });
+      const record = makeRecord({ id: 'rec-accruing', returned_at: null, fine_amount: 50, fine_settled_at: null, borrow_condition: 'GOOD' });
       const { container } = await renderHistory({ records: [record] });
 
       expect(container).toHaveTextContent('Receivable');
@@ -949,23 +949,36 @@ describe('Circulation & History UI Components', () => {
 
       expect(document.body).toHaveTextContent('Return & Penalty Settlement');
 
+      // REQ008: this dialog returns the book, so the condition check comes first.
+      const dialog = () => document.body.querySelector('[role="dialog"]') as HTMLElement;
+      expect(dialog()).toHaveTextContent('Book condition');
+      expect(dialog().querySelector('[data-testid="borrow-condition"]')).toHaveTextContent('Good condition');
+      expect(findButtonByText(document.body, 'Return Only (Pay Later)')).toBeDisabled();
+      expect(findButtonByText(document.body, 'Mark as Paid')).toBeDisabled();
+      expect(findButtonByText(document.body, 'Mark as Condoned')).toBeDisabled();
+
       // Test return_only
+      await pickCondition(dialog(), 'Torn');
       mockSettleBorrowingFine.mockResolvedValueOnce({ success: true, data: {} });
       await clickElement(findButtonByText(document.body, 'Return Only (Pay Later)'));
       expect(mockSettleBorrowingFine).toHaveBeenCalledWith({
         recordId: 'rec-accruing',
         mode: 'return_only',
+        condition: { condition: 'TORN', remarks: '' },
       });
       expect(mockRouterRefresh).toHaveBeenCalled();
 
-      // Re-open dialog and test Mark as Paid (return_and_settle)
+      // Re-open dialog: the condition starts empty again. Then Mark as Paid (return_and_settle).
       await clickElement(findButtonByText(container, 'Return / Settle'));
+      expect(findButtonByText(document.body, 'Mark as Paid')).toBeDisabled();
+      await pickCondition(dialog(), 'Good condition');
       mockSettleBorrowingFine.mockResolvedValueOnce({ success: true, data: {} });
       await clickElement(findButtonByText(document.body, 'Mark as Paid'));
       expect(mockSettleBorrowingFine).toHaveBeenCalledWith({
         recordId: 'rec-accruing',
         mode: 'return_and_settle',
         resolution: 'PAID',
+        condition: { condition: 'GOOD', remarks: '' },
       });
       expect(mockRouterRefresh).toHaveBeenCalledTimes(2);
     });
@@ -977,8 +990,16 @@ describe('Circulation & History UI Components', () => {
         returned_at: '2026-10-20T08:00:00Z',
         fine_amount: 25,
         fine_settled_at: null,
+        borrow_condition: 'GOOD',
+        return_condition: 'OTHER',
+        return_condition_remarks: 'Coffee stain on cover',
       });
       const { container } = await renderHistory({ records: [record] });
+
+      // DFD 2.1: the borrowing history shows the condition at borrow and at return.
+      const conditionCell = container.querySelector('[data-testid="book-condition"]');
+      expect(conditionCell).toHaveTextContent('Condition when borrowed: Good condition');
+      expect(conditionCell).toHaveTextContent('Condition when returned: Other: Coffee stain on cover');
 
       expect(container).toHaveTextContent('Receivable');
       expect(container).toHaveTextContent('₱25.00');
@@ -988,6 +1009,8 @@ describe('Circulation & History UI Components', () => {
       expect(row).not.toBeNull();
       await clickElement(row);
       expect(document.body).toHaveTextContent('Penalty Settlement');
+      // Already returned: settling a fine does not ask for the condition again.
+      expect(document.body.querySelector('[role="dialog"]')).not.toHaveTextContent('Book condition');
 
       // Condoned without >= 5 chars remarks shows error and does not call action
       await clickElement(findButtonByText(document.body, 'Mark as Condoned'));
@@ -1179,6 +1202,9 @@ describe('Circulation & History UI Components', () => {
         records: [unreturnedRecord, returnedUnpaid],
         userRole: 'librarian',
       });
+
+      // Older borrows without a recorded condition show nothing extra.
+      expect(handle.container.querySelector('[data-testid="book-condition"]')).toBeNull();
 
       // Cancel Return & Penalty Settlement dialog
       await clickElement(findButtonByText(handle.container, 'Return / Settle'));

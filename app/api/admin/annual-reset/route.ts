@@ -26,18 +26,18 @@ export const POST = withAuthApi(async (req, { supabase, user }) => {
     "system",
     null,
     "annual_reset",
-    "Mass suspension of student patron accounts for the new semester (faculty not affected).",
+    "Semestral reset: student patron accounts returned to Pending until they show proof of enrollment (faculty not affected).",
     {
       affectedCount: affectedCount ?? 0,
       role: "patron",
-      action: "SUSPENDED"
+      action: "PENDING"
     },
     { status: "ACTIVE" },
-    { status: "SUSPENDED" }
+    { status: "PENDING" }
   );
 
   return NextResponse.json({
     success: true,
-    message: "Semestral reset complete. All student patron accounts have been suspended. Faculty accounts were not changed."
+    message: "Semestral reset complete. All student patron accounts are back to Pending. Faculty accounts were not changed."
   });
 }, { allowedRoles: ["super_admin"] });

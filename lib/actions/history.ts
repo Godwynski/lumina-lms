@@ -11,6 +11,7 @@ import { SupabaseClient } from "@supabase/supabase-js";
 import { computeOverdueFine } from "@/lib/fines";
 import { logAuditActivity } from "@/lib/audit";
 import { overdueBorrowingFilter } from "@/lib/borrowing-status";
+import { bookConditionSchema } from "@/lib/book-condition";
 
 type BookInfo = {
   id: string;
@@ -36,6 +37,10 @@ export type BorrowingRecord = {
   fine_resolution?: FineResolution | null;
   fine_remarks?: string | null;
   fine_settled_by?: string | null;
+  borrow_condition?: string | null;
+  borrow_condition_remarks?: string | null;
+  return_condition?: string | null;
+  return_condition_remarks?: string | null;
 
   books: BookInfo | null;
   profiles: {
@@ -59,6 +64,10 @@ interface HistoryRpcRow {
   fine_resolution?: FineResolution | null;
   fine_remarks?: string | null;
   fine_settled_by?: string | null;
+  borrow_condition?: string | null;
+  borrow_condition_remarks?: string | null;
+  return_condition?: string | null;
+  return_condition_remarks?: string | null;
   copy_qr?: string | null;
   total_count?: number | string;
   book_id?: string | null;
@@ -124,6 +133,10 @@ export async function getBorrowingHistory(
           fine_resolution: row.fine_resolution ?? null,
           fine_remarks: row.fine_remarks ?? null,
           fine_settled_by: row.fine_settled_by ?? null,
+          borrow_condition: row.borrow_condition ?? null,
+          borrow_condition_remarks: row.borrow_condition_remarks ?? null,
+          return_condition: row.return_condition ?? null,
+          return_condition_remarks: row.return_condition_remarks ?? null,
           books: row.book_id ? {
             id: row.book_id,
             title: row.book_title || 'Unknown Title',
@@ -160,6 +173,7 @@ export async function getBorrowingHistory(
     .from("borrowing_records")
     .select(`
       id, book_copy_id, user_id, status, borrowed_at, due_date, returned_at, fine_amount, fine_settled_at, fine_resolution, fine_remarks, fine_settled_by,
+      borrow_condition, borrow_condition_remarks, return_condition, return_condition_remarks,
       book_copies!inner (
         qr_string,
         books!inner (
@@ -266,6 +280,10 @@ export async function getBorrowingHistory(
     fine_resolution: (record.fine_resolution as FineResolution | null | undefined) ?? null,
     fine_remarks: (record.fine_remarks as string | null | undefined) ?? null,
     fine_settled_by: (record.fine_settled_by as string | null | undefined) ?? null,
+    borrow_condition: (record.borrow_condition as string | null | undefined) ?? null,
+    borrow_condition_remarks: (record.borrow_condition_remarks as string | null | undefined) ?? null,
+    return_condition: (record.return_condition as string | null | undefined) ?? null,
+    return_condition_remarks: (record.return_condition_remarks as string | null | undefined) ?? null,
 
     books: (record.book_copies as { books: BookInfo } | null)?.books || null,
     profiles: record.profiles as BorrowingRecord["profiles"],
@@ -330,6 +348,8 @@ export const settleBorrowingFine = createSafeAction(
       mode: z.enum(["settle", "return_and_settle", "return_only"]).optional().default("settle"),
       resolution: z.enum(["PAID", "CONDONED"]).optional().default("PAID"),
       remarks: z.string().trim().max(500).optional().nullable(),
+      /** Required when this call returns the book (REQ008: condition before any return). */
+      condition: bookConditionSchema.optional(),
     })
     .superRefine((val, ctx) => {
       if (val.mode !== "return_only" && val.resolution === "CONDONED") {
@@ -343,7 +363,7 @@ export const settleBorrowingFine = createSafeAction(
         }
       }
     }),
-  async ({ recordId, mode, resolution, remarks }, { userId, role }) => {
+  async ({ recordId, mode, resolution, remarks, condition }, { userId, role }) => {
     if (mode !== "return_only" && resolution === "CONDONED" && role !== "librarian" && role !== "super_admin") {
       throw new Error("Only librarians and super admins can condone a fine.");
     }
@@ -365,6 +385,9 @@ export const settleBorrowingFine = createSafeAction(
     if (!returnedAt) {
       if (mode === "settle") {
         throw new Error("Book must be returned before settling the penalty.");
+      }
+      if (!condition) {
+        throw new Error("Check the book condition before confirming the return.");
       }
 
       const { data: copy, error: copyError } = await admin
@@ -396,6 +419,17 @@ export const settleBorrowingFine = createSafeAction(
       }
 
       returnedAt = rpcRes.returned_at || new Date().toISOString();
+
+      const { error: conditionError } = await admin
+        .from("borrowing_records")
+        .update({
+          return_condition: condition.condition,
+          return_condition_remarks: condition.remarks?.trim() || null,
+        })
+        .eq("id", recordId);
+      if (conditionError) {
+        throw new Error("The book was returned, but its condition was not saved.");
+      }
       if (rpcRes.fine_amount != null) {
         snapshotFine = Number(rpcRes.fine_amount);
       }

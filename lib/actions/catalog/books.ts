@@ -157,7 +157,7 @@ export const softDeleteBook = createSafeAction(
     if (countError) throw new Error(countError.message);
     
     if (count && count > 0) {
-      throw new Error('Cannot delete book: There are active borrowed copies.');
+      throw new Error('Cannot archive this title: some of its copies are still borrowed.');
     }
 
     // Check for active or ready reservations
@@ -170,7 +170,7 @@ export const softDeleteBook = createSafeAction(
     if (resError) throw new Error(resError.message);
 
     if (resCount && resCount > 0) {
-      throw new Error('Cannot delete book: There are active or ready reservations waiting.');
+      throw new Error('Cannot archive this title: it has active or ready holds.');
     }
 
     const { data, error } = await supabase

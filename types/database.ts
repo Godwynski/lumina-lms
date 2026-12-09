@@ -165,7 +165,7 @@ export interface AuditLogsRow {
   details: Json;
 }
 
-export interface CheckoutIdempotencyRow {
+export interface BorrowIdempotencyRow {
   id: string;
   idempotency_key: string;
   response: Json;
@@ -226,7 +226,7 @@ export interface Database {
       reservations: { Row: ReservationsRow; Insert: Partial<ReservationsRow>; Update: Partial<ReservationsRow> };
       system_settings: { Row: SystemSettingsRow; Insert: Partial<SystemSettingsRow>; Update: Partial<SystemSettingsRow> };
       audit_logs: { Row: AuditLogsRow; Insert: Partial<AuditLogsRow>; Update: Partial<AuditLogsRow> };
-      checkout_idempotency: { Row: CheckoutIdempotencyRow; Insert: Partial<CheckoutIdempotencyRow>; Update: Partial<CheckoutIdempotencyRow> };
+      borrow_idempotency: { Row: BorrowIdempotencyRow; Insert: Partial<BorrowIdempotencyRow>; Update: Partial<BorrowIdempotencyRow> };
       return_idempotency: { Row: ReturnIdempotencyRow; Insert: Partial<ReturnIdempotencyRow>; Update: Partial<ReturnIdempotencyRow> };
       notifications: { Row: NotificationsRow; Insert: Partial<NotificationsRow>; Update: Partial<NotificationsRow> };
       attendance: { Row: AttendanceRow; Insert: Partial<AttendanceRow>; Update: Partial<AttendanceRow> };

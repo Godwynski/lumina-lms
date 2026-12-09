@@ -36,7 +36,7 @@ async function clean() {
     for (const table of [
       'ui_preferences',
       'audit_logs', 'notifications', 'attendance', 'reservations', 'borrowing_records',
-      'checkout_idempotency', 'return_idempotency',
+      'borrow_idempotency', 'return_idempotency',
     ]) {
       await clearTable(supabase, table);
     }

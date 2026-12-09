@@ -184,7 +184,7 @@ describe('B3 Circulation & Fines UI', () => {
     expect(cancelBtn?.parentElement).not.toBe(paidBtn?.parentElement);
 
     await clickElement(paidBtn);
-    expect(onResolve).toHaveBeenCalledWith('PAID', '');
+    expect(onResolve).toHaveBeenCalledWith('PAID', '', undefined); // no condition: this dialog does not return a book
   });
 
   it('FineSettlementDialog hides Mark as Condoned when allowCondone is false (library staff)', async () => {
@@ -206,6 +206,6 @@ describe('B3 Circulation & Fines UI', () => {
     expect((dialog.querySelector('textarea') as HTMLTextAreaElement).placeholder).toBe('Optional remarks');
     const paidBtn = Array.from(dialog.querySelectorAll('button')).find((b) => b.textContent?.includes('Mark as Paid (₱20.00)'));
     await clickElement(paidBtn as HTMLElement);
-    expect(onResolve).toHaveBeenCalledWith('PAID', '');
+    expect(onResolve).toHaveBeenCalledWith('PAID', '', undefined); // no condition: this dialog does not return a book
   });
 });

@@ -73,6 +73,19 @@ const RENAME_LOAN_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/mi
 
 const HOLDINGS_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261202120000_library_holdings.sql'), 'utf8');
 const AUDIT_COVERAGE_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261202180000_audit_coverage.sql'), 'utf8');
+const BORROW_IDEMPOTENCY_SQL = fs.readFileSync(
+  path.resolve(process.cwd(), 'supabase/migrations/20261209180000_rename_checkout_idempotency_to_borrow.sql'),
+  'utf8'
+);
+const BORROW_IDEMPOTENCY_ROLLBACK_SQL = fs.readFileSync(
+  path.resolve(process.cwd(), 'supabase/rollback/20261209_undo_rename_checkout_idempotency_to_borrow.sql'),
+  'utf8'
+);
+const SEMESTRAL_PENDING_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261210090000_semestral_reset_pending.sql'), 'utf8');
+const UNDO_SEMESTRAL_PENDING_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/rollback/20261210_undo_semestral_reset_pending.sql'), 'utf8');
+const HISTORY_CONDITION_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261210100000_history_book_condition.sql'), 'utf8');
+const UNDO_HISTORY_CONDITION_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/rollback/20261210_undo_history_book_condition.sql'), 'utf8');
+const SEED_SETTINGS_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261210110000_seed_hold_and_reminder_settings.sql'), 'utf8');
 const BOOK_CONDITION_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261209120000_book_condition_check.sql'), 'utf8');
 const ATOMIC_AUDIT_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261202200000_atomic_audit_writes.sql'), 'utf8');
 const UNDO_ATOMIC_AUDIT_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/rollback/20261202_undo_atomic_audit_writes.sql'), 'utf8');
@@ -85,10 +98,14 @@ async function bootLuminaDb(): Promise<PGlite> {
   const db = new PGlite({ extensions: { pg_trgm, uuid_ossp } });
   await db.exec(SUPABASE_PRELUDE);
   await db.exec(SCHEMA_SQL);
+  // Older migrations below still use the pre-rename table name; the rename migration runs last.
+  await db.exec(BORROW_IDEMPOTENCY_ROLLBACK_SQL);
   await db.exec(fs.readFileSync(path.resolve(process.cwd(), 'supabase/rollback/20261116_undo_rename_role_values.sql'), 'utf8'));
   await db.exec(fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261116200000_rename_role_values.sql'), 'utf8'));
   await db.exec(fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261117120000_qa_circulation_fixes.sql'), 'utf8'));
   await db.exec(fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261117130000_rls_tightening.sql'), 'utf8'));
+  // The clean install has the newer history return type; drop it so the older migrations replay in order.
+  await db.exec('DROP FUNCTION IF EXISTS public.get_borrowing_history_v2(uuid, int, int, text, text, text, text);');
   await db.exec(fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261117140000_history_sort.sql'), 'utf8'));
   await db.exec(fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261119050000_stable_borrowing_history_sort.sql'), 'utf8'));
   await db.exec(fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261119043439_books_sort_indexes.sql'), 'utf8'));
@@ -102,6 +119,10 @@ async function bootLuminaDb(): Promise<PGlite> {
   await db.exec(ATOMIC_AUDIT_SQL);
   await db.exec(NEW_COPY_QUEUE_SQL);
   await db.exec(ALERTS_SQL);
+  await db.exec(BORROW_IDEMPOTENCY_SQL);
+  await db.exec(SEMESTRAL_PENDING_SQL);
+  await db.exec(HISTORY_CONDITION_SQL);
+  await db.exec(SEED_SETTINGS_SQL);
   return db;
 }
 
@@ -465,7 +486,7 @@ describe('Circulation RPCs: process_qr_checkout, process_qr_return & release_cop
     const copyAfterPreview = await db.query<{ status: string }>(`SELECT status FROM public.book_copies WHERE id = $1`, [copies[0].id]);
     expect(copyAfterPreview.rows[0].status).toBe('AVAILABLE');
     expect((await db.query(`SELECT id FROM public.borrowing_records`)).rows).toHaveLength(0);
-    expect((await db.query(`SELECT id FROM public.checkout_idempotency`)).rows).toHaveLength(0);
+    expect((await db.query(`SELECT id FROM public.borrow_idempotency`)).rows).toHaveLength(0);
 
     // Commit checkout
     const commit = await db.query<{ res: Record<string, unknown> }>(
@@ -536,6 +557,46 @@ describe('Circulation RPCs: process_qr_checkout, process_qr_return & release_cop
       idempotent: true,
     });
     expect((await db.query(`SELECT id FROM public.borrowing_records`)).rows).toHaveLength(1);
+  });
+
+  it('rename migration moves borrow replays from checkout_idempotency to borrow_idempotency, and rollback restores the old name', async () => {
+    const { copies } = await createBookWithCopies(db, {
+      title: 'Rename Book',
+      copyStatuses: ['AVAILABLE', 'AVAILABLE'],
+    });
+    const tableExists = async (name: string) =>
+      (await db.query<{ t: string | null }>(`SELECT to_regclass($1)::text AS t`, [`public.${name}`])).rows[0].t !== null;
+    const borrow = async (qr: string, key: string) =>
+      (await db.query<{ res: Record<string, unknown> }>(
+        `SELECT public.process_qr_checkout($1, $2, $3, $4, false) AS res`,
+        [librarian.id, student1.cardNumber, qr, key]
+      )).rows[0].res;
+
+    // Before the migration (rollback state): borrows are recorded under the old table name
+    await db.exec(BORROW_IDEMPOTENCY_ROLLBACK_SQL);
+    expect(await tableExists('checkout_idempotency')).toBe(true);
+    expect(await tableExists('borrow_idempotency')).toBe(false);
+    const first = await borrow(copies[0].qr, 'key-before-rename');
+    expect(first).toMatchObject({ ok: true });
+    expect((await db.query(`SELECT id FROM public.checkout_idempotency WHERE idempotency_key = 'key-before-rename'`)).rows).toHaveLength(1);
+
+    // After the migration: the old table is gone, its rows moved with it, and replays still work
+    await db.exec(BORROW_IDEMPOTENCY_SQL);
+    expect(await tableExists('checkout_idempotency')).toBe(false);
+    expect(await tableExists('borrow_idempotency')).toBe(true);
+    const replay = await borrow(copies[0].qr, 'key-before-rename');
+    expect(replay).toMatchObject({ ok: true, borrowing_id: first.borrowing_id, idempotent: true });
+    const second = await borrow(copies[1].qr, 'key-after-rename');
+    expect(second).toMatchObject({ ok: true });
+    const keys = await db.query<{ idempotency_key: string }>(
+      `SELECT idempotency_key FROM public.borrow_idempotency ORDER BY idempotency_key`
+    );
+    expect(keys.rows.map((r) => r.idempotency_key)).toEqual(['key-after-rename', 'key-before-rename']);
+    expect((await db.query(`SELECT id FROM public.borrowing_records`)).rows).toHaveLength(2);
+    const policy = await db.query<{ policyname: string }>(
+      `SELECT policyname FROM pg_policies WHERE tablename = 'borrow_idempotency'`
+    );
+    expect(policy.rows.map((r) => r.policyname)).toEqual(['Staff can manage borrow idempotency']);
   });
 
   it('process_qr_checkout enforces borrow limit (including OVERDUE borrows), non-ACTIVE card/profile, and non-AVAILABLE copies', async () => {
@@ -1325,6 +1386,70 @@ describe('get_borrowing_history_v2', () => {
     );
     expect(newest.rows.map((row) => row.id)).toEqual([recActiveId]);
   });
+
+  it('returns the book condition recorded at borrow and at return, and the rollback removes it', async () => {
+    await db.query(
+      `UPDATE public.borrowing_records
+          SET borrow_condition = 'GOOD', return_condition = 'OTHER', return_condition_remarks = 'Coffee stain on cover'
+        WHERE id = $1`,
+      [recSettledLateReturnId],
+    );
+    type Row = { id: string; borrow_condition: string | null; borrow_condition_remarks: string | null; return_condition: string | null; return_condition_remarks: string | null };
+    const staffRows = await withRole(db, 'authenticated', sa.id, (tx) =>
+      tx.query<Row>(`SELECT * FROM public.get_borrowing_history_v2(NULL, 1, 50, 'all', NULL, NULL, NULL)`),
+    );
+    const recorded = staffRows.rows.find((r) => r.id === recSettledLateReturnId)!;
+    expect(recorded).toMatchObject({
+      borrow_condition: 'GOOD',
+      borrow_condition_remarks: null,
+      return_condition: 'OTHER',
+      return_condition_remarks: 'Coffee stain on cover',
+    });
+    // Older borrows without a check come back as nulls, not errors.
+    const unrecorded = staffRows.rows.find((r) => r.id === recActiveId)!;
+    expect(unrecorded.borrow_condition).toBeNull();
+    expect(unrecorded.return_condition).toBeNull();
+
+    // The patron sees the same condition on their own record, and nobody else's.
+    const owner = (await db.query<{ user_id: string }>(`SELECT user_id FROM public.borrowing_records WHERE id = $1`, [recSettledLateReturnId])).rows[0].user_id;
+    const ownRows = await withRole(db, 'authenticated', owner, (tx) =>
+      tx.query<Row & { user_id: string }>(`SELECT * FROM public.get_borrowing_history_v2(NULL, 1, 50, 'all', NULL, NULL, NULL)`),
+    );
+    expect(ownRows.rows.every((r) => r.user_id === owner)).toBe(true);
+    expect(ownRows.rows.find((r) => r.id === recSettledLateReturnId)?.return_condition).toBe('OTHER');
+
+    await db.exec(UNDO_HISTORY_CONDITION_SQL);
+    const undone = await withRole(db, 'authenticated', sa.id, (tx) =>
+      tx.query<Record<string, unknown>>(`SELECT * FROM public.get_borrowing_history_v2(NULL, 1, 1, 'all', NULL, NULL, NULL)`),
+    );
+    expect(undone.fields.map((f) => f.name)).not.toContain('return_condition');
+    await db.exec(HISTORY_CONDITION_SQL);
+    const redone = await withRole(db, 'authenticated', sa.id, (tx) =>
+      tx.query<Record<string, unknown>>(`SELECT * FROM public.get_borrowing_history_v2(NULL, 1, 1, 'all', NULL, NULL, NULL)`),
+    );
+    expect(redone.fields.map((f) => f.name)).toEqual(expect.arrayContaining(['borrow_condition', 'return_condition_remarks']));
+  });
+
+  it('semestral reset puts student patrons back to Pending, and the rollback suspends them again', async () => {
+    const studentStatus = async (id: string) =>
+      (await db.query<{ status: string; card_status: string }>(
+        `SELECT p.status, lc.status AS card_status FROM public.profiles p JOIN public.library_cards lc ON lc.user_id = p.id WHERE p.id = $1`,
+        [id],
+      )).rows[0];
+    await db.query(`UPDATE public.profiles SET patron_type = 'student', status = 'ACTIVE' WHERE id = $1`, [student2.id]);
+
+    const count = await withRole(db, 'service_role', null, (tx) => tx.query<{ n: number }>(`SELECT public.annual_student_reset() AS n`));
+    expect(count.rows[0].n).toBeGreaterThanOrEqual(1);
+    expect(await studentStatus(student2.id)).toEqual({ status: 'PENDING', card_status: 'PENDING' });
+    // Staff accounts are untouched.
+    expect((await db.query<{ status: string }>(`SELECT status FROM public.profiles WHERE id = $1`, [sa.id])).rows[0].status).toBe('ACTIVE');
+
+    await db.exec(UNDO_SEMESTRAL_PENDING_SQL);
+    await db.query(`UPDATE public.profiles SET status = 'ACTIVE' WHERE id = $1`, [student2.id]);
+    await withRole(db, 'service_role', null, (tx) => tx.query(`SELECT public.annual_student_reset()`));
+    expect(await studentStatus(student2.id)).toEqual({ status: 'SUSPENDED', card_status: 'SUSPENDED' });
+    await db.exec(SEMESTRAL_PENDING_SQL);
+  });
 });
 
 describe('Reservation, Search, Ownership Transfer, Analytics, Bulk & Cron RPCs', () => {
@@ -1784,7 +1909,7 @@ describe('Reservation, Search, Ownership Transfer, Analytics, Bulk & Cron RPCs',
   });
 
   it('annual_student_reset, reactivate_users_bulk, send_bulk_notifications_by_target, get_analytics_summary, and auto_checkout_forgotten_attendance work with proper RBAC', async () => {
-    // annual_student_reset: only student patrons are suspended; faculty patrons keep their status
+    // annual_student_reset: only student patrons go back to PENDING (paper REQ033); faculty patrons keep their status
     await expect(
       withRole(db, 'authenticated', librarian.id, (tx) => tx.query(`SELECT public.annual_student_reset()`))
     ).rejects.toThrow(/Unauthorized/);
@@ -1807,10 +1932,11 @@ describe('Reservation, Search, Ownership Transfer, Analytics, Bulk & Cron RPCs',
       if (row.id === student1.id) {
         expect(row.status).toBe(facultyBefore.rows[0].status);
         expect(row.card_status).toBe(facultyBefore.rows[0].card_status);
-        expect(row.status).not.toBe('SUSPENDED');
+        expect(row.status).not.toBe('PENDING');
       } else if (row.role === 'patron') {
-        expect(row.status).toBe('SUSPENDED');
-        expect(row.card_status).toBe('SUSPENDED');
+        // Students wait for approval again; the semestral reset never suspends them.
+        expect(row.status).toBe('PENDING');
+        expect(row.card_status).toBe('PENDING');
       } else {
         expect(row.status).toBe('ACTIVE');
       }

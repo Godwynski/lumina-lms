@@ -231,7 +231,7 @@ CREATE TABLE IF NOT EXISTS public.audit_logs (
 );
 
 -- Idempotency Tables
-CREATE TABLE IF NOT EXISTS public.checkout_idempotency (
+CREATE TABLE IF NOT EXISTS public.borrow_idempotency (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     idempotency_key TEXT UNIQUE NOT NULL,
     response JSONB NOT NULL,
@@ -1243,7 +1243,7 @@ BEGIN
   -- Idempotency check: a replayed key must carry the same card + book (QA idempotency conflict)
   IF NOT p_preview_only AND p_idempotency_key IS NOT NULL THEN
     SELECT response, request_hash INTO v_existing, v_stored_hash
-    FROM public.checkout_idempotency
+    FROM public.borrow_idempotency
     WHERE idempotency_key = p_idempotency_key;
     IF FOUND THEN
       IF v_stored_hash IS NOT NULL AND v_stored_hash <> v_request_hash THEN
@@ -1425,7 +1425,7 @@ BEGIN
   );
 
   IF p_idempotency_key IS NOT NULL THEN
-    INSERT INTO public.checkout_idempotency
+    INSERT INTO public.borrow_idempotency
       (idempotency_key, response, request_hash)
     VALUES
       (p_idempotency_key, v_result, v_request_hash)
@@ -1658,7 +1658,8 @@ BEGIN
 END;
 $$;
 
--- M8: Annual reset suspends all patrons, including students and faculty (no 1,000-row cap)
+-- Semestral reset: student patrons go back to PENDING until they show proof of enrollment
+-- (paper REQ033). Faculty accounts are not affected. No 1,000-row cap.
 CREATE OR REPLACE FUNCTION public.annual_student_reset()
  RETURNS integer
  LANGUAGE plpgsql
@@ -1679,14 +1680,14 @@ BEGIN
 
   WITH updated_profiles AS (
     UPDATE public.profiles
-    SET status = 'SUSPENDED', updated_at = NOW()
+    SET status = 'PENDING', updated_at = NOW()
     WHERE role = 'patron' AND patron_type = 'student'
     RETURNING id
   )
   SELECT count(*)::integer INTO v_count FROM updated_profiles;
 
   UPDATE public.library_cards lc
-  SET status = 'SUSPENDED', updated_at = NOW()
+  SET status = 'PENDING', updated_at = NOW()
   FROM public.profiles p
   WHERE lc.user_id = p.id
     AND p.role = 'patron'
@@ -1695,7 +1696,7 @@ BEGIN
   RETURN v_count;
 END;
 $$;
-COMMENT ON FUNCTION public.annual_student_reset() IS 'Suspends student patron accounts and their library cards. Faculty accounts are not affected.';
+COMMENT ON FUNCTION public.annual_student_reset() IS 'Semestral reset: returns student patron accounts and their library cards to PENDING until a Librarian or Super Administrator approves them again. Faculty accounts are not affected.';
 
 -- WP6 #10: Archive eligible completed borrowing_records and attendance rows older than p_before
 CREATE OR REPLACE FUNCTION public.archive_old_logs(p_before DATE)
@@ -2204,7 +2205,7 @@ ALTER TABLE public.borrowing_records_archive ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.catalog_import_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.catalog_import_jobs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.categories ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.checkout_idempotency ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.borrow_idempotency ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.library_cards ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
@@ -2365,8 +2366,8 @@ CREATE POLICY "Librarians can update categories" ON public.categories
   USING (public.is_manager())
   WITH CHECK (public.is_manager());
 
--- checkout_idempotency Policies
-CREATE POLICY "Staff can manage checkout idempotency" ON public.checkout_idempotency
+-- borrow_idempotency Policies
+CREATE POLICY "Staff can manage borrow idempotency" ON public.borrow_idempotency
   FOR ALL TO authenticated
   USING (public.is_staff())
   WITH CHECK (public.is_staff());
@@ -2547,6 +2548,8 @@ INSERT INTO public.system_settings (key, value, description, data_type) VALUES
 ('borrow_period_days', '5', 'Standard borrowing duration in days', 'number'),
 ('hold_expiry_days', '3', 'Days a student has to pick up a reserved book', 'number'),
 ('overdue_fine_per_day', '5', 'Daily overdue penalty in PHP', 'number'),
+('max_reservations_per_student', '3', 'Max active holds a student can have at once', 'number'),
+('due_soon_reminder_days', '1', 'Days before the due date that the reminder email is sent', 'number'),
 ('library_closing_time', '17:00', 'Daily library closing time (24h HH:MM, Asia/Manila) used to close forgotten check-outs', 'string')
 ON CONFLICT (key) DO NOTHING;
 
@@ -2639,6 +2642,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.attendance;
 -- 6. RPC: High-Performance Unified Borrowing History & Timeline Search
 DROP FUNCTION IF EXISTS public.get_borrowing_history_v2(uuid, integer, integer, text, text);
 DROP FUNCTION IF EXISTS public.get_borrowing_history_v2(uuid, integer, integer, text, text, text);
+DROP FUNCTION IF EXISTS public.get_borrowing_history_v2(uuid, int, int, text, text, text, text);
 CREATE OR REPLACE FUNCTION public.get_borrowing_history_v2(
   p_user_id uuid DEFAULT NULL,
   p_page int DEFAULT 1,
@@ -2672,6 +2676,10 @@ RETURNS TABLE (
   fine_resolution text,
   fine_remarks text,
   fine_settled_by uuid,
+  borrow_condition text,
+  borrow_condition_remarks text,
+  return_condition text,
+  return_condition_remarks text,
   total_count bigint
 ) 
 LANGUAGE plpgsql
@@ -2736,7 +2744,11 @@ BEGIN
       br.fine_settled_at,
       br.fine_resolution,
       br.fine_remarks,
-      br.fine_settled_by
+      br.fine_settled_by,
+      br.borrow_condition,
+      br.borrow_condition_remarks,
+      br.return_condition,
+      br.return_condition_remarks
     FROM borrowing_records br
     JOIN book_copies bc ON br.book_copy_id = bc.id
     JOIN books b ON bc.book_id = b.id
@@ -2815,6 +2827,10 @@ BEGIN
     f.fine_resolution,
     f.fine_remarks,
     f.fine_settled_by,
+    f.borrow_condition,
+    f.borrow_condition_remarks,
+    f.return_condition,
+    f.return_condition_remarks,
     COUNT(*) OVER() AS total_count
   FROM filtered f
   ORDER BY

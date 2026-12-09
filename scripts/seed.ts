@@ -41,7 +41,7 @@ async function seed() {
   for (const table of CORE ? ['book_copies', 'books', 'categories'] : [
     'ui_preferences',
     'audit_logs', 'notifications', 'attendance', 'reservations', 'borrowing_records',
-    'checkout_idempotency', 'return_idempotency', 'library_cards', 'book_copies', 'books', 'categories',
+    'borrow_idempotency', 'return_idempotency', 'library_cards', 'book_copies', 'books', 'categories',
   ]) {
     await clearTable(supabase, table);
   }
