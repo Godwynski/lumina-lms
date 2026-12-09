@@ -206,6 +206,7 @@ describe('Custom Hooks Behavioral Suite', () => {
 
       // Confirm checkout commits with previewOnly: false
       mockCheckoutBook.mockResolvedValueOnce({ success: true, data: {} });
+      await act(async () => { api.setBookCondition({ condition: 'GOOD' }); });
       await act(async () => {
         await api.confirmAction();
       });
@@ -214,6 +215,7 @@ describe('Custom Hooks Behavioral Suite', () => {
         bookQr: 'BK-COPY-1',
         idempotencyKey: expect.any(String),
         previewOnly: false,
+        condition: { condition: 'GOOD' },
         isManual: true,
       });
       expect(api.isConfirmed).toBe(true);
@@ -228,6 +230,46 @@ describe('Custom Hooks Behavioral Suite', () => {
       expect(api.activeStudent).toBeNull();
       expect(api.pendingCheckout).toBeNull();
       expect(api.isConfirmed).toBe(false);
+    });
+
+    it('requires the book-condition check before confirming, shows the borrow condition at return, and clears it for the next book', async () => {
+      mockSearchParamsString = 'mode=return';
+      let api!: ReturnType<typeof useCirculationWizard>;
+      await renderClient(<WizardHarness onState={(s) => { api = s; }} />);
+
+      mockReturnBook.mockResolvedValueOnce({
+        success: true,
+        data: { book_title: 'Noli', student_name: 'Juan', borrow_condition: 'OTHER', borrow_condition_remarks: 'coffee stain' },
+      });
+      await act(async () => { await api.processScan('BK-1', true); });
+      expect(api.pendingReturn?.borrowCondition).toBe('Other: coffee stain');
+      expect(api.bookCondition).toBeNull();
+
+      // No condition picked: nothing is sent.
+      await act(async () => { await api.confirmAction(false); });
+      expect(mockToastError).toHaveBeenCalledWith('Check the book condition before confirming.');
+      expect(mockReturnBook).toHaveBeenCalledTimes(1);
+
+      // Other without remarks is still incomplete.
+      await act(async () => { api.setBookCondition({ condition: 'OTHER', remarks: ' ' }); });
+      await act(async () => { await api.confirmAction(false); });
+      expect(mockReturnBook).toHaveBeenCalledTimes(1);
+
+      await act(async () => { api.setBookCondition({ condition: 'TORN', remarks: 'back cover torn' }); });
+      mockReturnBook.mockResolvedValueOnce({ success: true, data: { reservation_ready: false } });
+      await act(async () => { await api.confirmAction(false); });
+      expect(mockReturnBook).toHaveBeenLastCalledWith(expect.objectContaining({
+        previewOnly: false,
+        condition: { condition: 'TORN', remarks: 'back cover torn' },
+      }));
+
+      // An older borrow has no recorded condition, and the previous answer is not carried over.
+      await act(async () => { api.handleReset(); });
+      expect(api.bookCondition).toBeNull();
+      mockReturnBook.mockResolvedValueOnce({ success: true, data: { book_title: 'Fili', student_name: 'Ana' } });
+      await act(async () => { await api.processScan('BK-2', true); });
+      expect(api.pendingReturn?.borrowCondition).toBeNull();
+      expect(api.bookCondition).toBeNull();
     });
 
     it('runs return flow with overdue fine preview and forwards settleFine false vs true', async () => {
@@ -271,6 +313,7 @@ describe('Custom Hooks Behavioral Suite', () => {
         success: true,
         data: { reservation_ready: false },
       });
+      await act(async () => { api.setBookCondition({ condition: 'GOOD' }); });
       await act(async () => {
         await api.confirmAction(false);
       });
@@ -278,6 +321,7 @@ describe('Custom Hooks Behavioral Suite', () => {
         bookQr: 'BK-RETURN-1',
         idempotencyKey: expect.any(String),
         previewOnly: false,
+        condition: { condition: 'GOOD' },
         isManual: true,
         settleFine: false,
       });
@@ -303,6 +347,7 @@ describe('Custom Hooks Behavioral Suite', () => {
         success: true,
         data: { reservation_ready: true, reserved_for: 'Pedro Santos' },
       });
+      await act(async () => { api.setBookCondition({ condition: 'GOOD' }); });
       await act(async () => {
         await api.confirmAction(true);
       });
@@ -310,6 +355,7 @@ describe('Custom Hooks Behavioral Suite', () => {
         bookQr: 'BK-RETURN-2',
         idempotencyKey: expect.any(String),
         previewOnly: false,
+        condition: { condition: 'GOOD' },
         isManual: true,
         settleFine: true,
       });
@@ -330,6 +376,7 @@ describe('Custom Hooks Behavioral Suite', () => {
         success: true,
         data: { reservation_ready: false },
       });
+      await act(async () => { api.setBookCondition({ condition: 'GOOD' }); });
       await act(async () => {
         await api.confirmAction(true, 'CONDONED', '  Approved waiver  ');
       });
@@ -337,6 +384,7 @@ describe('Custom Hooks Behavioral Suite', () => {
         bookQr: 'BK-RETURN-3',
         idempotencyKey: expect.any(String),
         previewOnly: false,
+        condition: { condition: 'GOOD' },
         isManual: true,
         settleFine: true,
         resolution: 'CONDONED',
@@ -403,6 +451,7 @@ describe('Custom Hooks Behavioral Suite', () => {
       expect(api.currentStep).toBe(3);
 
       mockCheckoutBook.mockResolvedValueOnce({ success: true, data: {} });
+      await act(async () => { api.setBookCondition({ condition: 'GOOD' }); });
       await act(async () => {
         await api.confirmAction();
       });
@@ -411,6 +460,7 @@ describe('Custom Hooks Behavioral Suite', () => {
         bookQr: 'BK-OS-1',
         idempotencyKey: expect.any(String),
         previewOnly: false,
+        condition: { condition: 'GOOD' },
         isManual: true,
         overrideReason: 'Approved by head librarian for exam review',
       });
@@ -492,6 +542,7 @@ describe('Custom Hooks Behavioral Suite', () => {
       mockReturnBook.mockImplementationOnce(() => new Promise((resolve) => { resolveCommit = resolve; }));
       let confirmation!: Promise<void>;
 
+      await act(async () => { api.setBookCondition({ condition: 'GOOD' }); });
       act(() => {
         confirmation = api.confirmAction();
         void api.confirmAction();

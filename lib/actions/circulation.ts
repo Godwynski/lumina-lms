@@ -12,6 +12,34 @@ import { format } from 'date-fns';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { computeOverdueFine } from '@/lib/fines';
 import { SELF_BORROW_MESSAGE, toBorrowWording } from '@/lib/circulation-wording';
+import { bookConditionSchema, type BookConditionInput } from '@/lib/book-condition';
+
+const CONDITION_REQUIRED = 'Check the book condition before confirming.';
+
+/**
+ * Saves the condition the librarian recorded on the borrowing record. The borrow or
+ * return itself is already committed, so a failure here asks for a retry: the same
+ * request key replays the transaction and this write runs again.
+ */
+async function saveBookCondition(
+  borrowingId: string | undefined,
+  stage: 'borrow' | 'return',
+  condition: BookConditionInput,
+) {
+  if (!borrowingId) throw new Error(`The ${stage} was saved, but the book condition was not. Please confirm again.`);
+  const admin = createAdminClient();
+  const { error } = await admin
+    .from('borrowing_records')
+    .update({
+      [`${stage}_condition`]: condition.condition,
+      [`${stage}_condition_remarks`]: condition.remarks?.trim() || null,
+    })
+    .eq('id', borrowingId);
+  if (error) {
+    logger.error('circulation', 'Saving book condition failed', { error: error.message, borrowingId, stage });
+    throw new Error(`The ${stage} was saved, but the book condition was not. Please confirm again.`);
+  }
+}
 
 
 export interface BorrowingBlock {
@@ -272,6 +300,7 @@ export const resolveScan = createSafeAction(
 export const checkoutBook = createSafeAction(
   z.object({
     studentCardQr: z.string().min(1),
+    condition: bookConditionSchema.optional(),
     bookQr: z.string().min(1),
     idempotencyKey: z.string().optional(),
     previewOnly: z.boolean().optional().default(false),
@@ -283,8 +312,12 @@ export const checkoutBook = createSafeAction(
       .max(300, 'Override reason must be 300 characters or fewer.')
       .optional()
       .nullable(),
+  }).superRefine((val, ctx) => {
+    if (!val.previewOnly && !val.condition) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['condition'], message: CONDITION_REQUIRED });
+    }
   }),
-  async ({ studentCardQr, bookQr: rawBookQr, idempotencyKey, previewOnly, isManual, overrideReason }, { supabase, profile: staff, role: staffRole }) => {
+  async ({ studentCardQr, bookQr: rawBookQr, idempotencyKey, previewOnly, isManual, overrideReason, condition }, { supabase, profile: staff, role: staffRole }) => {
     const bookQr = await toCopyQr(supabase, rawBookQr);
     const cardNumber = toIdentifier(studentCardQr);
     const trimmedOverride = overrideReason?.trim() || null;
@@ -366,6 +399,7 @@ export const checkoutBook = createSafeAction(
     }
 
     if (!previewOnly) {
+      await saveBookCondition(result.borrowing_id, 'borrow', condition!);
       logger.info('circulation', 'Checkout successful', { bookQr, librarianId: staff.id });
 
       // Notify the student
@@ -410,8 +444,12 @@ export const returnBook = createSafeAction(
       settleFine: z.boolean().optional().default(false),
       resolution: z.enum(['PAID', 'CONDONED']).optional().default('PAID'),
       remarks: z.string().trim().max(500).optional().nullable(),
+      condition: bookConditionSchema.optional(),
     })
     .superRefine((val, ctx) => {
+      if (!val.previewOnly && !val.condition) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['condition'], message: CONDITION_REQUIRED });
+      }
       if (!val.previewOnly && val.settleFine && val.resolution === 'CONDONED') {
         const trimmed = (val.remarks ?? '').trim();
         if (trimmed.length < 5) {
@@ -423,7 +461,7 @@ export const returnBook = createSafeAction(
         }
       }
     }),
-  async ({ bookQr: rawBookQr, idempotencyKey, previewOnly, isManual, settleFine, resolution, remarks }, { supabase, profile: staff, role: staffRole }) => {
+  async ({ bookQr: rawBookQr, idempotencyKey, previewOnly, isManual, settleFine, resolution, remarks, condition }, { supabase, profile: staff, role: staffRole }) => {
     if (!previewOnly && settleFine && resolution === 'CONDONED' && staffRole !== 'librarian' && staffRole !== 'super_admin') {
       throw new Error('Only librarians and super admins can condone a fine.');
     }
@@ -486,6 +524,8 @@ export const returnBook = createSafeAction(
       due_date?: string;
       fine_amount?: number | string;
       overdue_days?: number;
+      borrow_condition?: string | null;
+      borrow_condition_remarks?: string | null;
     };
 
     if (!result.ok) {
@@ -497,6 +537,22 @@ export const returnBook = createSafeAction(
       }
       
       throw new Error(message);
+    }
+
+    if (previewOnly && result.borrowing_id) {
+      // Show the condition recorded at borrow, so new damage can be traced to this borrow.
+      const { data: borrowed } = await admin
+        .from('borrowing_records')
+        .select('borrow_condition, borrow_condition_remarks')
+        .eq('id', result.borrowing_id)
+        .maybeSingle();
+      result.borrow_condition = borrowed?.borrow_condition ?? null;
+      result.borrow_condition_remarks = borrowed?.borrow_condition_remarks ?? null;
+    }
+
+    // An orphaned copy (marked borrowed with no borrow record) has nothing to attach a condition to.
+    if (!previewOnly && result.borrowing_id) {
+      await saveBookCondition(result.borrowing_id, 'return', condition!);
     }
 
     if (!previewOnly && !result.idempotent) {

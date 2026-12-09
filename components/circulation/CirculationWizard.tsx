@@ -9,6 +9,8 @@ import { FineSettlementDialog } from '@/components/common/FineSettlementDialog';
 import { CirculationStepper } from './CirculationStepper';
 import { ScanStep } from './steps/ScanStep';
 import { ReviewStep } from './steps/ReviewStep';
+import { BookConditionCheck } from './BookConditionCheck';
+import { isBookConditionComplete } from '@/lib/book-condition';
 import { SuccessStep } from './steps/SuccessStep';
 import { MemberPreview } from './MemberPreview';
 import { useCirculationWizard } from '@/hooks/use-circulation-wizard';
@@ -39,6 +41,8 @@ export function CirculationWizard({ userRole }: CirculationWizardProps = {}) {
     isBlockedPendingOverride,
     pendingCheckout,
     pendingReturn,
+    bookCondition,
+    setBookCondition,
     isProcessing,
     isCommitting,
     isConfirmed,
@@ -343,11 +347,19 @@ export function CirculationWizard({ userRole }: CirculationWizardProps = {}) {
                 fineAmount={mode === 'return' ? pendingReturn?.fineAmount : undefined}
                 overdueDays={mode === 'return' ? pendingReturn?.overdueDays : undefined}
               />
+
+              <BookConditionCheck
+                stage={mode === 'checkout' ? 'borrow' : 'return'}
+                value={bookCondition}
+                onChange={setBookCondition}
+                borrowCondition={mode === 'return' ? pendingReturn?.borrowCondition ?? null : undefined}
+                disabled={isProcessing}
+              />
               
               <div className="flex flex-wrap gap-3 justify-end pt-6 border-t border-border/20">
                   <Button 
                     onClick={handleConfirmClick} 
-                    disabled={isProcessing}
+                    disabled={isProcessing || !isBookConditionComplete(bookCondition)}
                     className="rounded-lg px-8 h-10"
                   >
                     {isProcessing ? 'Finalizing...' : `Confirm ${mode === 'checkout' ? 'Borrow' : 'Return'}`}

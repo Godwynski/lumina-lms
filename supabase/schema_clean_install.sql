@@ -139,8 +139,23 @@ CREATE TABLE IF NOT EXISTS public.borrowing_records (
     fine_resolution TEXT CONSTRAINT borrowing_records_fine_resolution_check CHECK (fine_resolution IN ('PAID', 'CONDONED')),
     fine_remarks TEXT,
     fine_settled_by UUID CONSTRAINT borrowing_records_fine_settled_by_fkey REFERENCES public.profiles(id) ON DELETE SET NULL,
+    -- Book-condition check at borrow and at return; "Other" needs remarks.
+    borrow_condition TEXT,
+    borrow_condition_remarks TEXT,
+    return_condition TEXT,
+    return_condition_remarks TEXT,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW(),
+    CONSTRAINT borrowing_records_borrow_condition_check CHECK (
+      borrow_condition IS NULL
+      OR (borrow_condition IN ('GOOD', 'MISSING_PAGES', 'TORN', 'OTHER')
+          AND (borrow_condition <> 'OTHER' OR length(btrim(coalesce(borrow_condition_remarks, ''))) >= 3))
+    ),
+    CONSTRAINT borrowing_records_return_condition_check CHECK (
+      return_condition IS NULL
+      OR (return_condition IN ('GOOD', 'MISSING_PAGES', 'TORN', 'OTHER')
+          AND (return_condition <> 'OTHER' OR length(btrim(coalesce(return_condition_remarks, ''))) >= 3))
+    ),
     CONSTRAINT borrowing_records_due_date_check CHECK (due_date >= borrowed_at),
     CONSTRAINT borrowing_records_returned_at_check CHECK (returned_at IS NULL OR returned_at >= borrowed_at),
     CONSTRAINT borrowing_records_fine_settlement_pair_check CHECK (

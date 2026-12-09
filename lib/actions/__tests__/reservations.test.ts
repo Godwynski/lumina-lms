@@ -7,6 +7,11 @@ const mockGetMe = vi.fn();
 const mockLogAuditActivity = vi.fn();
 const mockRevalidatePath = vi.fn();
 const mockRevalidateTag = vi.fn();
+const mockSendNotification = vi.fn();
+
+vi.mock('@/lib/notifications', () => ({
+  sendNotification: (...args: unknown[]) => mockSendNotification(...args),
+}));
 
 vi.mock('@/lib/supabase/server', () => ({
   createClient: (...args: unknown[]) => mockCreateClient(...args),
@@ -41,13 +46,15 @@ vi.mock('@/lib/logger', () => ({
 import {
   getBookAvailabilityStatus,
   cancelReservation,
+  staffCancelReservation,
   getMyReservations,
 } from '@/lib/actions/reservations';
 
 function makeAuthContext(
   supabase: ReturnType<typeof createMockSupabaseClient>['client'],
   userId = 'student-1',
-  role: 'patron' | 'librarian' | 'super_admin' | 'library_staff' = 'patron'
+  role: 'patron' | 'librarian' | 'super_admin' | 'library_staff' = 'patron',
+  hasCirculation = true
 ) {
   return {
     user: { id: userId },
@@ -56,7 +63,8 @@ function makeAuthContext(
     isStaff: role !== 'patron',
     isAdmin: role === 'super_admin',
     isDeactivatedSA: false,
-    hasPermission: () => true,
+    hasPermission: (perm: string) =>
+      role === 'super_admin' || role === 'librarian' || (role === 'library_staff' && perm === 'manage_circulation' && hasCirculation),
     supabase,
   };
 }
@@ -295,6 +303,77 @@ describe('reservations server actions', () => {
         error: 'release_copy failed',
       });
       expect(mockRevalidatePath).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('staffCancelReservation', () => {
+    const RES_ID = '11111111-1111-4111-8111-111111111111';
+
+    it('lets only staff with circulation access cancel', async () => {
+      // Students cannot use the staff action, even on their own reservation.
+      expect(await staffCancelReservation({ reservationId: RES_ID, reason: 'Being read inside' })).toEqual({ success: false, error: 'Unauthorized access' });
+      mockGetMe.mockResolvedValue(makeAuthContext(supaMock.client, 'staff-2', 'library_staff', false));
+      expect(await staffCancelReservation({ reservationId: RES_ID, reason: 'Being read inside' })).toEqual({ success: false, error: 'Access denied: Missing required permission.' });
+      expect(adminMock.from).not.toHaveBeenCalled();
+    });
+
+    it('requires a reason of 5 to 300 characters and a reservation id', async () => {
+      mockGetMe.mockResolvedValue(makeAuthContext(supaMock.client, 'lib-1', 'librarian'));
+      const short = await staffCancelReservation({ reservationId: RES_ID, reason: '  ok  ' });
+      expect(short).toMatchObject({ success: false, validationErrors: { reason: ['Give a reason of at least 5 characters.'] } });
+      const long = await staffCancelReservation({ reservationId: RES_ID, reason: 'x'.repeat(301) });
+      expect(long).toMatchObject({ success: false, validationErrors: { reason: ['Keep the reason to 300 characters or fewer.'] } });
+      const badId = await staffCancelReservation({ reservationId: 'nope', reason: 'Being read inside' });
+      expect(badId.success).toBe(false);
+      expect(adminMock.from).not.toHaveBeenCalled();
+    });
+
+    it('cancels a waiting reservation, compacts the queue, notifies the student with the reason, and audits it', async () => {
+      mockGetMe.mockResolvedValue(makeAuthContext(supaMock.client, 'staff-2', 'library_staff'));
+      adminMock.setTableResponse('reservations', { user_id: 'student-1', book_id: 'book-1', status: 'ACTIVE', copy_id: null, books: { title: 'Noli Me Tangere' } });
+
+      const res = await staffCancelReservation({ reservationId: RES_ID, reason: '  The copy is being read inside the library.  ' });
+
+      expect(res).toEqual({ success: true, data: { success: true } });
+      expect(adminMock.getTableBuilder('reservations').update).toHaveBeenCalledWith(expect.objectContaining({ status: 'CANCELLED' }));
+      expect(adminMock.rpc).toHaveBeenCalledWith('compress_reservation_queue', { p_book_id: 'book-1' });
+      expect(adminMock.rpc).not.toHaveBeenCalledWith('release_copy', expect.anything());
+      expect(mockSendNotification).toHaveBeenCalledWith(expect.objectContaining({
+        userId: 'student-1',
+        title: 'Reservation Cancelled',
+        content: 'The library cancelled your reservation for "Noli Me Tangere". Reason: The copy is being read inside the library.',
+        type: 'RESERVATION',
+      }));
+      expect(mockLogAuditActivity).toHaveBeenCalledWith(
+        'staff-2',
+        'reservation',
+        RES_ID,
+        'cancel',
+        'Library cancelled reservation: The copy is being read inside the library.',
+        { bookId: 'book-1', studentId: 'student-1' },
+        { status: 'ACTIVE' },
+        { status: 'CANCELLED' },
+      );
+      expect(mockRevalidatePath).toHaveBeenCalledWith('/student-catalog', 'page');
+    });
+
+    it('passes a held copy on with release_copy when the reservation was ready', async () => {
+      mockGetMe.mockResolvedValue(makeAuthContext(supaMock.client, 'lib-1', 'librarian'));
+      adminMock.setTableResponse('reservations', { user_id: 'student-1', book_id: 'book-1', status: 'READY', copy_id: 'copy-7', books: [{ title: 'El Fili' }] });
+      const res = await staffCancelReservation({ reservationId: RES_ID, reason: 'Copy needed for class' });
+      expect(res.success).toBe(true);
+      expect(adminMock.rpc).toHaveBeenCalledWith('release_copy', { p_copy_id: 'copy-7' });
+      expect(mockSendNotification).toHaveBeenCalledWith(expect.objectContaining({ content: expect.stringContaining('"El Fili"') }));
+    });
+
+    it('refuses finished reservations and missing ones without notifying', async () => {
+      mockGetMe.mockResolvedValue(makeAuthContext(supaMock.client, 'lib-1', 'librarian'));
+      adminMock.setTableResponse('reservations', { user_id: 'student-1', book_id: 'book-1', status: 'FULFILLED', copy_id: null, books: null });
+      expect(await staffCancelReservation({ reservationId: RES_ID, reason: 'Copy needed for class' })).toMatchObject({ success: false, error: 'Only waiting or ready reservations can be cancelled.' });
+      adminMock.setTableResponse('reservations', null, { message: 'not found' });
+      expect(await staffCancelReservation({ reservationId: RES_ID, reason: 'Copy needed for class' })).toMatchObject({ success: false, error: 'Reservation not found' });
+      expect(adminMock.getTableBuilder('reservations').update).not.toHaveBeenCalled();
+      expect(mockSendNotification).not.toHaveBeenCalled();
     });
   });
 

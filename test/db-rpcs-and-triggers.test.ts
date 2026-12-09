@@ -73,6 +73,7 @@ const RENAME_LOAN_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/mi
 
 const HOLDINGS_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261202120000_library_holdings.sql'), 'utf8');
 const AUDIT_COVERAGE_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261202180000_audit_coverage.sql'), 'utf8');
+const BOOK_CONDITION_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261209120000_book_condition_check.sql'), 'utf8');
 const ATOMIC_AUDIT_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261202200000_atomic_audit_writes.sql'), 'utf8');
 const UNDO_ATOMIC_AUDIT_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/rollback/20261202_undo_atomic_audit_writes.sql'), 'utf8');
 
@@ -494,6 +495,34 @@ describe('Circulation RPCs: process_qr_checkout, process_qr_return & release_cop
       status: 'ACTIVE',
       processed_by: librarian.id,
       days_diff: 5, // default borrow period is 5 days
+    });
+
+    // Book-condition check: the migration re-applies cleanly on the clean install, and the
+    // record accepts the four conditions; "Other" needs remarks, unknown values are refused.
+    await db.exec(BOOK_CONDITION_SQL);
+    const setCondition = (stage: 'borrow' | 'return', condition: string | null, remarks: string | null) =>
+      db.query(
+        `UPDATE public.borrowing_records SET ${stage}_condition = $2, ${stage}_condition_remarks = $3 WHERE id = $1`,
+        [borrowingId, condition, remarks]
+      );
+    for (const condition of ['GOOD', 'MISSING_PAGES', 'TORN']) {
+      await setCondition('borrow', condition, null);
+    }
+    await setCondition('borrow', 'OTHER', 'water stain on cover');
+    await expect(setCondition('borrow', 'OTHER', '  ')).rejects.toThrow(/borrowing_records_borrow_condition_check/);
+    await expect(setCondition('return', 'OTHER', null)).rejects.toThrow(/borrowing_records_return_condition_check/);
+    await expect(setCondition('return', 'WET', null)).rejects.toThrow(/borrowing_records_return_condition_check/);
+    await setCondition('return', 'TORN', 'spine torn');
+    const conditionRow = await db.query<Record<string, string | null>>(
+      `SELECT borrow_condition, borrow_condition_remarks, return_condition, return_condition_remarks
+       FROM public.borrowing_records WHERE id = $1`,
+      [borrowingId]
+    );
+    expect(conditionRow.rows[0]).toEqual({
+      borrow_condition: 'OTHER',
+      borrow_condition_remarks: 'water stain on cover',
+      return_condition: 'TORN',
+      return_condition_remarks: 'spine torn',
     });
 
     // Idempotency deduplication returns same response + idempotent: true without duplicate borrow

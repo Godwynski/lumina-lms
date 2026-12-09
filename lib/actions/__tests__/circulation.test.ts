@@ -40,6 +40,8 @@ vi.mock('@/lib/logger', () => ({
 
 import { resolveScan, checkoutBook, returnBook } from '@/lib/actions/circulation';
 
+const GOOD_CONDITION = { condition: 'GOOD' as const };
+
 function makeStaffContext(
   supabase: ReturnType<typeof createMockSupabaseClient>['client'],
   overrides: {
@@ -99,11 +101,11 @@ describe('circulation server actions', () => {
         success: false,
         error: 'Unauthorized access',
       });
-      expect(await checkoutBook({ studentCardQr: 'LIB-001', bookQr: 'BK-001' })).toEqual({
+      expect(await checkoutBook({ condition: GOOD_CONDITION, studentCardQr: 'LIB-001', bookQr: 'BK-001' })).toEqual({
         success: false,
         error: 'Unauthorized access',
       });
-      expect(await returnBook({ bookQr: 'BK-001' })).toEqual({
+      expect(await returnBook({ condition: GOOD_CONDITION, bookQr: 'BK-001' })).toEqual({
         success: false,
         error: 'Unauthorized access',
       });
@@ -114,7 +116,7 @@ describe('circulation server actions', () => {
         makeStaffContext(supaMock.client, { role: 'library_staff', isDeactivatedSA: true })
       );
 
-      const res = await checkoutBook({ studentCardQr: 'LIB-001', bookQr: 'BK-001' });
+      const res = await checkoutBook({ condition: GOOD_CONDITION, studentCardQr: 'LIB-001', bookQr: 'BK-001' });
       expect(res).toEqual({
         success: false,
         error: 'Access denied: Staff account is currently deactivated.',
@@ -130,7 +132,7 @@ describe('circulation server actions', () => {
         })
       );
 
-      const res = await returnBook({ bookQr: 'BK-001' });
+      const res = await returnBook({ condition: GOOD_CONDITION, bookQr: 'BK-001' });
       expect(res).toEqual({
         success: false,
         error: 'Access denied: Missing required permission.',
@@ -340,7 +342,7 @@ describe('circulation server actions', () => {
     it('blocks staff self-checkout when borrower card belongs to the calling staff member', async () => {
       supaMock.setTableResponse('library_cards', { user_id: 'staff-1' });
 
-      const res = await checkoutBook({
+      const res = await checkoutBook({ condition: GOOD_CONDITION,
         studentCardQr: 'LIB-STAFF-1',
         bookQr: 'COPY-001',
         previewOnly: false,
@@ -414,7 +416,7 @@ describe('circulation server actions', () => {
         'process_qr_checkout'
       );
 
-      const res = await checkoutBook({
+      const res = await checkoutBook({ condition: GOOD_CONDITION,
         studentCardQr: 'LIB-1001',
         bookQr: 'COPY-001',
         idempotencyKey: 'idem-1',
@@ -461,7 +463,7 @@ describe('circulation server actions', () => {
       supaMock.setTableResponse('library_cards', { user_id: 'student-1' });
       supaMock.setTableResponse('profiles', { status: 'SUSPENDED', full_name: 'Maria Clara' });
 
-      const inactiveRes = await checkoutBook({
+      const inactiveRes = await checkoutBook({ condition: GOOD_CONDITION,
         studentCardQr: 'LIB-1001',
         bookQr: 'COPY-001',
       });
@@ -492,7 +494,7 @@ describe('circulation server actions', () => {
         },
       ]);
 
-      const overdueRes = await checkoutBook({
+      const overdueRes = await checkoutBook({ condition: GOOD_CONDITION,
         studentCardQr: 'LIB-1001',
         bookQr: 'COPY-001',
       });
@@ -511,7 +513,7 @@ describe('circulation server actions', () => {
         { id: 'b-1', status: 'LOST', due_date: future, returned_at: null, fine_amount: null, fine_settled_at: null },
       ]);
 
-      expect(await checkoutBook({ studentCardQr: 'LIB-1001', bookQr: 'QR-1' })).toEqual({
+      expect(await checkoutBook({ condition: GOOD_CONDITION, studentCardQr: 'LIB-1001', bookQr: 'QR-1' })).toEqual({
         success: false,
         error: 'User has 1 overdue book(s). Please return them before borrowing more.',
       });
@@ -520,7 +522,7 @@ describe('circulation server actions', () => {
         { id: 'b-1', status: 'LOST', due_date: future, returned_at: future, fine_amount: null, fine_settled_at: null },
       ]);
       adminMock.setRpcResponse({ ok: true, borrowing_id: 'n-1', book_title: 'T', student_name: 'Maria Clara', due_date: future }, null, 'process_qr_checkout');
-      expect((await checkoutBook({ studentCardQr: 'LIB-1001', bookQr: 'QR-1' })).success).toBe(true);
+      expect((await checkoutBook({ condition: GOOD_CONDITION, studentCardQr: 'LIB-1001', bookQr: 'QR-1' })).success).toBe(true);
     });
 
     it('shows borrow wording for the older RPC checkout messages and passes other messages through', async () => {
@@ -533,11 +535,11 @@ describe('circulation server actions', () => {
       ];
       for (const [rpcMessage, shown] of cases) {
         adminMock.setRpcResponse({ ok: false, code: 'X', message: rpcMessage }, null, 'process_qr_checkout');
-        expect(await checkoutBook({ studentCardQr: 'LIB-1001', bookQr: 'QR-1' })).toEqual({ success: false, error: shown });
+        expect(await checkoutBook({ condition: GOOD_CONDITION, studentCardQr: 'LIB-1001', bookQr: 'QR-1' })).toEqual({ success: false, error: shown });
       }
       // No message at all falls back to borrow wording, never "Checkout failed."
       adminMock.setRpcResponse({ ok: false, code: 'X' }, null, 'process_qr_checkout');
-      expect(await checkoutBook({ studentCardQr: 'LIB-1001', bookQr: 'QR-1' })).toEqual({ success: false, error: 'Borrowing failed.' });
+      expect(await checkoutBook({ condition: GOOD_CONDITION, studentCardQr: 'LIB-1001', bookQr: 'QR-1' })).toEqual({ success: false, error: 'Borrowing failed.' });
     });
 
     it('accepts a typed accession number and sends the copy QR to the RPC; QR- codes skip the lookup', async () => {
@@ -671,7 +673,7 @@ describe('circulation server actions', () => {
         },
       ]);
 
-      const pastActiveRes = await checkoutBook({
+      const pastActiveRes = await checkoutBook({ condition: GOOD_CONDITION,
         studentCardQr: 'LIB-1001',
         bookQr: 'COPY-001',
       });
@@ -693,7 +695,7 @@ describe('circulation server actions', () => {
         },
       ]);
 
-      const receivableRes = await checkoutBook({
+      const receivableRes = await checkoutBook({ condition: GOOD_CONDITION,
         studentCardQr: 'LIB-1001',
         bookQr: 'COPY-001',
       });
@@ -729,7 +731,7 @@ describe('circulation server actions', () => {
       ]);
 
       // 1. Short overrideReason rejected by validation
-      const shortRes = await checkoutBook({
+      const shortRes = await checkoutBook({ condition: GOOD_CONDITION,
         studentCardQr: 'LIB-1001',
         bookQr: 'COPY-001',
         overrideReason: '  too short ',
@@ -742,7 +744,7 @@ describe('circulation server actions', () => {
       expect(adminMock.rpc).not.toHaveBeenCalled();
 
       // 2. Too-long overrideReason (> 300 chars) rejected by validation
-      const longRes = await checkoutBook({
+      const longRes = await checkoutBook({ condition: GOOD_CONDITION,
         studentCardQr: 'LIB-1001',
         bookQr: 'COPY-001',
         overrideReason: 'a'.repeat(301),
@@ -757,7 +759,7 @@ describe('circulation server actions', () => {
       mockGetMe.mockResolvedValueOnce(
         makeStaffContext(supaMock.client, { id: 'sa-1', role: 'library_staff' })
       );
-      const saRes = await checkoutBook({
+      const saRes = await checkoutBook({ condition: GOOD_CONDITION,
         studentCardQr: 'LIB-1001',
         bookQr: 'COPY-001',
         overrideReason: 'Patron promised to pay tomorrow morning',
@@ -785,7 +787,7 @@ describe('circulation server actions', () => {
         'process_qr_checkout'
       );
 
-      const libRes = await checkoutBook({
+      const libRes = await checkoutBook({ condition: GOOD_CONDITION,
         studentCardQr: 'LIB-1001',
         bookQr: 'COPY-001',
         overrideReason: '  Approved by librarian for thesis defense  ',
@@ -826,7 +828,7 @@ describe('circulation server actions', () => {
         'process_qr_checkout'
       );
 
-      const adminRes = await checkoutBook({
+      const adminRes = await checkoutBook({ condition: GOOD_CONDITION,
         studentCardQr: 'LIB-1001',
         bookQr: 'COPY-001',
         overrideReason: 'Super admin emergency checkout approval',
@@ -851,7 +853,7 @@ describe('circulation server actions', () => {
       supaMock.setTableResponse('library_cards', null);
 
       adminMock.setRpcResponse(null, { message: 'RPC timeout' }, 'process_qr_checkout');
-      const errRes = await checkoutBook({ studentCardQr: 'LIB-1001', bookQr: 'COPY-001' });
+      const errRes = await checkoutBook({ condition: GOOD_CONDITION, studentCardQr: 'LIB-1001', bookQr: 'COPY-001' });
       expect(errRes).toEqual({ success: false, error: 'RPC timeout' });
 
       adminMock.setRpcResponse(
@@ -859,7 +861,7 @@ describe('circulation server actions', () => {
         null,
         'process_qr_checkout'
       );
-      const manualFail = await checkoutBook({
+      const manualFail = await checkoutBook({ condition: GOOD_CONDITION,
         studentCardQr: 'LIB-1001',
         bookQr: 'COPY-404',
         isManual: true,
@@ -920,7 +922,7 @@ describe('circulation server actions', () => {
         'process_qr_return'
       );
 
-      const res = await returnBook({
+      const res = await returnBook({ condition: GOOD_CONDITION,
         bookQr: 'COPY-001',
         idempotencyKey: 'ret-1',
         settleFine: false,
@@ -936,7 +938,9 @@ describe('circulation server actions', () => {
         p_resolution: 'PAID',
         p_remarks: null,
       });
-      expect(adminMock.from).not.toHaveBeenCalledWith('borrowing_records');
+      // The fine is settled inside the RPC; the only direct write is the return condition.
+      expect(adminMock.getTableBuilder('borrowing_records').update).toHaveBeenCalledTimes(1);
+      expect(adminMock.getTableBuilder('borrowing_records').update).toHaveBeenCalledWith({ return_condition: 'GOOD', return_condition_remarks: null });
       expect(mockLogAuditActivity).not.toHaveBeenCalled();
       expect(mockSendNotification).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -969,10 +973,12 @@ describe('circulation server actions', () => {
         'process_qr_return'
       );
 
-      const res = await returnBook({ bookQr: 'COPY-002', settleFine: true });
+      const res = await returnBook({ condition: GOOD_CONDITION, bookQr: 'COPY-002', settleFine: true });
 
       expect(res.success).toBe(true);
-      expect(adminMock.from).not.toHaveBeenCalledWith('borrowing_records');
+      // The fine is settled inside the RPC; the only direct write is the return condition.
+      expect(adminMock.getTableBuilder('borrowing_records').update).toHaveBeenCalledTimes(1);
+      expect(adminMock.getTableBuilder('borrowing_records').update).toHaveBeenCalledWith({ return_condition: 'GOOD', return_condition_remarks: null });
       expect(adminMock.rpc).toHaveBeenCalledWith('process_qr_return', {
         p_librarian_id: 'staff-1',
         p_book_qr: 'COPY-002',
@@ -986,7 +992,7 @@ describe('circulation server actions', () => {
     });
 
     it('supports CONDONED return settlement with >= 5 char remarks and rejects CONDONED without remarks', async () => {
-      const invalidRes = await returnBook({
+      const invalidRes = await returnBook({ condition: GOOD_CONDITION,
         bookQr: 'COPY-002',
         settleFine: true,
         resolution: 'CONDONED',
@@ -1012,7 +1018,7 @@ describe('circulation server actions', () => {
         'process_qr_return'
       );
 
-      const okRes = await returnBook({
+      const okRes = await returnBook({ condition: GOOD_CONDITION,
         bookQr: 'COPY-002',
         settleFine: true,
         resolution: 'CONDONED',
@@ -1034,7 +1040,7 @@ describe('circulation server actions', () => {
     it('rejects CONDONED from library staff before any lookup or RPC, but lets them mark a fine Paid', async () => {
       mockGetMe.mockResolvedValue(makeStaffContext(supaMock.client, { role: 'library_staff' }));
 
-      const condoned = await returnBook({
+      const condoned = await returnBook({ condition: GOOD_CONDITION,
         bookQr: 'COPY-002',
         settleFine: true,
         resolution: 'CONDONED',
@@ -1051,7 +1057,7 @@ describe('circulation server actions', () => {
         null,
         'process_qr_return'
       );
-      const paid = await returnBook({ bookQr: 'COPY-002', settleFine: true, resolution: 'PAID' });
+      const paid = await returnBook({ condition: GOOD_CONDITION, bookQr: 'COPY-002', settleFine: true, resolution: 'PAID' });
       expect(paid.success).toBe(true);
       expect(adminMock.rpc).toHaveBeenCalledWith('process_qr_return', expect.objectContaining({ p_settle_fine: true, p_resolution: 'PAID' }));
     });
@@ -1066,7 +1072,7 @@ describe('circulation server actions', () => {
         'process_qr_return'
       );
 
-      const res = await returnBook({ bookQr: 'COPY-002', settleFine: false, resolution: 'CONDONED' });
+      const res = await returnBook({ condition: GOOD_CONDITION, bookQr: 'COPY-002', settleFine: false, resolution: 'CONDONED' });
       expect(res.success).toBe(true);
       expect(adminMock.rpc).toHaveBeenCalledWith('process_qr_return', expect.objectContaining({ p_settle_fine: false }));
     });
@@ -1087,14 +1093,16 @@ describe('circulation server actions', () => {
         'process_qr_return'
       );
 
-      const res = await returnBook({
+      const res = await returnBook({ condition: GOOD_CONDITION,
         bookQr: 'COPY-002',
         idempotencyKey: '00000000-0000-4000-8000-000000000001',
         settleFine: true,
       });
 
       expect(res.success).toBe(true);
-      expect(adminMock.from).not.toHaveBeenCalledWith('borrowing_records');
+      // The fine is settled inside the RPC; the only direct write is the return condition.
+      expect(adminMock.getTableBuilder('borrowing_records').update).toHaveBeenCalledTimes(1);
+      expect(adminMock.getTableBuilder('borrowing_records').update).toHaveBeenCalledWith({ return_condition: 'GOOD', return_condition_remarks: null });
       expect(mockLogAuditActivity).not.toHaveBeenCalled();
       expect(mockSendNotification).not.toHaveBeenCalled();
       expect(mockRevalidatePath).not.toHaveBeenCalled();
@@ -1106,7 +1114,7 @@ describe('circulation server actions', () => {
 
       adminMock.setRpcResponse(null, { message: 'Update failed' }, 'process_qr_return');
 
-      const res = await returnBook({ bookQr: 'COPY-003', settleFine: true });
+      const res = await returnBook({ condition: GOOD_CONDITION, bookQr: 'COPY-003', settleFine: true });
       expect(res).toEqual({ success: false, error: 'Update failed' });
       expect(mockRevalidatePath).not.toHaveBeenCalled();
     });
@@ -1115,7 +1123,7 @@ describe('circulation server actions', () => {
       supaMock.setTableResponse('book_copies', null);
 
       adminMock.setRpcResponse(null, { message: 'Return RPC crashed' }, 'process_qr_return');
-      expect(await returnBook({ bookQr: 'COPY-001' })).toEqual({
+      expect(await returnBook({ condition: GOOD_CONDITION, bookQr: 'COPY-001' })).toEqual({
         success: false,
         error: 'Return RPC crashed',
       });
@@ -1125,7 +1133,7 @@ describe('circulation server actions', () => {
         null,
         'process_qr_return'
       );
-      expect(await returnBook({ bookQr: 'COPY-404', isManual: true })).toEqual({
+      expect(await returnBook({ condition: GOOD_CONDITION, bookQr: 'COPY-404', isManual: true })).toEqual({
         success: false,
         error: 'The identifier is not recognized by the circulation system.',
       });
@@ -1179,6 +1187,91 @@ describe('circulation server actions', () => {
       const res = await resolveScan({ scanValue: 'stu-123457', expectedType: 'student', isManual: true });
       expect(res).toEqual({ success: false, error: 'The identifier is not recognized by the circulation system.' });
       expect(supaMock.getTableBuilder('profiles').eq).toHaveBeenCalledWith('student_id', 'STU-123457');
+    });
+  });
+  describe('book-condition check', () => {
+    const checkoutOk = {
+      ok: true,
+      borrowing_id: 'borrow-9',
+      book_title: 'Clean Code',
+      student_name: 'Maria Clara',
+      due_date: '2026-12-01T00:00:00.000Z',
+    };
+
+    beforeEach(() => {
+      supaMock.setTableResponse('library_cards', { user_id: 'student-1' });
+      supaMock.setTableResponse('profiles', { status: 'ACTIVE', full_name: 'Maria Clara' });
+      supaMock.setTableResponse('borrowing_records', []);
+    });
+
+    it('refuses to confirm a borrow or return without a condition, before any RPC', async () => {
+      const borrow = await checkoutBook({ studentCardQr: 'LIB-1001', bookQr: 'COPY-001' });
+      expect(borrow).toMatchObject({ success: false, error: 'Validation failed', validationErrors: { condition: ['Check the book condition before confirming.'] } });
+      const ret = await returnBook({ bookQr: 'COPY-001' });
+      expect(ret).toMatchObject({ success: false, validationErrors: { condition: ['Check the book condition before confirming.'] } });
+      expect(adminMock.rpc).not.toHaveBeenCalled();
+    });
+
+    it('requires remarks for Other and rejects unknown conditions', async () => {
+      const other = await checkoutBook({ studentCardQr: 'LIB-1001', bookQr: 'COPY-001', condition: { condition: 'OTHER', remarks: '  ' } });
+      expect(other).toMatchObject({ success: false, validationErrors: { 'condition.remarks': ['Describe the condition when you choose Other.'] } });
+      const bogus = await returnBook({ bookQr: 'COPY-001', condition: { condition: 'WET' } });
+      expect(bogus.success).toBe(false);
+      const tooLong = await returnBook({ bookQr: 'COPY-001', condition: { condition: 'TORN', remarks: 'x'.repeat(301) } });
+      expect(tooLong.success).toBe(false);
+      expect(adminMock.rpc).not.toHaveBeenCalled();
+    });
+
+    it('previews a borrow without a condition and writes nothing', async () => {
+      adminMock.setRpcResponse({ ...checkoutOk, preview: true }, null, 'process_qr_checkout');
+      const res = await checkoutBook({ studentCardQr: 'LIB-1001', bookQr: 'COPY-001', previewOnly: true });
+      expect(res.success).toBe(true);
+      expect(adminMock.getTableBuilder('borrowing_records').update).not.toHaveBeenCalled();
+    });
+
+    it('saves the borrow condition with trimmed remarks on the new borrowing record', async () => {
+      adminMock.setRpcResponse(checkoutOk, null, 'process_qr_checkout');
+      const res = await checkoutBook({
+        studentCardQr: 'LIB-1001',
+        bookQr: 'COPY-001',
+        condition: { condition: 'OTHER', remarks: '  water stain on cover  ' },
+      });
+      expect(res.success).toBe(true);
+      const builder = adminMock.getTableBuilder('borrowing_records');
+      expect(builder.update).toHaveBeenCalledWith({ borrow_condition: 'OTHER', borrow_condition_remarks: 'water stain on cover' });
+      expect(builder.eq).toHaveBeenCalledWith('id', 'borrow-9');
+    });
+
+    it('asks for a retry when the condition cannot be saved after the borrow commits', async () => {
+      adminMock.setRpcResponse(checkoutOk, null, 'process_qr_checkout');
+      adminMock.setTableResponse('borrowing_records', null, { message: 'db down' });
+      const res = await checkoutBook({ studentCardQr: 'LIB-1001', bookQr: 'COPY-001', condition: { condition: 'TORN' } });
+      expect(res).toEqual({ success: false, error: 'The borrow was saved, but the book condition was not. Please confirm again.' });
+      expect(mockSendNotification).not.toHaveBeenCalled();
+    });
+
+    it('shows the condition recorded at borrow on the return preview', async () => {
+      adminMock.setRpcResponse({ ok: true, preview: true, borrowing_id: 'borrow-9', book_title: 'Clean Code', student_name: 'Maria Clara' }, null, 'process_qr_return');
+      adminMock.setTableResponse('borrowing_records', { borrow_condition: 'MISSING_PAGES', borrow_condition_remarks: 'p. 40-42' });
+      const res = await returnBook({ bookQr: 'COPY-001', previewOnly: true });
+      expect(res.success && res.data).toMatchObject({ borrow_condition: 'MISSING_PAGES', borrow_condition_remarks: 'p. 40-42' });
+      expect(adminMock.getTableBuilder('borrowing_records').eq).toHaveBeenCalledWith('id', 'borrow-9');
+      expect(adminMock.getTableBuilder('borrowing_records').update).not.toHaveBeenCalled();
+    });
+
+    it('saves the return condition, and skips it for an orphaned copy with no borrow record', async () => {
+      supaMock.setTableResponse('book_copies', { id: 'copy-1', book_id: 'book-1' });
+      supaMock.setTableResponse('borrowing_records', { user_id: 'student-1' });
+      adminMock.setRpcResponse({ ok: true, borrowing_id: 'borrow-9', book_title: 'Clean Code' }, null, 'process_qr_return');
+      const res = await returnBook({ bookQr: 'COPY-001', condition: { condition: 'TORN', remarks: 'spine torn' } });
+      expect(res.success).toBe(true);
+      expect(adminMock.getTableBuilder('borrowing_records').update).toHaveBeenCalledWith({ return_condition: 'TORN', return_condition_remarks: 'spine torn' });
+
+      adminMock.getTableBuilder('borrowing_records').update.mockClear();
+      adminMock.setRpcResponse({ ok: true, book_title: 'Clean Code', student_name: 'System Recovery (No Record)' }, null, 'process_qr_return');
+      const orphan = await returnBook({ bookQr: 'COPY-001', condition: { condition: 'GOOD' } });
+      expect(orphan.success).toBe(true);
+      expect(adminMock.getTableBuilder('borrowing_records').update).not.toHaveBeenCalled();
     });
   });
 });

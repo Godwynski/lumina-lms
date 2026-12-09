@@ -834,7 +834,7 @@ export function AdminManagementContent({
             )}
           </div>
 
-          <ReservationQueuePanel queue={reservationQueue} mounted={mounted} />
+          <ReservationQueuePanel queue={reservationQueue} mounted={mounted} onCancelled={fetchData} />
         </TabsContent>
       </Tabs>
     </div>

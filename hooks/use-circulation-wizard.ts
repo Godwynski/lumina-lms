@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { useScanFeedback } from './use-scan-feedback';
 import { hasBorrowingBlock, type ActiveStudent } from '@/components/circulation/MemberPreview';
+import { describeBookCondition, isBookConditionComplete, type BookConditionInput } from '@/lib/book-condition';
 
 // The RPCs return ISO timestamps; the review step shows them as-is.
 const formatDate = (iso?: string) => (iso ? format(new Date(iso), 'MMM dd, yyyy') : undefined);
@@ -29,6 +30,8 @@ export interface PendingReturn {
   borrowedAt?: string;
   fineAmount?: number;
   overdueDays?: number;
+  /** Condition recorded when the copy was borrowed, e.g. "Torn"; null for older borrows. */
+  borrowCondition?: string | null;
   idempotencyKey: string;
 }
 
@@ -56,6 +59,8 @@ export function useCirculationWizard() {
   const [overrideReason, setOverrideReason] = useState<string | null>(null);
   const [pendingCheckout, setPendingCheckout] = useState<PendingCheckout | null>(null);
   const [pendingReturn, setPendingReturn] = useState<PendingReturn | null>(null);
+  // The book-condition check on the review step; required before confirming.
+  const [bookCondition, setBookCondition] = useState<BookConditionInput | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isCommitting, setIsCommitting] = useState(false);
   const committingRef = useRef(false);
@@ -91,6 +96,7 @@ export function useCirculationWizard() {
     setOverrideReason(null);
     setPendingCheckout(null);
     setPendingReturn(null);
+    setBookCondition(null);
     setIsProcessing(false);
     setIsConfirmed(false);
     setReservationData({ ready: false });
@@ -155,6 +161,7 @@ export function useCirculationWizard() {
           if (isStale()) return false;
 
           if (result.success) {
+            setBookCondition(null);
             setPendingCheckout({
               bookQr: value,
               bookTitle: result.data.book_title!,
@@ -174,6 +181,7 @@ export function useCirculationWizard() {
         if (isStale()) return false;
 
         if (result.success) {
+          setBookCondition(null);
           setPendingReturn({
              bookQr: value,
              bookTitle: result.data.book_title!,
@@ -182,6 +190,7 @@ export function useCirculationWizard() {
              borrowedAt: formatDate(result.data.borrowed_at),
              fineAmount: Number(result.data.fine_amount ?? 0),
              overdueDays: Number(result.data.overdue_days ?? 0),
+             borrowCondition: describeBookCondition(result.data.borrow_condition, result.data.borrow_condition_remarks),
              idempotencyKey: crypto.randomUUID(),
           });
           playScanCue('success');
@@ -210,6 +219,11 @@ export function useCirculationWizard() {
     remarks?: string
   ) => {
     if (committingRef.current) return;
+    if (!isBookConditionComplete(bookCondition)) {
+      toast.error('Check the book condition before confirming.');
+      return;
+    }
+    const condition = bookCondition;
     committingRef.current = true;
     const gen = generationRef.current;
     const isStale = () => gen !== generationRef.current;
@@ -225,12 +239,14 @@ export function useCirculationWizard() {
           previewOnly: boolean;
           isManual: boolean;
           overrideReason?: string;
+          condition: BookConditionInput;
         } = {
           studentCardQr: activeStudent.cardNumber,
           bookQr: pendingCheckout.bookQr,
           idempotencyKey: pendingCheckout.idempotencyKey,
           previewOnly: false,
           isManual: true,
+          condition,
         };
         if (overrideReason) {
           checkoutPayload.overrideReason = overrideReason;
@@ -255,12 +271,14 @@ export function useCirculationWizard() {
           settleFine: boolean;
           resolution?: 'PAID' | 'CONDONED';
           remarks?: string;
+          condition: BookConditionInput;
         } = {
           bookQr: pendingReturn.bookQr,
           idempotencyKey: pendingReturn.idempotencyKey,
           previewOnly: false,
           isManual: true,
           settleFine,
+          condition,
         };
         if (settleFine && resolution !== undefined) {
           returnPayload.resolution = resolution;
@@ -304,6 +322,8 @@ export function useCirculationWizard() {
     isBlockedPendingOverride,
     pendingCheckout,
     pendingReturn,
+    bookCondition,
+    setBookCondition,
     isProcessing,
     isCommitting,
     isConfirmed,

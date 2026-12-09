@@ -3,6 +3,33 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createSafeAction } from './action-utils';
 import { z } from 'zod';
+import { sendNotification } from '@/lib/notifications';
+
+type ReservationRow = { user_id: string; book_id: string; status: string | null; copy_id: string | null };
+
+/** Marks a reservation CANCELLED, passes a held copy to the next in line, and refreshes the pages that show it. */
+async function cancelAndRelease(adminClient: ReturnType<typeof createAdminClient>, reservationId: string, reservation: ReservationRow) {
+  const { error } = await adminClient
+    .from('reservations')
+    .update({ status: 'CANCELLED', updated_at: new Date().toISOString() })
+    .eq('id', reservationId);
+
+  if (error) throw new Error(error.message);
+
+  if (reservation.status?.toUpperCase() === 'READY' && reservation.copy_id) {
+    // Gives the held copy to the next in line (or back to the shelf) and compacts the queue.
+    const { error: releaseError } = await adminClient.rpc('release_copy', { p_copy_id: reservation.copy_id });
+    if (releaseError) throw new Error(releaseError.message);
+  } else {
+    await adminClient.rpc('compress_reservation_queue', { p_book_id: reservation.book_id });
+  }
+
+  const { revalidatePath, revalidateTag } = await import('next/cache');
+  revalidateTag(`book-${reservation.book_id}`, 'max');
+  revalidateTag('public-books', 'max');
+  revalidatePath('/dashboard', 'page');
+  revalidatePath('/student-catalog', 'page');
+}
 
 export async function getBookAvailabilityStatus(bookId: string) {
   const supabase = await createClient();
@@ -96,26 +123,7 @@ export const cancelReservation = createSafeAction(
     if (fetchError || !reservation) throw new Error('Reservation not found');
     if (reservation.user_id !== userId) throw new Error('Unauthorized');
 
-    const { error } = await adminClient
-      .from('reservations')
-      .update({ status: 'CANCELLED', updated_at: new Date().toISOString() })
-      .eq('id', reservationId);
-
-    if (error) throw new Error(error.message);
-
-    if (reservation.status?.toUpperCase() === 'READY' && reservation.copy_id) {
-      // Gives the held copy to the next in line (or back to the shelf) and compacts the queue.
-      const { error: releaseError } = await adminClient.rpc('release_copy', { p_copy_id: reservation.copy_id });
-      if (releaseError) throw new Error(releaseError.message);
-    } else {
-      await adminClient.rpc('compress_reservation_queue', { p_book_id: reservation.book_id });
-    }
-
-    const { revalidatePath, revalidateTag } = await import('next/cache');
-    revalidateTag(`book-${reservation.book_id}`, 'max');
-    revalidateTag('public-books', 'max');
-    revalidatePath('/dashboard', 'page');
-    revalidatePath('/student-catalog', 'page');
+    await cancelAndRelease(adminClient, reservationId, reservation);
 
     return [{ success: true }, {
       entityId: reservationId,
@@ -132,6 +140,62 @@ export const cancelReservation = createSafeAction(
   }
 );
 
+/**
+ * Library staff cancel a student's reservation, for example when the copy is being read
+ * inside the library. A reason is required, and the student is notified with it.
+ */
+export const staffCancelReservation = createSafeAction(
+  z.object({
+    reservationId: z.string().uuid(),
+    reason: z
+      .string()
+      .trim()
+      .min(5, 'Give a reason of at least 5 characters.')
+      .max(300, 'Keep the reason to 300 characters or fewer.'),
+  }),
+  async ({ reservationId, reason }) => {
+    const adminClient = createAdminClient();
+
+    const { data: reservation, error: fetchError } = await adminClient
+      .from('reservations')
+      .select('user_id, book_id, status, copy_id, books(title)')
+      .eq('id', reservationId)
+      .single();
+
+    if (fetchError || !reservation) throw new Error('Reservation not found');
+    const status = reservation.status?.toUpperCase();
+    if (status !== 'ACTIVE' && status !== 'READY') {
+      throw new Error('Only waiting or ready reservations can be cancelled.');
+    }
+
+    await cancelAndRelease(adminClient, reservationId, reservation);
+
+    const book = Array.isArray(reservation.books) ? reservation.books[0] : reservation.books;
+    const title = (book as { title?: string } | null)?.title ?? 'a book';
+    await sendNotification({
+      userId: reservation.user_id,
+      title: 'Reservation Cancelled',
+      content: `The library cancelled your reservation for "${title}". Reason: ${reason}`,
+      type: 'RESERVATION',
+      priority: 'high',
+      metadata: { reservationId, bookId: reservation.book_id, bookTitle: title, reason, cancelledBy: 'library' },
+    });
+
+    return [{ success: true }, {
+      entityId: reservationId,
+      reason: `Library cancelled reservation: ${reason}`,
+      oldValue: { status: reservation.status },
+      newValue: { status: 'CANCELLED' },
+      details: { bookId: reservation.book_id, studentId: reservation.user_id },
+    }];
+  },
+  {
+    auditAction: 'cancel',
+    auditEntity: 'reservation',
+    allowedRoles: ['super_admin', 'librarian', 'library_staff'],
+    allowedPermissions: ['manage_circulation'],
+  }
+);
 
 export async function getMyReservations() {
   const supabase = await createClient();

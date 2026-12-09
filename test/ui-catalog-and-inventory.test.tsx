@@ -103,8 +103,10 @@ vi.mock('@/lib/actions/isbn-lookup', () => ({
 
 const mockCancelReservation = vi.fn();
 const mockGetBookAvailabilityStatus = vi.fn();
+const mockStaffCancelReservation = vi.fn();
 vi.mock('@/lib/actions/reservations', () => ({
   cancelReservation: (...args: unknown[]) => mockCancelReservation(...args),
+  staffCancelReservation: (...args: unknown[]) => mockStaffCancelReservation(...args),
   getBookAvailabilityStatus: (...args: unknown[]) => mockGetBookAvailabilityStatus(...args),
 }));
 
@@ -504,6 +506,49 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       expect(handle.container).toHaveTextContent('Jose Rizal');
       expect(handle.container).toHaveTextContent('Position 2');
       expect(handle.container).toHaveTextContent('Waiting');
+      // Without onCancelled (read-only views) there is no Cancel button.
+      expect(handle.container.querySelector('button[aria-label^="Cancel reservation"]')).toBeNull();
+    });
+
+    it('lets staff cancel a reservation with a required reason, then refreshes the queue', async () => {
+      const onCancelled = vi.fn();
+      const queue: ReservationQueueEntry[] = [
+        makeQueueEntry({
+          id: 'res-ready',
+          status: 'READY',
+          queue_position: 1,
+          hold_expires_at: new Date(Date.now() + 26 * 3600000).toISOString(),
+          profiles: { full_name: 'Maria Clara', student_id: 'S1', avatar_url: null } as unknown as ReservationQueueEntry['profiles'],
+        }),
+      ];
+      const handle = await renderClient(<ReservationQueuePanel queue={queue} mounted={true} onCancelled={onCancelled} />);
+
+      await clickElement(handle.container.querySelector('button[aria-label="Cancel reservation for Maria Clara"]'));
+      const dialog = document.body.querySelector('[role="dialog"]')!;
+      expect(dialog).toHaveTextContent('Cancel Reservation');
+      expect(dialog).toHaveTextContent('Maria Clara will be notified with your reason.');
+      expect(dialog).toHaveTextContent('The held copy goes to the next student in line, or back to the shelf.');
+
+      // A too-short reason is stopped before calling the server.
+      const reason = dialog.querySelector('textarea') as HTMLTextAreaElement;
+      await typeIntoInput(reason, 'no');
+      await clickElement(findButtonByText(dialog, 'Cancel Reservation'));
+      expect(dialog.querySelector('[role="alert"]')).toHaveTextContent('Give a reason of at least 5 characters.');
+      expect(mockStaffCancelReservation).not.toHaveBeenCalled();
+
+      // A server refusal stays in the dialog.
+      mockStaffCancelReservation.mockResolvedValueOnce({ success: false, error: 'Access denied: Missing required permission.' });
+      await typeIntoInput(reason, '  Being read inside the library  ');
+      await clickElement(findButtonByText(dialog, 'Cancel Reservation'));
+      expect(mockStaffCancelReservation).toHaveBeenCalledWith({ reservationId: 'res-ready', reason: 'Being read inside the library' });
+      expect(document.body.querySelector('[role="dialog"] [role="alert"]')).toHaveTextContent('Access denied: Missing required permission.');
+      expect(onCancelled).not.toHaveBeenCalled();
+
+      mockStaffCancelReservation.mockResolvedValueOnce({ success: true, data: { success: true } });
+      await clickElement(findButtonByText(document.body.querySelector('[role="dialog"]')!, 'Cancel Reservation'));
+      expect(mockToastSuccess).toHaveBeenCalledWith('Reservation cancelled', { description: 'The student has been notified.' });
+      expect(onCancelled).toHaveBeenCalledTimes(1);
+      expect(document.body.querySelector('[role="dialog"]')).toBeNull();
     });
   });
 

@@ -151,6 +151,15 @@ function findButtonByExactText(root: ParentNode, text: string): HTMLButtonElemen
   ) as HTMLButtonElement | undefined;
 }
 
+/** Picks an option in the book-condition check on the review step. */
+async function pickCondition(root: ParentNode, label = 'Good condition') {
+  const radio = Array.from(root.querySelectorAll<HTMLInputElement>('input[type="radio"]')).find(
+    (input) => input.closest('label')?.textContent?.trim() === label
+  );
+  if (!radio) throw new Error(`No condition option "${label}"`);
+  await act(async () => { radio.click(); });
+}
+
 describe('Circulation & History UI Components', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -291,6 +300,7 @@ describe('Circulation & History UI Components', () => {
       expect(container).toHaveTextContent('Overdue Penalty: ₱40.00 (8 day(s) overdue)');
 
       // Click Confirm Return -> opens Overdue Penalty Settlement dialog
+      await pickCondition(container);
       const confirmBtn = findButtonByText(container, 'Confirm Return');
       await clickElement(confirmBtn);
 
@@ -318,6 +328,7 @@ describe('Circulation & History UI Components', () => {
         bookQr: 'BOOK-QR-99',
         idempotencyKey: expect.any(String),
         previewOnly: false,
+        condition: { condition: 'GOOD', remarks: '' },
         isManual: true,
         settleFine: false,
       });
@@ -343,10 +354,11 @@ describe('Circulation & History UI Components', () => {
       await typeIntoInput(input, 'BOOK-QR-88');
       await submitForm(input.closest('form'));
 
+      await pickCondition(container);
       await clickElement(findButtonByText(container, 'Confirm Return'));
       expect(document.body).toHaveTextContent('Overdue Penalty Settlement');
 
-      const remarksBox = document.body.querySelector('textarea') as HTMLTextAreaElement;
+      const remarksBox = document.body.querySelector('[role="dialog"] textarea') as HTMLTextAreaElement;
       await typeIntoInput(remarksBox, 'Library closed for holiday');
 
       mockReturnBook.mockResolvedValueOnce({
@@ -359,6 +371,7 @@ describe('Circulation & History UI Components', () => {
         bookQr: 'BOOK-QR-88',
         idempotencyKey: expect.any(String),
         previewOnly: false,
+        condition: { condition: 'GOOD', remarks: '' },
         isManual: true,
         settleFine: true,
         resolution: 'CONDONED',
@@ -366,6 +379,65 @@ describe('Circulation & History UI Components', () => {
       });
       expect(container).toHaveTextContent('Return Complete');
       expect(container).toHaveTextContent('Luz Mercado');
+    });
+
+    it('keeps Confirm Return disabled until the book condition is checked, shows the borrow condition, and needs remarks for Other', async () => {
+      mockSearchParamsString = 'mode=return';
+      mockReturnBook.mockResolvedValueOnce({
+        success: true,
+        data: {
+          book_title: 'Noli Me Tangere',
+          student_name: 'Elena Cruz',
+          due_date: '2026-12-01T00:00:00Z',
+          borrowed_at: '2026-11-10T00:00:00Z',
+          fine_amount: 0,
+          overdue_days: 0,
+          borrow_condition: 'MISSING_PAGES',
+          borrow_condition_remarks: 'pp. 40-42',
+        },
+      });
+
+      const { container } = await renderClient(<CirculationWizard />);
+      const input = container.querySelector('#circulation-code') as HTMLInputElement;
+      await typeIntoInput(input, 'BOOK-COND');
+      await submitForm(input.closest('form'));
+
+      expect(container).toHaveTextContent('Book condition');
+      expect(container.querySelector('[data-testid="borrow-condition"]')).toHaveTextContent('Condition when borrowed: Missing pages: pp. 40-42');
+      const labels = Array.from(container.querySelectorAll('[role="radiogroup"] label'), (label) => label.textContent?.trim());
+      expect(labels).toEqual(['Good condition', 'Missing pages', 'Torn', 'Other']);
+
+      const confirm = findButtonByText(container, 'Confirm Return')!;
+      expect(confirm).toBeDisabled();
+      const remarks = container.querySelector('fieldset textarea') as HTMLTextAreaElement;
+      expect(remarks).toBeDisabled();
+
+      await pickCondition(container, 'Other');
+      expect(container).toHaveTextContent('Remarks (required for Other)');
+      expect(confirm).toBeDisabled();
+      await typeIntoInput(remarks, 'Cover bent');
+      expect(confirm).not.toBeDisabled();
+
+      mockReturnBook.mockResolvedValueOnce({ success: true, data: { reservation_ready: false } });
+      await clickElement(confirm);
+      expect(mockReturnBook).toHaveBeenLastCalledWith(expect.objectContaining({
+        previewOnly: false,
+        condition: { condition: 'OTHER', remarks: 'Cover bent' },
+      }));
+      expect(container).toHaveTextContent('Return Complete');
+    });
+
+    it('shows Not recorded for a borrow made before the condition check existed', async () => {
+      mockSearchParamsString = 'mode=return';
+      mockReturnBook.mockResolvedValueOnce({
+        success: true,
+        data: { book_title: 'El Filibusterismo', student_name: 'Elena Cruz', fine_amount: 0, overdue_days: 0, borrow_condition: null },
+      });
+      const { container } = await renderClient(<CirculationWizard />);
+      const input = container.querySelector('#circulation-code') as HTMLInputElement;
+      await typeIntoInput(input, 'BOOK-OLD');
+      await submitForm(input.closest('form'));
+      expect(container.querySelector('[data-testid="borrow-condition"]')).toHaveTextContent('Condition when borrowed: Not recorded');
     });
 
     it('confirms return immediately without opening dialog when fineAmount === 0', async () => {
@@ -391,6 +463,7 @@ describe('Circulation & History UI Components', () => {
         success: true,
         data: { reservation_ready: false },
       });
+      await pickCondition(container);
       await clickElement(findButtonByText(container, 'Confirm Return'));
 
       expect(document.body).not.toHaveTextContent('Overdue Penalty Settlement');
@@ -398,6 +471,7 @@ describe('Circulation & History UI Components', () => {
         bookQr: 'BOOK-ONTIME',
         idempotencyKey: expect.any(String),
         previewOnly: false,
+        condition: { condition: 'GOOD', remarks: '' },
         isManual: true,
         settleFine: false,
       });
@@ -438,6 +512,7 @@ describe('Circulation & History UI Components', () => {
 
       expect(container).toHaveTextContent('Review Borrow');
       mockCheckoutBook.mockResolvedValueOnce({ success: true, data: {} });
+      await pickCondition(container);
       await clickElement(findButtonByText(container, 'Confirm Borrow'));
 
       expect(container).toHaveTextContent('Borrow Complete');
@@ -697,6 +772,7 @@ describe('Circulation & History UI Components', () => {
 
       expect(container).toHaveTextContent('Review Borrow');
       mockCheckoutBook.mockResolvedValueOnce({ success: true, data: {} });
+      await pickCondition(container);
       await clickElement(findButtonByText(container, 'Confirm Borrow'));
 
       expect(mockCheckoutBook).toHaveBeenLastCalledWith({
@@ -704,6 +780,7 @@ describe('Circulation & History UI Components', () => {
         bookQr: 'BK-CA-1',
         idempotencyKey: expect.any(String),
         previewOnly: false,
+        condition: { condition: 'GOOD', remarks: '' },
         isManual: true,
         overrideReason: 'Librarian approved override for clearance',
       });
@@ -918,7 +995,7 @@ describe('Circulation & History UI Components', () => {
       expect(mockSettleBorrowingFine).not.toHaveBeenCalled();
 
       // Enter >= 5 chars remarks and click Mark as Condoned
-      const remarksBox = document.body.querySelector('textarea') as HTMLTextAreaElement;
+      const remarksBox = document.body.querySelector('[role="dialog"] textarea') as HTMLTextAreaElement;
       await typeIntoInput(remarksBox, 'Waived for medical reason');
       mockSettleBorrowingFine.mockResolvedValueOnce({ success: true, data: {} });
       await clickElement(findButtonByText(document.body, 'Mark as Condoned'));
