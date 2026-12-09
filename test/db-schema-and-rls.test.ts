@@ -264,8 +264,8 @@ describe('DB Schema, Constraints, Seeds & Triggers', () => {
     }
     expect(isValidPolicyValue('borrow_period_days', '1.5')).toBe(false);
     expect(isValidPolicyValue('borrow_period_days', '0')).toBe(false);
-    expect(isValidPolicyValue('borrow_period_days', '91')).toBe(false);
-    expect(isValidPolicyValue('max_borrow_limit', '21')).toBe(false);
+    expect(isValidPolicyValue('borrow_period_days', '15')).toBe(false);
+    expect(isValidPolicyValue('max_borrow_limit', '6')).toBe(false);
     expect(isValidPolicyValue('overdue_fine_per_day', '0')).toBe(true);
     expect(isValidPolicyValue('overdue_fine_per_day', '500')).toBe(true);
     expect(isValidPolicyValue('overdue_fine_per_day', '501')).toBe(false);

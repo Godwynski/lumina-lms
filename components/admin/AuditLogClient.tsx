@@ -38,6 +38,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { toBorrowAuditReason } from "@/lib/circulation-wording";
 import dynamic from "next/dynamic";
 import { AdminTableShell } from "./AdminTableShell";
 import { OverflowActionsMenu } from "@/components/common/OverflowActionsMenu";
@@ -766,7 +767,7 @@ export function AuditLogClient() {
 
                     <div className="flex items-center justify-between gap-2 pt-1">
                       <p className="text-xs text-foreground/80 line-clamp-2 min-w-0 flex-1">
-                        {log.reason || <span className="italic text-muted-foreground">No reason</span>}
+                        {toBorrowAuditReason(log.reason) || <span className="italic text-muted-foreground">No reason</span>}
                       </p>
                       {hasDetails ? (
                         <Button
@@ -925,8 +926,8 @@ export function AuditLogClient() {
                             </div>
                           </td>
                           <td className="px-4 py-3">
-                            <span className="line-clamp-2 break-words block max-w-[200px] font-medium" title={log.reason || ""}>
-                              {log.reason || <span className="italic text-muted-foreground">No reason</span>}
+                            <span className="line-clamp-2 break-words block max-w-[200px] font-medium" title={toBorrowAuditReason(log.reason) || ""}>
+                              {toBorrowAuditReason(log.reason) || <span className="italic text-muted-foreground">No reason</span>}
                             </span>
                           </td>
                           <td className={cn("sticky right-0 bg-card px-4 py-3 text-center shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.12)] group-hover:bg-muted", isExpanded && "bg-muted")}>

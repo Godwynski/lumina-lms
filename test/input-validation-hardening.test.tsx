@@ -16,6 +16,7 @@ import { OnboardingSchema, UserPatchSchema } from '@/lib/validations/api';
 import { BookSchema } from '@/lib/validations/catalog';
 import { PolicyField } from '@/components/admin/policies/PolicyField';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { Input } from '@/components/ui/input';
 import { BookDetailsForm } from '@/components/catalog/add/BookDetailsForm';
 import { ISBNLookupBar } from '@/components/catalog/add/ISBNLookupBar';
 import { CopyAcquisitionFields } from '@/components/catalog/CopyAcquisitionFields';
@@ -23,6 +24,7 @@ import { PolicyCommitModal } from '@/components/admin/PolicyCommitModal';
 import { CategoryItem } from '@/components/admin/categories/CategoryItem';
 import { TestEmailTool } from '@/components/settings/SettingsShared';
 import { OnboardingForm } from '@/components/auth/OnboardingForm';
+import { act } from 'react';
 import { clickElement, renderClient, submitForm, typeIntoInput } from './helpers/render';
 
 const { mockSubmitOnboarding, mockGetAcademicPrograms, mockToastError, mockToastSuccess } = vi.hoisted(() => ({
@@ -216,8 +218,9 @@ describe('Hardened UI input behaviors', () => {
     const yearEv = new KeyboardEvent('keydown', { key: 'e', bubbles: true, cancelable: true });
     yearInput.dispatchEvent(yearEv);
     expect(yearEv.defaultPrevented).toBe(true);
+    // Typing past the latest allowed year snaps back to it.
     await typeIntoInput(yearInput, '202699');
-    expect(updates).toContainEqual({ published_year: '2026' });
+    expect(updates).toContainEqual({ published_year: String(new Date().getFullYear() + 1) });
 
     const isbnInput = handle.container.querySelector('input[placeholder="9780132350884"]') as HTMLInputElement;
     expect(isbnInput.maxLength).toBe(17);
@@ -349,5 +352,108 @@ describe('Hardened UI input behaviors', () => {
     await typeIntoInput(textarea, '          ');
     expect(document.body.textContent).toContain('10 chars min');
     await commitHandle.unmount();
+  });
+});
+
+describe('Input number fields snap into range', () => {
+  function Controlled({ onValue, ...rest }: { onValue: (v: string) => void } & React.ComponentProps<'input'>) {
+    const [value, setValue] = React.useState('5');
+    return (
+      <Input
+        type="number"
+        aria-label="n"
+        value={value}
+        onChange={(e) => { setValue(e.target.value); onValue(e.target.value); }}
+        {...rest}
+      />
+    );
+  }
+  const blur = (el: HTMLElement) =>
+    act(async () => { el.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); });
+
+  it('turns a typed value above max into max before the caller sees it', async () => {
+    const onValue = vi.fn();
+    const handle = await renderClient(<Controlled onValue={onValue} min={1} max={50} />);
+    const input = handle.container.querySelector('input') as HTMLInputElement;
+    await typeIntoInput(input, '51');
+    expect(onValue).toHaveBeenLastCalledWith('50');
+    expect(input.value).toBe('50');
+    await typeIntoInput(input, '9999');
+    expect(input.value).toBe('50');
+    // Values in range and exactly at max pass through untouched.
+    await typeIntoInput(input, '50');
+    expect(onValue).toHaveBeenLastCalledWith('50');
+    await typeIntoInput(input, '12');
+    expect(onValue).toHaveBeenLastCalledWith('12');
+    expect(input.value).toBe('12');
+    await handle.unmount();
+  });
+
+  it('leaves below-min values alone while typing and raises them to min on blur', async () => {
+    const onValue = vi.fn();
+    const onBlur = vi.fn();
+    const handle = await renderClient(<Controlled onValue={onValue} onBlur={onBlur} min={1000} max={2027} />);
+    const input = handle.container.querySelector('input') as HTMLInputElement;
+    await typeIntoInput(input, '20');
+    expect(input.value).toBe('20');
+    expect(onValue).toHaveBeenLastCalledWith('20');
+    await blur(input);
+    expect(onValue).toHaveBeenLastCalledWith('1000');
+    expect(input.value).toBe('1000');
+    expect(onBlur).toHaveBeenCalledTimes(1);
+    await handle.unmount();
+  });
+
+  it('does not touch empty values, in-range values on blur, or fields without bounds', async () => {
+    const onValue = vi.fn();
+    const handle = await renderClient(<Controlled onValue={onValue} min={1} max={10} />);
+    const input = handle.container.querySelector('input') as HTMLInputElement;
+    await typeIntoInput(input, '');
+    await blur(input);
+    expect(input.value).toBe('');
+    expect(onValue).toHaveBeenLastCalledWith('');
+    await typeIntoInput(input, '7');
+    onValue.mockClear();
+    await blur(input);
+    expect(onValue).not.toHaveBeenCalled();
+    await handle.unmount();
+
+    const free = vi.fn();
+    const freeHandle = await renderClient(<Controlled onValue={free} />);
+    const freeInput = freeHandle.container.querySelector('input') as HTMLInputElement;
+    await typeIntoInput(freeInput, '123456');
+    expect(free).toHaveBeenLastCalledWith('123456');
+    await freeHandle.unmount();
+  });
+
+  it('only applies to number inputs', async () => {
+    const onValue = vi.fn();
+    const handle = await renderClient(<Controlled onValue={onValue} type="text" max={5} min={3} />);
+    const input = handle.container.querySelector('input') as HTMLInputElement;
+    await typeIntoInput(input, '99');
+    expect(onValue).toHaveBeenLastCalledWith('99');
+    await typeIntoInput(input, '1');
+    await blur(input);
+    expect(input.value).toBe('1');
+    await handle.unmount();
+  });
+
+  it('clamps the real Initial Copies box in BookDetailsForm to 100', async () => {
+    const onUpdate = vi.fn();
+    const handle = await renderClient(
+      <BookDetailsForm
+        formData={{
+          title: '', author: '', edition: '', publisher: '', copyright_text: '', isbn: '',
+          categoryId: '', description: '', published_year: '', tags: '', location: '',
+          section: '', dewey_decimal: '', author_number: '', copies: 1,
+        }}
+        onUpdate={onUpdate}
+        categories={[]}
+      />
+    );
+    const copies = handle.container.querySelector('input[max="100"]') as HTMLInputElement;
+    await typeIntoInput(copies, '150');
+    expect(onUpdate).toHaveBeenLastCalledWith({ copies: 100 });
+    await handle.unmount();
   });
 });

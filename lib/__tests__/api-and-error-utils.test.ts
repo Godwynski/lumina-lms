@@ -433,11 +433,11 @@ describe('lib/actions/policy-constants', () => {
     expect(isValidPolicyValue('overdue_fine_per_day', '5.5')).toBe(false);
     expect(isValidPolicyValue('overdue_fine_per_day', 'abc')).toBe(false);
 
-    // borrow_period_days: 1..90
+    // borrow_period_days: 1..14
     expect(isValidPolicyValue('borrow_period_days', '0')).toBe(false);
     expect(isValidPolicyValue('borrow_period_days', '1')).toBe(true);
-    expect(isValidPolicyValue('borrow_period_days', '90')).toBe(true);
-    expect(isValidPolicyValue('borrow_period_days', '91')).toBe(false);
+    expect(isValidPolicyValue('borrow_period_days', '14')).toBe(true);
+    expect(isValidPolicyValue('borrow_period_days', '15')).toBe(false);
     expect(isValidPolicyValue('borrow_period_days', '1.5')).toBe(false);
 
     // JSON policies

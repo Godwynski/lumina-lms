@@ -226,7 +226,7 @@ export function buildDemoFixtures(ids: DemoIds, now: Date) {
     };
     borrows.push(borrow);
     returnDay.set(borrow.id, manilaDay(time) + keptDays);
-    audit(actor, time, borrow, 'checkout', `Checked out book '${titleOf(bookOf(copyId))}' to ${nameOf.get(user)}`);
+    audit(actor, time, borrow, 'checkout', `Recorded borrowing of book '${titleOf(bookOf(copyId))}' by ${nameOf.get(user)}`);
   }
   function settle(borrow: Borrow, time: number, actor: string, resolution: 'PAID' | 'CONDONED') {
     Object.assign(borrow, {

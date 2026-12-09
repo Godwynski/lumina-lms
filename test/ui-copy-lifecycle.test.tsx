@@ -318,7 +318,10 @@ describe('acquisition details for new copies', () => {
     await clickElement(button(container, 'Add Copies'));
     expect(input(container, 'Acquisition date')).toBeUndefined();
     const count = input(container, 'Number of copies to add');
+    // Typing past the max snaps back to 50; out-of-range still blocks submit.
     await typeIntoInput(count, '51');
+    expect(count).toHaveValue(50);
+    await typeIntoInput(count, '0');
     await submitForm(count?.form);
     expect(actions.addBookCopies).not.toHaveBeenCalled();
     expect(container.querySelector('[role="alert"]')).toHaveTextContent('1 to 50');

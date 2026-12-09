@@ -7,3 +7,8 @@ const BORROW_WORDING: Record<string, string> = {
   'This request key was already used for a different checkout. Please scan again.': 'This request key was already used for a different borrow. Please scan again.',
 };
 export const toBorrowWording = (message?: string | null) => (message ? BORROW_WORDING[message] ?? message : message);
+
+// Audit logs are append-only, so borrows already recorded as "Checked out book ..." are reworded when shown.
+const CHECKED_OUT_REASON = /^Checked out book '(.*)' to (.*) \(QR: ([^()]*)\)$/;
+export const toBorrowAuditReason = <T extends string | null | undefined>(reason: T): T =>
+  (reason ? reason.replace(CHECKED_OUT_REASON, "Recorded borrowing of book '$1' by $2 (QR: $3)") : reason) as T;

@@ -24,7 +24,7 @@ export const DEFAULT_POLICIES: Record<string, PolicyConfig> = {
     example: "Example: 5 days.",
     category: "circulation",
     icon: "Calendar",
-    validation: { min: 1, max: 90, type: "number" }
+    validation: { min: 1, max: 14, type: "number" }
   },
   max_borrow_limit: { 
     value: "2", 
@@ -33,7 +33,7 @@ export const DEFAULT_POLICIES: Record<string, PolicyConfig> = {
     example: "Example: 2 books.",
     category: "circulation",
     icon: "BookCopy",
-    validation: { min: 1, max: 20, type: "number" }
+    validation: { min: 1, max: 5, type: "number" }
   },
   overdue_fine_per_day: {
     value: "5",

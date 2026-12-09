@@ -1427,12 +1427,12 @@ describe('Auth & Settings UI Components', () => {
       expect(handle.container).toHaveTextContent(DEFAULT_POLICIES.borrow_period_days.label);
       expect(handle.container).toHaveTextContent('Lifecycle');
 
-      // Edit Borrowing Duration from 14 -> 21
+      // Edit Borrowing Duration from 14 -> 9
       const inputs = Array.from(handle.container.querySelectorAll('input')) as HTMLInputElement[];
       const borrowInput = inputs.find((inp) => inp.value === '14')!;
       expect(borrowInput).toBeDefined();
 
-      await typeIntoInput(borrowInput, '21');
+      await typeIntoInput(borrowInput, '9');
       expect(handle.container).toHaveTextContent('1 unsaved changes');
 
       // Attempting to switch category opens Unsaved Policy Changes dialog
@@ -1517,13 +1517,19 @@ describe('Auth & Settings UI Components', () => {
         (inp) => (inp as HTMLInputElement).value === '14'
       ) as HTMLInputElement;
 
-      // 1. Out-of-range input disables Review Changes
-      await typeIntoInput(borrowInput, '20');
+      // 1. Typing past the max snaps back to the max; an invalid (empty) box disables Review Changes
+      await typeIntoInput(borrowInput, '8');
       await typeIntoInput(borrowInput, '999');
+      expect(borrowInput.value).toBe(borrowInput.max);
+      // The max (14) is also the saved value, so snapping leaves nothing to review.
+      expect(handle.container).not.toHaveTextContent('unsaved changes');
+      await typeIntoInput(borrowInput, '8');
+      expect(findButtonByText(handle.container, 'Review Changes')).not.toBeDisabled();
+      await typeIntoInput(borrowInput, '');
       expect(findButtonByText(handle.container, 'Review Changes')).toBeDisabled();
 
       // Fix to valid value and Discard
-      await typeIntoInput(borrowInput, '21');
+      await typeIntoInput(borrowInput, '9');
       await clickElement(findButtonByText(handle.container, 'Discard'));
       expect(mockToastSuccess).toHaveBeenCalledWith('All unsaved changes discarded');
       expect(handle.container).not.toHaveTextContent('unsaved changes');
@@ -1532,7 +1538,7 @@ describe('Auth & Settings UI Components', () => {
       const refreshedBorrowInput = Array.from(handle.container.querySelectorAll('input')).find(
         (inp) => (inp as HTMLInputElement).value === '14'
       ) as HTMLInputElement;
-      await typeIntoInput(refreshedBorrowInput, '28');
+      await typeIntoInput(refreshedBorrowInput, '11');
       await clickElement(findButtonByText(handle.container, 'Reservations'));
       const unsavedDialog = document.body.querySelector('[role="dialog"]')!;
       await clickElement(findButtonByText(unsavedDialog, 'Discard & Move'));

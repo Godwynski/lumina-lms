@@ -369,6 +369,28 @@ describe('B6 Admin Modules (Users, Attendance, Analytics, Audit)', () => {
     expect(table).toHaveTextContent('Elena Reyes');
   });
 
+  it('AuditLogClient shows stored "Checked out book" entries as borrows in the table and cards', async () => {
+    const borrowLog = {
+      id: 'log-2', admin_id: 'admin-1', entity_type: 'borrowing_record', entity_id: 'br-1', action: 'checkout',
+      reason: "Checked out book 'Clean Code' to Juan Dela Cruz (QR: BOOK-0001)",
+      details: {}, old_value: null, new_value: null, created_at: '2026-11-16T10:00:00.000Z',
+      profiles: { full_name: 'Elena Reyes', email: 'elena@lumina.edu', role: 'librarian' },
+    };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ logs: [borrowLog], total: 1 }), { status: 200 })));
+
+    const { container } = await renderClient(
+      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+        <AuditLogClient />
+      </SWRConfig>
+    );
+    await vi.waitFor(() => expect(container.querySelector('table')).toBeInTheDocument());
+
+    const shown = "Recorded borrowing of book 'Clean Code' by Juan Dela Cruz (QR: BOOK-0001)";
+    expect(container.querySelector('table')).toHaveTextContent(shown);
+    expect(container.querySelector('[role="list"][aria-label="Audit entries"]')).toHaveTextContent(shown);
+    expect(container).not.toHaveTextContent('Checked out book');
+  });
+
   it('F33 & F34: AuditLogClient renders mobile/tablet cards without min-w-[1000px] clipping and AuditLogExportModal aligns format cards', async () => {
     const sampleLog = {
       id: 'log-1',

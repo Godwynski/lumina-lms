@@ -749,7 +749,7 @@ describe('Circulation RPCs: process_qr_checkout, process_qr_return & release_cop
   it('process_qr_checkout accepts all valid borrow_period_days and max_borrow_limit policy bounds', async () => {
     const { copies } = await createBookWithCopies(db, { title: 'Policy Test', copyStatuses: ['AVAILABLE', 'AVAILABLE'] });
 
-    for (const days of ['1', '90']) {
+    for (const days of ['1', '14']) {
       expect(isValidPolicyValue('borrow_period_days', days)).toBe(true);
       await db.query(`UPDATE public.system_settings SET value = $1 WHERE key = 'borrow_period_days'`, [days]);
       const res = await db.query<{ res: Record<string, unknown> }>(
@@ -760,7 +760,7 @@ describe('Circulation RPCs: process_qr_checkout, process_qr_return & release_cop
     }
 
     expect(isValidPolicyValue('max_borrow_limit', '1')).toBe(true);
-    expect(isValidPolicyValue('max_borrow_limit', '20')).toBe(true);
+    expect(isValidPolicyValue('max_borrow_limit', '5')).toBe(true);
     await db.query(`UPDATE public.system_settings SET value = '1' WHERE key = 'max_borrow_limit'`);
     await db.query(`SELECT public.process_qr_checkout($1, $2, $3, NULL, false)`, [librarian.id, student1.cardNumber, copies[0].qr]);
     const blocked = await db.query<{ res: Record<string, unknown> }>(

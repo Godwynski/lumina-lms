@@ -495,6 +495,39 @@ describe("Admin API Route Handlers", () => {
       expect(customColsText).toContain("Clean Code,9780132350884,BC-001,4622,book-uuid-1,Jane Doe,2026-0001");
     });
 
+    it("rewords stored checkout entries as borrows in the export", async () => {
+      setupAuth(supabase, "librarian");
+      supabase.setTableResponse("audit_log_records", [
+        {
+          id: "l1",
+          admin_id: "u1",
+          created_at: "2026-03-01T00:00:00.000Z",
+          entity_type: "borrowing_record",
+          action: "checkout",
+          reason: "Checked out book 'Noli Me Tangere' to Juan Dela Cruz (QR: BOOK-0001)",
+        },
+      ]);
+      const joinProfilesBuilder = createMockQueryBuilder([
+        { id: "u1", full_name: "Desk Staff", email: "staff@alabang.sti.edu.ph", role: "staff" },
+      ]);
+      const meProfileBuilder = supabase.getTableBuilder("profiles");
+      supabase.from.mockImplementation((table: string) => {
+        if (table === "profiles") {
+          const profileCalls = supabase.from.mock.calls.filter((c) => c[0] === "profiles").length;
+          return profileCalls % 2 === 1 ? meProfileBuilder : joinProfilesBuilder;
+        }
+        return supabase.getTableBuilder(table);
+      });
+
+      const res = await auditLogsExportGet(
+        new NextRequest("http://localhost/api/admin/audit-logs/export?format=json&columns=action,reason")
+      );
+      expect(res.status).toBe(200);
+      expect(JSON.parse(await res.text())).toEqual([
+        { action: "checkout", reason: "Recorded borrowing of book 'Noli Me Tangere' by Juan Dela Cruz (QR: BOOK-0001)" },
+      ]);
+    });
+
     it("exports JSON and XLSX formats", async () => {
       setupAuth(supabase, "super_admin");
       supabase.setTableResponse("audit_log_records", [

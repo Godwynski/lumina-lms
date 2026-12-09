@@ -121,6 +121,8 @@ export function PolicyField({
 
   const handleValueChange = (val: string) => {
     if (validation?.type === "number") {
+      // <Input> already snaps typed values above max back to max, and raises
+      // values below min to min on blur; below-min stays an error while typing.
       setDraft(val);
       const valid = validateNumber(val) === null;
       onInvalidChange?.(!valid);

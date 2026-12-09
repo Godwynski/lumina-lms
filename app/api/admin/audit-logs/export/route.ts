@@ -8,6 +8,7 @@ import * as XLSX from "xlsx";
 import { withAuthApi } from "@/lib/api-utils";
 import { toCsv } from "@/lib/csv";
 import { logAuditActivity } from "@/lib/audit";
+import { toBorrowAuditReason } from "@/lib/circulation-wording";
 
 export const GET = withAuthApi(async (request, { supabase, role, user }) => {
   await connection();
@@ -58,6 +59,7 @@ export const GET = withAuthApi(async (request, { supabase, role, user }) => {
 
     const logsWithProfiles = visibleLogs.map(log => ({
       ...log,
+      reason: toBorrowAuditReason(log.reason),
       profiles: profilesMap.get(log.admin_id) || null
     }));
 

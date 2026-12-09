@@ -632,7 +632,7 @@ describe('Admin & Policies UI Components', () => {
       const borrowInput = handle.container.querySelector(
         'input[aria-label="Borrowing Duration (days)"]'
       ) as HTMLInputElement;
-      await typeIntoInput(borrowInput, '21');
+      await typeIntoInput(borrowInput, '9');
 
       expect(handle.container).toHaveTextContent('1 unsaved changes');
 
@@ -656,7 +656,7 @@ describe('Admin & Policies UI Components', () => {
           method: 'POST',
           body: JSON.stringify({
             key: 'borrow_period_days',
-            value: '21',
+            value: '9',
             description:
               'The number of days a student is allowed to keep a borrowed book before it is marked overdue.',
             reason: 'Adjusting standard term borrowing duration',
@@ -680,7 +680,7 @@ describe('Admin & Policies UI Components', () => {
       const borrowInput = handle.container.querySelector(
         'input[aria-label="Borrowing Duration (days)"]'
       ) as HTMLInputElement;
-      await typeIntoInput(borrowInput, '21');
+      await typeIntoInput(borrowInput, '9');
 
       // Server pushes new value for borrow_period_days while user has local edit
       await handle.rerender(
@@ -1565,24 +1565,45 @@ describe('Admin & Policies UI Components', () => {
       expect(reminderInput.min).toBe('1');
       expect(reminderInput.max).toBe('7');
 
+      // Typing past the maximum snaps back to the maximum, with no error.
       await typeIntoInput(reminderInput, '8');
-      expect(fieldHandle.container).toHaveTextContent('Only up to 7 allowed');
+      expect(reminderInput.value).toBe('7');
+      expect(onChange).toHaveBeenLastCalledWith('7');
       expect(onChange).not.toHaveBeenCalledWith('8');
+      expect(fieldHandle.container.querySelector('[role="alert"]')).toBeNull();
+      await typeIntoInput(reminderInput, '9999');
+      expect(reminderInput.value).toBe('7');
+      expect(onChange).toHaveBeenLastCalledWith('7');
+      // Below the minimum is not clamped while typing (the user may still be typing)...
       await typeIntoInput(reminderInput, '0');
+      expect(reminderInput.value).toBe('0');
       expect(fieldHandle.container).toHaveTextContent('Minimum is 1.');
       expect(onChange).not.toHaveBeenCalledWith('0');
+      // ...but on blur it snaps up to the minimum and the error clears.
+      await act(async () => {
+        reminderInput.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      });
+      expect(onChange).toHaveBeenLastCalledWith('1');
+      expect(fieldHandle.container).not.toHaveTextContent('Minimum is 1.');
+      // Non-numbers still show the error and are not clamped on blur.
+      await typeIntoInput(reminderInput, '');
+      expect(fieldHandle.container).toHaveTextContent('Enter a value.');
+      await act(async () => {
+        reminderInput.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      });
+      expect(fieldHandle.container).toHaveTextContent('Enter a value.');
       await typeIntoInput(reminderInput, '5');
-      expect(onChange).toHaveBeenCalledWith('5');
-      expect(fieldHandle.container).not.toHaveTextContent('Only up to 7 allowed');
+      expect(onChange).toHaveBeenLastCalledWith('5');
+      expect(fieldHandle.container.querySelector('[role="alert"]')).toBeNull();
 
       const numInput = fieldHandle.container.querySelector(
         'input[aria-label="Borrowing Duration (days)"]'
       ) as HTMLInputElement;
-      await typeIntoInput(numInput, '20');
+      await typeIntoInput(numInput, '8');
       await act(async () => {
         numInput.dispatchEvent(new FocusEvent('blur', { bubbles: true }));
       });
-      expect(onChange).toHaveBeenCalledWith('20');
+      expect(onChange).toHaveBeenCalledWith('8');
       cleanupClients();
 
       // PolicyLayout: broadcasts unsaved draft Discard & Move, server conflict "Use their value", and failed commit
@@ -1619,7 +1640,7 @@ describe('Admin & Policies UI Components', () => {
       const borrowInput = layoutHandle.container.querySelector(
         'input[aria-label="Borrowing Duration (days)"]'
       ) as HTMLInputElement;
-      await typeIntoInput(borrowInput, '25');
+      await typeIntoInput(borrowInput, '12');
 
       await layoutHandle.rerender(
         <PolicyLayout
@@ -1634,7 +1655,7 @@ describe('Admin & Policies UI Components', () => {
       expect(layoutHandle.container).not.toHaveTextContent('unsaved changes');
 
       // Make another edit and test failed commit toast
-      await typeIntoInput(borrowInput, '28');
+      await typeIntoInput(borrowInput, '11');
       await clickElement(findButtonByText(layoutHandle.container, 'Review Changes'));
       await typeIntoInput(document.body.querySelector('textarea') as HTMLTextAreaElement, 'Test commit failure reason');
       await clickElement(findButtonByText(document.body, 'Confirm & Commit'));
