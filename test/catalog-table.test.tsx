@@ -45,7 +45,7 @@ describe('CatalogTable desktop layout', () => {
     expect(header).toHaveAttribute('aria-sort', 'ascending');
     expect(header).toHaveClass('w-px', 'text-center');
     const counts = [...container.querySelectorAll<HTMLTableRowElement>('tbody tr')].map((row) => row.cells[header.cellIndex]);
-    expect(counts.map((cell) => cell.textContent)).toEqual(['0 / 1', '100 / 150']);
+    expect(counts.map((cell) => cell.textContent)).toEqual(['Out of Stock', '100 / 150']);
     expect(counts[0]).toHaveClass('text-center');
     expect(counts[1]).toHaveClass('text-center');
     expect(counts[0].querySelector('[title]')).toHaveAttribute('title', '0 available of 1 total');
@@ -80,8 +80,11 @@ describe('CatalogTable phone layout', () => {
     expect(rows[0]).toHaveTextContent('Clean Code');
     expect(rows[0]).toHaveTextContent('Robert Martin');
     expect(rows[0]).toHaveTextContent('2 / 3');
-    expect(rows[1]).toHaveTextContent('0 / 1');
-    expect(rows[1].querySelector('.bg-secondary')).toHaveTextContent('0 / 1');
+    expect(rows[1]).toHaveTextContent('Out of Stock');
+    expect(rows[1]).not.toHaveTextContent('0 / 1');
+    expect(rows[1].querySelector('.bg-destructive')).toHaveTextContent('Out of Stock');
+    expect(rows[0].querySelector('.bg-secondary')).toHaveTextContent('2 / 3');
+    expect(rows[0]).not.toHaveTextContent('Out of Stock');
     expect(rows[0].querySelector('.grid-cols-2')).toBeNull();
     expect(rows[0]).not.toHaveTextContent('ISBN');
   });

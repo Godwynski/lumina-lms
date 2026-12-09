@@ -1460,9 +1460,11 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
 
       expect(handle.container).toHaveTextContent('Clean Architecture');
       expect(handle.container).toHaveTextContent('by Robert C. Martin');
-      expect(handle.container).toHaveTextContent('Borrowed');
+      // No copy on the shelf: both the cover stamp and the badge say Out of Stock.
+      expect(handle.container).not.toHaveTextContent('Borrowed');
       expect(handle.container).not.toHaveTextContent(/OUT/);
-      expect(handle.container).toHaveTextContent('0 / 3 In Pool');
+      expect(handle.container).not.toHaveTextContent('In Pool');
+      expect(handle.container.textContent?.match(/Out of Stock/g)).toHaveLength(2);
       const metadata = handle.container.querySelector('dl')!;
       expect(Array.from(metadata.querySelectorAll('dt'), (label) => label.textContent?.trim())).toEqual(['Location:', 'ISBN:', 'Call no.:']);
       expect(metadata.querySelector('dd')).toHaveTextContent('Shelf A-2');
@@ -1479,6 +1481,15 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       await pressKey(cardTrigger, 'Enter');
       await flushPromises();
       expect(document.body.querySelector('[role="dialog"]')).toBeInTheDocument();
+
+      // A copy on the shelf shows the count and no Out of Stock label
+      await handle.rerender(
+        <AnimationProvider>
+          <ModernBookCard book={makeBook({ available_copies: 2, total_copies: 3 })} />
+        </AnimationProvider>
+      );
+      expect(handle.container).toHaveTextContent('2 / 3 In Pool');
+      expect(handle.container).not.toHaveTextContent('Out of Stock');
 
       // Archived book renders Archived badge
       await handle.rerender(
@@ -1533,8 +1544,9 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       const footer = card?.querySelector('footer');
       expect(card).toHaveClass('border', 'border-input/60', 'hover:border-primary/40');
       expect(footer).toHaveClass('border-t', 'border-border');
-      expect(footer).toHaveTextContent('0 available / 1 total copies');
-      expect(footer?.firstElementChild).toHaveClass('bg-secondary');
+      expect(footer).not.toHaveTextContent('0 available / 1 total copies');
+      expect(footer?.firstElementChild).toHaveTextContent('Out of Stock');
+      expect(footer?.firstElementChild).toHaveClass('bg-destructive');
       expect(footer?.querySelector('button')).toBeNull();
       const ready = footer?.querySelector('[role="status"]');
       expect(ready).toHaveTextContent('Ready (Until 4 Dec)');

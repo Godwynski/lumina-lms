@@ -333,7 +333,7 @@ describe('B1 Shell, Nav & Tokens', () => {
         'Inventory',
         'User Directory',
         'Analytics',
-        'System Policies',
+        'System Configuration',
         'Audit Logs',
       ]);
       expect(container.textContent).not.toContain('Settings & Policies');
@@ -494,7 +494,7 @@ describe('B1 Shell, Nav & Tokens', () => {
     expect(securityLink).toBeNull();
   });
 
-  it('BreadcrumbNav formats /inventory/add as Add Book and /policies as System Policies', async () => {
+  it('BreadcrumbNav formats /inventory/add as Add Book and /policies as System Configuration', async () => {
     mockPathname = '/inventory/add';
     const { container, rerender } = await renderClient(
       <PreferencesProvider initialPreferences={{ theme: 'light' }} initialRole="librarian">
@@ -511,7 +511,7 @@ describe('B1 Shell, Nav & Tokens', () => {
         <BreadcrumbNav />
       </PreferencesProvider>
     );
-    expect(container.querySelector('h1')?.textContent).toBe('System Policies');
+    expect(container.querySelector('h1')?.textContent).toBe('System Configuration');
   });
 
   it('Badge and Button use standardized rounded-lg and control heights', async () => {

@@ -102,9 +102,15 @@ export function StudentBookCard({ book, priority, reservedInfo, onReserveSuccess
           </div>
 
           <footer className="mt-auto grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 border-t border-border pt-3">
-            <Badge variant="secondary" className="justify-self-start whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold tracking-tight tabular-nums">
-              {book.available_copies}<span className="sr-only"> available</span> / {book.total_copies}<span className="sr-only"> total copies</span>
-            </Badge>
+            {book.available_copies === 0 ? (
+              <Badge variant="destructive" className="justify-self-start whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold tracking-tight">
+                Out of Stock
+              </Badge>
+            ) : (
+              <Badge variant="secondary" className="justify-self-start whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold tracking-tight tabular-nums">
+                {book.available_copies}<span className="sr-only"> available</span> / {book.total_copies}<span className="sr-only"> total copies</span>
+              </Badge>
+            )}
             
             <div className="relative z-20 flex min-h-8 min-w-0 items-center justify-end">
               {book.total_copies === 0 && !reservedInfo ? (

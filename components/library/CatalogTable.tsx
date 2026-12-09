@@ -65,6 +65,17 @@ export function CatalogTable({
 
   const renderCopies = (book: Book) => {
     const total = book.total_copies ?? book.available_copies;
+    if (book.available_copies === 0) {
+      return (
+        <Badge
+          variant="destructive"
+          className="rounded-full px-2.5 py-0.5 text-xs font-semibold tracking-tight whitespace-nowrap"
+          title={`0 available of ${total} total`}
+        >
+          Out of Stock
+        </Badge>
+      );
+    }
     return (
       <Badge
         variant="secondary"

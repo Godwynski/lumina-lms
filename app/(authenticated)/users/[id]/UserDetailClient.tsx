@@ -567,7 +567,7 @@ export function UserDetailClient({
               { 
                 key: "manage_circulation", 
                 label: "Circulation Desk Access", 
-                desc: "Allows checking out library books, processing returns, managing reservations, and assisting patrons at the desk." 
+                desc: "Allows borrowing library books, processing returns, managing reservations, and assisting patrons at the desk." 
               },
               { 
                 key: "manage_attendance", 

@@ -961,6 +961,35 @@ describe('Admin, Catalog & Attendance UI Components', () => {
       expect(input?.getAttribute('id')).toBe(label?.getAttribute('for'));
     });
 
+    it('Input stops the mouse wheel from changing a focused number field but leaves other inputs alone', async () => {
+      const onWheel = vi.fn();
+      const { container } = await renderClient(
+        <div>
+          <Input type="number" aria-label="Days" defaultValue="5" onWheel={onWheel} />
+          <Input type="text" aria-label="Name" defaultValue="Ana" />
+        </div>
+      );
+      const [days, name] = Array.from(container.querySelectorAll('input'));
+
+      // Wheel over a focused number field: it loses focus, so the browser scrolls the page instead of stepping the value.
+      days.focus();
+      expect(document.activeElement).toBe(days);
+      await act(async () => { days.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: 100 })); });
+      expect(document.activeElement).not.toBe(days);
+      expect(days.value).toBe('5');
+      expect(onWheel).toHaveBeenCalledTimes(1);
+
+      // Wheel over an unfocused number field does nothing to focus elsewhere.
+      name.focus();
+      await act(async () => { days.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: 100 })); });
+      expect(document.activeElement).toBe(name);
+      expect(onWheel).toHaveBeenCalledTimes(2);
+
+      // A text field keeps focus on wheel.
+      await act(async () => { name.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: 100 })); });
+      expect(document.activeElement).toBe(name);
+    });
+
     it('ReserveTitleButton places reservation via API and displays ready/queue states', async () => {
       const onReserveSuccess = vi.fn();
       const fetchMock = vi.fn().mockResolvedValue({

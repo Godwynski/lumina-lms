@@ -18,19 +18,19 @@ export interface PolicyConfig {
 // 8 Core Policy Variables with defaults, categorized and enriched for the UI
 export const DEFAULT_POLICIES: Record<string, PolicyConfig> = {
   borrow_period_days: { 
-    value: "14", 
+    value: "5", 
     label: "Borrowing Duration",
     description: "The number of days a student is allowed to keep a borrowed book before it is marked overdue.",
-    example: "Example: 14 days.",
+    example: "Example: 5 days.",
     category: "circulation",
     icon: "Calendar",
     validation: { min: 1, max: 90, type: "number" }
   },
   max_borrow_limit: { 
-    value: "5", 
+    value: "2", 
     label: "Maximum Books Allowed",
     description: "The maximum number of physical books a student can have borrowed at the same time.",
-    example: "Example: 5 books.",
+    example: "Example: 2 books.",
     category: "circulation",
     icon: "BookCopy",
     validation: { min: 1, max: 20, type: "number" }

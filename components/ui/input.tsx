@@ -4,8 +4,16 @@ import { cn } from "@/lib/utils";
 import { useFieldControlId } from "@/components/ui/field-context";
 
 const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
-  ({ className, type, id, ...props }, ref) => {
+  ({ className, type, id, onWheel, ...props }, ref) => {
     const controlId = useFieldControlId(id);
+    // The browser changes a focused number field when the mouse wheel turns over it,
+    // so scrolling the page could silently edit a value. Blurring lets the page scroll instead.
+    const handleWheel = type === "number"
+      ? (event: React.WheelEvent<HTMLInputElement>) => {
+          if (document.activeElement === event.currentTarget) event.currentTarget.blur();
+          onWheel?.(event);
+        }
+      : onWheel;
     return (
         <input
           id={controlId}
@@ -15,6 +23,7 @@ const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
           className,
         )}
         ref={ref}
+        onWheel={handleWheel}
         suppressHydrationWarning
         {...props}
       />

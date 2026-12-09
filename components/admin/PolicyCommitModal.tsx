@@ -132,7 +132,7 @@ export function PolicyCommitModal({
             <div className="space-y-1">
               <DialogTitle className="text-xl font-bold tracking-tight text-foreground">Review Updates</DialogTitle>
               <DialogDescription className="text-xs text-muted-foreground font-medium">
-                You are about to commit <span className="text-foreground font-semibold">{changedKeys.length}</span> modifications to the system policies.
+                You are about to commit <span className="text-foreground font-semibold">{changedKeys.length}</span> changes to the system configuration.
               </DialogDescription>
             </div>
           </DialogHeader>

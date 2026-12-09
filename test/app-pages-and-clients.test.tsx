@@ -1233,6 +1233,9 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
       );
       await clickElement(findButtonByText(saRender.container, 'Manage Assistant Permissions'));
       expect(document.body).toHaveTextContent('Library Staff Access Control');
+      // The paper says "borrow", never "check out".
+      expect(document.body).toHaveTextContent('Allows borrowing library books, processing returns');
+      expect(document.body).not.toHaveTextContent(/checking out/i);
       expect(document.querySelector('[aria-labelledby="perm-manage_inventory-label"]')).toHaveAttribute('aria-checked', 'false');
       await clickElement(findButtonByText(document.body, 'Confirm & Close'));
 

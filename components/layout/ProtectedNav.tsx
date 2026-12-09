@@ -93,7 +93,7 @@ const NAV_ITEMS: GroupedNavItem[] = [
   { group: "manage", href: "/inventory", label: "Inventory", icon: BookMarked, minRole: "library_staff", permissionKey: "manage_inventory" },
   { group: "manage", href: "/users", label: "User Directory", icon: Users, minRole: "librarian", permissionKey: "view_admin_dashboard" },
   { group: "admin", href: "/analytics", label: "Analytics", icon: BarChart3, minRole: "librarian", permissionKey: "view_admin_dashboard" },
-  { group: "admin", href: "/policies", label: "System Policies", icon: Settings, minRole: "librarian", permissionKey: "view_admin_dashboard" },
+  { group: "admin", href: "/policies", label: "System Configuration", icon: Settings, minRole: "librarian", permissionKey: "view_admin_dashboard" },
   { group: "admin", href: "/audit", label: "Audit Logs", icon: ScrollText, minRole: "librarian", permissionKey: "view_admin_dashboard" },
 ];
 function NavLinkStatus() {

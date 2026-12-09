@@ -122,3 +122,6 @@ docs/*.docx
 docs/poster/
 .codex-attachments/
 .prototypes/
+
+# Re-defense paper v19 and recordings (large media, kept local)
+docs/redefense/

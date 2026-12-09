@@ -15,7 +15,7 @@ const ROUTE_LABELS: Record<string, string> = {
   "circulation": "Circulation Desk",
   "history": "My Borrowing",
   "users": "User Directory",
-  "policies": "System Policies",
+  "policies": "System Configuration",
   "audit": "Audit Logs",
   "profile": "My Profile",
   "attendance": "Attendance Logs",

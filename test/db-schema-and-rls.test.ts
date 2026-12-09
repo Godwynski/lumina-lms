@@ -236,9 +236,14 @@ describe('DB Schema, Constraints, Seeds & Triggers', () => {
     );
     const settings = new Map(res.rows.map((r) => [r.key, r]));
 
-    expect(settings.get('max_borrow_limit')).toMatchObject({ value: '5', data_type: 'number' });
-    expect(settings.get('borrow_period_days')).toMatchObject({ value: '14', data_type: 'number' });
+    expect(settings.get('max_borrow_limit')).toMatchObject({ value: '2', data_type: 'number' });
+    expect(settings.get('borrow_period_days')).toMatchObject({ value: '5', data_type: 'number' });
     expect(settings.get('hold_expiry_days')).toMatchObject({ value: '3', data_type: 'number' });
+    // The form defaults match the seed: 5-day borrows, 2 books at a time.
+    expect(DEFAULT_POLICIES.borrow_period_days.value).toBe(settings.get('borrow_period_days')!.value);
+    expect(DEFAULT_POLICIES.max_borrow_limit.value).toBe(settings.get('max_borrow_limit')!.value);
+    expect(DEFAULT_POLICIES.borrow_period_days.example).toBe('Example: 5 days.');
+    expect(DEFAULT_POLICIES.max_borrow_limit.example).toBe('Example: 2 books.');
     expect(DEFAULT_POLICIES.hold_expiry_days.value).toBe('3');
     expect(DEFAULT_POLICIES.hold_expiry_days.example).toBe('Example: 3 days.');
     expect(JSON.parse(DEFAULT_POLICIES.student_faq_list.value)[1].answer).toMatch(/circulation desk|librarian/i);

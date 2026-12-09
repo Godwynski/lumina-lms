@@ -479,7 +479,7 @@ describe('Admin & Policies UI Components', () => {
       );
 
       expect(document.body).toHaveTextContent('Review Updates');
-      expect(document.body).toHaveTextContent('3 modifications');
+      expect(document.body).toHaveTextContent('3 changes to the system configuration');
       expect(document.body).toHaveTextContent('14');
       expect(document.body).toHaveTextContent('21');
       expect(document.body).toHaveTextContent('Added: BSIS');

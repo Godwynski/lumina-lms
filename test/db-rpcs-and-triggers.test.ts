@@ -493,7 +493,7 @@ describe('Circulation RPCs: process_qr_checkout, process_qr_return & release_cop
     expect(recordRes.rows[0]).toEqual({
       status: 'ACTIVE',
       processed_by: librarian.id,
-      days_diff: 14,
+      days_diff: 5, // default borrow period is 5 days
     });
 
     // Idempotency deduplication returns same response + idempotent: true without duplicate borrow

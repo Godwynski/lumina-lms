@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import PoliciesLoading from "./loading";
 
-export const metadata = { title: "System Policies" };
+export const metadata = { title: "System Configuration" };
 
 async function PoliciesPageContent() {
   const me = await getMe();

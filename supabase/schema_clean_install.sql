@@ -2528,8 +2528,8 @@ GRANT EXECUTE ON FUNCTION public.catalog_import_enqueue(uuid, uuid, text, jsonb)
 
 -- 12. DEFAULT SYSTEM SETTINGS SEED VALUES
 INSERT INTO public.system_settings (key, value, description, data_type) VALUES
-('max_borrow_limit', '5', 'Max books a student can borrow at once', 'number'),
-('borrow_period_days', '14', 'Standard borrowing duration in days', 'number'),
+('max_borrow_limit', '2', 'Max books a student can borrow at once', 'number'),
+('borrow_period_days', '5', 'Standard borrowing duration in days', 'number'),
 ('hold_expiry_days', '3', 'Days a student has to pick up a reserved book', 'number'),
 ('overdue_fine_per_day', '5', 'Daily overdue penalty in PHP', 'number'),
 ('library_closing_time', '17:00', 'Daily library closing time (24h HH:MM, Asia/Manila) used to close forgotten check-outs', 'string')

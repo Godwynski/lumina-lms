@@ -200,7 +200,7 @@ export const ENTITY_GROUPS: EntityGroup[] = [
     items: [
       {
         value: "policy",
-        label: "System Policies",
+        label: "System Configuration",
         description: "Circulation limits and borrowing duration rules",
         tooltip: "Active: System settings, borrow limits, and grace period policies."
       },
