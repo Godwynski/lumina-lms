@@ -733,12 +733,28 @@ describe('Admin, Catalog & Attendance UI Components', () => {
       expect(handle.container).toHaveTextContent('fixed penalty of 5 PHP');
     });
 
-    it('lets Borrowing Duration be edited within 1-5 days, snapping past the maximum', async () => {
+    it('shows both borrowing durations as fixed: 5 days for fiction, 3 for non-fiction', async () => {
+      const handle = await renderClient(
+        <TooltipProvider>
+          <PolicyField policyKey="borrow_period_days" value="5" initialValue="5" onChange={vi.fn()} disabled={false} loading={false} />
+          <PolicyField policyKey="nonfiction_borrow_period_days" value="3" initialValue="3" onChange={vi.fn()} disabled={false} loading={false} />
+        </TooltipProvider>
+      );
+      const fiction = handle.container.querySelector('input[aria-label="Borrowing Duration (Fiction) (days)"]') as HTMLInputElement;
+      const nonfiction = handle.container.querySelector('input[aria-label="Borrowing Duration (Non-fiction) (days)"]') as HTMLInputElement;
+      expect(fiction.readOnly).toBe(true);
+      expect(fiction.value).toBe('5');
+      expect(nonfiction.readOnly).toBe(true);
+      expect(nonfiction.value).toBe('3');
+      expect(handle.container).toHaveTextContent('Days a non-fiction title can be kept');
+    });
+
+    it('lets Maximum Books Allowed be edited within 1-5, snapping past the maximum', async () => {
       const onChange = vi.fn();
       const onInvalidChange = vi.fn();
       const handle = await renderClient(
         <TooltipProvider>
-          <PolicyField policyKey="borrow_period_days" value="5" initialValue="5" onChange={onChange}
+          <PolicyField policyKey="max_borrow_limit" value="2" initialValue="2" onChange={onChange}
             onInvalidChange={onInvalidChange} disabled={false} loading={false} />
         </TooltipProvider>
       );

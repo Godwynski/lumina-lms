@@ -65,6 +65,7 @@ export interface Book {
   publisher?: string | null;
   author_number?: string | null;
   copyright_text?: string | null;
+  is_fiction?: boolean | null;
   created_at?: string;
 }
 

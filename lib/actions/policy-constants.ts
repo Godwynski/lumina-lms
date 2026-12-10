@@ -17,14 +17,23 @@ export interface PolicyConfig {
 
 // 8 Core Policy Variables with defaults, categorized and enriched for the UI
 export const DEFAULT_POLICIES: Record<string, PolicyConfig> = {
-  borrow_period_days: { 
-    value: "5", 
-    label: "Borrowing Duration",
-    description: "The number of days a student is allowed to keep a borrowed book before it is marked overdue.",
-    example: "Example: 5 days.",
+  borrow_period_days: {
+    value: "5",
+    label: "Borrowing Duration (Fiction)",
+    description: "Days a fiction title can be kept before it is marked overdue. Set by the school and cannot be changed here.",
+    example: "Example: borrowed Monday, due Saturday.",
     category: "circulation",
     icon: "Calendar",
-    validation: { min: 1, max: 5, type: "number" }
+    validation: { min: 5, max: 5, type: "number" }
+  },
+  nonfiction_borrow_period_days: {
+    value: "3",
+    label: "Borrowing Duration (Non-fiction)",
+    description: "Days a non-fiction title can be kept before it is marked overdue. Set by the school and cannot be changed here.",
+    example: "Example: borrowed Monday, due Thursday.",
+    category: "circulation",
+    icon: "Calendar",
+    validation: { min: 3, max: 3, type: "number" }
   },
   max_borrow_limit: { 
     value: "2", 

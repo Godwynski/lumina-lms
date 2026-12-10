@@ -34,6 +34,7 @@ const EMPTY_FORM = {
   publisher: '',
   author_number: '',
   copyright_text: '',
+  is_fiction: false,
 };
 
 export function AddBookClient() {
@@ -142,6 +143,7 @@ export function AddBookClient() {
           publisher: formData.publisher || null,
           author_number: formData.author_number || null,
           copyright_text: formData.copyright_text || null,
+          is_fiction: formData.is_fiction,
         },
         copiesCount: formData.copies,
         ...(hasAcquisition ? { acquisition } : {}),

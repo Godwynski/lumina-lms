@@ -85,6 +85,8 @@ const SEMESTRAL_PENDING_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supab
 const UNDO_SEMESTRAL_PENDING_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/rollback/20261210_undo_semestral_reset_pending.sql'), 'utf8');
 const HISTORY_CONDITION_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261210100000_history_book_condition.sql'), 'utf8');
 const UNDO_HISTORY_CONDITION_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/rollback/20261210_undo_history_book_condition.sql'), 'utf8');
+const FICTION_PERIODS_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261210120000_fiction_borrow_periods.sql'), 'utf8');
+const UNDO_FICTION_PERIODS_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/rollback/20261210_undo_fiction_borrow_periods.sql'), 'utf8');
 const SEED_SETTINGS_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261210110000_seed_hold_and_reminder_settings.sql'), 'utf8');
 const BOOK_CONDITION_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261209120000_book_condition_check.sql'), 'utf8');
 const ATOMIC_AUDIT_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261202200000_atomic_audit_writes.sql'), 'utf8');
@@ -123,6 +125,7 @@ async function bootLuminaDb(): Promise<PGlite> {
   await db.exec(SEMESTRAL_PENDING_SQL);
   await db.exec(HISTORY_CONDITION_SQL);
   await db.exec(SEED_SETTINGS_SQL);
+  await db.exec(FICTION_PERIODS_SQL);
   return db;
 }
 
@@ -515,7 +518,7 @@ describe('Circulation RPCs: process_qr_checkout, process_qr_return & release_cop
     expect(recordRes.rows[0]).toEqual({
       status: 'ACTIVE',
       processed_by: librarian.id,
-      days_diff: 5, // default borrow period is 5 days
+      days_diff: 3, // an unmarked title is non-fiction: 3 days
     });
 
     // Book-condition check: the migration re-applies cleanly on the clean install, and the
@@ -717,17 +720,18 @@ describe('Circulation RPCs: process_qr_checkout, process_qr_return & release_cop
     await db.query(`UPDATE public.system_settings SET key = 'loan_period_days', value = '21' WHERE key = 'borrow_period_days'`);
     await db.exec(RENAME_LOAN_SQL);
     await db.exec(RENAME_LOAN_SQL);
-    const settings = await db.query(`SELECT key, value FROM public.system_settings WHERE key LIKE '%period_days'`);
+    const settings = await db.query(`SELECT key, value FROM public.system_settings WHERE key IN ('borrow_period_days', 'loan_period_days')`);
     expect(settings.rows).toEqual([{ key: 'borrow_period_days', value: '21' }]);
 
     // If both keys exist, the new one wins and the old one goes away.
     await db.query(`INSERT INTO public.system_settings (key, value, data_type) VALUES ('loan_period_days', '3', 'number')`);
     await db.exec(RENAME_LOAN_SQL);
     await db.exec(ATOMIC_AUDIT_SQL);
-    expect((await db.query(`SELECT key, value FROM public.system_settings WHERE key LIKE '%period_days'`)).rows)
+    expect((await db.query(`SELECT key, value FROM public.system_settings WHERE key IN ('borrow_period_days', 'loan_period_days')`)).rows)
       .toEqual([{ key: 'borrow_period_days', value: '21' }]);
 
-    const { copies } = await createBookWithCopies(db, { title: 'Renamed Policy', copyStatuses: ['AVAILABLE'] });
+    const { bookId, copies } = await createBookWithCopies(db, { title: 'Renamed Policy', copyStatuses: ['AVAILABLE'] });
+    await db.query(`UPDATE public.books SET is_fiction = true WHERE id = $1`, [bookId]);
     await db.query(`SELECT public.process_qr_checkout($1, $2, $3, NULL, false)`, [librarian.id, student1.cardNumber, copies[0].qr]);
     const due = await db.query<{ days: number }>(
       `SELECT round(extract(epoch FROM due_date - borrowed_at) / 86400)::int AS days FROM public.borrowing_records WHERE book_copy_id = $1`,
@@ -746,18 +750,93 @@ describe('Circulation RPCs: process_qr_checkout, process_qr_return & release_cop
     expect(found.rows).toEqual([]);
   });
 
-  it('process_qr_checkout accepts all valid borrow_period_days and max_borrow_limit policy bounds', async () => {
-    const { copies } = await createBookWithCopies(db, { title: 'Policy Test', copyStatuses: ['AVAILABLE', 'AVAILABLE'] });
+  it('process_qr_checkout gives fiction titles 5 days and non-fiction titles 3 days', async () => {
+    const seeded = await db.query<{ key: string; value: string }>(
+      `SELECT key, value FROM public.system_settings WHERE key IN ('borrow_period_days', 'nonfiction_borrow_period_days') ORDER BY key`);
+    expect(seeded.rows).toEqual([{ key: 'borrow_period_days', value: '5' }, { key: 'nonfiction_borrow_period_days', value: '3' }]);
 
-    for (const days of ['1', '5']) {
-      expect(isValidPolicyValue('borrow_period_days', days)).toBe(true);
-      await db.query(`UPDATE public.system_settings SET value = $1 WHERE key = 'borrow_period_days'`, [days]);
+    const fiction = await createBookWithCopies(db, { title: 'Noli Me Tangere', copyStatuses: ['AVAILABLE'] });
+    const nonfiction = await createBookWithCopies(db, { title: 'Database Systems', copyStatuses: ['AVAILABLE'] });
+    await db.query(`UPDATE public.books SET is_fiction = true WHERE id = $1`, [fiction.bookId]);
+    const unmarked = await db.query<{ is_fiction: boolean }>(`SELECT is_fiction FROM public.books WHERE id = $1`, [nonfiction.bookId]);
+    expect(unmarked.rows[0].is_fiction).toBe(false);
+
+    const dueIn = async (qr: string, preview: boolean) => {
       const res = await db.query<{ res: Record<string, unknown> }>(
-        `SELECT public.process_qr_checkout($1, $2, $3, NULL, true) AS res`,
-        [librarian.id, student1.cardNumber, copies[0].qr]
-      );
-      expect(res.rows[0].res.ok).toBe(true);
-    }
+        `SELECT public.process_qr_checkout($1, $2, $3, NULL, $4) AS res`, [librarian.id, student1.cardNumber, qr, preview]);
+      const out = res.rows[0].res;
+      expect(out.ok).toBe(true);
+      return { out, days: Math.round((new Date(out.due_date as string).getTime() - Date.now()) / 86_400_000) };
+    };
+
+    const fictionPreview = await dueIn(fiction.copies[0].qr, true);
+    expect(fictionPreview.out).toMatchObject({ preview: true, is_fiction: true, borrow_days: 5 });
+    expect(fictionPreview.days).toBe(5);
+
+    const fictionBorrow = await dueIn(fiction.copies[0].qr, false);
+    expect(fictionBorrow.out).toMatchObject({ is_fiction: true, borrow_days: 5 });
+    const nonfictionBorrow = await dueIn(nonfiction.copies[0].qr, false);
+    expect(nonfictionBorrow.out).toMatchObject({ is_fiction: false, borrow_days: 3 });
+    expect(nonfictionBorrow.days).toBe(3);
+
+    const stored = await db.query<{ title: string; days: number }>(
+      `SELECT b.title, round(extract(epoch FROM (br.due_date - br.borrowed_at)) / 86400)::int AS days
+       FROM public.borrowing_records br JOIN public.book_copies bc ON bc.id = br.book_copy_id JOIN public.books b ON b.id = bc.book_id
+       WHERE b.id IN ($1, $2) ORDER BY b.title`, [fiction.bookId, nonfiction.bookId]);
+    expect(stored.rows).toEqual([{ title: 'Database Systems', days: 3 }, { title: 'Noli Me Tangere', days: 5 }]);
+  });
+
+  it('process_qr_checkout falls back to 5 and 3 days when the duration rows are missing', async () => {
+    const fiction = await createBookWithCopies(db, { title: 'Fallback Fiction', copyStatuses: ['AVAILABLE'] });
+    const nonfiction = await createBookWithCopies(db, { title: 'Fallback Text', copyStatuses: ['AVAILABLE'] });
+    await db.query(`UPDATE public.books SET is_fiction = true WHERE id = $1`, [fiction.bookId]);
+    await db.query(`DELETE FROM public.system_settings WHERE key IN ('borrow_period_days', 'nonfiction_borrow_period_days')`);
+    const preview = async (qr: string) => (await db.query<{ res: Record<string, unknown> }>(
+      `SELECT public.process_qr_checkout($1, $2, $3, NULL, true) AS res`, [librarian.id, student1.cardNumber, qr])).rows[0].res;
+    expect(await preview(fiction.copies[0].qr)).toMatchObject({ ok: true, borrow_days: 5 });
+    expect(await preview(nonfiction.copies[0].qr)).toMatchObject({ ok: true, borrow_days: 3 });
+  });
+
+  it('the fiction migration marks Literature & Fiction titles, fixes the durations, and can be undone and rerun', async () => {
+    const cat = await db.query<{ id: string }>(`INSERT INTO public.categories (name, slug) VALUES ('Literature & Fiction', 'literature-fiction') RETURNING id`);
+    const other = await db.query<{ id: string }>(`INSERT INTO public.categories (name, slug) VALUES ('Computer Science', 'computer-science') RETURNING id`);
+    const novel = await createBookWithCopies(db, { title: 'Florante at Laura', categoryId: cat.rows[0].id, copyStatuses: ['AVAILABLE'] });
+    const text = await createBookWithCopies(db, { title: 'Algorithms', categoryId: other.rows[0].id, copyStatuses: ['AVAILABLE'] });
+    await db.query(`UPDATE public.system_settings SET value = '14' WHERE key = 'borrow_period_days'`);
+
+    await db.exec(UNDO_FICTION_PERIODS_SQL);
+    const gone = await db.query(`SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'books' AND column_name = 'is_fiction'`);
+    expect(gone.rows).toEqual([]);
+    expect((await db.query(`SELECT key FROM public.system_settings WHERE key = 'nonfiction_borrow_period_days'`)).rows).toEqual([]);
+    const oldBorrow = await db.query<{ res: Record<string, unknown> }>(
+      `SELECT public.process_qr_checkout($1, $2, $3, NULL, true) AS res`, [librarian.id, student1.cardNumber, text.copies[0].qr]);
+    expect(oldBorrow.rows[0].res.ok).toBe(true);
+    expect(oldBorrow.rows[0].res).not.toHaveProperty('borrow_days');
+
+    await db.exec(FICTION_PERIODS_SQL);
+    await db.exec(FICTION_PERIODS_SQL);
+    const marks = await db.query<{ title: string; is_fiction: boolean }>(
+      `SELECT title, is_fiction FROM public.books WHERE id IN ($1, $2) ORDER BY title`, [novel.bookId, text.bookId]);
+    expect(marks.rows).toEqual([{ title: 'Algorithms', is_fiction: false }, { title: 'Florante at Laura', is_fiction: true }]);
+    const settings = await db.query(`SELECT key, value FROM public.system_settings WHERE key LIKE '%borrow_period_days' ORDER BY key`);
+    expect(settings.rows).toEqual([{ key: 'borrow_period_days', value: '5' }, { key: 'nonfiction_borrow_period_days', value: '3' }]);
+    const preview = async (qr: string) => (await db.query<{ res: Record<string, unknown> }>(
+      `SELECT public.process_qr_checkout($1, $2, $3, NULL, true) AS res`, [librarian.id, student1.cardNumber, qr])).rows[0].res;
+    expect(await preview(novel.copies[0].qr)).toMatchObject({ ok: true, is_fiction: true, borrow_days: 5 });
+    expect(await preview(text.copies[0].qr)).toMatchObject({ ok: true, is_fiction: false, borrow_days: 3 });
+  });
+
+  it('insert_catalog_book keeps the fiction mark and defaults to non-fiction', async () => {
+    const rows = await db.query<{ is_fiction: boolean }>(
+      `SELECT (public.insert_catalog_book(jsonb_build_object('title', 'A Novel', 'author', 'X', 'is_fiction', true))).is_fiction`);
+    expect(rows.rows[0].is_fiction).toBe(true);
+    const plain = await db.query<{ is_fiction: boolean }>(
+      `SELECT (public.insert_catalog_book(jsonb_build_object('title', 'A Manual', 'author', 'Y'))).is_fiction`);
+    expect(plain.rows[0].is_fiction).toBe(false);
+  });
+
+  it('process_qr_checkout enforces max_borrow_limit policy bounds', async () => {
+    const { copies } = await createBookWithCopies(db, { title: 'Policy Test', copyStatuses: ['AVAILABLE', 'AVAILABLE'] });
 
     expect(isValidPolicyValue('max_borrow_limit', '1')).toBe(true);
     expect(isValidPolicyValue('max_borrow_limit', '5')).toBe(true);

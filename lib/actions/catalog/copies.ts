@@ -262,7 +262,7 @@ export async function getBookPublicDetails(bookId: string) {
     const me = await getMe();
     if (me?.isStaff) {
       const { data, error } = await me.supabase.from('books')
-        .select('id, title, author, isbn, description, dewey_decimal, edition, publisher, author_number, copyright_text, published_year, category_id, tags, section, location, cover_url, total_copies, available_copies, categories(name)')
+        .select('id, title, author, isbn, description, dewey_decimal, edition, publisher, author_number, copyright_text, published_year, is_fiction, category_id, tags, section, location, cover_url, total_copies, available_copies, categories(name)')
         .eq('id', bookId).maybeSingle();
       if (error) throw new Error(error.message);
       book = data;

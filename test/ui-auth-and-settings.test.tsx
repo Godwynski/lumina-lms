@@ -1398,8 +1398,9 @@ describe('Auth & Settings UI Components', () => {
 
   describe('PoliciesSection', () => {
     const baseSettings: PolicySetting[] = [
-      { id: 'set-1', key: 'borrow_period_days', value: '14', description: 'Borrowing days', updated_at: '' },
-      { id: 'set-2', key: 'max_borrow_limit', value: '5', description: 'Max borrow', updated_at: '' },
+      { id: 'set-1', key: 'borrow_period_days', value: '5', description: 'Borrowing days', updated_at: '' },
+      // A stale out-of-range value, so the box can be edited and snapped.
+      { id: 'set-2', key: 'max_borrow_limit', value: '14', description: 'Max borrow', updated_at: '' },
       { id: 'set-3', key: 'overdue_fine_per_day', value: '5', description: 'Fine', updated_at: '' },
       { id: 'set-4', key: 'hold_expiry_days', value: '7', description: 'Hold expiry', updated_at: '' },
     ];
@@ -1427,7 +1428,7 @@ describe('Auth & Settings UI Components', () => {
       expect(handle.container).toHaveTextContent(DEFAULT_POLICIES.borrow_period_days.label);
       expect(handle.container).toHaveTextContent('Lifecycle');
 
-      // Edit Borrowing Duration from 14 -> 3
+      // Edit Maximum Books Allowed from 14 -> 3
       const inputs = Array.from(handle.container.querySelectorAll('input')) as HTMLInputElement[];
       const borrowInput = inputs.find((inp) => inp.value === '14')!;
       expect(borrowInput).toBeDefined();

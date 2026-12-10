@@ -2070,7 +2070,6 @@ const booksToSeed = [
   }).eq('key', 'academic_programs');
 
   await supabase.from('system_settings').update({ value: '5' }).eq('key', 'max_borrow_limit');
-  await supabase.from('system_settings').update({ value: '7' }).eq('key', 'borrow_period_days');
   await supabase.from('system_settings').update({ value: '3' }).eq('key', 'renewal_period_days');
   await supabase.from('system_settings').update({ value: '2' }).eq('key', 'max_renewal_count');
   await supabase.from('system_settings').update({ value: '3' }).eq('key', 'hold_expiry_days');

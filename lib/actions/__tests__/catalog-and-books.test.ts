@@ -583,6 +583,28 @@ describe('Catalog & Books Server Actions', () => {
       expect(archiveBuilder.update).toHaveBeenCalledWith({ is_active: false });
     });
 
+    it('updateBook saves the fiction mark only when given, so other edits keep the borrowing period', async () => {
+      setAuthUser(serverClientHelper, { id: 'lib-1' }, { id: 'lib-1', role: 'librarian', status: 'ACTIVE' });
+      const markBuilder = createMockQueryBuilder({ id: 'book-1', is_fiction: true }, null);
+      queueTableBuilders(serverClientHelper, 'books', [markBuilder]);
+      expect((await updateBook({ id: 'book-1', bookData: { is_fiction: true } })).success).toBe(true);
+      expect(markBuilder.update).toHaveBeenCalledWith({ is_fiction: true });
+
+      const titleBuilder = createMockQueryBuilder({ id: 'book-1', title: 'Renamed' }, null);
+      queueTableBuilders(serverClientHelper, 'books', [titleBuilder]);
+      expect((await updateBook({ id: 'book-1', bookData: { title: 'Renamed' } })).success).toBe(true);
+      expect(titleBuilder.update.mock.calls[0][0]).not.toHaveProperty('is_fiction');
+
+      const bad = await updateBook({ id: 'book-1', bookData: { is_fiction: 'yes' as unknown as boolean } });
+      expect(bad.success).toBe(false);
+    });
+
+    it('updateBook refuses a fiction change from a patron', async () => {
+      setAuthUser(serverClientHelper, { id: 'stu-1' }, { id: 'stu-1', role: 'patron', status: 'ACTIVE' });
+      const res = await updateBook({ id: 'book-1', bookData: { is_fiction: true } });
+      expect(res.success).toBe(false);
+    });
+
     it('updateBook accepts titles up to 500 characters, like the register import', async () => {
       setAuthUser(serverClientHelper, { id: 'lib-1' }, { id: 'lib-1', role: 'librarian', status: 'ACTIVE' });
       queueTableBuilders(serverClientHelper, 'books', [createMockQueryBuilder({ id: 'book-1' }, null)]);

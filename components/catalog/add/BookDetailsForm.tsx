@@ -3,6 +3,7 @@
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { BookTypeSelect } from "@/components/catalog/BookTypeSelect";
 import { FieldGroup } from "@/components/common/FieldGroup";
 import { cn } from "@/lib/utils";
 import {
@@ -32,6 +33,7 @@ interface BookDetailsFormProps {
     publisher: string;
     author_number: string;
     copyright_text: string;
+    is_fiction: boolean;
   };
   onUpdate: (updates: Partial<BookDetailsFormProps["formData"]>) => void;
   categories: Array<{ id: string; name: string }>;
@@ -146,6 +148,10 @@ export function BookDetailsForm({
                 ))}
               </SelectContent>
             </Select>
+          </FieldGroup>
+
+          <FieldGroup label="Book type">
+            <BookTypeSelect isFiction={formData.is_fiction} onChange={(is_fiction) => onUpdate({ is_fiction })} className={UNIFIED_INPUT_CLASS} />
           </FieldGroup>
 
           <FieldGroup label="Call number">

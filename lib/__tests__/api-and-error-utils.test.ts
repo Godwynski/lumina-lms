@@ -403,6 +403,7 @@ describe('lib/actions/policy-constants', () => {
     const keys = Object.keys(DEFAULT_POLICIES);
     expect(keys).toEqual([
       'borrow_period_days',
+      'nonfiction_borrow_period_days',
       'max_borrow_limit',
       'overdue_fine_per_day',
       'hold_expiry_days',
@@ -436,12 +437,14 @@ describe('lib/actions/policy-constants', () => {
     expect(isValidPolicyValue('overdue_fine_per_day', '5.5')).toBe(false);
     expect(isValidPolicyValue('overdue_fine_per_day', 'abc')).toBe(false);
 
-    // borrow_period_days: 1..5
-    expect(isValidPolicyValue('borrow_period_days', '0')).toBe(false);
-    expect(isValidPolicyValue('borrow_period_days', '1')).toBe(true);
+    // Borrowing durations are fixed: fiction 5 days, non-fiction 3 days
     expect(isValidPolicyValue('borrow_period_days', '5')).toBe(true);
+    expect(isValidPolicyValue('borrow_period_days', '4')).toBe(false);
     expect(isValidPolicyValue('borrow_period_days', '6')).toBe(false);
     expect(isValidPolicyValue('borrow_period_days', '1.5')).toBe(false);
+    expect(isValidPolicyValue('nonfiction_borrow_period_days', '3')).toBe(true);
+    expect(isValidPolicyValue('nonfiction_borrow_period_days', '2')).toBe(false);
+    expect(isValidPolicyValue('nonfiction_borrow_period_days', '5')).toBe(false);
 
     // JSON policies
     expect(isValidPolicyValue('academic_programs', '["BSCS","BSIT"]')).toBe(true);

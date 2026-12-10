@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { cn, getCategoryName } from '@/lib/utils';
 import { StatusBanner } from './StatusBanner';
 import type { AvailabilityStatus, BookDetail } from './types';
+import { bookTypeLabel } from '@/lib/borrow-period';
 
 interface CatalogBookDetailsProps {
   book: BookDetail;
@@ -113,6 +114,7 @@ export function CatalogBookDetails({ book, availability, isAvailabilityLoading, 
           ...(book.publisher ? [{ label: 'Publisher', value: book.publisher }] : []),
           ...(book.copyright_text || book.published_year ? [{ label: 'Copyright', value: book.copyright_text || String(book.published_year) }] : []),
           { label: 'Category', value: categoryName || 'Uncategorized' },
+          { label: 'Borrowing period', value: bookTypeLabel(book.is_fiction) },
         ].map(({ label, value }) => (
           <div key={label} className="min-w-0">
             <dt className="text-xs font-medium text-muted-foreground">{label}</dt>

@@ -197,7 +197,7 @@ describe('Hardened UI input behaviors', () => {
           author: '',
           edition: '',
           publisher: '',
-          copyright_text: '',
+          copyright_text: '', is_fiction: false,
           isbn: '',
           categoryId: '',
           description: '',
@@ -443,7 +443,7 @@ describe('Input number fields snap into range', () => {
     const handle = await renderClient(
       <BookDetailsForm
         formData={{
-          title: '', author: '', edition: '', publisher: '', copyright_text: '', isbn: '',
+          title: '', author: '', edition: '', publisher: '', copyright_text: '', is_fiction: false, isbn: '',
           categoryId: '', description: '', published_year: '', tags: '', location: '',
           section: '', dewey_decimal: '', author_number: '', copies: 1,
         }}

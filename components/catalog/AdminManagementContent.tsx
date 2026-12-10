@@ -56,6 +56,8 @@ import { uploadCover } from '@/lib/upload-cover';
 import { copyAcquisitionSchema, hasCopyAcquisition } from '@/lib/copy-acquisition';
 import { actionErrorMessage } from '@/lib/action-error';
 import { MAX_BOOK_TITLE_LENGTH } from '@/lib/validations/catalog';
+import { bookTypeLabel } from '@/lib/borrow-period';
+import { BookTypeSelect } from './BookTypeSelect';
 
 // ─── Config ────────────────────────────────────────────────────────────────
 
@@ -116,6 +118,7 @@ function bookEditFields(book: Book) {
     publisher: book.publisher || '',
     author_number: book.author_number || '',
     copyright_text: book.copyright_text || '',
+    is_fiction: Boolean(book.is_fiction),
   };
 }
 
@@ -277,6 +280,7 @@ export function AdminManagementContent({
         publisher: editForm.publisher || null,
         author_number: editForm.author_number || null,
         copyright_text: editForm.copyright_text || null,
+        is_fiction: editForm.is_fiction,
       };
 
       const result = await updateBook({ id: book.id, bookData: submissionData });
@@ -416,6 +420,7 @@ export function AdminManagementContent({
     { label: 'Edition or volume', value: book.edition },
     { label: 'Publisher', value: book.publisher },
     { label: 'Category', value: categoryName },
+    { label: 'Book type', value: bookTypeLabel(book.is_fiction) },
     { label: 'Published year', value: book.copyright_text || book.published_year },
     { label: 'Section', value: book.section },
     { label: 'Shelf location', value: book.location },
@@ -500,6 +505,10 @@ export function AdminManagementContent({
                           {categories.map((category) => <SelectItem key={category.id} value={category.id}>{category.name}</SelectItem>)}
                         </SelectContent>
                       </Select>
+                    </FieldGroup>
+                    <FieldGroup label="Book type" className="min-w-0 lg:col-span-3">
+                      <BookTypeSelect isFiction={editForm.is_fiction} className={cn('min-h-11 w-full', BOOK_FIELD_CLASS)}
+                        onChange={(is_fiction) => setEditForm((draft) => ({ ...draft, is_fiction }))} />
                     </FieldGroup>
                     <FieldGroup label="Published year" className="min-w-0 sm:col-span-2 lg:col-span-2">
                       <Input type="number" inputMode="numeric" min={1000} max={new Date().getFullYear() + 1}

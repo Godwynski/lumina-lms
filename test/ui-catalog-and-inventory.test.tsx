@@ -765,7 +765,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
           edition: '',
           publisher: '',
           author_number: '',
-          copyright_text: '',
+          copyright_text: '', is_fiction: false,
         });
         return (
           <BookDetailsForm

@@ -25,14 +25,17 @@ export const BookSchema = z.object({
   publisher: z.string().trim().max(255).optional().nullable(),
   author_number: z.string().trim().max(40).optional().nullable(),
   copyright_text: z.string().trim().max(40).optional().nullable(),
+  /** Fiction titles are borrowed for 5 days, non-fiction for 3. */
+  is_fiction: z.boolean().default(false),
 });
 
 /**
  * For edits: every field optional and nothing filled in by default. A default here would
  * overwrite the saved value, e.g. is_active: true would restore an archived title.
  */
-export const BookUpdateSchema = BookSchema.omit({ is_active: true }).partial().extend({
+export const BookUpdateSchema = BookSchema.omit({ is_active: true, is_fiction: true }).partial().extend({
   is_active: z.boolean().optional(),
+  is_fiction: z.boolean().optional(),
 });
 
 export const accessionNumberSchema = z.string().trim()

@@ -17,6 +17,7 @@ export interface BookDetail {
   author_number?: string | null;
   copyright_text?: string | null;
   published_year?: number | null;
+  is_fiction?: boolean | null;
 }
 
 /** Where a copy is kept when that differs from its title. */

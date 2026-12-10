@@ -58,6 +58,8 @@ CREATE TABLE IF NOT EXISTS public.books (
     publisher TEXT,
     author_number TEXT,
     copyright_text TEXT,
+    -- Fiction titles are borrowed for 5 days, non-fiction for 3 (set by the librarian per title).
+    is_fiction BOOLEAN NOT NULL DEFAULT FALSE,
     search_vector TSVECTOR GENERATED ALWAYS AS (
         setweight(to_tsvector('english', coalesce(title, '')), 'A') ||
         setweight(to_tsvector('english', coalesce(author, '')), 'B') ||
@@ -1229,6 +1231,8 @@ DECLARE
   v_active_borrows    INTEGER := 0;
   v_max_borrow_limit  INTEGER;
   v_borrow_days       INTEGER;
+  v_fiction_days      INTEGER;
+  v_nonfiction_days   INTEGER;
   v_due_date          TIMESTAMPTZ;
   v_borrowing_id      UUID;
   v_existing          JSONB;
@@ -1287,10 +1291,11 @@ BEGIN
   -- Read policy settings from system_settings
   SELECT
     COALESCE(MAX(CASE WHEN key = 'max_borrow_limit'      THEN value::INTEGER END), 5),
-    COALESCE(MAX(CASE WHEN key = 'borrow_period_days'      THEN value::INTEGER END), 14)
-  INTO v_max_borrow_limit, v_borrow_days
+    COALESCE(MAX(CASE WHEN key = 'borrow_period_days'      THEN value::INTEGER END), 5),
+    COALESCE(MAX(CASE WHEN key = 'nonfiction_borrow_period_days' THEN value::INTEGER END), 3)
+  INTO v_max_borrow_limit, v_fiction_days, v_nonfiction_days
   FROM public.system_settings
-  WHERE key IN ('max_borrow_limit', 'borrow_period_days');
+  WHERE key IN ('max_borrow_limit', 'borrow_period_days', 'nonfiction_borrow_period_days');
 
   -- Serialize checkouts per student so two desks can't both pass the limit check
   PERFORM pg_advisory_xact_lock(hashtextextended(v_card.user_id::text, 0));
@@ -1305,7 +1310,7 @@ BEGIN
   END IF;
 
   -- Lock + fetch the copy
-  SELECT bc.id, bc.book_id, bc.status, b.title, b.is_active
+  SELECT bc.id, bc.book_id, bc.status, b.title, b.is_active, b.is_fiction
   INTO v_copy
   FROM public.book_copies bc
   JOIN public.books b ON b.id = bc.book_id
@@ -1338,6 +1343,8 @@ BEGIN
     RETURN jsonb_build_object('ok', false, 'code', 'COPY_UNAVAILABLE', 'message', 'This copy is not available for checkout.');
   END IF;
 
+  -- Fiction: 5 days; non-fiction: 3 days.
+  v_borrow_days := CASE WHEN COALESCE(v_copy.is_fiction, false) THEN v_fiction_days ELSE v_nonfiction_days END;
   v_due_date := NOW() + make_interval(days => v_borrow_days);
 
   -- Preview mode: return info without committing
@@ -1346,7 +1353,9 @@ BEGIN
       'ok', true, 'preview', true,
       'student_name', v_card.full_name,
       'book_title',   v_copy.title,
-      'due_date',     v_due_date
+      'due_date',     v_due_date,
+      'is_fiction',   COALESCE(v_copy.is_fiction, false),
+      'borrow_days',  v_borrow_days
     );
   END IF;
 
@@ -1421,7 +1430,9 @@ BEGIN
     'borrowing_id', v_borrowing_id,
     'student_name', v_card.full_name,
     'book_title',   v_copy.title,
-    'due_date',     v_due_date
+    'due_date',     v_due_date,
+      'is_fiction',   COALESCE(v_copy.is_fiction, false),
+      'borrow_days',  v_borrow_days
   );
 
   IF p_idempotency_key IS NOT NULL THEN
@@ -2545,7 +2556,8 @@ GRANT EXECUTE ON FUNCTION public.catalog_import_enqueue(uuid, uuid, text, jsonb)
 -- 12. DEFAULT SYSTEM SETTINGS SEED VALUES
 INSERT INTO public.system_settings (key, value, description, data_type) VALUES
 ('max_borrow_limit', '2', 'Max books a student can borrow at once', 'number'),
-('borrow_period_days', '5', 'Standard borrowing duration in days', 'number'),
+('borrow_period_days', '5', 'Borrowing duration in days for fiction titles', 'number'),
+('nonfiction_borrow_period_days', '3', 'Borrowing duration in days for non-fiction titles', 'number'),
 ('hold_expiry_days', '3', 'Days a student has to pick up a reserved book', 'number'),
 ('overdue_fine_per_day', '5', 'Daily overdue penalty in PHP', 'number'),
 ('max_reservations_per_student', '3', 'Max active holds a student can have at once', 'number'),
@@ -3249,11 +3261,11 @@ DECLARE
   v_book public.books := jsonb_populate_record(NULL::public.books, p_book);
 BEGIN
   INSERT INTO public.books(title, author, isbn, category_id, cover_url, tags, location, section,
-    is_active, dewey_decimal, description, published_year, edition, publisher, author_number, copyright_text)
+    is_active, dewey_decimal, description, published_year, edition, publisher, author_number, copyright_text, is_fiction)
   VALUES (v_book.title, v_book.author, v_book.isbn, v_book.category_id, v_book.cover_url,
     coalesce(v_book.tags, '{}'::text[]), v_book.location, v_book.section, coalesce(v_book.is_active, true),
     v_book.dewey_decimal, v_book.description, v_book.published_year, v_book.edition, v_book.publisher,
-    v_book.author_number, v_book.copyright_text)
+    v_book.author_number, v_book.copyright_text, coalesce(v_book.is_fiction, false))
   RETURNING * INTO v_book;
   RETURN v_book;
 END;

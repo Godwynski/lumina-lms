@@ -238,6 +238,8 @@ describe('DB Schema, Constraints, Seeds & Triggers', () => {
 
     expect(settings.get('max_borrow_limit')).toMatchObject({ value: '2', data_type: 'number' });
     expect(settings.get('borrow_period_days')).toMatchObject({ value: '5', data_type: 'number' });
+    expect(settings.get('nonfiction_borrow_period_days')).toMatchObject({ value: '3', data_type: 'number' });
+    expect(DEFAULT_POLICIES.nonfiction_borrow_period_days.value).toBe(settings.get('nonfiction_borrow_period_days')!.value);
     expect(settings.get('hold_expiry_days')).toMatchObject({ value: '3', data_type: 'number' });
     // Every number setting on System Configuration has a row on a fresh install, matching the form default.
     expect(settings.get('max_reservations_per_student')).toMatchObject({ value: DEFAULT_POLICIES.max_reservations_per_student.value, data_type: 'number' });
@@ -245,7 +247,7 @@ describe('DB Schema, Constraints, Seeds & Triggers', () => {
     // The form defaults match the seed: 5-day borrows, 2 books at a time.
     expect(DEFAULT_POLICIES.borrow_period_days.value).toBe(settings.get('borrow_period_days')!.value);
     expect(DEFAULT_POLICIES.max_borrow_limit.value).toBe(settings.get('max_borrow_limit')!.value);
-    expect(DEFAULT_POLICIES.borrow_period_days.example).toBe('Example: 5 days.');
+    expect(DEFAULT_POLICIES.borrow_period_days.example).toBe('Example: borrowed Monday, due Saturday.');
     expect(DEFAULT_POLICIES.max_borrow_limit.example).toBe('Example: 2 books.');
     expect(DEFAULT_POLICIES.hold_expiry_days.value).toBe('3');
     expect(DEFAULT_POLICIES.hold_expiry_days.example).toBe('Example: 3 days.');

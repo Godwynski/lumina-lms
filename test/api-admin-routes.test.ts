@@ -953,7 +953,8 @@ describe("Admin API Route Handlers", () => {
         ["overdue_fine_per_day", "6"],
         ["overdue_fine_per_day", "500"],
         ["overdue_fine_per_day", "abc"],
-        ["borrow_period_days", "0"],
+        ["borrow_period_days", "4"],
+        ["nonfiction_borrow_period_days", "5"],
         ["borrow_period_days", "91"],
         ["max_borrow_limit", "25"],
         ["student_faq_list", "not-json"],
@@ -1002,17 +1003,17 @@ describe("Admin API Route Handlers", () => {
       }));
     });
 
-    it("POST updates existing borrow_period_days and inserts new policy keys with atomic audit & revalidation", async () => {
+    it("POST updates existing max_borrow_limit and inserts new policy keys with atomic audit & revalidation", async () => {
       setupAuth(supabase, "super_admin", "ACTIVE", "admin-1");
       const settingsBuilder = adminSupabase.getTableBuilder("system_settings");
 
-      // Update existing borrow_period_days
+      // Update existing max_borrow_limit
       settingsBuilder.maybeSingle.mockResolvedValueOnce({
-        data: { id: "set-1", key: "borrow_period_days", value: "5" },
+        data: { id: "set-1", key: "max_borrow_limit", value: "2" },
         error: null,
       });
       adminSupabase.setRpcResponse(
-        { id: "set-1", key: "borrow_period_days", value: "4" },
+        { id: "set-1", key: "max_borrow_limit", value: "4" },
         null,
         "upsert_system_setting"
       );
@@ -1020,7 +1021,7 @@ describe("Admin API Route Handlers", () => {
       const updateRes = await policySettingsPost(
         new Request("http://localhost/api/admin/policy-settings", {
           method: "POST",
-          body: JSON.stringify({ key: "borrow_period_days", value: "4" }),
+          body: JSON.stringify({ key: "max_borrow_limit", value: "4" }),
         })
       );
       const updateBody = await updateRes.json();
@@ -1029,9 +1030,9 @@ describe("Admin API Route Handlers", () => {
       expect(updateBody.value).toBe("4");
       expect(adminSupabase.rpc).toHaveBeenCalledWith("upsert_system_setting", expect.objectContaining({
         p_actor_id: "admin-1",
-        p_key: "borrow_period_days",
+        p_key: "max_borrow_limit",
         p_value: "4",
-        p_reason: "Updated borrow_period_days to 4",
+        p_reason: "Updated max_borrow_limit to 4",
       }));
       expect(mockRevalidatePath).toHaveBeenCalledWith("/policies", "page");
 

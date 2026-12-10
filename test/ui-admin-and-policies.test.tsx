@@ -548,7 +548,7 @@ describe('Admin & Policies UI Components', () => {
   // ───────────────────────────────────────────────────────────────────────────
   describe('PolicyLayout', () => {
     const baseSettings: PolicySetting[] = [
-      { id: 'set-1', key: 'borrow_period_days', value: '14', description: 'Borrowing days', updated_at: '2026-01-01T00:00:00Z' },
+      { id: 'set-1', key: 'max_borrow_limit', value: '2', description: 'Max books', updated_at: '2026-01-01T00:00:00Z' },
       { id: 'set-2', key: 'hold_expiry_days', value: '7', description: 'Hold days', updated_at: '2026-01-01T00:00:00Z' },
     ];
     const sampleCategories: Category[] = [
@@ -630,7 +630,7 @@ describe('Admin & Policies UI Components', () => {
       );
 
       const borrowInput = handle.container.querySelector(
-        'input[aria-label="Borrowing Duration (days)"]'
+        'input[aria-label="Maximum Books Allowed (books)"]'
       ) as HTMLInputElement;
       await typeIntoInput(borrowInput, '3');
 
@@ -655,10 +655,10 @@ describe('Admin & Policies UI Components', () => {
         expect.objectContaining({
           method: 'POST',
           body: JSON.stringify({
-            key: 'borrow_period_days',
+            key: 'max_borrow_limit',
             value: '3',
             description:
-              'The number of days a student is allowed to keep a borrowed book before it is marked overdue.',
+              'The maximum number of physical books a student can have borrowed at the same time.',
             reason: 'Adjusting standard term borrowing duration',
           }),
         })
@@ -678,15 +678,15 @@ describe('Admin & Policies UI Components', () => {
       );
 
       const borrowInput = handle.container.querySelector(
-        'input[aria-label="Borrowing Duration (days)"]'
+        'input[aria-label="Maximum Books Allowed (books)"]'
       ) as HTMLInputElement;
       await typeIntoInput(borrowInput, '3');
 
-      // Server pushes new value for borrow_period_days while user has local edit
+      // Server pushes new value for max_borrow_limit while user has local edit
       await handle.rerender(
         <PolicyLayout
           settings={[
-            { id: 'set-1', key: 'borrow_period_days', value: '10', description: 'Borrowing days', updated_at: '2026-01-02T00:00:00Z' },
+            { id: 'set-1', key: 'max_borrow_limit', value: '5', description: 'Max books', updated_at: '2026-01-02T00:00:00Z' },
           ]}
           canEdit={true}
           role="admin"
@@ -1540,9 +1540,9 @@ describe('Admin & Policies UI Components', () => {
               loading={false}
             />
             <PolicyField
-              policyKey="borrow_period_days"
-              value="14"
-              initialValue="14"
+              policyKey="max_borrow_limit"
+              value="4"
+              initialValue="4"
               onChange={onChange}
               onInvalidChange={vi.fn()}
               disabled={false}
@@ -1597,7 +1597,7 @@ describe('Admin & Policies UI Components', () => {
       expect(fieldHandle.container.querySelector('[role="alert"]')).toBeNull();
 
       const numInput = fieldHandle.container.querySelector(
-        'input[aria-label="Borrowing Duration (days)"]'
+        'input[aria-label="Maximum Books Allowed (books)"]'
       ) as HTMLInputElement;
       await typeIntoInput(numInput, '2');
       await act(async () => {
@@ -1615,7 +1615,7 @@ describe('Admin & Policies UI Components', () => {
 
       const layoutHandle = await renderClient(
         <PolicyLayout
-          settings={[{ id: 's1', key: 'borrow_period_days', value: '14', description: '', updated_at: '' }]}
+          settings={[{ id: 's1', key: 'max_borrow_limit', value: '2', description: '', updated_at: '' }]}
           canEdit={true}
           role="super_admin"
           categoriesPromise={Promise.resolve([{ id: 'c1', name: 'Fiction', slug: 'fiction', is_active: true }])}
@@ -1635,16 +1635,16 @@ describe('Admin & Policies UI Components', () => {
       await clickElement(findButtonByText(document.body, 'Discard & Move'));
       expect(mockToastSuccess).toHaveBeenCalledWith('Changes discarded');
 
-      // Go back to Circulation, edit borrow_period_days, simulate conflict, choose "Use their value"
+      // Go back to Circulation, edit max_borrow_limit, simulate conflict, choose "Use their value"
       await clickElement(findButtonByText(layoutHandle.container, 'Circulation'));
       const borrowInput = layoutHandle.container.querySelector(
-        'input[aria-label="Borrowing Duration (days)"]'
+        'input[aria-label="Maximum Books Allowed (books)"]'
       ) as HTMLInputElement;
       await typeIntoInput(borrowInput, '4');
 
       await layoutHandle.rerender(
         <PolicyLayout
-          settings={[{ id: 's1', key: 'borrow_period_days', value: '10', description: '', updated_at: '' }]}
+          settings={[{ id: 's1', key: 'max_borrow_limit', value: '5', description: '', updated_at: '' }]}
           canEdit={true}
           role="super_admin"
           categoriesPromise={Promise.resolve([{ id: 'c1', name: 'Fiction', slug: 'fiction', is_active: true }])}
