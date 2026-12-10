@@ -20,7 +20,7 @@ export const DEFAULT_POLICIES: Record<string, PolicyConfig> = {
   borrow_period_days: {
     value: "5",
     label: "Borrowing Duration (Fiction)",
-    description: "Days a fiction title can be kept before it is marked overdue. Set by the school and cannot be changed here.",
+    description: "Days a fiction title can be kept before it is marked overdue.",
     example: "Example: borrowed Monday, due Saturday.",
     category: "circulation",
     icon: "Calendar",
@@ -29,7 +29,7 @@ export const DEFAULT_POLICIES: Record<string, PolicyConfig> = {
   nonfiction_borrow_period_days: {
     value: "3",
     label: "Borrowing Duration (Non-fiction)",
-    description: "Days a non-fiction title can be kept before it is marked overdue. Set by the school and cannot be changed here.",
+    description: "Days a non-fiction title can be kept before it is marked overdue.",
     example: "Example: borrowed Monday, due Thursday.",
     category: "circulation",
     icon: "Calendar",
@@ -38,7 +38,7 @@ export const DEFAULT_POLICIES: Record<string, PolicyConfig> = {
   max_borrow_limit: { 
     value: "2", 
     label: "Maximum Books Allowed",
-    description: "The maximum number of physical books a student can have borrowed at the same time. Set by the school and cannot be changed here.",
+    description: "The maximum number of physical books a student can have borrowed at the same time.",
     example: "Example: 2 books.",
     category: "circulation",
     icon: "BookCopy",
@@ -47,7 +47,7 @@ export const DEFAULT_POLICIES: Record<string, PolicyConfig> = {
   overdue_fine_per_day: {
     value: "5",
     label: "Daily Overdue Fine",
-    description: "A fixed penalty of 5 PHP for each calendar day a borrowed book is overdue. The rate is set by the school and cannot be changed here.",
+    description: "Charged for each calendar day a borrowed book is overdue.",
     example: "Example: 5 PHP per day, so 3 days late = 15 PHP.",
     category: "circulation",
     icon: "Clock",
@@ -58,18 +58,18 @@ export const DEFAULT_POLICIES: Record<string, PolicyConfig> = {
     label: "Pickup Hold Window",
     description: "How many days a reserved book stays on the pickup shelf before the reservation is automatically cancelled and offered to the next student.",
     example: "Example: 3 days.",
-    category: "reservations",
+    category: "circulation",
     icon: "Clock",
-    validation: { min: 1, max: 14, type: "number" }
+    validation: { min: 3, max: 3, type: "number" }
   },
   max_reservations_per_student: { 
-    value: "3",
+    value: "2",
     label: "Maximum Active Holds",
     description: "The maximum number of book hold requests a student can place at the same time.",
-    example: "Example: 3 books.",
-    category: "reservations",
+    example: "Example: 2 books.",
+    category: "circulation",
     icon: "Ticket",
-    validation: { min: 1, max: 10, type: "number" }
+    validation: { min: 2, max: 2, type: "number" }
   },
   student_faq_list: { 
     value: JSON.stringify([

@@ -2400,7 +2400,7 @@ INSERT INTO public.system_settings (key, value, description, data_type) VALUES
 ('nonfiction_borrow_period_days', '3', 'Borrowing duration in days for non-fiction titles', 'number'),
 ('hold_expiry_days', '3', 'Days a student has to pick up a reserved book', 'number'),
 ('overdue_fine_per_day', '5', 'Daily overdue penalty in PHP', 'number'),
-('max_reservations_per_student', '3', 'Max active holds a student can have at once', 'number'),
+('max_reservations_per_student', '2', 'Max active holds a student can have at once', 'number'),
 ('due_soon_reminder_days', '1', 'Days before the due date that the reminder email is sent', 'number'),
 ('library_closing_time', '17:00', 'Daily library closing time (24h HH:MM, Asia/Manila) used to close forgotten check-outs', 'string')
 ON CONFLICT (key) DO NOTHING;

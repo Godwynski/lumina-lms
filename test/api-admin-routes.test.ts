@@ -954,6 +954,11 @@ describe("Admin API Route Handlers", () => {
         ["max_borrow_limit", "25"],
         ["max_borrow_limit", "1"],
         ["max_borrow_limit", "3"],
+        ["hold_expiry_days", "2"],
+        ["hold_expiry_days", "4"],
+        ["max_reservations_per_student", "1"],
+        ["max_reservations_per_student", "3"],
+        ["max_reservations_per_student", "5"],
         ["student_faq_list", "not-json"],
         ["library_closing_time", "24:00"],
         ["library_closing_time", "17:60"],
@@ -1000,17 +1005,47 @@ describe("Admin API Route Handlers", () => {
       }));
     });
 
-    it("POST updates existing max_reservations_per_student and inserts new policy keys with atomic audit & revalidation", async () => {
+    it("POST accepts fixed hold_expiry_days (3) and max_reservations_per_student (2) values", async () => {
       setupAuth(supabase, "super_admin", "ACTIVE", "admin-1");
       const settingsBuilder = adminSupabase.getTableBuilder("system_settings");
 
-      // Update existing max_reservations_per_student
+      for (const [key, value] of [
+        ["hold_expiry_days", "3"],
+        ["max_reservations_per_student", "2"],
+      ]) {
+        settingsBuilder.maybeSingle.mockResolvedValueOnce({
+          data: { id: `set-${key}`, key, value },
+          error: null,
+        });
+        adminSupabase.setRpcResponse(
+          { id: `set-${key}`, key, value },
+          null,
+          "upsert_system_setting"
+        );
+        const res = await policySettingsPost(
+          new Request("http://localhost/api/admin/policy-settings", {
+            method: "POST",
+            body: JSON.stringify({ key, value }),
+          })
+        );
+        expect(res.status, `Expected 200 for ${key}=${value}`).toBe(200);
+        const body = await res.json();
+        expect(body.ok).toBe(true);
+        expect(body.value).toBe(value);
+      }
+    });
+
+    it("POST updates existing due_soon_reminder_days and inserts new policy keys with atomic audit & revalidation", async () => {
+      setupAuth(supabase, "super_admin", "ACTIVE", "admin-1");
+      const settingsBuilder = adminSupabase.getTableBuilder("system_settings");
+
+      // Update existing due_soon_reminder_days
       settingsBuilder.maybeSingle.mockResolvedValueOnce({
-        data: { id: "set-1", key: "max_reservations_per_student", value: "3" },
+        data: { id: "set-1", key: "due_soon_reminder_days", value: "1" },
         error: null,
       });
       adminSupabase.setRpcResponse(
-        { id: "set-1", key: "max_reservations_per_student", value: "5" },
+        { id: "set-1", key: "due_soon_reminder_days", value: "5" },
         null,
         "upsert_system_setting"
       );
@@ -1018,7 +1053,7 @@ describe("Admin API Route Handlers", () => {
       const updateRes = await policySettingsPost(
         new Request("http://localhost/api/admin/policy-settings", {
           method: "POST",
-          body: JSON.stringify({ key: "max_reservations_per_student", value: "5" }),
+          body: JSON.stringify({ key: "due_soon_reminder_days", value: "5" }),
         })
       );
       const updateBody = await updateRes.json();
@@ -1027,9 +1062,9 @@ describe("Admin API Route Handlers", () => {
       expect(updateBody.value).toBe("5");
       expect(adminSupabase.rpc).toHaveBeenCalledWith("upsert_system_setting", expect.objectContaining({
         p_actor_id: "admin-1",
-        p_key: "max_reservations_per_student",
+        p_key: "due_soon_reminder_days",
         p_value: "5",
-        p_reason: "Updated max_reservations_per_student to 5",
+        p_reason: "Updated due_soon_reminder_days to 5",
       }));
       expect(mockRevalidatePath).toHaveBeenCalledWith("/policies", "page");
 

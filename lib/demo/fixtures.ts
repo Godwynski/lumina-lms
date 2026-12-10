@@ -3,7 +3,7 @@ import { DEMO_ACCOUNTS } from './accounts.ts';
 import { DEMO_BOOKS, DEMO_CATEGORIES } from './catalog.ts';
 
 // Builds demo data by replaying library days under the app's own rules: 14-day borrows, 5 books,
-// 3 reservations, 3-day holds, PHP 5 per late day, no borrowing with an overdue borrow or unpaid fine.
+// 2 reservations, 3-day holds, PHP 5 per late day, no borrowing with an overdue borrow or unpaid fine.
 // The same time always gives the same data, so reports and records agree with each other.
 
 const DAY = 86_400_000;
@@ -11,7 +11,7 @@ const MINUTE = 60_000;
 const MANILA = 8 * 3_600_000;
 export const BORROW_DAYS = 14;
 export const MAX_BORROWS = 5;
-export const MAX_RESERVATIONS = 3;
+export const MAX_RESERVATIONS = 2;
 export const HOLD_DAYS = 3;
 export const FINE_PER_DAY = 5;
 const OPEN = 8 * 60;
@@ -320,7 +320,13 @@ export function buildDemoFixtures(ids: DemoIds, now: Date) {
         // The demo patron always ends with two borrows and one hold to show.
         const picks = books.filter((book) => freeCopy(book.id) && !hasTitle(user, book.id)).slice(0, 3);
         for (const book of picks.slice(0, Math.max(0, 2 - openBorrows(user).length))) checkout(user, freeCopy(book.id)!.id, tick(), actor);
-        if (openReservations(user).length < MAX_RESERVATIONS) reserve(user, picks[2].id, tick());
+        if (!openReservations(user).some((row) => row.status === 'READY' && Date.parse(row.hold_expires_at!) > end)) {
+          if (openReservations(user).length >= MAX_RESERVATIONS) {
+            const drop = openReservations(user).find((row) => row.status === 'ACTIVE');
+            if (drop) { drop.status = 'CANCELLED'; compressQueue(drop.book_id); }
+          }
+          if (openReservations(user).length < MAX_RESERVATIONS) reserve(user, picks[2].id, tick());
+        }
         continue;
       }
       const intent = random();

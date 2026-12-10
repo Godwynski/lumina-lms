@@ -1097,7 +1097,9 @@ describe('Auth & Settings UI Components', () => {
       { id: 'set-1', key: 'borrow_period_days', value: '5', description: 'Borrowing days', updated_at: '' },
       { id: 'set-2', key: 'max_borrow_limit', value: '2', description: 'Max borrow', updated_at: '' },
       { id: 'set-3', key: 'overdue_fine_per_day', value: '5', description: 'Fine', updated_at: '' },
-      { id: 'set-4', key: 'hold_expiry_days', value: '7', description: 'Hold expiry', updated_at: '' },
+      { id: 'set-4', key: 'hold_expiry_days', value: '3', description: 'Hold expiry', updated_at: '' },
+      { id: 'set-5', key: 'max_reservations_per_student', value: '2', description: 'Max holds', updated_at: '' },
+      { id: 'set-6', key: 'due_soon_reminder_days', value: '1', description: 'Reminder days', updated_at: '' },
     ];
     const baseCategories: Category[] = [
       { id: 'cat-1', name: 'Science', slug: 'science', description: 'Science books', created_at: '' },
@@ -1121,6 +1123,10 @@ describe('Auth & Settings UI Components', () => {
       });
 
       expect(handle.container).toHaveTextContent(DEFAULT_POLICIES.borrow_period_days.label);
+      expect(handle.container).toHaveTextContent('Pickup Hold Window');
+      expect(handle.container).toHaveTextContent('Maximum Active Holds');
+      expect(findButtonByText(handle.container, 'Reservations')).toBeUndefined();
+      expect(handle.container).not.toHaveTextContent('Simulation Engine');
       expect(handle.container).toHaveTextContent('Lifecycle');
 
       // The book limit is fixed text, so edit the closing time 17:00 -> 18:00
@@ -1132,7 +1138,7 @@ describe('Auth & Settings UI Components', () => {
       expect(handle.container).toHaveTextContent('1 unsaved changes');
 
       // Attempting to switch category opens Unsaved Policy Changes dialog
-      await clickElement(findButtonByText(handle.container, 'Reservations'));
+      await clickElement(findButtonByText(handle.container, 'Broadcasts'));
       const unsavedDialog = document.body.querySelector('[role="dialog"]');
       expect(unsavedDialog).toHaveTextContent('Unsaved Policy Changes');
       await clickElement(findButtonByText(unsavedDialog!, 'Cancel'));
@@ -1228,23 +1234,24 @@ describe('Auth & Settings UI Components', () => {
       expect(mockToastSuccess).toHaveBeenCalledWith('All unsaved changes discarded');
       expect(handle.container).not.toHaveTextContent('unsaved changes');
 
-      // 2. Edit again and Discard & Move to Reservations
+      // 2. Edit again and Discard & Move to Broadcasts
       const refreshedClosingInput = handle.container.querySelector('input[type="time"]') as HTMLInputElement;
       await typeIntoInput(refreshedClosingInput, '18:30');
-      await clickElement(findButtonByText(handle.container, 'Reservations'));
+      await clickElement(findButtonByText(handle.container, 'Broadcasts'));
       const unsavedDialog = document.body.querySelector('[role="dialog"]')!;
       await clickElement(findButtonByText(unsavedDialog, 'Discard & Move'));
       expect(mockToastSuccess).toHaveBeenCalledWith('Changes discarded');
-      expect(handle.container).toHaveTextContent('Simulation Engine');
+      expect(handle.container).toHaveTextContent('Trigger Policies');
+      expect(handle.container).not.toHaveTextContent('Simulation Engine');
 
       // 3. Conflict resolution when server value updates while an edit is open
-      const holdInput = Array.from(handle.container.querySelectorAll('input')).find(
-        (inp) => (inp as HTMLInputElement).value === '7'
+      const reminderInput = handle.container.querySelector(
+        'input[aria-label="Due Date Reminder Timing (days)"]'
       ) as HTMLInputElement;
-      await typeIntoInput(holdInput, '10');
+      await typeIntoInput(reminderInput, '5');
 
       const updatedSettings = baseSettings.map((s) =>
-        s.key === 'hold_expiry_days' ? { ...s, value: '5' } : s
+        s.key === 'due_soon_reminder_days' ? { ...s, value: '3' } : s
       );
       await act(async () => {
         await handle.rerender(

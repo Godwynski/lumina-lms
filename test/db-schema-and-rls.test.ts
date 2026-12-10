@@ -249,6 +249,11 @@ describe('DB Schema, Constraints, Seeds & Triggers', () => {
     expect(DEFAULT_POLICIES.max_borrow_limit.example).toBe('Example: 2 books.');
     expect(DEFAULT_POLICIES.hold_expiry_days.value).toBe('3');
     expect(DEFAULT_POLICIES.hold_expiry_days.example).toBe('Example: 3 days.');
+    expect(DEFAULT_POLICIES.hold_expiry_days.validation).toMatchObject({ min: 3, max: 3 });
+    expect(DEFAULT_POLICIES.max_reservations_per_student.value).toBe('2');
+    expect(DEFAULT_POLICIES.max_reservations_per_student.example).toBe('Example: 2 books.');
+    expect(DEFAULT_POLICIES.max_reservations_per_student.validation).toMatchObject({ min: 2, max: 2 });
+    expect(settings.get('max_reservations_per_student')).toMatchObject({ value: '2', data_type: 'number' });
     expect(JSON.parse(DEFAULT_POLICIES.student_faq_list.value)[1].answer).toMatch(/circulation desk|librarian/i);
     expect(JSON.parse(DEFAULT_POLICIES.student_faq_list.value)[1].answer).not.toMatch(/report action/i);
     expect(settings.get('overdue_fine_per_day')).toMatchObject({ value: '5', data_type: 'number' });
@@ -273,12 +278,37 @@ describe('DB Schema, Constraints, Seeds & Triggers', () => {
     expect(isValidPolicyValue('overdue_fine_per_day', '5')).toBe(true);
     expect(isValidPolicyValue('overdue_fine_per_day', '4')).toBe(false);
     expect(isValidPolicyValue('overdue_fine_per_day', '6')).toBe(false);
+    expect(isValidPolicyValue('hold_expiry_days', '3')).toBe(true);
+    expect(isValidPolicyValue('hold_expiry_days', '2')).toBe(false);
+    expect(isValidPolicyValue('hold_expiry_days', '4')).toBe(false);
+    expect(isValidPolicyValue('max_reservations_per_student', '2')).toBe(true);
+    expect(isValidPolicyValue('max_reservations_per_student', '1')).toBe(false);
+    expect(isValidPolicyValue('max_reservations_per_student', '3')).toBe(false);
     expect(isValidPolicyValue('library_closing_time', '00:00')).toBe(true);
     expect(isValidPolicyValue('library_closing_time', '23:59')).toBe(true);
     expect(isValidPolicyValue('library_closing_time', '24:00')).toBe(false);
     expect(isValidPolicyValue('library_closing_time', '17:60')).toBe(false);
     expect(isValidPolicyValue('library_closing_time', '5:00')).toBe(false);
     expect(isValidPolicyValue('library_closing_time', '5 PM')).toBe(false);
+  });
+
+  it('applies 20261210160000_fixed_hold_limits.sql to set hold_expiry_days=3 and max_reservations_per_student=2', async () => {
+    await db.query(`UPDATE public.system_settings SET value = '7' WHERE key = 'hold_expiry_days'`);
+    await db.query(`UPDATE public.system_settings SET value = '3' WHERE key = 'max_reservations_per_student'`);
+
+    const migrationSql = fs.readFileSync(
+      path.resolve(process.cwd(), 'supabase/migrations/20261210160000_fixed_hold_limits.sql'),
+      'utf8'
+    );
+    await db.exec(migrationSql);
+
+    const after = await db.query<{ key: string; value: string }>(
+      `SELECT key, value FROM public.system_settings WHERE key IN ('hold_expiry_days', 'max_reservations_per_student') ORDER BY key`
+    );
+    expect(after.rows).toEqual([
+      { key: 'hold_expiry_days', value: '3' },
+      { key: 'max_reservations_per_student', value: '2' },
+    ]);
   });
 
   it('enforces table check constraints, unique indexes, and foreign key restrictions', async () => {

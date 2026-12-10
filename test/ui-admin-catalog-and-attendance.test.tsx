@@ -725,35 +725,45 @@ describe('Admin, Catalog & Attendance UI Components', () => {
       expect(shown.parentElement).toHaveTextContent('PHP / Day');
       expect(shown.parentElement).toHaveTextContent('Fixed');
       expect(onChange).not.toHaveBeenCalled();
-      expect(handle.container).toHaveTextContent('fixed penalty of 5 PHP');
+      expect(handle.container).toHaveTextContent('Charged for each calendar day a borrowed book is overdue.');
     });
 
-    it('shows both borrowing durations and the book limit as fixed text: 5 and 3 days, 2 books', async () => {
+    it('shows borrowing durations, book limit, hold window, and active holds as fixed text with no input element', async () => {
       const handle = await renderClient(
         <TooltipProvider>
           <PolicyField policyKey="borrow_period_days" value="5" initialValue="5" onChange={vi.fn()} disabled={false} loading={false} />
           <PolicyField policyKey="nonfiction_borrow_period_days" value="3" initialValue="3" onChange={vi.fn()} disabled={false} loading={false} />
           <PolicyField policyKey="max_borrow_limit" value="2" initialValue="2" onChange={vi.fn()} disabled={false} loading={false} />
+          <PolicyField policyKey="hold_expiry_days" value="3" initialValue="3" onChange={vi.fn()} disabled={false} loading={false} />
+          <PolicyField policyKey="max_reservations_per_student" value="2" initialValue="2" onChange={vi.fn()} disabled={false} loading={false} />
         </TooltipProvider>
       );
       expect(handle.container.querySelector('input')).toBeNull();
       const fiction = handle.container.querySelector('output[aria-label="Borrowing Duration (Fiction) (days)"]');
       const nonfiction = handle.container.querySelector('output[aria-label="Borrowing Duration (Non-fiction) (days)"]');
       const books = handle.container.querySelector('output[aria-label="Maximum Books Allowed (books)"]');
+      const holdWindow = handle.container.querySelector('output[aria-label="Pickup Hold Window (days)"]') as HTMLOutputElement;
+      const activeHolds = handle.container.querySelector('output[aria-label="Maximum Active Holds (books)"]') as HTMLOutputElement;
       expect(fiction).toHaveTextContent('5');
       expect(nonfiction).toHaveTextContent('3');
       expect(books).toHaveTextContent('2');
+      expect(holdWindow).toHaveTextContent('3');
+      expect(holdWindow.parentElement).toHaveTextContent('Days');
+      expect(holdWindow.parentElement).toHaveTextContent('Fixed');
+      expect(activeHolds).toHaveTextContent('2');
+      expect(activeHolds.parentElement).toHaveTextContent('Books');
+      expect(activeHolds.parentElement).toHaveTextContent('Fixed');
       expect(handle.container).toHaveTextContent('Days a non-fiction title can be kept');
-      expect(handle.container).toHaveTextContent('Set by the school and cannot be changed here.');
-      expect(handle.container.querySelectorAll('output')).toHaveLength(3);
+      expect(handle.container).not.toHaveTextContent('Set by the school and cannot be changed here.');
+      expect(handle.container.querySelectorAll('output')).toHaveLength(5);
     });
 
-    it('still lets an editable number (Maximum Active Holds) be typed within 1-10, snapping past the maximum', async () => {
+    it('still lets an editable number (Due Date Reminder Timing) be typed within 1-7, snapping past the maximum', async () => {
       const onChange = vi.fn();
       const onInvalidChange = vi.fn();
       const handle = await renderClient(
         <TooltipProvider>
-          <PolicyField policyKey="max_reservations_per_student" value="3" initialValue="3" onChange={onChange}
+          <PolicyField policyKey="due_soon_reminder_days" value="1" initialValue="1" onChange={onChange}
             onInvalidChange={onInvalidChange} disabled={false} loading={false} />
         </TooltipProvider>
       );
@@ -766,8 +776,8 @@ describe('Admin, Catalog & Attendance UI Components', () => {
       expect(onChange).toHaveBeenLastCalledWith('4');
 
       await typeIntoInput(input, '999');
-      expect(input.value).toBe('10');
-      expect(onChange).toHaveBeenLastCalledWith('10');
+      expect(input.value).toBe('7');
+      expect(onChange).toHaveBeenLastCalledWith('7');
       expect(handle.container.querySelector('[role="alert"]')).toBeNull();
 
       await typeIntoInput(input, '');
@@ -779,9 +789,9 @@ describe('Admin, Catalog & Attendance UI Components', () => {
       const handle = await renderClient(
         <TooltipProvider>
           <PolicyField
-            policyKey="hold_expiry_days"
-            value="5"
-            initialValue="3"
+            policyKey="due_soon_reminder_days"
+            value="3"
+            initialValue="1"
             onChange={vi.fn()}
             disabled={false}
             loading={false}
@@ -795,8 +805,8 @@ describe('Admin, Catalog & Attendance UI Components', () => {
         <TooltipProvider>
           <PolicyField
             policyKey="max_reservations_per_student"
-            value="3"
-            initialValue="3"
+            value="2"
+            initialValue="2"
             onChange={vi.fn()}
             disabled={false}
             loading={false}
@@ -804,6 +814,8 @@ describe('Admin, Catalog & Attendance UI Components', () => {
         </TooltipProvider>
       );
       expect(handle.container).toHaveTextContent('Books');
+      expect(handle.container).toHaveTextContent('Fixed');
+      expect(handle.container.querySelector('input')).toBeNull();
       expect(handle.container).not.toHaveTextContent('Modified');
     });
 

@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { 
   ShieldCheck, 
   History, 
-  Ticket, 
   HelpCircle, 
   User, 
   RefreshCw,
@@ -20,7 +19,6 @@ import { cn } from "@/lib/utils";
 import { PolicyCommitModal } from "../PolicyCommitModal";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CategoryManagement } from "../CategoryManagement";
-import { PolicySimulationPanel } from "../PolicySimulationPanel";
 import { PolicyField } from "./PolicyField";
 import { AnnualResetTool, RunMaintenanceTool, TestEmailTool } from "../../settings/SettingsShared";
 import { SystemAnnouncement } from "../system-announcement";
@@ -31,7 +29,6 @@ import { toast } from "sonner";
 
 const CATEGORY_MAP: Record<string, { label: string; icon: React.ElementType; group: string }> = {
   circulation: { label: "Circulation", icon: History, group: "System Core" },
-  reservations: { label: "Reservations", icon: Ticket, group: "System Core" },
   identity: { label: "Identity", icon: User, group: "System Data" },
   categories: { label: "Categories", icon: Tag, group: "System Data" },
   broadcasts: { label: "Broadcasts", icon: Megaphone, group: "Communication" },
@@ -178,7 +175,6 @@ export function PolicyLayout({
   const sidebarItems = useMemo(() => {
     const items = [
       { id: "circulation", ...CATEGORY_MAP.circulation },
-      { id: "reservations", ...CATEGORY_MAP.reservations },
       { id: "identity", ...CATEGORY_MAP.identity },
       { id: "categories", ...CATEGORY_MAP.categories },
       { id: "broadcasts", ...CATEGORY_MAP.broadcasts },
@@ -455,15 +451,6 @@ export function PolicyLayout({
                       loading={loading}
                     />
                   ))}
-                  {activeCategory === "reservations" && (
-                    <div className="mt-10 pt-10 border-t border-border/50">
-                      <div className="mb-6">
-                        <h2 className="text-sm font-semibold text-foreground">Simulation Engine</h2>
-                        <p className="text-xs text-muted-foreground leading-relaxed">Preview the impact of reservation policies on system throughput.</p>
-                      </div>
-                      <PolicySimulationPanel formData={formData} />
-                    </div>
-                  )}
                 </div>
               )}
              </TooltipProvider>

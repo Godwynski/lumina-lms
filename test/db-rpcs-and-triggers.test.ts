@@ -1,7 +1,7 @@
 // @vitest-environment node
 import fs from 'node:fs';
 import path from 'node:path';
-import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { PGlite } from '@electric-sql/pglite';
 import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
 import { uuid_ossp } from '@electric-sql/pglite/contrib/uuid_ossp';
@@ -90,10 +90,8 @@ const UNDO_FICTION_PERIODS_SQL = fs.readFileSync(path.resolve(process.cwd(), 'su
 const SEED_SETTINGS_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261210110000_seed_hold_and_reminder_settings.sql'), 'utf8');
 const BOOK_CONDITION_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261209120000_book_condition_check.sql'), 'utf8');
 const ATOMIC_AUDIT_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261202200000_atomic_audit_writes.sql'), 'utf8');
-const UNDO_ATOMIC_AUDIT_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/rollback/20261202_undo_atomic_audit_writes.sql'), 'utf8');
 
 const NEW_COPY_QUEUE_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261202220000_new_copies_join_hold_queue.sql'), 'utf8');
-const UNDO_NEW_COPY_QUEUE_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/rollback/20261202_undo_new_copies_join_hold_queue.sql'), 'utf8');
 const ALERTS_SQL = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261204090000_consistent_library_alerts.sql'), 'utf8');
 
 async function bootLuminaDb(): Promise<PGlite> {
@@ -1598,7 +1596,6 @@ describe('Reservation, Search, Ownership Transfer, Analytics, Bulk & Cron RPCs',
     });
     const { bookId: book2Id } = await createBookWithCopies(db, { title: 'Compilers', copyStatuses: ['BORROWED'] });
     const { bookId: book3Id } = await createBookWithCopies(db, { title: 'OS Concepts', copyStatuses: ['BORROWED'] });
-    const { bookId: book4Id } = await createBookWithCopies(db, { title: 'Networks', copyStatuses: ['BORROWED'] });
 
     // Mismatched actor -> UNAUTHORIZED
     const unauth = await withRole(db, 'authenticated', student1.id, (tx) =>
@@ -1654,17 +1651,20 @@ describe('Reservation, Search, Ownership Transfer, Analytics, Bulk & Cron RPCs',
     );
     expect(r2.rows[0].res).toMatchObject({ ok: true, status: 'ACTIVE', queue_position: 1 });
 
-    // Staff reserves on behalf of student1 up to max_reservations_per_student (default 3)
-    await withRole(db, 'authenticated', sa.id, (tx) =>
-      tx.query(`SELECT public.create_reservation_atomic($1, $2, $3)`, [sa.id, book2Id, student1.id])
+    // Staff reserves on behalf of student1 up to max_reservations_per_student (fixed at 2)
+    const secondHold = await withRole(db, 'authenticated', sa.id, (tx) =>
+      tx.query<{ res: Record<string, unknown> }>(
+        `SELECT public.create_reservation_atomic($1, $2, $3) AS res`,
+        [sa.id, book2Id, student1.id]
+      )
     );
-    await withRole(db, 'authenticated', sa.id, (tx) =>
-      tx.query(`SELECT public.create_reservation_atomic($1, $2, $3)`, [sa.id, book3Id, student1.id])
-    );
+    expect(secondHold.rows[0].res).toMatchObject({ ok: true, status: 'ACTIVE', queue_position: 1 });
+
+    // A 3rd active hold for student1 is blocked with RESERVATION_LIMIT
     const overLimit = await withRole(db, 'authenticated', student1.id, (tx) =>
       tx.query<{ res: Record<string, unknown> }>(
         `SELECT public.create_reservation_atomic($1, $2) AS res`,
-        [student1.id, book4Id]
+        [student1.id, book3Id]
       )
     );
     expect(overLimit.rows[0].res).toMatchObject({ ok: false, code: 'RESERVATION_LIMIT' });

@@ -446,6 +446,16 @@ describe('lib/actions/policy-constants', () => {
     expect(isValidPolicyValue('nonfiction_borrow_period_days', '2')).toBe(false);
     expect(isValidPolicyValue('nonfiction_borrow_period_days', '5')).toBe(false);
 
+    // Hold window (3 days) and active hold limit (2 books) are fixed under circulation
+    expect(DEFAULT_POLICIES.hold_expiry_days.category).toBe('circulation');
+    expect(DEFAULT_POLICIES.max_reservations_per_student.category).toBe('circulation');
+    expect(isValidPolicyValue('hold_expiry_days', '3')).toBe(true);
+    expect(isValidPolicyValue('hold_expiry_days', '2')).toBe(false);
+    expect(isValidPolicyValue('hold_expiry_days', '4')).toBe(false);
+    expect(isValidPolicyValue('max_reservations_per_student', '2')).toBe(true);
+    expect(isValidPolicyValue('max_reservations_per_student', '1')).toBe(false);
+    expect(isValidPolicyValue('max_reservations_per_student', '3')).toBe(false);
+
     // JSON policies
     expect(isValidPolicyValue('academic_programs', '["BSCS","BSIT"]')).toBe(true);
     expect(isValidPolicyValue('academic_programs', '{bad json')).toBe(false);

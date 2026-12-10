@@ -74,7 +74,6 @@ import { SupportFAQManager } from '@/components/admin/policies/SupportFAQManager
 import { PolicyField } from '@/components/admin/policies/PolicyField';
 import { PolicyLayout } from '@/components/admin/policies/PolicyLayout';
 import { PolicyCommitModal } from '@/components/admin/PolicyCommitModal';
-import { PolicySimulationPanel } from '@/components/admin/PolicySimulationPanel';
 import { AuditLogClient } from '@/components/admin/AuditLogClient';
 import { AuditLogExportModal } from '@/components/admin/AuditLogExportModal';
 import { AuditSubjectFilter, AuditSubjectChip } from '@/components/admin/AuditSubjectFilter';
@@ -527,29 +526,12 @@ describe('Admin & Policies UI Components', () => {
   });
 
   // ───────────────────────────────────────────────────────────────────────────
-  // 4. PolicySimulationPanel
-  // ───────────────────────────────────────────────────────────────────────────
-  describe('PolicySimulationPanel', () => {
-    it('displays configured hold_expiry_days and defaults to 7 when missing', async () => {
-      const handle = await renderClient(
-        <PolicySimulationPanel formData={{ hold_expiry_days: '10' }} />
-      );
-      expect(handle.container).toHaveTextContent('Hold Period');
-      expect(handle.container).toHaveTextContent('10 Day Reservation');
-      expect(handle.container).toHaveTextContent('Items are held for 10 days before expiration.');
-
-      await handle.rerender(<PolicySimulationPanel formData={{}} />);
-      expect(handle.container).toHaveTextContent('7 Day Reservation');
-    });
-  });
-
-  // ───────────────────────────────────────────────────────────────────────────
-  // 5. PolicyLayout
+  // 4. PolicyLayout
   // ───────────────────────────────────────────────────────────────────────────
   describe('PolicyLayout', () => {
     const baseSettings: PolicySetting[] = [
       { id: 'set-1', key: 'max_borrow_limit', value: '2', description: 'Max books', updated_at: '2026-01-01T00:00:00Z' },
-      { id: 'set-2', key: 'hold_expiry_days', value: '7', description: 'Hold days', updated_at: '2026-01-01T00:00:00Z' },
+      { id: 'set-2', key: 'hold_expiry_days', value: '3', description: 'Hold days', updated_at: '2026-01-01T00:00:00Z' },
       { id: 'set-3', key: 'library_closing_time', value: '17:00', description: 'Closing', updated_at: '2026-01-01T00:00:00Z' },
     ];
     const sampleCategories: Category[] = [
@@ -576,14 +558,17 @@ describe('Admin & Policies UI Components', () => {
       expect(handle.container.querySelector('main')).toBeNull();
       expect(handle.container.querySelector('h2')).toHaveTextContent('Borrowing Duration');
 
-      // Admin does not see Lifecycle
+      // Admin does not see Lifecycle, and Reservations category / Simulation Engine are removed
       expect(findButtonByText(handle.container, 'Lifecycle')).toBeUndefined();
+      expect(findButtonByText(handle.container, 'Reservations')).toBeUndefined();
+      expect(handle.container).not.toHaveTextContent('Simulation Engine');
       expect(handle.container).toHaveTextContent('Borrowing Duration');
 
-      // Switch to Reservations -> PolicySimulationPanel appears
-      await clickElement(findButtonByText(handle.container, 'Reservations'));
-      expect(handle.container).toHaveTextContent('Simulation Engine');
-      expect(handle.container).toHaveTextContent('7 Day Reservation');
+      // Circulation lists Pickup Hold Window and Maximum Active Holds as fixed outputs
+      expect(handle.container).toHaveTextContent('Pickup Hold Window');
+      expect(handle.container).toHaveTextContent('Maximum Active Holds');
+      expect(handle.container.querySelector('output[aria-label="Pickup Hold Window (days)"]')).toHaveTextContent('3');
+      expect(handle.container.querySelector('output[aria-label="Maximum Active Holds (books)"]')).toHaveTextContent('2');
 
       // Switch to Categories -> resolves categoriesPromise
       await clickElement(findButtonByText(handle.container, 'Categories'));
@@ -640,7 +625,7 @@ describe('Admin & Policies UI Components', () => {
       expect(handle.container).toHaveTextContent('1 unsaved changes');
 
       // Trying to switch section prompts Unsaved Policy Changes dialog
-      await clickElement(findButtonByText(handle.container, 'Reservations'));
+      await clickElement(findButtonByText(handle.container, 'Broadcasts'));
       expect(document.body).toHaveTextContent('Unsaved Policy Changes');
       await clickElement(findButtonByText(document.body, 'Cancel'));
       expect(handle.container).toHaveTextContent('Borrowing Duration');
@@ -1546,8 +1531,8 @@ describe('Admin & Policies UI Components', () => {
             />
             <PolicyField
               policyKey="max_reservations_per_student"
-              value="4"
-              initialValue="4"
+              value="2"
+              initialValue="2"
               onChange={onChange}
               onInvalidChange={vi.fn()}
               disabled={false}
@@ -1601,14 +1586,16 @@ describe('Admin & Policies UI Components', () => {
       expect(onChange).toHaveBeenLastCalledWith('5');
       expect(fieldHandle.container.querySelector('[role="alert"]')).toBeNull();
 
-      const numInput = fieldHandle.container.querySelector(
-        'input[aria-label="Maximum Active Holds (books)"]'
-      ) as HTMLInputElement;
-      await typeIntoInput(numInput, '2');
-      await act(async () => {
-        numInput.dispatchEvent(new FocusEvent('blur', { bubbles: true }));
-      });
-      expect(onChange).toHaveBeenCalledWith('2');
+      // Maximum Active Holds is fixed at 2 books with no input element
+      expect(
+        fieldHandle.container.querySelector('input[aria-label="Maximum Active Holds (books)"]')
+      ).toBeNull();
+      const maxHoldsOutput = fieldHandle.container.querySelector(
+        'output[aria-label="Maximum Active Holds (books)"]'
+      ) as HTMLOutputElement;
+      expect(maxHoldsOutput).toHaveTextContent('2');
+      expect(maxHoldsOutput.parentElement).toHaveTextContent('Books');
+      expect(maxHoldsOutput.parentElement).toHaveTextContent('Fixed');
       cleanupClients();
 
       // PolicyLayout: broadcasts unsaved draft Discard & Move, server conflict "Use their value", and failed commit
