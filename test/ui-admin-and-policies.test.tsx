@@ -632,7 +632,7 @@ describe('Admin & Policies UI Components', () => {
       const borrowInput = handle.container.querySelector(
         'input[aria-label="Borrowing Duration (days)"]'
       ) as HTMLInputElement;
-      await typeIntoInput(borrowInput, '9');
+      await typeIntoInput(borrowInput, '3');
 
       expect(handle.container).toHaveTextContent('1 unsaved changes');
 
@@ -656,7 +656,7 @@ describe('Admin & Policies UI Components', () => {
           method: 'POST',
           body: JSON.stringify({
             key: 'borrow_period_days',
-            value: '9',
+            value: '3',
             description:
               'The number of days a student is allowed to keep a borrowed book before it is marked overdue.',
             reason: 'Adjusting standard term borrowing duration',
@@ -680,7 +680,7 @@ describe('Admin & Policies UI Components', () => {
       const borrowInput = handle.container.querySelector(
         'input[aria-label="Borrowing Duration (days)"]'
       ) as HTMLInputElement;
-      await typeIntoInput(borrowInput, '9');
+      await typeIntoInput(borrowInput, '3');
 
       // Server pushes new value for borrow_period_days while user has local edit
       await handle.rerender(
@@ -1599,11 +1599,11 @@ describe('Admin & Policies UI Components', () => {
       const numInput = fieldHandle.container.querySelector(
         'input[aria-label="Borrowing Duration (days)"]'
       ) as HTMLInputElement;
-      await typeIntoInput(numInput, '8');
+      await typeIntoInput(numInput, '2');
       await act(async () => {
         numInput.dispatchEvent(new FocusEvent('blur', { bubbles: true }));
       });
-      expect(onChange).toHaveBeenCalledWith('8');
+      expect(onChange).toHaveBeenCalledWith('2');
       cleanupClients();
 
       // PolicyLayout: broadcasts unsaved draft Discard & Move, server conflict "Use their value", and failed commit
@@ -1640,7 +1640,7 @@ describe('Admin & Policies UI Components', () => {
       const borrowInput = layoutHandle.container.querySelector(
         'input[aria-label="Borrowing Duration (days)"]'
       ) as HTMLInputElement;
-      await typeIntoInput(borrowInput, '12');
+      await typeIntoInput(borrowInput, '4');
 
       await layoutHandle.rerender(
         <PolicyLayout
@@ -1655,7 +1655,7 @@ describe('Admin & Policies UI Components', () => {
       expect(layoutHandle.container).not.toHaveTextContent('unsaved changes');
 
       // Make another edit and test failed commit toast
-      await typeIntoInput(borrowInput, '11');
+      await typeIntoInput(borrowInput, '3');
       await clickElement(findButtonByText(layoutHandle.container, 'Review Changes'));
       await typeIntoInput(document.body.querySelector('textarea') as HTMLTextAreaElement, 'Test commit failure reason');
       await clickElement(findButtonByText(document.body, 'Confirm & Commit'));

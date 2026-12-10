@@ -731,10 +731,10 @@ describe('Admin, Catalog & Attendance UI Components', () => {
       expect(onChange).toHaveBeenLastCalledWith('15');
       expect(handle.container.querySelector('[role="alert"]')).toBeNull();
 
-      // Typing past the maximum (500) snaps back to the maximum instead of showing an error.
+      // Typing past the maximum (25) snaps back to the maximum instead of showing an error.
       await typeIntoInput(input, '999');
-      expect(input.value).toBe('500');
-      expect(onChange).toHaveBeenLastCalledWith('500');
+      expect(input.value).toBe('25');
+      expect(onChange).toHaveBeenLastCalledWith('25');
       expect(onInvalidChange).toHaveBeenLastCalledWith(false);
       expect(input).not.toHaveAttribute('aria-invalid');
       expect(handle.container.querySelector('[role="alert"]')).toBeNull();

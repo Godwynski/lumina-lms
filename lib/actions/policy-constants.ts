@@ -24,7 +24,7 @@ export const DEFAULT_POLICIES: Record<string, PolicyConfig> = {
     example: "Example: 5 days.",
     category: "circulation",
     icon: "Calendar",
-    validation: { min: 1, max: 14, type: "number" }
+    validation: { min: 1, max: 5, type: "number" }
   },
   max_borrow_limit: { 
     value: "2", 
@@ -38,11 +38,11 @@ export const DEFAULT_POLICIES: Record<string, PolicyConfig> = {
   overdue_fine_per_day: {
     value: "5",
     label: "Daily Overdue Fine",
-    description: "The penalty amount in PHP charged per day after a borrowed book passes its due date.",
-    example: "Example: 5 PHP per day.",
+    description: "A flat penalty in PHP for each calendar day a borrowed book is overdue. The rate does not increase day to day. Capped at 25 PHP.",
+    example: "Example: 5 PHP per day, so 3 days late = 15 PHP.",
     category: "circulation",
     icon: "Clock",
-    validation: { min: 0, max: 500, type: "number" }
+    validation: { min: 0, max: 25, type: "number" }
   },
   hold_expiry_days: { 
     value: "3",
