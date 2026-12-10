@@ -8,6 +8,7 @@ import {
   typeIntoInput,
   submitForm,
 } from './helpers/render';
+import { withLive } from './helpers/realtime';
 
 // --- External boundary mocks ---
 const mockRouterReplace = vi.fn();
@@ -830,7 +831,7 @@ describe('Circulation & History UI Components', () => {
 
       let handle!: Awaited<ReturnType<typeof renderClient>>;
       await act(async () => {
-        handle = await renderClient(
+        handle = await renderClient(withLive(
           <Suspense fallback={<div>Loading...</div>}>
             <HistoryContent
               historyPromise={historyPromise}
@@ -840,8 +841,9 @@ describe('Circulation & History UI Components', () => {
               searchQuery=""
               userRole={props.userRole ?? 'librarian'}
             />
-          </Suspense>
-        );
+          </Suspense>,
+          { userId: 'user-1', isStaff: (props.userRole ?? 'librarian') !== 'patron' },
+        ));
       });
       // Allow use(historyPromise) resolution to flush
       await act(async () => {
@@ -1111,10 +1113,10 @@ describe('Circulation & History UI Components', () => {
     });
 
     it('shows Paid/Condoned badge when fine_settled_at is set, hides action buttons for student role, and refreshes on realtime callback', async () => {
-      const realtimeCallbacks: Array<() => void> = [];
+      let broadcast: (message: { event: string; payload: unknown }) => void = () => {};
       const mockChannel = {
-        on: vi.fn().mockImplementation((_evt: string, _filter: unknown, cb: () => void) => {
-          realtimeCallbacks.push(cb);
+        on: vi.fn().mockImplementation((type: string, _filter: unknown, cb: (message: { event: string; payload: unknown }) => void) => {
+          if (type === 'broadcast') broadcast = cb;
           return mockChannel;
         }),
         subscribe: vi.fn().mockReturnThis(),
@@ -1150,12 +1152,13 @@ describe('Circulation & History UI Components', () => {
       expect(findButtonByExactText(container, 'Settle')).toBeUndefined();
       expect(findButtonByExactText(container, 'Return / Settle')).toBeUndefined();
 
-      // Trigger realtime postgres_changes callback
-      expect(realtimeCallbacks.length).toBeGreaterThan(0);
+      // A live borrowing change (patron's own topic) triggers one merged refresh
+      mockRouterRefresh.mockClear();
       await act(async () => {
-        realtimeCallbacks[0]();
+        broadcast({ event: 'borrowing_records', payload: { op: 'UPDATE', rows: [{ id: 'rec-student-unpaid' }] } });
+        await new Promise((resolve) => setTimeout(resolve, 800));
       });
-      expect(mockRouterRefresh).toHaveBeenCalled();
+      expect(mockRouterRefresh).toHaveBeenCalledTimes(1);
     });
 
     it('handles dialog Cancel, settle failure toast, borrower & book detail modals, and Clear All Filters', async () => {

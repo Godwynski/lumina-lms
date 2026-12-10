@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { FineSettlementDialog } from "@/components/common/FineSettlementDialog";
 import { toast } from "sonner";
-import { createClient } from "@/lib/supabase/client";
+import { useLiveRefresh } from '@/components/providers/RealtimeProvider';
 import { cn, formatDisplayDate } from "@/lib/utils";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -146,45 +146,8 @@ export default function HistoryContent({
     setLocalSearch(searchQuery);
   }, [searchQuery]);
 
-  // Realtime refresh with startTransition wrapping router.refresh()
-  useEffect(() => {
-    const supabase = createClient();
-    const channelName = `history-realtime-${Math.random().toString(36).slice(2, 7)}`;
-    const channel = supabase
-      .channel(channelName)
-      .on(
-        'postgres_changes', 
-        { event: '*', schema: 'public', table: 'borrowing_records' }, 
-        () => {
-          startTransition(() => {
-            router.refresh();
-          });
-        }
-      )
-      .on(
-        'postgres_changes', 
-        { event: '*', schema: 'public', table: 'book_copies' }, 
-        () => {
-          startTransition(() => {
-            router.refresh();
-          });
-        }
-      )
-      .on(
-        'postgres_changes', 
-        { event: '*', schema: 'public', table: 'books' }, 
-        () => {
-          startTransition(() => {
-            router.refresh();
-          });
-        }
-      )
-      .subscribe();
-
-    return () => {
-      void supabase.removeChannel(channel);
-    };
-  }, [router, startTransition]);
+  // Live: one merged page refresh when borrowing records change (staff: all; patrons: their own).
+  useLiveRefresh(['borrowing_records']);
 
   const updateFilters = useCallback((updates: Record<string, string | number>) => {
     const params = new URLSearchParams(searchParams.toString());

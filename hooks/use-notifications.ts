@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useState, useCallback, useRef, useMemo } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { toast } from 'sonner'
+import { useLiveChanges } from '@/components/providers/RealtimeProvider'
 
 export interface Notification {
   id: string
@@ -109,7 +110,6 @@ export function useNotificationsState(enabled = true) {
     if (!enabled || !supabase) return
     const client = supabase
     let active = true
-    let channel: ReturnType<typeof client.channel> | null = null
 
     async function setupNotifications() {
       // getSession() reads the session locally (no network round-trip). It is only used for
@@ -126,51 +126,6 @@ export function useNotificationsState(enabled = true) {
       userIdRef.current = user.id
 
       await fetchNotifications(user.id)
-      if (!active) return
-
-      // Subscribe to new notifications with a unique channel name to avoid collisions
-      const channelName = `notifications-${user.id}-${crypto.randomUUID()}`
-      channel = client
-        .channel(channelName)
-        .on(
-          'postgres_changes',
-          {
-            event: 'INSERT',
-            schema: 'public',
-            table: 'notifications',
-            filter: `user_id=eq.${user.id}`,
-          },
-          (payload) => {
-            if (!active) return
-            const newNotification = payload.new as Notification
-            setNotifications(prev => prev.some(n => n.id === newNotification.id) ? prev : [newNotification, ...prev])
-            
-            // Show toast (deduplicated by notification ID)
-            toast.info(newNotification.title, {
-              id: `notification-${newNotification.id}`,
-              description: newNotification.content,
-            })
-          }
-        )
-        .on(
-          'postgres_changes',
-          {
-            event: 'UPDATE',
-            schema: 'public',
-            table: 'notifications',
-            filter: `user_id=eq.${user.id}`,
-          },
-          (payload) => {
-            if (!active) return
-            const updated = payload.new as Notification
-            setNotifications(prev => prev.map(n => n.id === updated.id ? updated : n))
-          }
-        )
-        .subscribe((status) => {
-          if (!active) return
-          // Reload on every (re)subscribe: closes the gap between the first fetch and the channel going live.
-          if (status === 'SUBSCRIBED') void fetchNotifications(user.id)
-        })
     }
 
     setupNotifications()
@@ -188,11 +143,35 @@ export function useNotificationsState(enabled = true) {
       window.removeEventListener('focus', refreshVisible);
       window.removeEventListener('online', refreshVisible);
       document.removeEventListener('visibilitychange', refreshVisible);
-      if (channel) {
-        client.removeChannel(channel)
-      }
     }
   }, [enabled, supabase, fetchNotifications])
+
+  // Live: this user's notifications arrive on their private topic (full rows). A (re)join reloads
+  // the list, which also closes the gap between the first fetch and the channel going live.
+  useLiveChanges(['notifications'], (change) => {
+    const userId = userIdRef.current
+    if (!enabled || !userId) return
+    if (change.op === 'RESYNC') {
+      void fetchNotifications(userId)
+      return
+    }
+    const rows = (change.rows as unknown as Notification[]).filter(n => n.user_id === userId)
+    if (change.op === 'INSERT') {
+      setNotifications(prev => {
+        const seen = new Set(prev.map(n => n.id))
+        return [...rows.filter(n => !seen.has(n.id)).reverse(), ...prev]
+      })
+      for (const n of rows) {
+        toast.info(n.title, { id: `notification-${n.id}`, description: n.content })
+      }
+    } else if (change.op === 'UPDATE') {
+      const byId = new Map(rows.map(n => [n.id, n]))
+      setNotifications(prev => prev.map(n => byId.get(n.id) ?? n))
+    } else if (change.op === 'DELETE') {
+      const gone = new Set(rows.map(n => n.id))
+      setNotifications(prev => prev.filter(n => !gone.has(n.id)))
+    }
+  })
 
   const unreadCount = olderUnread + notifications.filter(n => !n.is_read).length
 

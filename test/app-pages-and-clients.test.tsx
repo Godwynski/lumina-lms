@@ -73,6 +73,16 @@ const mockResetPasswordForEmail = vi.fn();
 const mockUpdateUser = vi.fn();
 const mockChannelOn = vi.fn();
 const mockChannelSubscribe = vi.fn();
+/** Delivers a Broadcast-from-Database message to the shared realtime channel (latest join). */
+async function deliverLive(table: string, rows: Record<string, unknown>[] = [{}]) {
+  const handler = mockChannelOn.mock.calls.filter(([type]) => type === 'broadcast').at(-1)?.[2] as
+    | ((message: { event: string; payload: unknown }) => void)
+    | undefined;
+  expect(handler).toBeDefined();
+  await act(async () => {
+    handler?.({ event: table, payload: { op: 'UPDATE', rows } });
+  });
+}
 const mockRemoveChannel = vi.fn();
 const mockClientChannel = vi.fn();
 const mockCreateBrowserClient = vi.fn();
@@ -417,6 +427,7 @@ import type { Book, Category, User } from '@/lib/types';
 import type { AnalyticsSummary } from '@/lib/actions/analytics';
 import type { AttendanceRecord } from '@/lib/actions/attendance';
 import type { BookDetail, AvailabilityStatus } from '@/components/catalog/types';
+import { withLive } from './helpers/realtime';
 
 function findButtonByText(root: ParentNode, text: string): HTMLButtonElement | undefined {
   return Array.from(root.querySelectorAll('button')).find((btn) =>
@@ -2125,11 +2136,11 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
         totalUsers: 50,
       });
 
-      const { container } = await renderClient(
+      const { container } = await renderClient(withLive(
         <Suspense fallback={<div>Loading</div>}>
           <AnalyticsClient statsPromise={statsPromise} role="super_admin" />
         </Suspense>
-      );
+      ));
       await act(async () => {
         await Promise.resolve();
       });
@@ -2175,14 +2186,10 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
 
       // Trigger realtime callback with fake timers
       vi.useFakeTimers();
-      const realtimeHandler = mockChannelOn.mock.calls.find(
-        ([event]) => event === 'postgres_changes'
-      )?.[2] as (() => void) | undefined;
-      expect(realtimeHandler).toBeDefined();
       const beforeCount = mockGetAnalyticsSummary.mock.calls.length;
+      await deliverLive('borrowing_records');
       await act(async () => {
-        realtimeHandler?.();
-        vi.advanceTimersByTime(550);
+        vi.advanceTimersByTime(800);
       });
       vi.useRealTimers();
       expect(mockGetAnalyticsSummary.mock.calls.length).toBeGreaterThan(beforeCount);
@@ -2332,7 +2339,7 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
       mockGetAttendanceHistoryPage.mockImplementation(async ({ page, search }: { page: number; search?: string }) =>
         attendancePage(search === 'Maria' ? [todayRecords[1]] : allRecords, page));
 
-      const { container } = await renderClient(
+      const { container } = await renderClient(withLive(
         <Suspense fallback={<div>Loading</div>}>
           <AttendanceClient
             systemTodayPromise={Promise.resolve(todayRecords)}
@@ -2342,7 +2349,7 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
             userId="staff-1"
           />
         </Suspense>
-      );
+      ));
       await act(async () => {
         await Promise.resolve();
       });
@@ -2474,11 +2481,8 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
       expect(document.body).toHaveTextContent('Elena Cruz');
 
       // Trigger realtime update
-      const realtimeCb = mockChannelOn.mock.calls.find(
-        ([event]) => event === 'postgres_changes'
-      )?.[2] as (() => Promise<void>) | undefined;
+      await deliverLive('attendance');
       await act(async () => {
-        await realtimeCb?.();
         await new Promise((resolve) => setTimeout(resolve, 350));
       });
       expect(mockGetAttendanceHistory).toHaveBeenCalled();
@@ -2488,7 +2492,7 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
       mockScannerRef.cameraOpen = true;
       mockScannerRef.hasMultipleCameras = true;
 
-      const staffRender = await renderClient(
+      const staffRender = await renderClient(withLive(
         <Suspense fallback={<div>Loading</div>}>
           <AttendanceClient
             systemTodayPromise={Promise.resolve([])}
@@ -2498,7 +2502,7 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
             userId="staff-2"
           />
         </Suspense>
-      );
+      ));
       await act(async () => {
         await Promise.resolve();
       });
@@ -2514,7 +2518,7 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
       const personalRecords = Array.from({ length: 12 }, (_, i) =>
         makeRecord(`p-${i}`, 'Student Self', '2024-0001', i > 0)
       );
-      const personalRender = await renderClient(
+      const personalRender = await renderClient(withLive(
         <Suspense fallback={<div>Loading</div>}>
           <AttendanceClient
             personalHistoryPromise={Promise.resolve(personalRecords)}
@@ -2522,7 +2526,7 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
             userId="stu-99"
           />
         </Suspense>
-      );
+      ));
       await act(async () => {
         await Promise.resolve();
       });
@@ -2531,12 +2535,9 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
       expect(personalRender.container).toHaveTextContent('Showing 1-10 of 12');
 
       // Trigger personal realtime refresh (latest subscription belongs to personalRender)
-      const realtimeCb = mockChannelOn.mock.calls
-        .filter(([event]) => event === 'postgres_changes')
-        .at(-1)?.[2] as (() => Promise<void>) | undefined;
       mockGetAttendanceHistory.mockResolvedValueOnce(personalRecords.slice(0, 1));
+      await deliverLive('attendance');
       await act(async () => {
-        await realtimeCb?.();
         await new Promise((resolve) => setTimeout(resolve, 350));
       });
       expect(mockGetAttendanceHistory).toHaveBeenCalledWith('stu-99');
@@ -2567,7 +2568,7 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
       ];
 
       mockSearchParams = new URLSearchParams('category=cat-1');
-      const { container } = await renderClient(
+      const { container } = await renderClient(withLive(
         <Suspense fallback={<div>Loading</div>}>
           <StudentCatalogClient
             booksPromise={Promise.resolve({ books, total: 20, hasMore: true })}
@@ -2582,7 +2583,7 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
             }}
           />
         </Suspense>
-      );
+      ));
       await act(async () => {
         await Promise.resolve();
       });
@@ -2610,12 +2611,9 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
 
       // Realtime subscription triggers router.refresh after debounce
       vi.useFakeTimers();
-      const realtimeCb = mockChannelOn.mock.calls.find(
-        ([event]) => event === 'postgres_changes'
-      )?.[2] as (() => void) | undefined;
+      await deliverLive('books');
       await act(async () => {
-        realtimeCb?.();
-        vi.advanceTimersByTime(550);
+        vi.advanceTimersByTime(800);
       });
       vi.useRealTimers();
       expect(mockRouterRefresh).toHaveBeenCalled();

@@ -3,12 +3,13 @@ import { createRoot, Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { UserDetailClient } from '@/app/(authenticated)/users/[id]/UserDetailClient';
 import type { User } from '@/lib/types';
-const mocks = vi.hoisted(() => ({ refresh: vi.fn(), fetch: vi.fn(), realtime: null as null | ((payload: unknown) => void) }));
+import { liveSocket, withLive } from './helpers/realtime';
+const mocks = vi.hoisted(() => ({ refresh: vi.fn(), fetch: vi.fn() }));
 vi.mock('next/navigation', () => { const router = { refresh: mocks.refresh }; return { useRouter: () => router }; });
-vi.mock('@/lib/supabase/client', () => ({ createClient: () => {
-  const channel = { on: vi.fn((_event, filter, handler) => { if (filter.table === 'profiles') mocks.realtime = handler; return channel; }), subscribe: vi.fn(() => channel) };
-  return { channel: () => channel, removeChannel: vi.fn() };
-} }));
+vi.mock('@/lib/supabase/client', async () => {
+  const { liveSocket } = await import('./helpers/live-socket');
+  return { createClient: () => ({ channel: liveSocket.channel, removeChannel: liveSocket.removeChannel }) };
+});
 vi.mock('@/components/ui/select', () => ({
   Select: ({ value, onValueChange, disabled, children }: { value: string; onValueChange: (value: string) => void; disabled?: boolean; children: ReactNode }) => <select value={value} disabled={disabled} onChange={event => onValueChange(event.target.value)}>{children}</select>,
   SelectTrigger: () => null, SelectValue: () => null, SelectContent: ({ children }: { children: ReactNode }) => <>{children}</>,
@@ -66,10 +67,24 @@ it('labels the assistant permission Inventory (default OFF) and does not dirty t
   await act(async () => toggle.click()); expect(save()).toBeDisabled();
 });
 
-it('accepts realtime saved profile updates while preserving an edited field', async () => {
-  await act(async () => root.render(<UserDetailClient initialUser={initial} currentRole="super_admin" />));
-  await edit('input', 'Draft assistant');
-  await act(async () => mocks.realtime!({ eventType: 'UPDATE', new: { id: initial.id, full_name: 'Server assistant', email: initial.email, role: initial.role, status: 'ACTIVE', department: 'Research', permissions: { view_admin_dashboard: false } } }));
+it('refreshes on a live change to this account and keeps an edited field when the saved profile arrives', async () => {
+  vi.useFakeTimers();
+  try {
+    await act(async () => root.render(withLive(<UserDetailClient initialUser={initial} currentRole="super_admin" />)));
+    await edit('input', 'Draft assistant');
+    mocks.refresh.mockClear();
+    await liveSocket.send('lumina:staff', 'profiles', 'UPDATE', [{ id: 'someone-else', status: 'ACTIVE' }]);
+    await act(async () => { vi.advanceTimersByTime(800); });
+    expect(mocks.refresh).not.toHaveBeenCalled();
+    await liveSocket.send('lumina:staff', 'profiles', 'UPDATE', [{ id: initial.id, status: 'ACTIVE' }]);
+    await act(async () => { vi.advanceTimersByTime(800); });
+    expect(mocks.refresh).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+  }
+  // The refreshed server data arrives as a new initialUser.
+  const saved = { ...initial, name: 'Server assistant', department: 'Research', permissions: { view_admin_dashboard: false } };
+  await act(async () => root.render(withLive(<UserDetailClient initialUser={saved} currentRole="super_admin" />)));
   expect(host.querySelector('input')).toHaveValue('Draft assistant');
   expect(host.querySelector('input[placeholder="e.g. IT, Admin"]')).toHaveValue('Research');
   expect(save()).toBeEnabled();

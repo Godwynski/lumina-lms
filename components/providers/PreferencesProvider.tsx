@@ -2,7 +2,7 @@
 
 import React, { createContext, useEffect, useState, useCallback, useRef, useContext } from "react";
 import { isAbortError } from "@/lib/error-utils";
-import { createClient } from "@/lib/supabase/client";
+import { useLiveChanges } from "@/components/providers/RealtimeProvider";
 import { type User } from "@supabase/supabase-js";
 import { type UserRole, type ProfileData } from "@/lib/types";
 
@@ -35,7 +35,6 @@ export function PreferencesProvider({
 }) {
   const isPromise = initialPreferences instanceof Promise;
   const resolvedRef = useRef(false);
-  const [supabase] = useState(() => createClient());
 
   const [preferences, setPreferences] = useState<Preferences>(
     isPromise ? {} : (initialPreferences as Preferences)
@@ -107,34 +106,14 @@ export function PreferencesProvider({
     return () => controller.abort();
   }, [fetchPreferences, initialPreferences]);
 
-  // Real-time subscription for profile and preference updates
-  useEffect(() => {
-    if (!user?.id) return;
-
-    const profileChannel = supabase
-      .channel(`app-profile-${user.id}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "profiles",
-          filter: `id=eq.${user.id}`,
-        },
-        (payload) => {
-          const newProfile = payload.new as ProfileData & { role?: string; status?: string };
-          setProfile(newProfile);
-          if (newProfile.role) {
-            setRole(newProfile.role.toLowerCase() as UserRole);
-          }
-        }
-      )
-      .subscribe();
-
-    return () => {
-      void supabase.removeChannel(profileChannel);
-    };
-  }, [user?.id, supabase]);
+  // Live: own profile changes (role, status, permissions) arrive on this user's private topic.
+  useLiveChanges(["profiles"], (change) => {
+    if (change.op !== "UPDATE" || !user?.id) return;
+    const own = change.rows.find((row) => row.id === user.id) as (ProfileData & { role?: string; status?: string }) | undefined;
+    if (!own || own.role === undefined) return;
+    setProfile(own);
+    setRole(own.role.toLowerCase() as UserRole);
+  });
 
   const updatePreferences = async (newPrefs: Preferences) => {
     setPreferences(prev => ({ ...prev, ...newPrefs }));

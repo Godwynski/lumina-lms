@@ -1,10 +1,23 @@
 'use client';
 
 import { use, useState, useEffect, useTransition, useCallback, useRef } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { ChevronDown, Clock, BookOpen, Library, FileBarChart } from 'lucide-react';
-import { TrendChart, CategoryPieChart, PeakHoursBarChart, ChartSkeleton } from './AnalyticsCharts';
+import { ChartSkeleton } from './ChartSkeleton';
+
+const TrendChart = dynamic(
+  () => import('./AnalyticsCharts').then((mod) => mod.TrendChart),
+  { ssr: false, loading: () => <ChartSkeleton title="Circulation Trends" /> }
+);
+const CategoryPieChart = dynamic(
+  () => import('./AnalyticsCharts').then((mod) => mod.CategoryPieChart),
+  { ssr: false, loading: () => <ChartSkeleton title="Category Distribution" /> }
+);
+const PeakHoursBarChart = dynamic(
+  () => import('./AnalyticsCharts').then((mod) => mod.PeakHoursBarChart),
+  { ssr: false, loading: () => <ChartSkeleton title="Peak Visiting Hours" /> }
+);
 import { getAnalyticsSummary, type AnalyticsSummary, type AnalyticsRange, type AnalyticsSelection } from '@/lib/actions/analytics';
 import { BookDetailModal } from '@/components/catalog/BookDetailModal';
 import { analyticsDates, validateDates, type AnalyticsDates } from '@/lib/analytics-dates';
@@ -12,7 +25,7 @@ import { Button } from '@/components/ui/button';
 import { AnalyticsDetailModal } from './AnalyticsDetailModal';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
-import { createClient } from '@/lib/supabase/client';
+import { useLiveChanges, useRealtime } from '@/components/providers/RealtimeProvider';
 
 type DashboardStats = {
   activeBorrows: number;
@@ -38,7 +51,7 @@ const RANGES: { label: string; value: AnalyticsRange }[] = [
 ];
 
 export function AnalyticsClient({ statsPromise, initialSummaryPromise, initialDates, role }: AnalyticsProps) {
-  const router = useRouter();
+  const realtime = useRealtime();
   const stats = use(statsPromise);
   const initialSummary = initialSummaryPromise ? use(initialSummaryPromise) : null;
   const [range, setRange] = useState<AnalyticsRange | 'custom'>('30d');
@@ -102,35 +115,12 @@ export function AnalyticsClient({ statsPromise, initialSummaryPromise, initialDa
     });
   }, [range, dates, loadSummary]);
 
-  const refreshTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const debouncedRefresh = useCallback(() => {
-    if (refreshTimeoutRef.current) clearTimeout(refreshTimeoutRef.current);
-    refreshTimeoutRef.current = setTimeout(() => {
-      loadSummary();
-      startTransition(() => {
-        router.refresh();
-      });
-    }, 500);
-  }, [loadSummary, router, startTransition]);
-
-  // Real-time Subscriptions
-  useEffect(() => {
-    const supabase = createClient();
-    const channelName = `analytics-live-${Math.random().toString(36).slice(2, 7)}`;
-
-    const channel = supabase
-      .channel(channelName)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'attendance' }, debouncedRefresh)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'borrowing_records' }, debouncedRefresh)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'books' }, debouncedRefresh)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, debouncedRefresh)
-      .subscribe();
-
-    return () => {
-      if (refreshTimeoutRef.current) clearTimeout(refreshTimeoutRef.current);
-      void supabase.removeChannel(channel);
-    };
-  }, [debouncedRefresh]);
+  // Live: reload the summary and the page when circulation, visits, titles or accounts change.
+  useLiveChanges(['attendance', 'borrowing_records', 'books', 'profiles'], (change) => {
+    if (change.op === 'RESYNC' && change.initial) return;
+    loadSummary();
+    realtime?.refreshSoon();
+  });
 
   return (
     <div className="space-y-5 animate-in fade-in duration-700">

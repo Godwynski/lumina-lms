@@ -35,7 +35,7 @@ import { ToolbarSearchField } from '@/components/common/ToolbarSearchField';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { AnimatePresence, m } from 'framer-motion';
 import { AdminTableShell } from '@/components/admin/AdminTableShell';
-import { createClient } from '@/lib/supabase/client';
+import { useLiveRefresh } from '@/components/providers/RealtimeProvider';
 import { BOOK_SORT_OPTIONS, bookColumnSort, normalizeBookSort, parseBookSort, type BookSortParam } from '@/lib/catalog-sort';
 import { CATALOG_PAGE_SIZES, DEFAULT_CATALOG_PAGE_SIZE, getCatalogPageSize } from '@/lib/catalog-page-size';
 
@@ -86,32 +86,8 @@ export function StudentCatalogClient({
   const reservations = use(reservationsPromise);
 
 
-  const refreshTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const debouncedRefresh = useCallback(() => {
-    if (refreshTimeoutRef.current) clearTimeout(refreshTimeoutRef.current);
-    refreshTimeoutRef.current = setTimeout(() => {
-      startTransition(() => {
-        router.refresh();
-      });
-    }, 500);
-  }, [router, startTransition]);
-
-  // Real-time synchronization (debounced; book_copies & borrowing_records propagate via books trigger)
-  useEffect(() => {
-    const supabase = createClient();
-    const channelName = `catalog-realtime-${Math.random().toString(36).slice(2, 7)}`;
-    const channel = supabase
-      .channel(channelName)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'books' }, debouncedRefresh)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'reservations' }, debouncedRefresh)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'categories' }, debouncedRefresh)
-      .subscribe();
-
-    return () => {
-      if (refreshTimeoutRef.current) clearTimeout(refreshTimeoutRef.current);
-      void supabase.removeChannel(channel);
-    };
-  }, [debouncedRefresh]);
+  // Live: availability, holds and categories (copy and borrow changes reach books through its count trigger).
+  useLiveRefresh(['books', 'reservations', 'categories']);
 
 
   // Build the initial map from server data

@@ -36,6 +36,10 @@ const mockServerSupabase = {
       data: { user: { id: 'staff-1', email: 'lib@lumina.edu' } },
       error: null,
     }),
+    getClaims: vi.fn().mockResolvedValue({
+      data: { claims: { sub: 'staff-1', email: 'lib@lumina.edu' } },
+      error: null,
+    }),
   },
   from: vi.fn((table: string) => {
     if (table === 'profiles') {

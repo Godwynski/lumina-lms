@@ -1,8 +1,8 @@
 'use client';
 
-import { use, useState, useTransition, useEffect, useCallback, useRef } from 'react';
+import { use, useState, useTransition } from 'react';
 import Link from 'next/link';
-import { createClient } from '@/lib/supabase/client';
+import { useBookDetailRealtime } from '@/hooks/use-book-detail-realtime';
 import { ArrowLeft, BookOpen } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { ReserveTitleButton } from '@/components/common/ReserveTitleButton';
@@ -25,54 +25,8 @@ export function StudentBookDetailClient({ bookPromise, availabilityPromise, id }
   const availability = use(availabilityPromise);
   const [isPending, startTransition] = useTransition();
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
-  const [supabase] = useState(() => createClient());
-
-  // Debounced router.refresh
-  const refreshTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const debouncedRefresh = useCallback(() => {
-    if (refreshTimeoutRef.current) clearTimeout(refreshTimeoutRef.current);
-    refreshTimeoutRef.current = setTimeout(() => {
-      startTransition(() => {
-        router.refresh();
-      });
-    }, 1500);
-  }, [router, startTransition]);
-
-  // Real-time synchronization
-  useEffect(() => {
-    const channel = supabase
-      .channel(`book-detail-${id}`)
-      .on('postgres_changes', { 
-        event: '*', 
-        schema: 'public', 
-        table: 'books', 
-        filter: `id=eq.${id}` 
-      }, () => {
-        debouncedRefresh();
-      })
-      .on('postgres_changes', { 
-        event: '*', 
-        schema: 'public', 
-        table: 'book_copies', 
-        filter: `book_id=eq.${id}` 
-      }, () => {
-        debouncedRefresh();
-      })
-      .on('postgres_changes', { 
-        event: '*', 
-        schema: 'public', 
-        table: 'reservations', 
-        filter: `book_id=eq.${id}` 
-      }, () => {
-        debouncedRefresh();
-      })
-      .subscribe();
-
-    return () => {
-      if (refreshTimeoutRef.current) clearTimeout(refreshTimeoutRef.current);
-      void supabase.removeChannel(channel);
-    };
-  }, [supabase, debouncedRefresh, id]);
+  // Live: this title, its copies and its holds (shared connection).
+  useBookDetailRealtime(id, () => startTransition(() => router.refresh()));
 
   if (!book) {
     return (

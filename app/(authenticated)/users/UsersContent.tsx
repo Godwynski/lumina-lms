@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useState, useMemo, useEffect, useCallback, use } from "react";
 import { Search, SlidersHorizontal } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
+import { useLiveChanges } from "@/components/providers/RealtimeProvider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CompactPagination } from "@/components/ui/compact-pagination";
@@ -46,7 +46,6 @@ interface UsersContentProps {
 
 export function UsersContent({ usersPromise, currentRole, initialTab = "all" }: UsersContentProps) {
   const initialData = use(usersPromise);
-  const supabase = useMemo(() => createClient(), []);
   const [users, setUsers] = useState<User[]>(initialData.users);
   const [isLoadingUsers, setIsLoadingUsers] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -127,27 +126,10 @@ export function UsersContent({ usersPromise, currentRole, initialTab = "all" }: 
     loadUsersRef.current = loadUsers;
   }, [loadUsers]);
 
-  // Realtime subscription
-  useEffect(() => {
-    const channelId = `users-realtime-${Math.random().toString(36).slice(2, 9)}`;
-    const channel = supabase
-      .channel(channelId)
-      .on(
-        'postgres_changes', 
-        { event: '*', schema: 'public', table: 'profiles' }, 
-        (payload) => {
-          console.info('Realtime change received for profiles:', payload);
-          void loadUsersRef.current();
-        }
-      )
-      .subscribe((status) => {
-        console.info(`Subscription status for ${channelId}:`, status);
-      });
-
-    return () => {
-      void supabase.removeChannel(channel);
-    };
-  }, [supabase]);
+  // Live: reload the directory page when any account changes.
+  useLiveChanges(['profiles'], (change) => {
+    if (change.op !== 'RESYNC' || !change.initial) void loadUsersRef.current();
+  });
 
   const applySort = useCallback((value: UserDirectorySort) => {
     setSort(value);

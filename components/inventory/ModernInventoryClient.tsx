@@ -17,7 +17,7 @@ import { OverflowActionsMenu } from "@/components/common/OverflowActionsMenu";
 import { ToolbarSearchField } from "@/components/common/ToolbarSearchField";
 import { BatchOperationsDialog } from "./BatchOperationsDialog";
 import { saveRowsAsExcel, type ExportRow } from "@/lib/catalog-export";
-import { createClient } from "@/lib/supabase/client";
+import { useLiveRefresh } from "@/components/providers/RealtimeProvider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -138,63 +138,8 @@ export function ModernInventoryClient({
     setSearchQuery(urlQuery);
   }, [urlQuery]);
 
-  // Realtime subscription to refresh data
-  useEffect(() => {
-    const supabase = createClient();
-    const channelName = `inventory-realtime-${Math.random().toString(36).slice(2, 7)}`;
-    const channel = supabase
-      .channel(channelName)
-      .on(
-        'postgres_changes', 
-        { event: '*', schema: 'public', table: 'books' }, 
-        () => {
-          startTransition(() => {
-            router.refresh();
-          });
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'book_copies' },
-        () => {
-          startTransition(() => {
-            router.refresh();
-          });
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'borrowing_records' },
-        () => {
-          startTransition(() => {
-            router.refresh();
-          });
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'reservations' },
-        () => {
-          startTransition(() => {
-            router.refresh();
-          });
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'categories' },
-        () => {
-          startTransition(() => {
-            router.refresh();
-          });
-        }
-      )
-      .subscribe();
-
-    return () => {
-      void supabase.removeChannel(channel);
-    };
-  }, [router, startTransition]);
+  // Live: one merged refresh for title, copy, borrow, hold and category changes.
+  useLiveRefresh(['books', 'book_copies', 'borrowing_records', 'reservations', 'categories']);
 
   // Centralized navigation helper
   const updateParams = useCallback((updates: Record<string, string | number | null>) => {

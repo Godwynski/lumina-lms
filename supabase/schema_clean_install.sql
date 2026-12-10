@@ -360,7 +360,9 @@ CREATE INDEX IF NOT EXISTS books_title_id_idx ON public.books (title, id);
 CREATE INDEX IF NOT EXISTS books_author_id_idx ON public.books (author, id);
 CREATE INDEX IF NOT EXISTS books_available_copies_id_idx ON public.books (available_copies, id);
 CREATE INDEX IF NOT EXISTS books_created_at_id_idx ON public.books (created_at, id);
-CREATE INDEX IF NOT EXISTS book_copies_book_id_idx ON public.book_copies(book_id);
+-- (book_id, status) also serves book_id lookups; with books_active_id_idx it lets the dashboard copy count read indexes only.
+CREATE INDEX IF NOT EXISTS book_copies_book_id_status_idx ON public.book_copies(book_id, status);
+CREATE INDEX IF NOT EXISTS books_active_id_idx ON public.books(id) WHERE is_active;
 CREATE INDEX IF NOT EXISTS books_title_key_idx ON public.books (lower(btrim(title)), lower(btrim(author)));
 CREATE INDEX IF NOT EXISTS books_isbn_key_idx ON public.books (upper(regexp_replace(isbn, '[[:space:]-]', '', 'g')));
 -- The audit view joins on ids as text.
@@ -380,6 +382,7 @@ CREATE INDEX IF NOT EXISTS system_settings_updated_by_idx ON public.system_setti
 CREATE INDEX IF NOT EXISTS notifications_user_id_idx ON public.notifications(user_id);
 CREATE INDEX IF NOT EXISTS attendance_user_id_idx ON public.attendance(user_id);
 CREATE INDEX IF NOT EXISTS audit_logs_admin_id_idx ON public.audit_logs(admin_id);
+CREATE INDEX IF NOT EXISTS audit_logs_created_at_id_idx ON public.audit_logs(created_at DESC, id DESC);
 CREATE INDEX IF NOT EXISTS catalog_import_items_book_id_idx ON public.catalog_import_items(book_id);
 CREATE INDEX IF NOT EXISTS catalog_import_jobs_created_by_idx ON public.catalog_import_jobs(created_by);
 
@@ -479,6 +482,31 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION public.can_view_audit_log(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.can_view_audit_log(uuid) TO authenticated, service_role;
+
+-- Same rule as can_view_audit_log(), split so the audit_logs policy looks the caller up once per query
+-- instead of once per row (the log only grows).
+CREATE OR REPLACE FUNCTION public.audit_log_viewer_role()
+ RETURNS public.user_role
+ LANGUAGE sql
+ STABLE
+ SECURITY DEFINER
+ SET search_path = public, pg_temp
+AS $$
+  SELECT role FROM public.profiles WHERE id = (SELECT auth.uid()) AND status = 'ACTIVE';
+$$;
+
+CREATE OR REPLACE FUNCTION public.super_admin_ids()
+ RETURNS uuid[]
+ LANGUAGE sql
+ STABLE
+ SECURITY DEFINER
+ SET search_path = public, pg_temp
+AS $$
+  SELECT coalesce(array_agg(id), '{}') FROM public.profiles WHERE role = 'super_admin'::public.user_role;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.audit_log_viewer_role(), public.super_admin_ids() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.audit_log_viewer_role(), public.super_admin_ids() TO authenticated, service_role;
 
 -- Ensures every inserted profile gets a library card (even if inserted outside handle_new_user)
 CREATE OR REPLACE FUNCTION public.ensure_profile_library_card()
@@ -2100,21 +2128,27 @@ ALTER TABLE public.ui_preferences ENABLE ROW LEVEL SECURITY;
 -- attendance Policies (recorded by staff only; no self check-in/out)
 CREATE POLICY "Staff can insert attendance" ON public.attendance
   FOR INSERT TO authenticated
-  WITH CHECK (public.is_staff());
+  WITH CHECK ((SELECT public.is_staff()));
 
 CREATE POLICY "Attendance select policy" ON public.attendance
   FOR SELECT TO authenticated
-  USING (public.is_staff() OR (SELECT auth.uid()) = user_id);
+  USING ((SELECT public.is_staff()) OR (SELECT auth.uid()) = user_id);
 
 CREATE POLICY "Staff can update attendance" ON public.attendance
   FOR UPDATE TO authenticated
-  USING (public.is_staff())
-  WITH CHECK (public.is_staff());
+  USING ((SELECT public.is_staff()))
+  WITH CHECK ((SELECT public.is_staff()));
 
 -- audit_logs Policies
 CREATE POLICY "Managers can view permitted audit logs" ON public.audit_logs
   FOR SELECT TO authenticated
-  USING (public.can_view_audit_log(admin_id));
+  USING (
+    CASE (SELECT public.audit_log_viewer_role())
+      WHEN 'super_admin'::public.user_role THEN true
+      WHEN 'librarian'::public.user_role THEN admin_id IS NULL OR NOT (admin_id = ANY ((SELECT public.super_admin_ids())::uuid[]))
+      ELSE false
+    END
+  );
 
 -- book_copies Policies
 CREATE POLICY "Librarians can delete book_copies" ON public.book_copies
@@ -2124,7 +2158,7 @@ CREATE POLICY "Librarians can delete book_copies" ON public.book_copies
 -- Writes are librarian/super_admin only; student assistants go through the circulation RPCs
 CREATE POLICY "Librarians can insert book_copies" ON public.book_copies
   FOR INSERT TO authenticated
-  WITH CHECK (public.is_manager());
+  WITH CHECK ((SELECT public.is_manager()));
 
 -- Signed-in users only: anon must not read QR strings (GAP-027)
 CREATE POLICY "Book copies are viewable by signed-in users" ON public.book_copies
@@ -2133,8 +2167,8 @@ CREATE POLICY "Book copies are viewable by signed-in users" ON public.book_copie
 
 CREATE POLICY "Librarians can update book_copies" ON public.book_copies
   FOR UPDATE TO authenticated
-  USING (public.is_manager())
-  WITH CHECK (public.is_manager());
+  USING ((SELECT public.is_manager()))
+  WITH CHECK ((SELECT public.is_manager()));
 
 -- books Policies
 CREATE POLICY "Librarians can delete books" ON public.books
@@ -2143,7 +2177,7 @@ CREATE POLICY "Librarians can delete books" ON public.books
 
 CREATE POLICY "Librarians can insert books" ON public.books
   FOR INSERT TO authenticated
-  WITH CHECK (public.is_manager());
+  WITH CHECK ((SELECT public.is_manager()));
 
 -- Inline the active-staff check instead of calling public.is_staff() because
 -- EXECUTE on is_staff() is revoked from anon; referencing it in a TO public
@@ -2166,17 +2200,17 @@ CREATE POLICY "Books select policy" ON public.books
 
 CREATE POLICY "Librarians can update books" ON public.books
   FOR UPDATE TO authenticated
-  USING (public.is_manager())
-  WITH CHECK (public.is_manager());
+  USING ((SELECT public.is_manager()))
+  WITH CHECK ((SELECT public.is_manager()));
 
 -- borrowing_records Policies
 CREATE POLICY "Librarians can insert borrowing records" ON public.borrowing_records
   FOR INSERT TO authenticated
-  WITH CHECK (public.is_manager());
+  WITH CHECK ((SELECT public.is_manager()));
 
 CREATE POLICY "Borrowing records select policy" ON public.borrowing_records
   FOR SELECT TO authenticated
-  USING (public.is_staff() OR (SELECT auth.uid()) = user_id);
+  USING ((SELECT public.is_staff()) OR (SELECT auth.uid()) = user_id);
 
 -- catalog_import_jobs & catalog_import_items Policies
 CREATE POLICY "import_staff_read" ON public.catalog_import_jobs
@@ -2203,8 +2237,8 @@ CREATE POLICY "import_staff_read" ON public.catalog_import_items
 
 CREATE POLICY "Librarians can update borrowing records" ON public.borrowing_records
   FOR UPDATE TO authenticated
-  USING (public.is_manager())
-  WITH CHECK (public.is_manager());
+  USING ((SELECT public.is_manager()))
+  WITH CHECK ((SELECT public.is_manager()));
 
 -- categories Policies
 CREATE POLICY "Librarians can delete categories" ON public.categories
@@ -2213,7 +2247,7 @@ CREATE POLICY "Librarians can delete categories" ON public.categories
 
 CREATE POLICY "Librarians can insert categories" ON public.categories
   FOR INSERT TO authenticated
-  WITH CHECK (public.is_manager());
+  WITH CHECK ((SELECT public.is_manager()));
 
 CREATE POLICY "Categories are viewable by everyone" ON public.categories
   FOR SELECT TO public
@@ -2221,19 +2255,19 @@ CREATE POLICY "Categories are viewable by everyone" ON public.categories
 
 CREATE POLICY "Librarians can update categories" ON public.categories
   FOR UPDATE TO authenticated
-  USING (public.is_manager())
-  WITH CHECK (public.is_manager());
+  USING ((SELECT public.is_manager()))
+  WITH CHECK ((SELECT public.is_manager()));
 
 -- borrow_idempotency Policies
 CREATE POLICY "Staff can manage borrow idempotency" ON public.borrow_idempotency
   FOR ALL TO authenticated
-  USING (public.is_staff())
-  WITH CHECK (public.is_staff());
+  USING ((SELECT public.is_staff()))
+  WITH CHECK ((SELECT public.is_staff()));
 
 -- library_cards Policies
 CREATE POLICY "Library cards select policy" ON public.library_cards
   FOR SELECT TO authenticated
-  USING (public.is_staff() OR (SELECT auth.uid()) = user_id);
+  USING ((SELECT public.is_staff()) OR (SELECT auth.uid()) = user_id);
 
 -- notifications Policies
 CREATE POLICY "Users can view own notifications" ON public.notifications
@@ -2252,37 +2286,37 @@ CREATE POLICY "Users can delete own notifications" ON public.notifications
 -- profiles Policies
 CREATE POLICY "Users can view own profile, staff can view all" ON public.profiles
   FOR SELECT TO authenticated
-  USING ((id = (SELECT auth.uid())) OR public.is_staff());
+  USING ((id = (SELECT auth.uid())) OR (SELECT public.is_staff()));
 
 -- Use public.is_manager() (SECURITY DEFINER) so updating profiles never recurses into SELECT policies.
 CREATE POLICY "Profiles update policy" ON public.profiles
   FOR UPDATE TO authenticated
-  USING (((SELECT auth.uid()) = id) OR public.is_manager())
-  WITH CHECK (((SELECT auth.uid()) = id) OR public.is_manager());
+  USING (((SELECT auth.uid()) = id) OR (SELECT public.is_manager()))
+  WITH CHECK (((SELECT auth.uid()) = id) OR (SELECT public.is_manager()));
 
 -- reservations Policies
 CREATE POLICY "Reservations select policy" ON public.reservations
   FOR SELECT TO authenticated
-  USING (public.is_staff() OR (SELECT auth.uid()) = user_id);
+  USING ((SELECT public.is_staff()) OR (SELECT auth.uid()) = user_id);
 
 CREATE POLICY "Librarians can insert reservations" ON public.reservations
   FOR INSERT TO authenticated
-  WITH CHECK (public.is_manager());
+  WITH CHECK ((SELECT public.is_manager()));
 
 CREATE POLICY "Librarians can update reservations" ON public.reservations
   FOR UPDATE TO authenticated
-  USING (public.is_manager())
-  WITH CHECK (public.is_manager());
+  USING ((SELECT public.is_manager()))
+  WITH CHECK ((SELECT public.is_manager()));
 
 CREATE POLICY "Librarians can delete reservations" ON public.reservations
   FOR DELETE TO authenticated
-  USING (public.is_manager());
+  USING ((SELECT public.is_manager()));
 
 -- return_idempotency Policies
 CREATE POLICY "Staff can manage return idempotency" ON public.return_idempotency
   FOR ALL TO authenticated
-  USING (public.is_staff())
-  WITH CHECK (public.is_staff());
+  USING ((SELECT public.is_staff()))
+  WITH CHECK ((SELECT public.is_staff()));
 
 -- system_settings Policies
 CREATE POLICY "System settings are viewable by signed-in users" ON public.system_settings
@@ -2436,16 +2470,16 @@ CREATE POLICY "Avatar User Delete" ON storage.objects
 -- Book Cover Policies (Restricted to Staff)
 CREATE POLICY "Staff insert book covers" ON storage.objects
   FOR INSERT TO authenticated
-  WITH CHECK (bucket_id = 'book-covers'::text AND public.is_staff());
+  WITH CHECK (bucket_id = 'book-covers'::text AND (SELECT public.is_staff()));
 
 CREATE POLICY "Staff update book covers" ON storage.objects
   FOR UPDATE TO authenticated
-  USING (bucket_id = 'book-covers'::text AND public.is_staff())
-  WITH CHECK (bucket_id = 'book-covers'::text AND public.is_staff());
+  USING (bucket_id = 'book-covers'::text AND (SELECT public.is_staff()))
+  WITH CHECK (bucket_id = 'book-covers'::text AND (SELECT public.is_staff()));
 
 CREATE POLICY "Staff delete book covers" ON storage.objects
   FOR DELETE TO authenticated
-  USING (bucket_id = 'book-covers'::text AND public.is_staff());
+  USING (bucket_id = 'book-covers'::text AND (SELECT public.is_staff()));
 
 -- Public Read access for public buckets (library-cards excluded to protect student PII)
 CREATE POLICY "Public Read" ON storage.objects
@@ -2457,7 +2491,7 @@ CREATE POLICY "Authorized view library cards" ON storage.objects
   FOR SELECT TO authenticated
   USING (
     bucket_id = 'library-cards'::text AND (
-      public.is_staff() OR
+      (SELECT public.is_staff()) OR
       (storage.foldername(name))[1] = ((SELECT auth.uid())::text) OR
       EXISTS (
         SELECT 1 FROM public.profiles
@@ -2474,20 +2508,89 @@ CREATE POLICY "Authorized view library cards" ON storage.objects
 -- Staff manage library cards in storage
 CREATE POLICY "Staff manage library card assets" ON storage.objects
   FOR ALL TO authenticated
-  USING (bucket_id = 'library-cards'::text AND public.is_staff())
-  WITH CHECK (bucket_id = 'library-cards'::text AND public.is_staff());
+  USING (bucket_id = 'library-cards'::text AND (SELECT public.is_staff()))
+  WITH CHECK (bucket_id = 'library-cards'::text AND (SELECT public.is_staff()));
 
 
--- 5. Enable Supabase Realtime Replication
-ALTER PUBLICATION supabase_realtime ADD TABLE public.profiles;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.categories;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.books;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.book_copies;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.borrowing_records;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.reservations;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.system_settings;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.notifications;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.attendance;
+-- 5. Realtime: Broadcast from Database (replaces postgres_changes)
+-- One private message per statement, not per row, and access is checked once per channel join,
+-- not per change per subscriber. Topics:
+--   lumina:catalog     any signed-in user; ids, book ids, status and titles only (no user ids)
+--   lumina:staff       active staff; ids, book/copy ids, user ids and status
+--   lumina:user:<uid>  that user only; their own full rows (at most 50 per message)
+CREATE OR REPLACE FUNCTION public.broadcast_change()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_rows_table text := CASE WHEN TG_OP = 'DELETE' THEN 'old_rows' ELSE 'new_rows' END;
+  v_owner text := NULLIF(TG_ARGV[1], '');
+  v_topic text;
+  v_rows jsonb;
+  v_user record;
+BEGIN
+  FOREACH v_topic IN ARRAY COALESCE(string_to_array(NULLIF(TG_ARGV[0], ''), ','), '{}') LOOP
+    EXECUTE format(
+      'SELECT COALESCE(jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
+         ''id'', j->''id'', ''key'', j->''key'', ''book_id'', j->''book_id'', ''book_copy_id'', j->''book_copy_id'',
+         ''status'', j->''status'', ''title'', j->''title'', ''user_id'', CASE WHEN %L = ''staff'' THEN j->''user_id'' END
+       ))), ''[]''::jsonb) FROM (SELECT to_jsonb(t) AS j FROM %I t LIMIT 50) x',
+      v_topic, v_rows_table) INTO v_rows;
+    IF jsonb_array_length(v_rows) > 0 THEN
+      PERFORM realtime.send(jsonb_build_object('op', TG_OP, 'rows', v_rows), TG_TABLE_NAME, 'lumina:' || v_topic, true);
+    END IF;
+  END LOOP;
+
+  IF v_owner IS NOT NULL THEN
+    FOR v_user IN EXECUTE format(
+      'SELECT j->>%L AS uid, jsonb_agg(j) AS rows FROM (SELECT to_jsonb(t) AS j FROM %I t) x
+        WHERE j->>%L IS NOT NULL GROUP BY 1', v_owner, v_rows_table, v_owner)
+    LOOP
+      PERFORM realtime.send(
+        jsonb_build_object('op', TG_OP, 'rows', (SELECT jsonb_agg(r) FROM (SELECT r FROM jsonb_array_elements(v_user.rows) r LIMIT 50) s)),
+        TG_TABLE_NAME, 'lumina:user:' || v_user.uid, true);
+    END LOOP;
+  END IF;
+  RETURN NULL;
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.broadcast_change() FROM PUBLIC, anon, authenticated;
+
+DO $$
+DECLARE
+  t record;
+BEGIN
+  FOR t IN SELECT * FROM (VALUES
+    ('books', 'catalog', ''), ('book_copies', 'catalog', ''), ('categories', 'catalog', ''),
+    ('system_settings', 'catalog', ''), ('reservations', 'catalog,staff', 'user_id'),
+    ('borrowing_records', 'staff', 'user_id'), ('attendance', 'staff', 'user_id'),
+    ('library_cards', 'staff', 'user_id'), ('profiles', 'staff', 'id'), ('notifications', '', 'user_id')
+  ) AS v(tbl, topics, owner) LOOP
+    EXECUTE format('DROP TRIGGER IF EXISTS broadcast_%1$s_insert ON public.%1$I', t.tbl);
+    EXECUTE format('DROP TRIGGER IF EXISTS broadcast_%1$s_update ON public.%1$I', t.tbl);
+    EXECUTE format('DROP TRIGGER IF EXISTS broadcast_%1$s_delete ON public.%1$I', t.tbl);
+    EXECUTE format('CREATE TRIGGER broadcast_%1$s_insert AFTER INSERT ON public.%1$I REFERENCING NEW TABLE AS new_rows
+      FOR EACH STATEMENT EXECUTE FUNCTION public.broadcast_change(%2$L, %3$L)', t.tbl, t.topics, t.owner);
+    EXECUTE format('CREATE TRIGGER broadcast_%1$s_update AFTER UPDATE ON public.%1$I REFERENCING NEW TABLE AS new_rows
+      FOR EACH STATEMENT EXECUTE FUNCTION public.broadcast_change(%2$L, %3$L)', t.tbl, t.topics, t.owner);
+    EXECUTE format('CREATE TRIGGER broadcast_%1$s_delete AFTER DELETE ON public.%1$I REFERENCING OLD TABLE AS old_rows
+      FOR EACH STATEMENT EXECUTE FUNCTION public.broadcast_change(%2$L, %3$L)', t.tbl, t.topics, t.owner);
+  END LOOP;
+END $$;
+
+DROP POLICY IF EXISTS "Lumina broadcast topics" ON realtime.messages;
+CREATE POLICY "Lumina broadcast topics" ON realtime.messages
+  FOR SELECT TO authenticated
+  USING (
+    extension = 'broadcast' AND (
+      (SELECT realtime.topic()) = 'lumina:catalog'
+      OR ((SELECT realtime.topic()) = 'lumina:staff' AND (SELECT public.is_staff()))
+      OR (SELECT realtime.topic()) = 'lumina:user:' || (SELECT auth.uid())::text
+    )
+  );
 
 
 

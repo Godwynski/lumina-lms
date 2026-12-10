@@ -2,7 +2,7 @@
 
 import { use, useMemo, useState, useRef, Suspense, useEffect, startTransition } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+import { useLiveRefresh } from "@/components/providers/RealtimeProvider";
 import { Button } from "@/components/ui/button";
 import { 
   ShieldCheck, 
@@ -82,35 +82,8 @@ export function PolicyLayout({
     }
   };
 
-  // Realtime synchronization
-  useEffect(() => {
-    const supabase = createClient();
-    const channel = supabase
-      .channel('policies-realtime')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'system_settings' },
-        () => {
-          startTransition(() => {
-            router.refresh();
-          });
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'categories' },
-        () => {
-          startTransition(() => {
-            router.refresh();
-          });
-        }
-      )
-      .subscribe();
-
-    return () => {
-      void supabase.removeChannel(channel);
-    };
-  }, [router]);
+  // Live: settings and categories edited elsewhere.
+  useLiveRefresh(['system_settings', 'categories']);
 
   const initialValues = useMemo(() => {
     const byKey = new Map(settings.map((s) => [s.key, s.value]));

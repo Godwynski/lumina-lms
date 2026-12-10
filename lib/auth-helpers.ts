@@ -1,5 +1,6 @@
 import { createClient } from './supabase/server';
 import { cache } from 'react';
+import type { User } from '@supabase/supabase-js';
 import { ProfileData, UserRole, UserPermissions } from './types';
 export type { UserRole, UserPermissions };
 
@@ -16,16 +17,35 @@ export const normalizeUserRole = (value: unknown): UserRole | null => {
   return null;
 };
 
+type Claims = { sub: string; email?: string; phone?: string; app_metadata?: object; user_metadata?: object; aud?: string | string[]; role?: string; is_anonymous?: boolean };
+
+/** The parts of the Supabase User the app reads (id, email, metadata), from verified token claims. */
+export function userFromClaims(claims: Claims): User {
+  return {
+    id: claims.sub,
+    email: claims.email,
+    phone: claims.phone,
+    app_metadata: (claims.app_metadata ?? {}) as User['app_metadata'],
+    user_metadata: (claims.user_metadata ?? {}) as User['user_metadata'],
+    aud: (Array.isArray(claims.aud) ? claims.aud[0] : claims.aud) ?? 'authenticated',
+    role: claims.role,
+    is_anonymous: claims.is_anonymous,
+    created_at: '',
+  };
+}
+
 const getAuthSession = cache(async () => {
   try {
     const supabase = await createClient();
-    const { data, error: userError } = await supabase.auth.getUser();
+    // getClaims() verifies the session token's signature locally (asymmetric signing keys), instead of
+    // a round trip to Supabase Auth on every render, refresh and server action. Account status is still
+    // read from profiles below, so blocked accounts are stopped on the next request.
+    const { data, error: claimsError } = await supabase.auth.getClaims();
 
-    // If an auth error occurred (such as refresh_token_not_found, expired session, etc.),
-    // treat the visitor as unauthenticated and return null cleanly.
-    if (userError || !data?.user) return null;
+    // Missing, expired or invalid token: treat the visitor as unauthenticated.
+    if (claimsError || !data?.claims?.sub) return null;
 
-    return { supabase, user: data.user };
+    return { supabase, user: userFromClaims(data.claims) };
   } catch {
     return null;
   }

@@ -59,6 +59,13 @@ const SUPABASE_PRELUDE = `
   $$;
 
   CREATE PUBLICATION supabase_realtime;
+  CREATE SCHEMA IF NOT EXISTS realtime;
+  CREATE TABLE IF NOT EXISTS realtime.messages (id bigserial PRIMARY KEY, topic text NOT NULL, extension text NOT NULL, payload jsonb, event text, private boolean DEFAULT true, inserted_at timestamptz DEFAULT now());
+  ALTER TABLE realtime.messages ENABLE ROW LEVEL SECURITY;
+  CREATE OR REPLACE FUNCTION realtime.send(payload jsonb, event text, topic text, private boolean DEFAULT true) RETURNS void LANGUAGE sql AS $$ INSERT INTO realtime.messages (topic, extension, payload, event, private) VALUES ($3, 'broadcast', $1, $2, $4) $$;
+  CREATE OR REPLACE FUNCTION realtime.topic() RETURNS text LANGUAGE sql STABLE AS $$ SELECT NULLIF(current_setting('realtime.topic', true), '') $$;
+  GRANT USAGE ON SCHEMA realtime TO anon, authenticated, service_role;
+  GRANT SELECT ON realtime.messages TO authenticated, service_role;
 
   GRANT USAGE ON SCHEMA public, auth, storage TO anon, authenticated, service_role;
   ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO anon, authenticated, service_role;

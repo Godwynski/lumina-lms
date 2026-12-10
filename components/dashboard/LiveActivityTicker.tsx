@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
-import { createClient } from '@/lib/supabase/client';
+import { useLiveChanges } from '@/components/providers/RealtimeProvider';
 import { getBookCopyTitle } from '@/lib/actions/dashboard';
 import { AnimatePresence, m } from 'framer-motion';
 import { Zap, BookOpen, History, X } from 'lucide-react';
@@ -66,43 +66,36 @@ function ToastItem({ event, onDismiss }: ToastItemProps) {
 
 export function LiveActivityTicker() {
   const [events, setEvents] = useState<LibraryEvent[]>([]);
-  const [supabase] = useState(() => createClient());
 
   const handleDismiss = useCallback((id: string) => {
     setEvents(prev => prev.filter(event => event.id !== id));
   }, []);
 
-  useEffect(() => {
-    const channel = supabase
-      .channel('live-tickers')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'borrowing_records' }, async (payload) => {
-        const bookCopyId = payload.new.book_copy_id;
-        if (!bookCopyId) return;
+  const addEvents = useCallback((added: LibraryEvent[]) => {
+    // Later rows are newer, so they go on top.
+    if (added.length) setEvents(prev => [...[...added].reverse(), ...prev].slice(0, 3));
+  }, []);
 
-        const bookTitle = await getBookCopyTitle(bookCopyId);
-        const event: LibraryEvent = {
-          id: payload.new.id,
-          type: payload.new.status === 'RETURNED' ? 'return' : 'borrow',
-          title: bookTitle,
-          timestamp: new Date().toISOString(),
-        };
-        setEvents(prev => [event, ...prev].slice(0, 3));
-      })
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'books' }, (payload) => {
-        const event: LibraryEvent = {
-          id: payload.new.id,
-          type: 'book_add',
-          title: payload.new.title,
-          timestamp: new Date().toISOString(),
-        };
-        setEvents(prev => [event, ...prev].slice(0, 3));
-      })
-      .subscribe();
-
-    return () => {
-      void supabase.removeChannel(channel);
-    };
-  }, [supabase]);
+  // Only new rows matter, and at most the three that fit on screen.
+  useLiveChanges(['borrowing_records', 'books'], (change) => {
+    if (change.op !== 'INSERT') return;
+    const rows = change.rows.slice(0, 3);
+    if (change.table === 'books') {
+      addEvents(rows.map((row) => ({
+        id: String(row.id),
+        type: 'book_add' as const,
+        title: String(row.title ?? 'New title'),
+        timestamp: new Date().toISOString(),
+      })));
+      return;
+    }
+    void Promise.all(rows.filter((row) => row.book_copy_id).map(async (row) => ({
+      id: String(row.id),
+      type: (row.status === 'RETURNED' ? 'return' : 'borrow') as LibraryEvent['type'],
+      title: await getBookCopyTitle(String(row.book_copy_id)),
+      timestamp: new Date().toISOString(),
+    }))).then(addEvents, () => undefined);
+  });
 
   return (
     <div

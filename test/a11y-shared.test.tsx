@@ -31,44 +31,18 @@ vi.mock('next/cache', () => ({
   unstable_cache: (fn: unknown) => fn,
 }));
 
-type RealtimeHandler = (payload: { new: Record<string, unknown> }) => void;
-const registeredChannels: Array<{
-  name: string;
-  handlers: Array<{ event: string; table?: string; callback: RealtimeHandler }>;
-}> = [];
-
-vi.mock('@/lib/supabase/client', () => ({
-  createClient: () => ({
-    channel: (name: string) => {
-      const entry = {
-        name,
-        handlers: [] as Array<{ event: string; table?: string; callback: RealtimeHandler }>,
-      };
-      registeredChannels.push(entry);
-      const builder = {
-        on: (
-          _type: string,
-          filter: { event?: string; table?: string },
-          callback: RealtimeHandler
-        ) => {
-          entry.handlers.push({
-            event: filter.event ?? '*',
-            table: filter.table,
-            callback,
-          });
-          return builder;
-        },
-        subscribe: () => builder,
-      };
-      return builder;
-    },
-    removeChannel: vi.fn().mockResolvedValue('ok'),
+vi.mock('@/lib/supabase/client', async () => {
+  const { liveSocket } = await import('./helpers/live-socket');
+  return { createClient: () => ({
+    channel: liveSocket.channel,
+    removeChannel: liveSocket.removeChannel,
     auth: {
       getUser: vi.fn().mockResolvedValue({ data: { user: null }, error: null }),
     },
-  }),
-}));
+  }) };
+});
 
+import { liveSocket, withLive } from './helpers/realtime';
 import { LuminaTable, type LuminaColumn } from '@/components/common/LuminaTable';
 import { BreadcrumbNav } from '@/components/layout/BreadcrumbNav';
 import { PreferencesProvider } from '@/components/providers/PreferencesProvider';
@@ -83,7 +57,6 @@ import type { BookDetail, AvailabilityStatus } from '@/components/catalog/types'
 
 describe('A11y fixes (shared, layout, dashboard, settings)', () => {
   beforeEach(() => {
-    registeredChannels.length = 0;
     mockPathname = '/dashboard';
     mockSearchParamsString = '';
     vi.stubGlobal(
@@ -249,17 +222,13 @@ describe('A11y fixes (shared, layout, dashboard, settings)', () => {
 
   it('LiveActivityTicker mounts a polite status live region before events arrive and gives its 24x24 close button an accessible name', async () => {
     vi.useFakeTimers();
-    const { container } = await renderClient(<LiveActivityTicker />);
+    const { container } = await renderClient(withLive(<LiveActivityTicker />));
 
     const liveRegion = container.querySelector('[role="status"][aria-live="polite"]');
     expect(liveRegion).not.toBeNull();
     expect(liveRegion?.textContent).toBe('');
 
-    const channel = registeredChannels.find((c) => c.name === 'live-tickers');
-    const bookInsert = channel?.handlers.find((h) => h.table === 'books')?.callback;
-    await act(async () => {
-      bookInsert?.({ new: { id: 'ev-1', title: 'Pragmatic Programmer' } });
-    });
+    await liveSocket.send('lumina:catalog', 'books', 'INSERT', [{ id: 'ev-1', title: 'Pragmatic Programmer' }]);
 
     expect(liveRegion).toHaveTextContent('Pragmatic Programmer');
     const closeBtn = liveRegion?.querySelector(

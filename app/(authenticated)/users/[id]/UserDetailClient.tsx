@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo, useRef, useCallback, startTransition } from "react";
+import { useState, useEffect, useRef, useCallback, startTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -25,8 +25,7 @@ import { Section } from "@/components/settings/SettingsShared";
 import { FieldGroup } from "@/components/common/FieldGroup";
 import { OverflowActionsMenu } from "@/components/common/OverflowActionsMenu";
 import { UserBorrowingHistorySection, type UserBorrowingHistoryData } from "@/components/users/UserBorrowingHistorySection";
-import { createClient } from "@/lib/supabase/client";
-import { mapProfileToUser } from "@/lib/utils/mappers";
+import { rowsHave, useLiveRefresh } from "@/components/providers/RealtimeProvider";
 import { bustAvatarCache } from "@/lib/utils/avatar-cache";
 import type { User } from "@/lib/types";
 import {
@@ -88,67 +87,10 @@ export function UserDetailClient({
 
   useEffect(() => { receiveUser(initialUser); }, [initialUser, receiveUser]);
   const [isSaving, setIsSaving] = useState(false);
-  const supabase = useMemo(() => createClient(), []);
 
-  const refreshTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const debouncedRefresh = useCallback(() => {
-    if (refreshTimeoutRef.current) clearTimeout(refreshTimeoutRef.current);
-    refreshTimeoutRef.current = setTimeout(() => {
-      startTransition(() => {
-        router.refresh();
-      });
-    }, 500);
-  }, [router]);
-
-  // Realtime subscription for profile changes (e.g. avatar updates from the user)
-  useEffect(() => {
-    const channelId = `user-detail-${initialUser.id}-${Math.random().toString(36).slice(2, 9)}`;
-    const channel = supabase
-      .channel(channelId)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "profiles",
-          filter: `id=eq.${initialUser.id}`,
-        },
-        (payload) => {
-          if (payload.eventType === "UPDATE") {
-            const updatedRow = payload.new as Record<string, unknown>;
-            const mapped = mapProfileToUser(updatedRow);
-            receiveUser({ ...savedUserRef.current, ...mapped, library_card: savedUserRef.current.library_card });
-          }
-          debouncedRefresh();
-        }
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "borrowing_records",
-          filter: `user_id=eq.${initialUser.id}`,
-        },
-        debouncedRefresh
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "library_cards",
-          filter: `user_id=eq.${initialUser.id}`,
-        },
-        debouncedRefresh
-      )
-      .subscribe();
-
-    return () => {
-      if (refreshTimeoutRef.current) clearTimeout(refreshTimeoutRef.current);
-      void supabase.removeChannel(channel);
-    };
-  }, [initialUser.id, supabase, debouncedRefresh, receiveUser]);
+  // Live: this account's profile, borrows and card. The refreshed initialUser flows back through receiveUser.
+  useLiveRefresh(['profiles', 'borrowing_records', 'library_cards'], (change) =>
+    rowsHave(change, change.table === 'profiles' ? 'id' : 'user_id', initialUser.id));
 
   // Modals
   const [permissionsOpen, setPermissionsOpen] = useState(false);

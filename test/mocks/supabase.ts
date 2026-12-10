@@ -177,7 +177,15 @@ export function createMockSupabaseClient(overrides?: {
     getSession: vi.fn().mockResolvedValue({ data: { session: null }, error: null }),
     signOut: vi.fn().mockResolvedValue({ error: null }),
     ...overrides?.auth,
-  };
+  } as { getUser: MockFn; getSession: MockFn; signOut: MockFn; getClaims?: MockFn; [key: string]: unknown };
+  // Like Supabase: getClaims() verifies the session token and returns its claims; here it
+  // reflects whichever user the test signed in through auth.getUser.
+  auth.getClaims ??= vi.fn(async () => {
+    const { data, error } = await auth.getUser();
+    const user = data?.user as { id: string; email?: string; app_metadata?: object; user_metadata?: object } | null;
+    if (error || !user) return { data: null, error: error ?? null };
+    return { data: { claims: { sub: user.id, email: user.email, app_metadata: user.app_metadata ?? {}, user_metadata: user.user_metadata ?? {}, role: 'authenticated', aud: 'authenticated' } }, error: null };
+  });
 
   const storageBucketMock = {
     list: vi.fn().mockResolvedValue({ data: [], error: null }),

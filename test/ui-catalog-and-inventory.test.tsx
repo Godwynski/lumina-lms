@@ -11,6 +11,7 @@ import {
   submitForm,
   pressKey,
 } from './helpers/render';
+import { withLive } from './helpers/realtime';
 
 /** Radix tabs switch on keyboard or mouse down, not a plain click. */
 const batchTab = (label: string) => pressKey(Array.from(document.querySelectorAll('[role="tab"]')).find((item) => item.textContent === label), 'Enter');
@@ -1351,7 +1352,8 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       expect(onOpenChange).toHaveBeenCalledWith(false);
 
       handle.unmount();
-      expect(removeChannelMock).toHaveBeenCalledWith(channelMock);
+      // The modal uses the tab's shared realtime connection; it never opens a channel of its own.
+      expect(removeChannelMock).not.toHaveBeenCalled();
     });
 
     it('toasts error when student book is not found and renders admin variant cleanly', async () => {
@@ -1387,10 +1389,10 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
     });
 
     it('renders read_only description, super_admin audit link, cover error fallback, cancel error, and realtime refresh', async () => {
-      const realtimeHandlers: Array<() => void> = [];
+      let broadcast: (message: { event: string; payload: unknown }) => void = () => {};
       const rtChannel = {
-        on: vi.fn().mockImplementation((_t: string, _f: unknown, cb: () => void) => {
-          realtimeHandlers.push(cb);
+        on: vi.fn().mockImplementation((type: string, _f: unknown, cb: (message: { event: string; payload: unknown }) => void) => {
+          if (type === 'broadcast') broadcast = cb;
           return rtChannel;
         }),
         subscribe: vi.fn().mockReturnThis(),
@@ -1428,7 +1430,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       });
 
       const onOpenChange = vi.fn();
-      const handle = await renderClient(
+      const handle = await renderClient(withLive(
         <PreferencesProvider
           initialPreferences={{ theme: 'light' }}
           initialRole="super_admin"
@@ -1440,7 +1442,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
             variant="read_only"
           />
         </PreferencesProvider>
-      );
+      ));
       await flushPromises();
 
       expect(document.body).toHaveTextContent('Strategic design patterns.');
@@ -1456,10 +1458,15 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       });
       expect(coverImg).toHaveAttribute('src', '/images/default-book-cover.png');
 
-      // Realtime callback triggers debounced fetchData
+      // A change to another title is ignored; a copy of this title triggers a debounced fetchData
       const initialCalls = mockGetBookPublicDetails.mock.calls.length;
       await act(async () => {
-        realtimeHandlers[0]?.();
+        broadcast({ event: 'book_copies', payload: { op: 'UPDATE', rows: [{ id: 'c-x', book_id: 'other-book' }] } });
+      });
+      await flushPromises(550);
+      expect(mockGetBookPublicDetails.mock.calls.length).toBe(initialCalls);
+      await act(async () => {
+        broadcast({ event: 'book_copies', payload: { op: 'UPDATE', rows: [{ id: 'c-1', book_id: 'book-ro' }] } });
       });
       await flushPromises(550);
       expect(mockGetBookPublicDetails.mock.calls.length).toBeGreaterThan(initialCalls);
@@ -1692,7 +1699,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
     function renderInventory(props: Partial<React.ComponentProps<typeof ModernInventoryClient>> = {}) {
       const canManage = props.canManage ?? true;
       const role = canManage ? 'librarian' : 'patron';
-      return renderClient(
+      return renderClient(withLive(
         <AnimationProvider>
           <PreferencesProvider
             initialPreferences={{ theme: 'light' }}
@@ -1710,7 +1717,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
             </BatchTaskProvider>
           </PreferencesProvider>
         </AnimationProvider>
-      );
+      ));
     }
 
     it('handles search submit, clear search, filter sheet toggles, reset all, and pagination', async () => {
@@ -1983,10 +1990,10 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
     });
 
     it('covers CSV import, duplicate copies toggle, validation errors, sorting, category toggles, and export error/ZIP branches', async () => {
-      const realtimeHandlers: Array<() => void> = [];
+      let broadcast: (message: { event: string; payload: unknown }) => void = () => {};
       const rtChannel = {
-        on: vi.fn().mockImplementation((_t: string, _f: unknown, cb: () => void) => {
-          realtimeHandlers.push(cb);
+        on: vi.fn().mockImplementation((type: string, _f: unknown, cb: (message: { event: string; payload: unknown }) => void) => {
+          if (type === 'broadcast') broadcast = cb;
           return rtChannel;
         }),
         subscribe: vi.fn().mockReturnThis(),
@@ -2004,11 +2011,13 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       const { container } = await renderInventory({ books: [], totalItems: 0 });
       await flushPromises();
 
-      // Realtime refresh triggers router.refresh()
+      // A live inventory change triggers one merged router.refresh()
       await act(async () => {
-        realtimeHandlers[0]?.();
+        broadcast({ event: 'books', payload: { op: 'UPDATE', rows: [{ id: 'book-1' }] } });
+        broadcast({ event: 'book_copies', payload: { op: 'UPDATE', rows: [{ id: 'c-1', book_id: 'book-1' }] } });
       });
-      expect(mockRouterRefresh).toHaveBeenCalled();
+      await flushPromises(800);
+      expect(mockRouterRefresh).toHaveBeenCalledTimes(1);
 
       // Debounced search + "Searching..." indicator when typed query differs from urlQuery
       const searchInput = container.querySelector('input[aria-label="Search inventory"]') as HTMLInputElement;

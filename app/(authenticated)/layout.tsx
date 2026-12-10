@@ -9,6 +9,7 @@ import { AccountPendingScreen } from "@/components/auth/AccountPendingScreen";
 import { NotificationsProvider } from "@/components/notifications/NotificationsProvider";
 import { SWRProvider } from "./_components/SWRProvider";
 import { BatchTaskProvider } from "@/components/providers/BatchTaskProvider";
+import { RealtimeProvider } from "@/components/providers/RealtimeProvider";
 import { cookies } from "next/headers";
 import { isAccessBlocked as checkAccessBlocked, needsOnboarding, type Profile } from "@/lib/auth/permissions";
 
@@ -53,6 +54,7 @@ export default async function ProtectedLayout({
 
   // ─── Shell returns immediately — streamed children fill in behind it ──────
   return (
+    <RealtimeProvider userId={me.user.id} isStaff={me.isStaff}>
     <PreferencesProvider 
       initialPreferences={preferences}
       initialRole={role}
@@ -89,5 +91,6 @@ export default async function ProtectedLayout({
         </BatchTaskProvider>
       </SWRProvider>
     </PreferencesProvider>
+    </RealtimeProvider>
   );
 }

@@ -17,14 +17,14 @@ import { Card } from '@/components/ui/card';
 import { CardLink, CardButton } from '@/components/ui/card-action';
 import { cancelReservation } from '@/lib/actions/reservations';
 import { toast } from 'sonner';
-import { useTransition, useMemo, useState, useEffect, use, useRef, useCallback } from 'react';
+import { useTransition, useMemo, useState, useEffect, use } from 'react';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import Image from 'next/image';
 
 import { resolveStudentId } from "@/lib/library-card-assets";
 import { DEFAULT_STUDENT_FAQS } from "@/lib/actions/policy-constants";
-import { createClient } from '@/lib/supabase/client';
+import { useLiveRefresh } from '@/components/providers/RealtimeProvider';
 import { Reservation, ProfileData, Book, Category } from '@/lib/types';
 import type { BorrowingRecord } from '@/lib/actions/history';
 
@@ -116,20 +116,11 @@ export function DashboardClient({
   const [mounted, setMounted] = useState(false);
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
-  const [supabase] = useState(() => createClient());
   const [selectedBookId, setSelectedBookId] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [showStaffCard, setShowStaffCard] = useState(true);
   
-  const refreshTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const debouncedRefresh = useCallback(() => {
-    if (refreshTimeoutRef.current) clearTimeout(refreshTimeoutRef.current);
-    refreshTimeoutRef.current = setTimeout(() => {
-      startTransition(() => {
-        router.refresh();
-      });
-    }, 500);
-  }, [router, startTransition]);
+
   
   // Unwrap promises using 'use' hook
   const stats = use(statsPromise);
@@ -143,59 +134,9 @@ export function DashboardClient({
   const profileData = profileResult.data;
   const activeBorrowsList = useMemo(() => stats.activeBorrowsList || [], [stats.activeBorrowsList]);
 
-  useEffect(() => {
-    // Unique channel name to avoid collisions
-    const isStaff = role === 'super_admin' || role === 'librarian' || role === 'library_staff';
-    const channelName = `dashboard-${user.id}-${Math.random().toString(36).slice(2, 9)}`;
-    const channel = supabase
-      .channel(channelName)
-      .on('postgres_changes', { 
-        event: '*', 
-        schema: 'public', 
-        table: 'borrowing_records',
-        ...(isStaff ? {} : { filter: `user_id=eq.${user.id}` })
-      }, () => {
-        debouncedRefresh();
-      })
-      .on('postgres_changes', { 
-        event: '*', 
-        schema: 'public', 
-        table: 'reservations',
-        ...(isStaff ? {} : { filter: `user_id=eq.${user.id}` })
-      }, () => {
-        debouncedRefresh();
-      })
-      // General data that affects the dashboard
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'library_cards' }, () => {
-        debouncedRefresh();
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'books' }, () => {
-        debouncedRefresh();
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'book_copies' }, () => {
-        debouncedRefresh();
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, () => {
-        debouncedRefresh();
-      })
-      .on('postgres_changes', { 
-        event: '*', 
-        schema: 'public', 
-        table: 'attendance',
-        ...(isStaff ? {} : { filter: `user_id=eq.${user.id}` })
-      }, () => {
-        debouncedRefresh();
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'system_settings' }, () => {
-        debouncedRefresh();
-      })
-      .subscribe();
-
-    return () => {
-      if (refreshTimeoutRef.current) clearTimeout(refreshTimeoutRef.current);
-      void supabase.removeChannel(channel);
-    };
-  }, [supabase, debouncedRefresh, user.id, role]);
+  // Live: one merged refresh. Patrons only receive their own borrows, holds, visits and card;
+  // books also changes when a copy is borrowed or returned (count trigger).
+  useLiveRefresh(['borrowing_records', 'reservations', 'library_cards', 'books', 'profiles', 'attendance', 'system_settings']);
 
   useEffect(() => {
     setMounted(true);

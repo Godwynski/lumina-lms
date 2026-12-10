@@ -2,6 +2,7 @@ import * as React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { renderClient, cleanupClients } from './helpers/render';
+import { withLive } from './helpers/realtime';
 
 // --- External boundary mocks ---
 const mockRouterReplace = vi.fn();
@@ -603,11 +604,12 @@ describe('Custom Hooks Behavioral Suite', () => {
     }
 
     it('loads initial notifications, marks read/all read, searches, loads more, and handles realtime events', async () => {
-      const handlers: Record<string, (payload: { new: Notification }) => void> = {};
+      let broadcast: (message: { event: string; payload: unknown }) => void = () => {};
+      const deliver = (op: string, row: Notification) => broadcast({ event: 'notifications', payload: { op, rows: [row] } });
       const mockChannel = {
         on: vi.fn().mockImplementation(
-          (_type: string, filter: { event: string }, cb: (payload: { new: Notification }) => void) => {
-            handlers[filter.event] = cb;
+          (type: string, _filter: unknown, cb: (message: { event: string; payload: unknown }) => void) => {
+            if (type === 'broadcast') broadcast = cb;
             return mockChannel;
           }
         ),
@@ -673,7 +675,7 @@ describe('Custom Hooks Behavioral Suite', () => {
       });
 
       let api!: ReturnType<typeof useNotifications>;
-      const handle = await renderClient(<NotificationsHarness onState={(s) => { api = s; }} />);
+      const handle = await renderClient(withLive(<NotificationsHarness onState={(s) => { api = s; }} />, { userId: 'user-1', isStaff: false }));
 
       expect(api.loading).toBe(false);
       expect(api.notifications).toHaveLength(50);
@@ -684,7 +686,7 @@ describe('Custom Hooks Behavioral Suite', () => {
       // Realtime INSERT prepends notification and shows toast
       const realtimeNew = makeNotification('n-rt-1', false, '2026-11-30T12:00:00Z');
       await act(async () => {
-        handlers.INSERT({ new: realtimeNew });
+        deliver('INSERT', realtimeNew);
       });
       expect(api.notifications[0].id).toBe('n-rt-1');
       expect(api.unreadCount).toBe(4);
@@ -695,7 +697,7 @@ describe('Custom Hooks Behavioral Suite', () => {
 
       // Realtime UPDATE updates existing item
       await act(async () => {
-        handlers.UPDATE({ new: { ...realtimeNew, is_read: true } });
+        deliver('UPDATE', { ...realtimeNew, is_read: true });
       });
       expect(api.notifications[0].is_read).toBe(true);
       expect(api.unreadCount).toBe(3);

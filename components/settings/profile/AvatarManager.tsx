@@ -2,16 +2,21 @@
 
 import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import { Camera, Loader2 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { createClient } from "@/lib/supabase/client";
 import { updateAvatarUrl, removeAvatar } from "@/lib/actions/profile";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { ImageCropper } from "./ImageCropper";
 import { usePreferences } from "@/components/providers/PreferencesProvider";
 import { bustAvatarCache } from "@/lib/utils/avatar-cache";
 import { hasImageSignature, validateImageFile } from "@/lib/image-utils";
+
+const ImageCropper = dynamic(
+  () => import("./ImageCropper").then((mod) => mod.ImageCropper),
+  { ssr: false }
+);
 
 const MAX_AVATAR_MB = 5;
 

@@ -36,7 +36,7 @@ import { AdminTableShell } from "@/components/admin/AdminTableShell";
 import { LuminaTable, type LuminaColumn } from "@/components/common/LuminaTable";
 import { TableSortSelect } from "@/components/common/TableSort";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { createClient } from "@/lib/supabase/client";
+import { useRealtime } from "@/components/providers/RealtimeProvider";
 import { CompactPagination } from "@/components/ui/compact-pagination";
 import { useScanner } from "@/hooks/use-scanner";
 import { useScanFeedback } from "@/hooks/use-scan-feedback";
@@ -194,6 +194,7 @@ export function AttendanceClient({
   const processingRef = useRef(false);
 
   const { playScanCue } = useScanFeedback();
+  const realtime = useRealtime();
 
   // Pagination states
   const [personalPage, setPersonalPage] = useState(1);
@@ -390,8 +391,7 @@ export function AttendanceClient({
 
   // Realtime subscription to refresh attendance logs across tabs automatically
   useEffect(() => {
-    const supabase = createClient();
-    const channelName = `attendance-updates-${Math.random().toString(36).slice(2, 7)}`;
+    if (!realtime) return;
 
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -437,26 +437,16 @@ export function AttendanceClient({
       }, 300);
     };
 
-    const channel = supabase
-      .channel(channelName)
-      .on('postgres_changes', { 
-        event: '*', 
-        schema: 'public', 
-        table: 'attendance' 
-      }, refreshLogs)
-      .on('postgres_changes', { 
-        event: '*', 
-        schema: 'public', 
-        table: 'profiles' 
-      }, refreshLogs)
-      .subscribe();
+    const stopListening = realtime.listen(['attendance', 'profiles'], (change) => {
+      if (change.op !== 'RESYNC' || !change.initial) refreshLogs();
+    });
 
     return () => {
       cancelled = true;
       if (timer) clearTimeout(timer);
-      void supabase.removeChannel(channel);
+      stopListening();
     };
-  }, [isStaff, userId, fetchStaffHistory]);
+  }, [realtime, isStaff, userId, fetchStaffHistory]);
 
   const trimmedSearch = searchQuery.trim();
   const appliedSearch = historyRequest.search;

@@ -7,6 +7,7 @@ import {
   type MockSupabaseClientHelper,
 } from '@/test/mocks/supabase';
 import { renderClient, cleanupClients, clickElement } from '@/test/helpers/render';
+import { withLive } from '@/test/helpers/realtime';
 import { attendancePage } from '@/test/helpers/attendance';
 
 const mockRevalidateTag = vi.fn();
@@ -263,14 +264,16 @@ describe('P1 Server Data & Caching Optimizations', () => {
       },
     ]);
 
-    const handlers: Array<() => void> = [];
+    let broadcast: (message: { event: string; payload: unknown }) => void = () => {};
     const channelMock = {
-      on: vi.fn((_event: string, _filter: unknown, cb: () => void) => {
-        handlers.push(cb);
+      on: vi.fn((type: string, _filter: unknown, cb: (message: { event: string; payload: unknown }) => void) => {
+        if (type === 'broadcast') broadcast = cb;
         return channelMock;
       }),
       subscribe: vi.fn(() => channelMock),
     };
+    // Shared realtime connection: [0] attendance, [1] profiles changes.
+    const handlers = ['attendance', 'profiles'].map((table) => () => broadcast({ event: table, payload: { op: 'UPDATE', rows: [{}] } }));
     mockCreateBrowserClient.mockReturnValue({
       channel: vi.fn(() => channelMock),
       removeChannel: vi.fn(),
@@ -281,7 +284,7 @@ describe('P1 Server Data & Caching Optimizations', () => {
     const personalP = Promise.resolve([]);
 
     await act(async () => {
-      await renderClient(
+      await renderClient(withLive(
         React.createElement(
           Suspense,
           { fallback: React.createElement('div', null, 'Loading') },
@@ -292,14 +295,14 @@ describe('P1 Server Data & Caching Optimizations', () => {
             isStaff: true,
             userId: 'staff-1',
           })
-        )
+        ), { userId: 'staff-1', isStaff: true })
       );
     });
     await act(async () => {
       await Promise.all([todayP, allP, personalP]);
     });
 
-    expect(handlers).toHaveLength(2); // attendance + profiles
+    expect(channelMock.on).toHaveBeenCalledWith('broadcast', { event: '*' }, expect.any(Function));
     serverSupa.from.mockClear();
 
     // Fire a burst of 5 realtime events across both tables
@@ -366,14 +369,16 @@ describe('P1 Server Data & Caching Optimizations', () => {
     setupStaffAuth(serverSupa, 'patron', 'stu-9');
     serverSupa.setTableResponse('attendance', []);
 
-    const handlers: Array<() => void> = [];
+    let broadcast: (message: { event: string; payload: unknown }) => void = () => {};
     const channelMock = {
-      on: vi.fn((_event: string, _filter: unknown, cb: () => void) => {
-        handlers.push(cb);
+      on: vi.fn((type: string, _filter: unknown, cb: (message: { event: string; payload: unknown }) => void) => {
+        if (type === 'broadcast') broadcast = cb;
         return channelMock;
       }),
       subscribe: vi.fn(() => channelMock),
     };
+    // Shared realtime connection: [0] attendance, [1] profiles changes.
+    const handlers = ['attendance', 'profiles'].map((table) => () => broadcast({ event: table, payload: { op: 'UPDATE', rows: [{}] } }));
     mockCreateBrowserClient.mockReturnValue({
       channel: vi.fn(() => channelMock),
       removeChannel: vi.fn(),
@@ -381,7 +386,7 @@ describe('P1 Server Data & Caching Optimizations', () => {
 
     const personalP = Promise.resolve([]);
     await act(async () => {
-      await renderClient(
+      await renderClient(withLive(
         React.createElement(
           Suspense,
           { fallback: React.createElement('div', null, 'Loading') },
@@ -390,7 +395,7 @@ describe('P1 Server Data & Caching Optimizations', () => {
             isStaff: false,
             userId: 'stu-9',
           })
-        )
+        ), { userId: 'stu-9', isStaff: false })
       );
     });
     await act(async () => {
@@ -608,14 +613,11 @@ describe('P1 Server Data & Caching Optimizations', () => {
 
     const prefsPromise = getPreferences();
 
-    // Yield microtasks so getAuthSession resolves and fires both queries
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
-
-    // Crucial assertion: ui_preferences was queried BEFORE profiles resolved!
-    expect(serverSupa.from).toHaveBeenCalledWith('profiles');
-    expect(serverSupa.from).toHaveBeenCalledWith('ui_preferences');
+    // Crucial assertion: ui_preferences is queried while profiles is still unresolved (in parallel)
+    await vi.waitFor(() => {
+      expect(serverSupa.from).toHaveBeenCalledWith('profiles');
+      expect(serverSupa.from).toHaveBeenCalledWith('ui_preferences');
+    });
 
     resolveProfile({ data: { id: 'stu-2', role: 'patron', status: 'ACTIVE' }, error: null });
     expect(await prefsPromise).toEqual({ compact: true });

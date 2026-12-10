@@ -172,6 +172,47 @@ describe('lib/auth-helpers', () => {
   });
 
   describe('getMe', () => {
+    it('reads identity from verified token claims without calling the Auth server', async () => {
+      const supa = createMockSupabaseClient();
+      supa.auth.getClaims = vi.fn().mockResolvedValue({
+        data: { claims: { sub: 'u-claims', email: 'ana@alabang.sti.edu.ph', app_metadata: { role: 'librarian' }, user_metadata: { full_name: 'Ana' }, aud: ['authenticated'], role: 'authenticated' } },
+        error: null,
+      });
+      supa.setTableResponse('profiles', { id: 'u-claims', role: 'librarian', status: 'ACTIVE', permissions: null }, null);
+      mockCreateClient.mockResolvedValueOnce(supa.client);
+      const me = await getMe();
+      expect(supa.auth.getUser).not.toHaveBeenCalled();
+      expect(me?.user).toMatchObject({ id: 'u-claims', email: 'ana@alabang.sti.edu.ph', aud: 'authenticated', user_metadata: { full_name: 'Ana' } });
+      expect(me?.role).toBe('librarian');
+    });
+
+    it('treats an invalid, expired or subject-less token as signed out', async () => {
+      for (const result of [
+        { data: null, error: { message: 'invalid JWT' } },
+        { data: null, error: null },
+        { data: { claims: { sub: '' } }, error: null },
+      ]) {
+        const supa = createMockSupabaseClient();
+        supa.auth.getClaims = vi.fn().mockResolvedValue(result);
+        mockCreateClient.mockResolvedValueOnce(supa.client);
+        expect(await getMe()).toBeNull();
+      }
+      const throwing = createMockSupabaseClient();
+      throwing.auth.getClaims = vi.fn().mockRejectedValue(new Error('network'));
+      mockCreateClient.mockResolvedValueOnce(throwing.client);
+      expect(await getMe()).toBeNull();
+    });
+
+    it('still blocks a valid token whose account was deactivated (status is read from profiles)', async () => {
+      const supa = createMockSupabaseClient();
+      supa.auth.getClaims = vi.fn().mockResolvedValue({ data: { claims: { sub: 'u-off' } }, error: null });
+      supa.setTableResponse('profiles', { id: 'u-off', role: 'library_staff', status: 'INACTIVE', permissions: { manage_inventory: true } }, null);
+      mockCreateClient.mockResolvedValueOnce(supa.client);
+      const me = await getMe();
+      expect(me?.profile.status).toBe('INACTIVE');
+      expect(me?.isDeactivatedSA).toBe(true);
+    });
+
     it('returns null when auth.getUser returns an error or no user', async () => {
       const supaErr = createMockSupabaseClient();
       supaErr.auth.getUser.mockResolvedValue({ data: { user: null }, error: { message: 'refresh_token_not_found' } });

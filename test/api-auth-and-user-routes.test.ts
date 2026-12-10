@@ -319,7 +319,8 @@ describe("Auth, Card, Preferences, Upload & User API Routes", () => {
       expect(errRes.status).toBe(500);
     });
 
-    it("GET /assets-status returns readiness flags and 400 when student ID cannot be resolved", async () => {
+    it("GET /assets-status returns readiness flags and refuses a session token with no user id", async () => {
+      // A verified token always names its user (sub); one without it is treated as signed out.
       setupAuth(supabase, "patron", "ACTIVE", "", {
         email: null,
         student_id: null,
@@ -327,8 +328,8 @@ describe("Auth, Card, Preferences, Upload & User API Routes", () => {
       const missingRes = await assetsStatusGet(
         new Request("http://localhost/api/my-card/assets-status")
       );
-      expect(missingRes.status).toBe(400);
-      expect((await missingRes.json()).code).toBe("STUDENT_ID_MISSING");
+      expect(missingRes.status).toBe(401);
+      expect(mockEnsureStaticLibraryCardAssets).not.toHaveBeenCalled();
 
       setupAuth(supabase, "patron", "ACTIVE", "stu-1", {
         student_id: "STU-20230001",

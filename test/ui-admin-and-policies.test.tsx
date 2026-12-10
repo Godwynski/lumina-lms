@@ -9,6 +9,7 @@ import {
   typeIntoInput,
   pressKey,
 } from './helpers/render';
+import { liveSocket, withLive } from './helpers/realtime';
 
 // --- External boundary mocks ---
 const mockRouterPush = vi.fn();
@@ -538,22 +539,21 @@ describe('Admin & Policies UI Components', () => {
       { id: 'cat-1', name: 'Science', slug: 'science', description: 'Natural sciences', is_active: true },
     ];
 
-    it('renders role-gated sidebar, switches sections, and cleans up realtime channel', async () => {
-      const removeChannel = vi.fn();
-      const channelObj = { on: vi.fn().mockReturnThis(), subscribe: vi.fn().mockReturnThis() };
+    it('renders role-gated sidebar, switches sections, refreshes on live settings changes, and leaves the connection on unmount', async () => {
+      liveSocket.reset();
       mockCreateClient.mockReturnValue({
-        channel: vi.fn().mockReturnValue(channelObj),
-        removeChannel,
+        channel: liveSocket.channel,
+        removeChannel: liveSocket.removeChannel,
       });
 
-      const handle = await renderClient(
+      const handle = await renderClient(withLive(
         <PolicyLayout
           settings={baseSettings}
           canEdit={true}
           role="admin"
           categoriesPromise={Promise.resolve(sampleCategories)}
         />
-      );
+      ));
 
       expect(handle.container.querySelector('main')).toBeNull();
       expect(handle.container.querySelector('h2')).toHaveTextContent('Borrowing Duration');
@@ -584,19 +584,31 @@ describe('Admin & Policies UI Components', () => {
       expect(handle.container).toHaveTextContent('Trigger Policies');
 
       // Rerender as super_admin -> Lifecycle becomes visible
-      await handle.rerender(
+      await handle.rerender(withLive(
         <PolicyLayout
           settings={baseSettings}
           canEdit={true}
           role="super_admin"
           categoriesPromise={Promise.resolve(sampleCategories)}
         />
-      );
+      ));
       await clickElement(findButtonByText(handle.container, 'Lifecycle'));
       expect(handle.container).toHaveTextContent('Semestral Account Reset');
 
+      // A settings change made elsewhere refreshes the page once; an unrelated table does not.
+      vi.useFakeTimers();
+      mockRouterRefresh.mockClear();
+      await liveSocket.send('lumina:staff', 'borrowing_records', 'INSERT');
+      await act(async () => { vi.advanceTimersByTime(800); });
+      expect(mockRouterRefresh).not.toHaveBeenCalled();
+      await liveSocket.send('lumina:catalog', 'system_settings', 'UPDATE', [{ key: 'fine_per_day' }]);
+      await liveSocket.send('lumina:catalog', 'categories', 'INSERT');
+      await act(async () => { vi.advanceTimersByTime(800); });
+      vi.useRealTimers();
+      expect(mockRouterRefresh).toHaveBeenCalledTimes(1);
+
       handle.unmount();
-      expect(removeChannel).toHaveBeenCalledWith(channelObj);
+      expect(liveSocket.channels.size).toBe(0);
     });
 
     it('tracks unsaved edits, confirms navigation discard, and commits changes via fetch', async () => {

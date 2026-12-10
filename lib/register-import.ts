@@ -374,5 +374,3 @@ export function buildReviewWorkbook(XLSX: typeof XLSXTypes, rows: ReviewRow[]): 
   XLSX.utils.book_append_sheet(workbook, sheet, "Needs review");
   return workbook;
 }
-
-export const REGISTER_HEADERS = FIELDS.map(({ header }) => header);

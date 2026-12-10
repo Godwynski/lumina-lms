@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as XLSX from 'xlsx';
 import { SWRConfig } from 'swr';
 import { renderClient, cleanupClients, clickElement, selectOption, pressKey } from './helpers/render';
+import { liveSocket, withLive } from './helpers/realtime';
 import { createMockSupabaseClient } from './mocks/supabase';
 
 // Polyfills for jsdom + Radix UI
@@ -123,7 +124,7 @@ describe('P2 client performance and duplicate work', () => {
     vi.unstubAllGlobals();
   });
 
-  it('Item 1: NotificationsProvider shares one channel, one initial fetch, and one listener set across mobile and desktop NotificationBells', async () => {
+  it('Item 1: NotificationsProvider uses the shared realtime connection, one initial fetch, and one listener set across mobile and desktop NotificationBells', async () => {
     const helper = createMockSupabaseClient();
     const initialRow = {
       id: 'n-1',
@@ -141,26 +142,16 @@ describe('P2 client performance and duplicate work', () => {
     });
     helper.setTableResponse('notifications', [initialRow], null, 1);
 
-    let statusCb: (status: string) => void = () => {};
-    const channelMock = {
-      on: vi.fn().mockReturnThis(),
-      subscribe: vi.fn((cb: (status: string) => void) => {
-        statusCb = cb;
-        return channelMock;
-      }),
-    };
-    const channelSpy = vi.fn(() => channelMock);
-    const removeChannelSpy = vi.fn();
-
+    liveSocket.reset();
     mockCreateClient.mockReturnValue({
       ...helper.client,
-      channel: channelSpy,
-      removeChannel: removeChannelSpy,
+      channel: liveSocket.channel,
+      removeChannel: liveSocket.removeChannel,
     });
 
     const addWindowSpy = vi.spyOn(window, 'addEventListener');
 
-    const { container, unmount } = await renderClient(
+    const { container, unmount } = await renderClient(withLive(
       <NotificationsProvider>
         <SidebarProvider open={true}>
           <div data-testid="mobile-bell">
@@ -168,17 +159,18 @@ describe('P2 client performance and duplicate work', () => {
           </div>
           <MainHeader />
         </SidebarProvider>
-      </NotificationsProvider>
-    );
+      </NotificationsProvider>,
+      { userId: 'user-1', isStaff: false },
+    ));
 
     await vi.waitFor(() => {
       const bells = container.querySelectorAll('button[aria-label="Notifications, 1 unread"]');
       expect(bells).toHaveLength(2);
     });
 
-    // Exactly one Supabase client/channel and one initial fetch (list + head count = 2 from() calls)
-    expect(mockCreateClient).toHaveBeenCalledTimes(1);
-    expect(channelSpy).toHaveBeenCalledTimes(1);
+    // One realtime join per topic for the whole tab (the bells open none), and one initial fetch
+    // (list + head count = 2 from() calls)
+    expect(liveSocket.channel.mock.calls.map(([topic]) => topic)).toEqual(['lumina:catalog', 'lumina:user:user-1']);
     expect(helper.client.from).toHaveBeenCalledTimes(2);
 
     // Only one pair of window focus/online listeners registered by NotificationsProvider
@@ -189,10 +181,7 @@ describe('P2 client performance and duplicate work', () => {
     addWindowSpy.mockRestore();
 
     // First SUBSCRIBED resyncs once for both bells (one shared fetch, not one per bell)
-    await act(async () => {
-      statusCb('SUBSCRIBED');
-      await Promise.resolve();
-    });
+    await liveSocket.join();
     await vi.waitFor(() => expect(helper.client.from).toHaveBeenCalledTimes(4));
 
     // Disconnect then reconnect DOES refetch
@@ -202,10 +191,7 @@ describe('P2 client performance and duplicate work', () => {
       null,
       2
     );
-    await act(async () => {
-      statusCb('CLOSED');
-      statusCb('SUBSCRIBED');
-    });
+    await liveSocket.join();
 
     await vi.waitFor(() => {
       expect(helper.client.from).toHaveBeenCalledTimes(6);
@@ -214,7 +200,7 @@ describe('P2 client performance and duplicate work', () => {
     });
 
     unmount();
-    expect(removeChannelSpy).toHaveBeenCalledTimes(1);
+    expect(liveSocket.removeChannel).toHaveBeenCalledTimes(2);
   });
 
   it('Item 2: ModernInventoryClient dynamically imports xlsx for .xlsx import and CSV/Excel export', async () => {

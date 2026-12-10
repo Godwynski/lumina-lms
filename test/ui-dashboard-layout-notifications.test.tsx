@@ -12,6 +12,7 @@ import {
   typeIntoInput,
   pressKey,
 } from './helpers/render';
+import { withLive } from './helpers/realtime';
 
 // ---------------------------------------------------------------------------
 // DOM / Browser polyfills for jsdom
@@ -519,7 +520,7 @@ function makeSupabaseMock(options?: {
             cb: RealtimeHandler
           ) => {
             entry.handlers.push({
-              event: filter.event ?? '*',
+              event: _type === 'broadcast' ? 'broadcast' : filter.event ?? '*',
               table: filter.table,
               callback: cb,
             });
@@ -533,6 +534,18 @@ function makeSupabaseMock(options?: {
     removeChannel: vi.fn().mockResolvedValue('ok'),
     _mockUpdateEq: mockUpdateEq,
   };
+}
+
+/** Delivers a Broadcast-from-Database message to the tab's shared realtime connection. */
+async function deliverLive(table: string, op: string, rows: Record<string, unknown>[] = [{}]) {
+  const handler = registeredChannels.flatMap((c) => c.handlers).filter((h) => h.event === 'broadcast').at(-1)?.callback as
+    | ((message: { event: string; payload: unknown }) => void)
+    | undefined;
+  expect(handler).toBeDefined();
+  await act(async () => {
+    handler?.({ event: table, payload: { op, rows } });
+    await Promise.resolve();
+  });
 }
 
 function findButtonByText(
@@ -895,38 +908,25 @@ describe('Dashboard Components', () => {
     try {
       mockGetBookCopyTitle.mockResolvedValue('Clean Architecture');
 
-      const { container } = await renderClient(<LiveActivityTicker />);
+      const { container } = await renderClient(withLive(<LiveActivityTicker />));
       const liveRegion = container.querySelector('[role="status"][aria-live="polite"]');
       expect(liveRegion).not.toBeNull();
       expect(liveRegion?.textContent).toBe('');
 
-      const tickerChannel = registeredChannels.find((c) => c.name === 'live-tickers');
-      expect(tickerChannel).toBeDefined();
-
-      const borrowHandler = tickerChannel?.handlers.find(
-        (h) => h.table === 'borrowing_records'
-      )?.callback;
-      const bookHandler = tickerChannel?.handlers.find(
-        (h) => h.table === 'books'
-      )?.callback;
-
-      // Missing book_copy_id is ignored
-      await act(async () => {
-        await borrowHandler?.({ new: { id: 'ev-skip' } });
-      });
+      // Updates are not new activity; a borrow without a copy id is ignored
+      await deliverLive('books', 'UPDATE', [{ id: 'ev-upd', title: 'Edited' }]);
+      await deliverLive('borrowing_records', 'INSERT', [{ id: 'ev-skip' }]);
       expect(mockGetBookCopyTitle).not.toHaveBeenCalled();
+      expect(container.textContent).not.toContain('Edited');
 
       // Borrow insert + Return insert + 2 Book inserts -> max 3 items
-      await act(async () => {
-        await borrowHandler?.({
-          new: { id: 'ev-1', book_copy_id: 'copy-1', status: 'BORROWED' },
-        });
-        await borrowHandler?.({
-          new: { id: 'ev-2', book_copy_id: 'copy-2', status: 'RETURNED' },
-        });
-        bookHandler?.({ new: { id: 'ev-3', title: 'Structure & Interpretation' } });
-        bookHandler?.({ new: { id: 'ev-4', title: 'Compilers' } });
-      });
+      await deliverLive('borrowing_records', 'INSERT', [
+        { id: 'ev-1', book_copy_id: 'copy-1', status: 'BORROWED' },
+        { id: 'ev-2', book_copy_id: 'copy-2', status: 'RETURNED' },
+      ]);
+      await act(async () => { await Promise.resolve(); });
+      await deliverLive('books', 'INSERT', [{ id: 'ev-3', title: 'Structure & Interpretation' }]);
+      await deliverLive('books', 'INSERT', [{ id: 'ev-4', title: 'Compilers' }]);
 
       expect(container.textContent).toContain('Compilers');
       expect(container.textContent).toContain('Structure & Interpretation');
@@ -1007,8 +1007,7 @@ describe('Dashboard Components', () => {
           inventoryCategoriesPromise={Promise.resolve([] as Category[])}
           attendanceLogs={[]}
         />
-      </Suspense>
-    );
+      </Suspense>    );
     await act(async () => {
       await Promise.resolve();
     });
@@ -1266,7 +1265,7 @@ describe('Dashboard Components', () => {
       },
     ];
 
-    const { container, rerender } = await renderClient(
+    const { container, rerender } = await renderClient(withLive(
       <Suspense fallback={<div>Suspending</div>}>
         <DashboardClient
           user={makeUser()}
@@ -1282,8 +1281,9 @@ describe('Dashboard Components', () => {
           inventoryCategoriesPromise={Promise.resolve([] as Category[])}
           attendanceLogs={[]}
         />
-      </Suspense>
-    );
+      </Suspense>,
+      { userId: 'user-1', isStaff: false },
+    ));
     await act(async () => {
       await Promise.resolve();
     });
@@ -1298,18 +1298,18 @@ describe('Dashboard Components', () => {
     expect(mockGetBookPublicDetails).toHaveBeenCalledWith('book-res-1');
 
     // Realtime callbacks trigger debouncedRefresh -> router.refresh()
-    const dashChannel = registeredChannels.find((c) => c.name.startsWith('dashboard-user-1'));
-    expect(dashChannel).toBeDefined();
+    // A burst across tables is merged into one refresh
+    mockRouterRefresh.mockClear();
+    await deliverLive('borrowing_records', 'UPDATE', [{ id: 'br-1' }]);
+    await deliverLive('reservations', 'UPDATE', [{ id: 'res-1' }]);
+    await deliverLive('system_settings', 'UPDATE', [{ key: 'student_faq_list' }]);
     await act(async () => {
-      dashChannel?.handlers.forEach((h) => h.callback({ new: {} }));
+      await new Promise((r) => setTimeout(r, 800));
     });
-    await act(async () => {
-      await new Promise((r) => setTimeout(r, 550));
-    });
-    expect(mockRouterRefresh).toHaveBeenCalled();
+    expect(mockRouterRefresh).toHaveBeenCalledTimes(1);
 
     // Staff recent book image error fallback
-    await rerender(
+    await rerender(withLive(
       <Suspense fallback={<div>Suspending</div>}>
         <DashboardClient
           user={makeUser()}
@@ -1323,8 +1323,9 @@ describe('Dashboard Components', () => {
           inventoryCategoriesPromise={Promise.resolve([] as Category[])}
           attendanceLogs={[]}
         />
-      </Suspense>
-    );
+      </Suspense>,
+      { userId: 'user-1', isStaff: true },
+    ));
     await act(async () => {
       await Promise.resolve();
     });
@@ -2427,7 +2428,7 @@ describe('Provider Components', () => {
     mockCreateClient.mockReturnValue(sb);
 
     const prefPromise = Promise.resolve({ theme: 'sepia' });
-    await rerender(
+    await rerender(withLive(
       <PreferencesProvider
         initialPreferences={prefPromise}
         initialRole="library_staff"
@@ -2443,8 +2444,9 @@ describe('Provider Components', () => {
         user={makeUser()}
       >
         <PrefConsumer />
-      </PreferencesProvider>
-    );
+      </PreferencesProvider>,
+      { userId: 'user-1', isStaff: false },
+    ));
     await act(async () => {
       await Promise.resolve();
     });
@@ -2454,15 +2456,12 @@ describe('Provider Components', () => {
     expect(container.querySelector('[data-testid="outside-mode"]')?.textContent).toBe('student');
 
     // Realtime profile UPDATE promotes to ACTIVE librarian -> staff mode
-    const profileChannel = registeredChannels.find((c) => c.name === 'app-profile-user-1');
-    const updateCb = profileChannel?.handlers[0]?.callback;
-    await act(async () => {
-      updateCb?.({
-        new: {
-          ...makeProfile({ role: 'librarian', status: 'ACTIVE' }),
-        },
-      });
-    });
+    // The staff topic's slim row (no role) is ignored; the user's own full row applies
+    await deliverLive('profiles', 'UPDATE', [{ id: 'user-1', status: 'ACTIVE' }]);
+    expect(container.querySelector('[data-testid="pref-role"]')?.textContent).toBe('library_staff');
+    await deliverLive('profiles', 'UPDATE', [{ ...makeProfile({ id: 'someone-else', role: 'super_admin', status: 'ACTIVE' }) }]);
+    expect(container.querySelector('[data-testid="pref-role"]')?.textContent).toBe('library_staff');
+    await deliverLive('profiles', 'UPDATE', [{ ...makeProfile({ role: 'librarian', status: 'ACTIVE' }) }]);
     expect(container.querySelector('[data-testid="pref-role"]')?.textContent).toBe('librarian');
     expect(container.querySelector('[data-testid="outside-mode"]')?.textContent).toBe('staff');
 
