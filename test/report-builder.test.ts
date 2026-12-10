@@ -146,7 +146,7 @@ describe("Analytics report builder data", () => {
     expect(workbook.SheetNames).toEqual(["1. Attendance records", "2. Book list"]);
     const attendance = workbook.Sheets["1. Attendance records"];
     expect(attendance.A2.v).toContain("2026-11-01 to 2026-11-02");
-    expect(attendance.A2.v).toContain("Archived records excluded");
+    expect(attendance.A2.v).not.toContain("Archived");
     expect(db.getTableBuilder("attendance").eq).toHaveBeenCalledWith("notes", "No Log Out");
     expect(xlsx.utils.sheet_to_json(attendance, { range: 3 })).toEqual([{
       "Check-in": "2026-11-01 00:01", Status: "No Log Out", Notes: "No Log Out",
@@ -305,7 +305,7 @@ describe("Overdue report snapshot", () => {
     expect(preview.sections[0].departmentOptions).toEqual(["BSCS", "BSIT"]);
     expect(report.sections[1].rows).toEqual([["S100", "Example Student", "BSIT", 2, "2026-10-15 08:00"]]);
     expect(report.sections[0].scope).toContain("End of 2026-11-01");
-    expect(report.sections[0].scope).toContain("Archived records excluded");
+    expect(report.sections[0].scope).not.toContain("Archived");
     expect(db.getTableBuilder("borrowing_records").lt).toHaveBeenCalledWith("due_date", "2026-11-02T00:00:00+08:00");
     expect(db.from.mock.calls.filter(([table]) => table === "borrowing_records")).toHaveLength(2);
     expect(buildReportWorkbook(xlsx, report).SheetNames).toEqual(["1. Overdue books", "2. Students and totals"]);

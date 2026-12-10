@@ -37,7 +37,6 @@ import { POST as testEmail } from '@/app/api/test-email/route';
 import { POST as refreshCard } from '@/app/api/my-card/assets-refresh/route';
 import { POST as importJobs } from '@/app/api/catalog/import-jobs/route';
 import { GET as covers } from '@/app/api/catalog/export/covers/route';
-import { GET as archive } from '@/app/api/admin/archive/route';
 import { getBooksForExport, getCopyRecordsForExport, lookupAndImportISBN } from '@/lib/actions/catalog/import-export';
 import { exportBorrowingHistory } from '@/lib/actions/history';
 import { recordSignOut } from '@/lib/actions/sign-out';
@@ -161,7 +160,7 @@ describe('announcements, emails and manual jobs', () => {
 });
 
 describe('exports', () => {
-  it('records the catalog, copy records, history, covers and archive backup, with the number of rows', async () => {
+  it('records the catalog, copy records, history and covers, with the number of rows', async () => {
     as('librarian');
     h.server.setTableResponse('books', [{ id: 'b', title: 'T', cover_url: 'https://c.test/a.jpg', isbn: '1' }]);
     h.admin.setTableResponse('book_copies', [{ accession_number: '1', books: null, book_copy_lifecycle: null }]);
@@ -171,13 +170,8 @@ describe('exports', () => {
     h.server.setRpcResponse([], null);
     expect((await exportBorrowingHistory({ scope: 'logs' })).success).toBe(true);
     expect((await covers(new Request('http://localhost'))).status).toBe(200);
-    as('super_admin');
-    h.server.setTableResponse('borrowing_records', []);
-    h.server.setTableResponse('attendance', []);
-    expect((await archive(new Request('http://localhost?before=2020-01-01'))).status).toBe(200);
-    expect((await archive(new Request('http://localhost?before=2020-01-01&preview=true'))).status).toBe(200);
     expect(entries().map((row) => [row.action, row.details.rows])).toEqual([
-      ['export_catalog', 1], ['export_copies', 1], ['export_history', 0], ['export_covers', 1], ['export_archive_backup', 0],
+      ['export_catalog', 1], ['export_copies', 1], ['export_history', 0], ['export_covers', 1],
     ]);
     expect(entries()[0].details.filters).toEqual({ section: 'Reference' });
     expect(entries()[2].details.scope).toBe('logs');

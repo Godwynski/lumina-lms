@@ -421,7 +421,7 @@ export async function getAttendanceHistoryPage(
   const readPage = (target: number) => query().range((target - 1) * pageSize, target * pageSize - 1);
   let result = await readPage(page);
   if (page > 1 && result.error?.code === 'PGRST103') {
-    // Records can be archived between the count the caller saw and this request.
+    // The total can shrink between the count the caller saw and this request.
     const probe = await query().limit(1);
     if (probe.error) throw probe.error;
     page = Math.max(1, Math.ceil((probe.count ?? 0) / pageSize));

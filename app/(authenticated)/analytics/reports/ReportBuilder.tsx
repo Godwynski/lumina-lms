@@ -777,7 +777,7 @@ export function ReportBuilder({ datasets, accountId, initialDates }: {
                     onChange={event => updateOverdue({ overdueStudentsOnly: event.target.checked })} />
                   Students only
                 </label>
-                <p className="text-xs text-muted-foreground">Applies to every overdue section. Past dates count up to the end of that day. Archived records are excluded.</p>
+                <p className="text-xs text-muted-foreground">Applies to every overdue section. Past dates count up to the end of that day.</p>
               </div>}
               {config.sections.some(section => isStockDataset(section.dataset)) && <p className="text-xs text-muted-foreground">Inventory and copy sections show current stock.</p>}
             </section>

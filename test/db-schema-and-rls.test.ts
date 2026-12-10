@@ -149,21 +149,19 @@ describe('DB Schema, Constraints, Seeds & Triggers', () => {
     if (db) await db.close();
   });
 
-  it('creates all 20 public tables, audit_log_records view, FK indexes, and required columns on borrowing_records', async () => {
+  it('creates all 18 public tables, audit_log_records view, FK indexes, and required columns on borrowing_records', async () => {
     const tablesRes = await db.query<{ tablename: string }>(
       `SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename`
     );
     const tables = tablesRes.rows.map((r) => r.tablename);
     expect(tables).toEqual([
       'attendance',
-      'attendance_archive',
       'audit_logs',
       'book_copies',
       'book_copy_lifecycle',
       'books',
       'borrow_idempotency',
       'borrowing_records',
-      'borrowing_records_archive',
       'catalog_import_items',
       'catalog_import_jobs',
       'categories',
@@ -1360,75 +1358,35 @@ describe('Helper Functions, Privilege Revocations & Row-Level Security (RLS)', (
     await db.exec(removeDemoSql);
   });
 
-  it('enforces super_admin read-only RLS on archive tables and applies WP6 rollback/migration cleanly', async () => {
-    const wp6RollbackSql = fs.readFileSync(
-      path.resolve(process.cwd(), 'supabase/rollback/20261116_undo_wp6_archive_old_logs.sql'),
+  it('has no Archive Old Records objects, and the removal migration and its rollback apply cleanly', async () => {
+    const removalSql = fs.readFileSync(
+      path.resolve(process.cwd(), 'supabase/migrations/20261210140000_remove_archive_old_records.sql'),
       'utf8'
     );
-    const wp6MigrationSql = fs.readFileSync(
-      path.resolve(process.cwd(), 'supabase/migrations/20261116190000_wp6_archive_old_logs.sql'),
+    const undoSql = fs.readFileSync(
+      path.resolve(process.cwd(), 'supabase/rollback/20261210_undo_remove_archive_old_records.sql'),
       'utf8'
     );
+    const archiveObjects = async () => ({
+      tables: (await db.query<{ tablename: string }>(
+        `SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename IN ('borrowing_records_archive', 'attendance_archive') ORDER BY tablename`
+      )).rows.map((r) => r.tablename),
+      fn: (await db.query(`SELECT 1 FROM pg_proc WHERE proname = 'archive_old_logs'`)).rows.length,
+    });
 
-    // Seed one archive row in each table as service_role/superuser
-    await db.query(
-      `INSERT INTO public.borrowing_records_archive (
-         id, user_id, book_copy_id, borrowed_at, due_date, returned_at, status,
-         fine_amount, fine_settled_at, fine_resolution, fine_remarks, fine_settled_by
-       ) VALUES (
-         gen_random_uuid(), $1, gen_random_uuid(), '2024-01-01T00:00:00Z', '2024-01-15T00:00:00Z',
-         '2024-01-16T00:00:00Z', 'RETURNED', 10, '2024-01-16T01:00:00Z',
-         'CONDONED', 'Waived at graduation', $2
-       )`,
-      [student1Id, superAdminId]
-    );
-    await db.query(
-      `INSERT INTO public.attendance_archive (id, user_id, check_in_at, check_out_at, notes)
-       VALUES (gen_random_uuid(), $1, '2024-01-01T08:00:00+08', '2024-01-01T17:00:00+08', 'No Log Out')`,
-      [student1Id]
-    );
+    // A clean install has neither the tables nor the RPC, so no role can call it.
+    expect(await archiveObjects()).toEqual({ tables: [], fn: 0 });
+    await expectRoleFailure(db, 'authenticated', superAdminId, `SELECT public.archive_old_logs('2020-01-01'::date)`);
 
-    // Only active super_admin can SELECT archive tables (anon lacks table privilege)
-    await expectRoleFailure(db, 'anon', null, `SELECT id FROM public.borrowing_records_archive`);
-    expect((await withRole(db, 'authenticated', student1Id, (tx) => tx.query(`SELECT id FROM public.borrowing_records_archive`))).rows).toHaveLength(0);
-    expect((await withRole(db, 'authenticated', saId, (tx) => tx.query(`SELECT id FROM public.borrowing_records_archive`))).rows).toHaveLength(0);
-    expect((await withRole(db, 'authenticated', librarianId, (tx) => tx.query(`SELECT id FROM public.borrowing_records_archive`))).rows).toHaveLength(0);
-    expect((await withRole(db, 'authenticated', superAdminId, (tx) => tx.query(`SELECT fine_resolution, fine_remarks FROM public.borrowing_records_archive`))).rows).toEqual([
-      { fine_resolution: 'CONDONED', fine_remarks: 'Waived at graduation' },
-    ]);
-
-    await expectRoleFailure(db, 'anon', null, `SELECT id FROM public.attendance_archive`);
-    expect((await withRole(db, 'authenticated', student1Id, (tx) => tx.query(`SELECT id FROM public.attendance_archive`))).rows).toHaveLength(0);
-    expect((await withRole(db, 'authenticated', saId, (tx) => tx.query(`SELECT id FROM public.attendance_archive`))).rows).toHaveLength(0);
-    expect((await withRole(db, 'authenticated', librarianId, (tx) => tx.query(`SELECT id FROM public.attendance_archive`))).rows).toHaveLength(0);
-    expect((await withRole(db, 'authenticated', superAdminId, (tx) => tx.query(`SELECT notes FROM public.attendance_archive`))).rows).toEqual([
-      { notes: 'No Log Out' },
-    ]);
-
-    // Read-only even for super_admin via authenticated role
-    await expectRoleFailure(
-      db,
-      'authenticated',
-      superAdminId,
-      `INSERT INTO public.attendance_archive (id, user_id) VALUES (gen_random_uuid(), '${student1Id}')`
-    );
+    // The rollback brings everything back, still super_admin read-only.
+    await db.exec(undoSql);
+    expect(await archiveObjects()).toEqual({ tables: ['attendance_archive', 'borrowing_records_archive'], fn: 1 });
     await expectRoleFailure(db, 'authenticated', superAdminId, `DELETE FROM public.attendance_archive`);
-    await expectRoleFailure(db, 'authenticated', superAdminId, `DELETE FROM public.borrowing_records_archive`);
+    expect((await withRole(db, 'authenticated', librarianId, (tx) => tx.query(`SELECT id FROM public.borrowing_records_archive`))).rows).toHaveLength(0);
 
-    // Rollback + re-apply migration cleanly
-    await db.exec(wp6RollbackSql);
-    const afterUndo = await db.query<{ tablename: string }>(
-      `SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename IN ('borrowing_records_archive', 'attendance_archive')`
-    );
-    expect(afterUndo.rows).toHaveLength(0);
-
-    await db.exec(wp6MigrationSql);
-    const afterReapply = await db.query<{ tablename: string }>(
-      `SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename IN ('borrowing_records_archive', 'attendance_archive') ORDER BY tablename`
-    );
-    expect(afterReapply.rows.map((r) => r.tablename)).toEqual([
-      'attendance_archive',
-      'borrowing_records_archive',
-    ]);
+    // The removal migration drops them again and is safe to re-run.
+    await db.exec(removalSql);
+    await db.exec(removalSql);
+    expect(await archiveObjects()).toEqual({ tables: [], fn: 0 });
   });
 });

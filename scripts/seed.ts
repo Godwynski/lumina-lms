@@ -1604,7 +1604,7 @@ const booksToSeed = [
     }
   }
 
-  // 2 Archive-eligible returned borrows (> 1 year old) so Archive Old Records can be exercised
+  // 2 older returned borrows (> 1 year old) for history and report ranges
   for (let i = 1; i <= 2; i++) {
     const borrowDate = new Date(now.getTime() - (420 + i * 15) * 24 * 60 * 60 * 1000);
     const dueDate = new Date(borrowDate.getTime() + 14 * 24 * 60 * 60 * 1000);
@@ -1861,7 +1861,7 @@ const booksToSeed = [
     }
   }
 
-  // 2 Archive-eligible completed attendance records (> 1 year old)
+  // 2 older completed attendance records (> 1 year old)
   for (let i = 1; i <= 2; i++) {
     const oldDay = new Date(today.getTime() - (420 + i * 15) * 24 * 60 * 60 * 1000);
     const checkIn = new Date(oldDay.getFullYear(), oldDay.getMonth(), oldDay.getDate(), 9, 0);

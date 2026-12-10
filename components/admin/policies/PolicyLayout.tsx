@@ -22,7 +22,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { CategoryManagement } from "../CategoryManagement";
 import { PolicySimulationPanel } from "../PolicySimulationPanel";
 import { PolicyField } from "./PolicyField";
-import { AnnualResetTool, ArchiveLogsTool, RunMaintenanceTool, TestEmailTool } from "../../settings/SettingsShared";
+import { AnnualResetTool, RunMaintenanceTool, TestEmailTool } from "../../settings/SettingsShared";
 import { SystemAnnouncement } from "../system-announcement";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -433,9 +433,6 @@ export function PolicyLayout({
                 <div className="space-y-6">
                   <div className="p-6 rounded-xl border border-border/60 bg-card/50">
                     <AnnualResetTool />
-                  </div>
-                  <div className="p-6 rounded-xl border border-border/60 bg-card/50">
-                    <ArchiveLogsTool />
                   </div>
                   <div className="p-6 rounded-xl border border-border/60 bg-card/50">
                     <RunMaintenanceTool />

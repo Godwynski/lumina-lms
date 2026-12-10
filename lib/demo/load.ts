@@ -12,8 +12,8 @@ export type DemoStore = {
 // Children before parents, so foreign keys never block a delete.
 // Accounts, library cards, system settings and UI preferences are kept.
 export const CLEARED_TABLES = [
-  'audit_logs', 'notifications', 'attendance', 'attendance_archive', 'reservations', 'borrowing_records',
-  'borrowing_records_archive', 'borrow_idempotency', 'return_idempotency', 'catalog_import_items',
+  'audit_logs', 'notifications', 'attendance', 'reservations', 'borrowing_records',
+  'borrow_idempotency', 'return_idempotency', 'catalog_import_items',
   'catalog_import_jobs', 'book_copies', 'books', 'categories',
 ] as const;
 

@@ -257,7 +257,6 @@ function getOverdueSection(
     studentsOnly ? "Students only" : "All borrowers",
     section.overdueDepartment ? `Department ${section.overdueDepartment}` : "All departments",
     search ? `Search “${section.search.trim()}”` : "",
-    "Live logs only · Archived records excluded",
   ].filter(Boolean).join(" · ");
   const window = intent === "preview" ? getPreviewWindow(rows.length, requestedPage) : undefined;
   return {
@@ -283,7 +282,6 @@ async function getSection(
   const range = source.date ? `${dateLabel} · ${period.from} to ${period.to} · Manila time`
     : `Stock as of ${dayFormatter.format(now)} ${timeFormatter.format(now)} Manila time`;
   const status = (definition.filters as Record<string, string>)[section.filter];
-  const coverage = section.dataset === "attendance" || section.dataset === "borrowing" ? "Live logs only · Archived records excluded" : "";
   const search = section.search.trim().toLowerCase();
   const entries = (await fetchRows(session, section, source, period))
     .map(row => reportRow(row, section.dataset, now, fineRate)).filter(row => matches(row, section, search));
@@ -306,7 +304,7 @@ async function getSection(
   return {
     id: section.id,
     title: section.name || (details ? metricName : `${metricName} by ${section.group}`),
-    scope: [range, status, coverage, search ? "Search filter applied" : ""].filter(Boolean).join(" · "),
+    scope: [range, status, search ? "Search filter applied" : ""].filter(Boolean).join(" · "),
     display: section.display,
     headers: details ? section.columns.map(column => (definition.columns as Record<string, string>)[column]) : [groupLabel, metricName],
     rows,
