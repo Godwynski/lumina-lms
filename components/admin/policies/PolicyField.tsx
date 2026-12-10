@@ -82,6 +82,9 @@ export function PolicyField({
   const isComplex = isIdentityList || isSupportFAQ;
 
   const labelText = config.label.replace(/_/g, ' ');
+  // A number whose minimum equals its maximum is a fixed school rule (e.g. the 5 PHP fine):
+  // it is shown as text, never as a box that looks editable.
+  const isFixed = validation?.type === "number" && validation.min !== undefined && validation.min === validation.max;
 
   // The user's in-progress text for number fields. Only valid integers in range
   // are sent to the parent, so an invalid draft (e.g. an empty box) can never be
@@ -103,9 +106,9 @@ export function PolicyField({
 
   const validateTime = (raw: string): string | null => {
     const trimmed = raw.trim();
-    if (trimmed === "") return "Enter a time in HH:MM format.";
+    if (trimmed === "") return "Enter a closing time.";
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(trimmed)) {
-      return "Use 24-hour HH:MM format (00:00–23:59).";
+      return "Enter a valid time, e.g. 5:00 PM.";
     }
     return null;
   };
@@ -181,12 +184,7 @@ export function PolicyField({
                       <p className="text-xs text-foreground/90 leading-relaxed">{config.description}</p>
                       {validation?.type === "number" && (
                         <p className="text-xs font-semibold text-primary">
-                          Allowed range: {validation.min ?? 0} – {validation.max ?? '∞'}
-                        </p>
-                      )}
-                      {validation?.type === "time" && (
-                        <p className="text-xs font-semibold text-primary">
-                          Format: 24-hour HH:MM
+                          {isFixed ? "Fixed by the school" : `Allowed range: ${validation.min ?? 0} – ${validation.max ?? '∞'}`}
                         </p>
                       )}
                       {config.example && (
@@ -238,6 +236,20 @@ export function PolicyField({
                 className="scale-110 data-[state=checked]:bg-primary"
               />
             </div>
+          ) : isFixed ? (
+            <div className="flex items-baseline justify-end gap-2 md:pt-2">
+              <output
+                id={fieldId}
+                aria-label={unit ? `${labelText} (${unit.toLowerCase()})` : labelText}
+                className="text-lg font-semibold tabular-nums text-foreground"
+              >
+                {value || config.value}
+              </output>
+              {unit && <span className="text-xs font-medium text-muted-foreground">{unit}</span>}
+              <span className="rounded-md border border-border/60 bg-muted/40 px-1.5 py-0.5 text-2xs font-medium uppercase tracking-wide text-muted-foreground">
+                Fixed
+              </span>
+            </div>
           ) : (
             <div className="group/input">
               <div className="flex items-center gap-2">
@@ -257,8 +269,6 @@ export function PolicyField({
                 onChange={(e) => handleValueChange(e.target.value)}
                 onBlur={() => { if (!fieldError) setDraft(null); }}
                 disabled={loading || disabled}
-                // A number whose minimum equals its maximum is a fixed rule (e.g. the 5 PHP fine).
-                readOnly={validation?.type === "number" && validation.min !== undefined && validation.min === validation.max}
                 className={cn(
                   "h-10 min-w-0 flex-1 rounded-lg border-border bg-background text-sm font-medium transition-all shadow-xs",
                   fieldError && "border-destructive focus-visible:ring-destructive/30"

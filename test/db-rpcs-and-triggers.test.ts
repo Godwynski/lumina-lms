@@ -838,10 +838,20 @@ describe('Circulation RPCs: process_qr_checkout, process_qr_return & release_cop
   it('process_qr_checkout enforces max_borrow_limit policy bounds', async () => {
     const { copies } = await createBookWithCopies(db, { title: 'Policy Test', copyStatuses: ['AVAILABLE', 'AVAILABLE'] });
 
-    expect(isValidPolicyValue('max_borrow_limit', '1')).toBe(true);
-    expect(isValidPolicyValue('max_borrow_limit', '5')).toBe(true);
-    await db.query(`UPDATE public.system_settings SET value = '1' WHERE key = 'max_borrow_limit'`);
-    await db.query(`SELECT public.process_qr_checkout($1, $2, $3, NULL, false)`, [librarian.id, student1.cardNumber, copies[0].qr]);
+    // The limit is fixed at 2 books: only 2 is a valid setting.
+    expect(isValidPolicyValue('max_borrow_limit', '2')).toBe(true);
+    expect(isValidPolicyValue('max_borrow_limit', '1')).toBe(false);
+    expect(isValidPolicyValue('max_borrow_limit', '3')).toBe(false);
+    expect(isValidPolicyValue('max_borrow_limit', '5')).toBe(false);
+    const { copies: third } = await createBookWithCopies(db, { title: 'Policy Test Third', copyStatuses: ['AVAILABLE'] });
+    await db.query(`UPDATE public.system_settings SET value = '2' WHERE key = 'max_borrow_limit'`);
+    for (const qr of [copies[0].qr, copies[1].qr]) {
+      const ok = await db.query<{ res: Record<string, unknown> }>(
+        `SELECT public.process_qr_checkout($1, $2, $3, NULL, false) AS res`, [librarian.id, student1.cardNumber, qr]
+      );
+      expect(ok.rows[0].res).toMatchObject({ ok: true });
+    }
+    copies[1] = third[0];
     const blocked = await db.query<{ res: Record<string, unknown> }>(
       `SELECT public.process_qr_checkout($1, $2, $3, NULL, false) AS res`,
       [librarian.id, student1.cardNumber, copies[1].qr]

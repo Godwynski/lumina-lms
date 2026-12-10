@@ -550,6 +550,7 @@ describe('Admin & Policies UI Components', () => {
     const baseSettings: PolicySetting[] = [
       { id: 'set-1', key: 'max_borrow_limit', value: '2', description: 'Max books', updated_at: '2026-01-01T00:00:00Z' },
       { id: 'set-2', key: 'hold_expiry_days', value: '7', description: 'Hold days', updated_at: '2026-01-01T00:00:00Z' },
+      { id: 'set-3', key: 'library_closing_time', value: '17:00', description: 'Closing', updated_at: '2026-01-01T00:00:00Z' },
     ];
     const sampleCategories: Category[] = [
       { id: 'cat-1', name: 'Science', slug: 'science', description: 'Natural sciences', is_active: true },
@@ -629,10 +630,12 @@ describe('Admin & Policies UI Components', () => {
         />
       );
 
-      const borrowInput = handle.container.querySelector(
-        'input[aria-label="Maximum Books Allowed (books)"]'
+      // The book limit, durations and fine are fixed, so the closing time is the editable Circulation field.
+      expect(handle.container.querySelector('input[aria-label="Maximum Books Allowed (books)"]')).toBeNull();
+      const closingInput = handle.container.querySelector(
+        'input[aria-label="Library Closing Time"]'
       ) as HTMLInputElement;
-      await typeIntoInput(borrowInput, '3');
+      await typeIntoInput(closingInput, '18:00');
 
       expect(handle.container).toHaveTextContent('1 unsaved changes');
 
@@ -655,10 +658,10 @@ describe('Admin & Policies UI Components', () => {
         expect.objectContaining({
           method: 'POST',
           body: JSON.stringify({
-            key: 'max_borrow_limit',
-            value: '3',
+            key: 'library_closing_time',
+            value: '18:00',
             description:
-              'The maximum number of physical books a student can have borrowed at the same time.',
+              'Daily closing time (Asia/Manila) used to automatically close forgotten attendance check-outs.',
             reason: 'Adjusting standard term borrowing duration',
           }),
         })
@@ -677,16 +680,18 @@ describe('Admin & Policies UI Components', () => {
         />
       );
 
-      const borrowInput = handle.container.querySelector(
-        'input[aria-label="Maximum Books Allowed (books)"]'
+      // The book limit, durations and fine are fixed, so the closing time is the editable Circulation field.
+      expect(handle.container.querySelector('input[aria-label="Maximum Books Allowed (books)"]')).toBeNull();
+      const closingInput = handle.container.querySelector(
+        'input[aria-label="Library Closing Time"]'
       ) as HTMLInputElement;
-      await typeIntoInput(borrowInput, '3');
+      await typeIntoInput(closingInput, '18:00');
 
-      // Server pushes new value for max_borrow_limit while user has local edit
+      // Server pushes new value for library_closing_time while user has local edit
       await handle.rerender(
         <PolicyLayout
           settings={[
-            { id: 'set-1', key: 'max_borrow_limit', value: '5', description: 'Max books', updated_at: '2026-01-02T00:00:00Z' },
+            { id: 'set-3', key: 'library_closing_time', value: '19:00', description: 'Closing', updated_at: '2026-01-02T00:00:00Z' },
           ]}
           canEdit={true}
           role="admin"
@@ -1540,7 +1545,7 @@ describe('Admin & Policies UI Components', () => {
               loading={false}
             />
             <PolicyField
-              policyKey="max_borrow_limit"
+              policyKey="max_reservations_per_student"
               value="4"
               initialValue="4"
               onChange={onChange}
@@ -1597,7 +1602,7 @@ describe('Admin & Policies UI Components', () => {
       expect(fieldHandle.container.querySelector('[role="alert"]')).toBeNull();
 
       const numInput = fieldHandle.container.querySelector(
-        'input[aria-label="Maximum Books Allowed (books)"]'
+        'input[aria-label="Maximum Active Holds (books)"]'
       ) as HTMLInputElement;
       await typeIntoInput(numInput, '2');
       await act(async () => {
@@ -1615,7 +1620,7 @@ describe('Admin & Policies UI Components', () => {
 
       const layoutHandle = await renderClient(
         <PolicyLayout
-          settings={[{ id: 's1', key: 'max_borrow_limit', value: '2', description: '', updated_at: '' }]}
+          settings={[{ id: 's1', key: 'library_closing_time', value: '17:00', description: '', updated_at: '' }]}
           canEdit={true}
           role="super_admin"
           categoriesPromise={Promise.resolve([{ id: 'c1', name: 'Fiction', slug: 'fiction', is_active: true }])}
@@ -1635,16 +1640,16 @@ describe('Admin & Policies UI Components', () => {
       await clickElement(findButtonByText(document.body, 'Discard & Move'));
       expect(mockToastSuccess).toHaveBeenCalledWith('Changes discarded');
 
-      // Go back to Circulation, edit max_borrow_limit, simulate conflict, choose "Use their value"
+      // Go back to Circulation, edit the closing time, simulate conflict, choose "Use their value"
       await clickElement(findButtonByText(layoutHandle.container, 'Circulation'));
-      const borrowInput = layoutHandle.container.querySelector(
-        'input[aria-label="Maximum Books Allowed (books)"]'
+      const closingInput = layoutHandle.container.querySelector(
+        'input[aria-label="Library Closing Time"]'
       ) as HTMLInputElement;
-      await typeIntoInput(borrowInput, '4');
+      await typeIntoInput(closingInput, '18:00');
 
       await layoutHandle.rerender(
         <PolicyLayout
-          settings={[{ id: 's1', key: 'max_borrow_limit', value: '5', description: '', updated_at: '' }]}
+          settings={[{ id: 's1', key: 'library_closing_time', value: '19:00', description: '', updated_at: '' }]}
           canEdit={true}
           role="super_admin"
           categoriesPromise={Promise.resolve([{ id: 'c1', name: 'Fiction', slug: 'fiction', is_active: true }])}
@@ -1655,7 +1660,7 @@ describe('Admin & Policies UI Components', () => {
       expect(layoutHandle.container).not.toHaveTextContent('unsaved changes');
 
       // Make another edit and test failed commit toast
-      await typeIntoInput(borrowInput, '3');
+      await typeIntoInput(closingInput, '18:30');
       await clickElement(findButtonByText(layoutHandle.container, 'Review Changes'));
       await typeIntoInput(document.body.querySelector('textarea') as HTMLTextAreaElement, 'Test commit failure reason');
       await clickElement(findButtonByText(document.body, 'Confirm & Commit'));

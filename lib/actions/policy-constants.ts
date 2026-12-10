@@ -38,11 +38,11 @@ export const DEFAULT_POLICIES: Record<string, PolicyConfig> = {
   max_borrow_limit: { 
     value: "2", 
     label: "Maximum Books Allowed",
-    description: "The maximum number of physical books a student can have borrowed at the same time.",
+    description: "The maximum number of physical books a student can have borrowed at the same time. Set by the school and cannot be changed here.",
     example: "Example: 2 books.",
     category: "circulation",
     icon: "BookCopy",
-    validation: { min: 1, max: 5, type: "number" }
+    validation: { min: 2, max: 2, type: "number" }
   },
   overdue_fine_per_day: {
     value: "5",
@@ -106,8 +106,8 @@ export const DEFAULT_POLICIES: Record<string, PolicyConfig> = {
   library_closing_time: {
     value: "17:00",
     label: "Library Closing Time",
-    description: "Daily closing time (24-hour HH:MM, Asia/Manila) used to automatically close forgotten attendance check-outs.",
-    example: "Example: 17:00 (5:00 PM).",
+    description: "Daily closing time (Asia/Manila) used to automatically close forgotten attendance check-outs.",
+    example: "Example: 5:00 PM.",
     category: "circulation",
     icon: "Clock",
     validation: { type: "time" }

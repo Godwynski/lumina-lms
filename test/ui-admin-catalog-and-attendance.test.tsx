@@ -716,58 +716,58 @@ describe('Admin, Catalog & Attendance UI Components', () => {
       expect(handle.container).toHaveTextContent('Daily Overdue Fine');
       expect(handle.container).toHaveTextContent('PHP / Day');
 
-      const input = handle.container.querySelector('input') as HTMLInputElement;
-      expect(input).toHaveAttribute('aria-label', 'Daily Overdue Fine (php / day)');
-      expect(input.labels?.[0]).toHaveTextContent('Daily Overdue Fine');
-      // The unit sits beside the box, not overlaid on the number.
-      const unit = input.nextElementSibling as HTMLElement;
-      expect(unit).toHaveTextContent('PHP / Day');
-      expect(unit.className).not.toContain('absolute');
-      expect(input.className).not.toMatch(/\bpr-20\b/);
-
-      // The fine is fixed at 5 PHP, so the box is read-only.
-      expect(input.readOnly).toBe(true);
-      expect(input.value).toBe('5');
-      expect(input.min).toBe('5');
-      expect(input.max).toBe('5');
+      // The fine is fixed at 5 PHP: it is shown as text with a "Fixed" tag, with no input box to type into.
+      expect(handle.container.querySelector('input')).toBeNull();
+      const shown = handle.container.querySelector('output') as HTMLOutputElement;
+      expect(shown).toHaveAttribute('aria-label', 'Daily Overdue Fine (php / day)');
+      expect(shown.labels?.[0]).toHaveTextContent('Daily Overdue Fine');
+      expect(shown).toHaveTextContent('5');
+      expect(shown.parentElement).toHaveTextContent('PHP / Day');
+      expect(shown.parentElement).toHaveTextContent('Fixed');
+      expect(onChange).not.toHaveBeenCalled();
       expect(handle.container).toHaveTextContent('fixed penalty of 5 PHP');
     });
 
-    it('shows both borrowing durations as fixed: 5 days for fiction, 3 for non-fiction', async () => {
+    it('shows both borrowing durations and the book limit as fixed text: 5 and 3 days, 2 books', async () => {
       const handle = await renderClient(
         <TooltipProvider>
           <PolicyField policyKey="borrow_period_days" value="5" initialValue="5" onChange={vi.fn()} disabled={false} loading={false} />
           <PolicyField policyKey="nonfiction_borrow_period_days" value="3" initialValue="3" onChange={vi.fn()} disabled={false} loading={false} />
+          <PolicyField policyKey="max_borrow_limit" value="2" initialValue="2" onChange={vi.fn()} disabled={false} loading={false} />
         </TooltipProvider>
       );
-      const fiction = handle.container.querySelector('input[aria-label="Borrowing Duration (Fiction) (days)"]') as HTMLInputElement;
-      const nonfiction = handle.container.querySelector('input[aria-label="Borrowing Duration (Non-fiction) (days)"]') as HTMLInputElement;
-      expect(fiction.readOnly).toBe(true);
-      expect(fiction.value).toBe('5');
-      expect(nonfiction.readOnly).toBe(true);
-      expect(nonfiction.value).toBe('3');
+      expect(handle.container.querySelector('input')).toBeNull();
+      const fiction = handle.container.querySelector('output[aria-label="Borrowing Duration (Fiction) (days)"]');
+      const nonfiction = handle.container.querySelector('output[aria-label="Borrowing Duration (Non-fiction) (days)"]');
+      const books = handle.container.querySelector('output[aria-label="Maximum Books Allowed (books)"]');
+      expect(fiction).toHaveTextContent('5');
+      expect(nonfiction).toHaveTextContent('3');
+      expect(books).toHaveTextContent('2');
       expect(handle.container).toHaveTextContent('Days a non-fiction title can be kept');
+      expect(handle.container).toHaveTextContent('Set by the school and cannot be changed here.');
+      expect(handle.container.querySelectorAll('output')).toHaveLength(3);
     });
 
-    it('lets Maximum Books Allowed be edited within 1-5, snapping past the maximum', async () => {
+    it('still lets an editable number (Maximum Active Holds) be typed within 1-10, snapping past the maximum', async () => {
       const onChange = vi.fn();
       const onInvalidChange = vi.fn();
       const handle = await renderClient(
         <TooltipProvider>
-          <PolicyField policyKey="max_borrow_limit" value="2" initialValue="2" onChange={onChange}
+          <PolicyField policyKey="max_reservations_per_student" value="3" initialValue="3" onChange={onChange}
             onInvalidChange={onInvalidChange} disabled={false} loading={false} />
         </TooltipProvider>
       );
+      expect(handle.container.querySelector('output')).toBeNull();
       const input = handle.container.querySelector('input') as HTMLInputElement;
       expect(input.readOnly).toBe(false);
 
-      await typeIntoInput(input, '3');
+      await typeIntoInput(input, '4');
       expect(onInvalidChange).toHaveBeenLastCalledWith(false);
-      expect(onChange).toHaveBeenLastCalledWith('3');
+      expect(onChange).toHaveBeenLastCalledWith('4');
 
       await typeIntoInput(input, '999');
-      expect(input.value).toBe('5');
-      expect(onChange).toHaveBeenLastCalledWith('5');
+      expect(input.value).toBe('10');
+      expect(onChange).toHaveBeenLastCalledWith('10');
       expect(handle.container.querySelector('[role="alert"]')).toBeNull();
 
       await typeIntoInput(input, '');
@@ -779,9 +779,9 @@ describe('Admin, Catalog & Attendance UI Components', () => {
       const handle = await renderClient(
         <TooltipProvider>
           <PolicyField
-            policyKey="borrow_period_days"
-            value="21"
-            initialValue="14"
+            policyKey="hold_expiry_days"
+            value="5"
+            initialValue="3"
             onChange={vi.fn()}
             disabled={false}
             loading={false}
@@ -794,9 +794,9 @@ describe('Admin, Catalog & Attendance UI Components', () => {
       await handle.rerender(
         <TooltipProvider>
           <PolicyField
-            policyKey="max_borrow_limit"
-            value="5"
-            initialValue="5"
+            policyKey="max_reservations_per_student"
+            value="3"
+            initialValue="3"
             onChange={vi.fn()}
             disabled={false}
             loading={false}
@@ -807,7 +807,7 @@ describe('Admin, Catalog & Attendance UI Components', () => {
       expect(handle.container).not.toHaveTextContent('Modified');
     });
 
-    it('renders time input for library_closing_time and validates 24-hour HH:MM format', async () => {
+    it('renders time input for library_closing_time and rejects an impossible time with a plain message', async () => {
       const onChange = vi.fn();
       const onInvalidChange = vi.fn();
 
@@ -826,6 +826,9 @@ describe('Admin, Catalog & Attendance UI Components', () => {
       );
 
       expect(handle.container).toHaveTextContent('Library Closing Time');
+      // The picker shows the device's own clock format (e.g. 5:00 PM), so the text never claims 24-hour.
+      expect(handle.container).not.toHaveTextContent('24-hour');
+      expect(handle.container).not.toHaveTextContent('HH:MM');
       const input = handle.container.querySelector('input') as HTMLInputElement;
       expect(input).toHaveAttribute('type', 'time');
       expect(input).toHaveAttribute('aria-label', 'Library Closing Time');
@@ -838,11 +841,15 @@ describe('Admin, Catalog & Attendance UI Components', () => {
       await typeIntoInput(input, '25:00');
       expect(onInvalidChange).toHaveBeenLastCalledWith(true);
       expect(input).toHaveAttribute('aria-invalid', 'true');
-      expect(handle.container.querySelector('[role="alert"]')).toHaveTextContent('HH:MM');
+      expect(handle.container.querySelector('[role="alert"]')).toHaveTextContent(
+        // jsdom empties an impossible time input value, as browsers do, so either message may show.
+        /^(Enter a valid time, e\.g\. 5:00 PM\.|Enter a closing time\.)$/
+      );
+      expect(handle.container.querySelector('[role="alert"]')).not.toHaveTextContent('HH:MM');
 
       await typeIntoInput(input, '');
       expect(onInvalidChange).toHaveBeenLastCalledWith(true);
-      expect(handle.container.querySelector('[role="alert"]')).toHaveTextContent('Enter a time');
+      expect(handle.container.querySelector('[role="alert"]')).toHaveTextContent('Enter a closing time.');
     });
   });
 

@@ -1399,8 +1399,7 @@ describe('Auth & Settings UI Components', () => {
   describe('PoliciesSection', () => {
     const baseSettings: PolicySetting[] = [
       { id: 'set-1', key: 'borrow_period_days', value: '5', description: 'Borrowing days', updated_at: '' },
-      // A stale out-of-range value, so the box can be edited and snapped.
-      { id: 'set-2', key: 'max_borrow_limit', value: '14', description: 'Max borrow', updated_at: '' },
+      { id: 'set-2', key: 'max_borrow_limit', value: '2', description: 'Max borrow', updated_at: '' },
       { id: 'set-3', key: 'overdue_fine_per_day', value: '5', description: 'Fine', updated_at: '' },
       { id: 'set-4', key: 'hold_expiry_days', value: '7', description: 'Hold expiry', updated_at: '' },
     ];
@@ -1428,12 +1427,12 @@ describe('Auth & Settings UI Components', () => {
       expect(handle.container).toHaveTextContent(DEFAULT_POLICIES.borrow_period_days.label);
       expect(handle.container).toHaveTextContent('Lifecycle');
 
-      // Edit Maximum Books Allowed from 14 -> 3
-      const inputs = Array.from(handle.container.querySelectorAll('input')) as HTMLInputElement[];
-      const borrowInput = inputs.find((inp) => inp.value === '14')!;
-      expect(borrowInput).toBeDefined();
+      // The book limit is fixed text, so edit the closing time 17:00 -> 18:00
+      expect(handle.container.querySelector('output[aria-label="Maximum Books Allowed (books)"]')).toHaveTextContent('2');
+      const borrowInput = handle.container.querySelector('input[type="time"]') as HTMLInputElement;
+      expect(borrowInput).not.toBeNull();
 
-      await typeIntoInput(borrowInput, '3');
+      await typeIntoInput(borrowInput, '18:00');
       expect(handle.container).toHaveTextContent('1 unsaved changes');
 
       // Attempting to switch category opens Unsaved Policy Changes dialog
@@ -1514,32 +1513,26 @@ describe('Auth & Settings UI Components', () => {
         );
       });
 
-      const borrowInput = Array.from(handle.container.querySelectorAll('input')).find(
-        (inp) => (inp as HTMLInputElement).value === '14'
-      ) as HTMLInputElement;
+      // The book limit, durations and fine are fixed text; the closing time is the editable Circulation field.
+      expect(handle.container.querySelector('input[type="number"]')).toBeNull();
+      const closingInput = handle.container.querySelector('input[type="time"]') as HTMLInputElement;
 
-      // 1. Typing past the max snaps back to the max; an invalid (empty) box disables Review Changes
-      await typeIntoInput(borrowInput, '2');
-      await typeIntoInput(borrowInput, '999');
-      expect(borrowInput.value).toBe(borrowInput.max);
-      // Snapping to the max (5) differs from the saved 14, so it counts as one change.
+      // 1. A valid edit counts as one change; an invalid (empty) box disables Review Changes
+      await typeIntoInput(closingInput, '18:00');
       expect(handle.container).toHaveTextContent('1 unsaved changes');
-      await typeIntoInput(borrowInput, '2');
       expect(findButtonByText(handle.container, 'Review Changes')).not.toBeDisabled();
-      await typeIntoInput(borrowInput, '');
+      await typeIntoInput(closingInput, '');
       expect(findButtonByText(handle.container, 'Review Changes')).toBeDisabled();
 
       // Fix to valid value and Discard
-      await typeIntoInput(borrowInput, '3');
+      await typeIntoInput(closingInput, '19:00');
       await clickElement(findButtonByText(handle.container, 'Discard'));
       expect(mockToastSuccess).toHaveBeenCalledWith('All unsaved changes discarded');
       expect(handle.container).not.toHaveTextContent('unsaved changes');
 
       // 2. Edit again and Discard & Move to Reservations
-      const refreshedBorrowInput = Array.from(handle.container.querySelectorAll('input')).find(
-        (inp) => (inp as HTMLInputElement).value === '14'
-      ) as HTMLInputElement;
-      await typeIntoInput(refreshedBorrowInput, '4');
+      const refreshedClosingInput = handle.container.querySelector('input[type="time"]') as HTMLInputElement;
+      await typeIntoInput(refreshedClosingInput, '18:30');
       await clickElement(findButtonByText(handle.container, 'Reservations'));
       const unsavedDialog = document.body.querySelector('[role="dialog"]')!;
       await clickElement(findButtonByText(unsavedDialog, 'Discard & Move'));

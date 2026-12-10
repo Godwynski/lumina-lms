@@ -167,9 +167,9 @@ describe('Hardened UI input behaviors', () => {
     const handle = await renderClient(
       <TooltipProvider>
         <PolicyField
-          policyKey="borrow_period_days"
-          value="14"
-          initialValue="14"
+          policyKey="hold_expiry_days"
+          value="3"
+          initialValue="3"
           onChange={vi.fn()}
           disabled={false}
           loading={false}
