@@ -38,11 +38,11 @@ export const DEFAULT_POLICIES: Record<string, PolicyConfig> = {
   overdue_fine_per_day: {
     value: "5",
     label: "Daily Overdue Fine",
-    description: "A flat penalty in PHP for each calendar day a borrowed book is overdue. The rate does not increase day to day. Capped at 25 PHP.",
+    description: "A fixed penalty of 5 PHP for each calendar day a borrowed book is overdue. The rate is set by the school and cannot be changed here.",
     example: "Example: 5 PHP per day, so 3 days late = 15 PHP.",
     category: "circulation",
     icon: "Clock",
-    validation: { min: 0, max: 25, type: "number" }
+    validation: { min: 5, max: 5, type: "number" }
   },
   hold_expiry_days: { 
     value: "3",

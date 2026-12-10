@@ -725,21 +725,35 @@ describe('Admin, Catalog & Attendance UI Components', () => {
       expect(unit.className).not.toContain('absolute');
       expect(input.className).not.toMatch(/\bpr-20\b/);
 
-      // Valid numeric change
-      await typeIntoInput(input, '15');
-      expect(onInvalidChange).toHaveBeenLastCalledWith(false);
-      expect(onChange).toHaveBeenLastCalledWith('15');
-      expect(handle.container.querySelector('[role="alert"]')).toBeNull();
+      // The fine is fixed at 5 PHP, so the box is read-only.
+      expect(input.readOnly).toBe(true);
+      expect(input.value).toBe('5');
+      expect(input.min).toBe('5');
+      expect(input.max).toBe('5');
+      expect(handle.container).toHaveTextContent('fixed penalty of 5 PHP');
+    });
 
-      // Typing past the maximum (25) snaps back to the maximum instead of showing an error.
+    it('lets Borrowing Duration be edited within 1-5 days, snapping past the maximum', async () => {
+      const onChange = vi.fn();
+      const onInvalidChange = vi.fn();
+      const handle = await renderClient(
+        <TooltipProvider>
+          <PolicyField policyKey="borrow_period_days" value="5" initialValue="5" onChange={onChange}
+            onInvalidChange={onInvalidChange} disabled={false} loading={false} />
+        </TooltipProvider>
+      );
+      const input = handle.container.querySelector('input') as HTMLInputElement;
+      expect(input.readOnly).toBe(false);
+
+      await typeIntoInput(input, '3');
+      expect(onInvalidChange).toHaveBeenLastCalledWith(false);
+      expect(onChange).toHaveBeenLastCalledWith('3');
+
       await typeIntoInput(input, '999');
-      expect(input.value).toBe('25');
-      expect(onChange).toHaveBeenLastCalledWith('25');
-      expect(onInvalidChange).toHaveBeenLastCalledWith(false);
-      expect(input).not.toHaveAttribute('aria-invalid');
+      expect(input.value).toBe('5');
+      expect(onChange).toHaveBeenLastCalledWith('5');
       expect(handle.container.querySelector('[role="alert"]')).toBeNull();
 
-      // Empty string
       await typeIntoInput(input, '');
       expect(onInvalidChange).toHaveBeenLastCalledWith(true);
       expect(handle.container.querySelector('[role="alert"]')).toHaveTextContent('Enter a value.');

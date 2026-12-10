@@ -257,6 +257,8 @@ export function PolicyField({
                 onChange={(e) => handleValueChange(e.target.value)}
                 onBlur={() => { if (!fieldError) setDraft(null); }}
                 disabled={loading || disabled}
+                // A number whose minimum equals its maximum is a fixed rule (e.g. the 5 PHP fine).
+                readOnly={validation?.type === "number" && validation.min !== undefined && validation.min === validation.max}
                 className={cn(
                   "h-10 min-w-0 flex-1 rounded-lg border-border bg-background text-sm font-medium transition-all shadow-xs",
                   fieldError && "border-destructive focus-visible:ring-destructive/30"

@@ -424,10 +424,12 @@ describe('lib/actions/policy-constants', () => {
   it('validates numeric bounds, rejects decimals/non-digits, validates JSON keys, and validates 24h HH:MM time keys', () => {
     expect(isValidPolicyValue('unknown_key', '10')).toBe(false);
 
-    // overdue_fine_per_day: 0..25 integer (cap confirmed by Ma'am A)
-    expect(isValidPolicyValue('overdue_fine_per_day', '0')).toBe(true);
+    // overdue_fine_per_day: fixed at 5 PHP per day
     expect(isValidPolicyValue('overdue_fine_per_day', '5')).toBe(true);
-    expect(isValidPolicyValue('overdue_fine_per_day', '25')).toBe(true);
+    expect(isValidPolicyValue('overdue_fine_per_day', '0')).toBe(false);
+    expect(isValidPolicyValue('overdue_fine_per_day', '4')).toBe(false);
+    expect(isValidPolicyValue('overdue_fine_per_day', '6')).toBe(false);
+    expect(isValidPolicyValue('overdue_fine_per_day', '25')).toBe(false);
     expect(isValidPolicyValue('overdue_fine_per_day', '-1')).toBe(false);
     expect(isValidPolicyValue('overdue_fine_per_day', '26')).toBe(false);
     expect(isValidPolicyValue('overdue_fine_per_day', '500')).toBe(false);

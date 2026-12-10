@@ -950,7 +950,7 @@ describe("Admin API Route Handlers", () => {
         ["unknown_policy_key", "10"],
         ["overdue_fine_per_day", "-1"],
         ["overdue_fine_per_day", "5.5"],
-        ["overdue_fine_per_day", "26"],
+        ["overdue_fine_per_day", "6"],
         ["overdue_fine_per_day", "500"],
         ["overdue_fine_per_day", "abc"],
         ["borrow_period_days", "0"],
@@ -1002,17 +1002,17 @@ describe("Admin API Route Handlers", () => {
       }));
     });
 
-    it("POST updates existing overdue_fine_per_day and inserts new policy keys with atomic audit & revalidation", async () => {
+    it("POST updates existing borrow_period_days and inserts new policy keys with atomic audit & revalidation", async () => {
       setupAuth(supabase, "super_admin", "ACTIVE", "admin-1");
       const settingsBuilder = adminSupabase.getTableBuilder("system_settings");
 
-      // Update existing overdue_fine_per_day
+      // Update existing borrow_period_days
       settingsBuilder.maybeSingle.mockResolvedValueOnce({
-        data: { id: "set-1", key: "overdue_fine_per_day", value: "5" },
+        data: { id: "set-1", key: "borrow_period_days", value: "5" },
         error: null,
       });
       adminSupabase.setRpcResponse(
-        { id: "set-1", key: "overdue_fine_per_day", value: "15" },
+        { id: "set-1", key: "borrow_period_days", value: "4" },
         null,
         "upsert_system_setting"
       );
@@ -1020,18 +1020,18 @@ describe("Admin API Route Handlers", () => {
       const updateRes = await policySettingsPost(
         new Request("http://localhost/api/admin/policy-settings", {
           method: "POST",
-          body: JSON.stringify({ key: "overdue_fine_per_day", value: "15" }),
+          body: JSON.stringify({ key: "borrow_period_days", value: "4" }),
         })
       );
       const updateBody = await updateRes.json();
       expect(updateRes.status).toBe(200);
       expect(updateBody.ok).toBe(true);
-      expect(updateBody.value).toBe("15");
+      expect(updateBody.value).toBe("4");
       expect(adminSupabase.rpc).toHaveBeenCalledWith("upsert_system_setting", expect.objectContaining({
         p_actor_id: "admin-1",
-        p_key: "overdue_fine_per_day",
-        p_value: "15",
-        p_reason: "Updated overdue_fine_per_day to 15",
+        p_key: "borrow_period_days",
+        p_value: "4",
+        p_reason: "Updated borrow_period_days to 4",
       }));
       expect(mockRevalidatePath).toHaveBeenCalledWith("/policies", "page");
 
@@ -1161,7 +1161,7 @@ describe("Admin API Route Handlers", () => {
       const res = await policySettingsPost(
         new Request("http://localhost/api/admin/policy-settings", {
           method: "POST",
-          body: JSON.stringify({ key: "overdue_fine_per_day", value: "0" }),
+          body: JSON.stringify({ key: "overdue_fine_per_day", value: "5" }),
         })
       );
       expect(res.status).toBe(500);
