@@ -418,11 +418,12 @@ describe('Mobile Layout & Progressive Disclosure Behavioral Tests', () => {
     ) as HTMLElement;
     expect(batchMenuItem).toBeDefined();
     await clickElement(batchMenuItem);
-    expect(document.body).toHaveTextContent('Add, label or export many books at once.');
+    expect(document.body).toHaveTextContent('Import many books at once, or export the catalog and QR labels.');
 
-    const isbnTabBtn = findButtonByText(document.body, 'ISBN list')!;
-    const exportTabBtn = findButtonByText(document.body, 'Export')!;
-    expect(findButtonByText(document.body, 'Import file')).toHaveAttribute('aria-pressed', 'true');
+    const [importTabBtn, exportTabBtn] = Array.from(document.body.querySelectorAll<HTMLButtonElement>('[aria-label="Batch tasks"] button'));
+    expect([importTabBtn.textContent, exportTabBtn.textContent]).toEqual(['Import', 'Export']);
+    expect(importTabBtn).toHaveAttribute('aria-pressed', 'true');
+    const isbnTabBtn = findButtonByText(document.body, 'Type ISBNs')!;
     await clickElement(isbnTabBtn);
     expect(isbnTabBtn).toHaveAttribute('aria-pressed', 'true');
     await clickElement(exportTabBtn);

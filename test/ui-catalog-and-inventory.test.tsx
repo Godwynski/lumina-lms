@@ -1845,7 +1845,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       const { container } = await renderInventory();
       await flushPromises();
       await clickElement(container.querySelector('button[aria-label="Batch operations"]'));
-      expect(document.body).toHaveTextContent('Add, label or export many books at once.');
+      expect(document.body).toHaveTextContent('Import many books at once, or export the catalog and QR labels.');
 
       // Tab 1: Import JSON file
       const fileInput = document.body.querySelector('input[aria-label="Choose JSON, CSV or Excel file"]') as HTMLInputElement;
@@ -1874,9 +1874,13 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       // The new copies' numbers are carried to the label panel
       await clickElement(findButtonByText(document.body, 'Print QR labels for these copies'));
       expect(document.body.querySelector('#qr-accession-selection')).toHaveValue('ACC-00010–ACC-00011');
+      const [importTab, exportTab] = Array.from(document.body.querySelectorAll('[aria-label="Batch tasks"] button'));
+      expect(exportTab).toHaveAttribute('aria-pressed', 'true');
+      expect(findButtonByText(document.body, 'QR labels')).toHaveAttribute('aria-pressed', 'true');
 
       // ISBN list (queues job via BatchTaskProvider)
-      await clickElement(findButtonByText(document.body, 'ISBN list'));
+      await clickElement(importTab);
+      await clickElement(findButtonByText(document.body, 'Type ISBNs'));
       const isbnTextarea = document.body.querySelector('#inventory-isbns') as HTMLTextAreaElement;
       await typeIntoInput(isbnTextarea, '978-0135957059');
       await clickElement(findButtonByText(document.body, 'Import 1 title'));
@@ -1894,7 +1898,10 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       expect(document.body).toHaveTextContent('9780135957059 — The Pragmatic Programmer: saved.');
 
       // Export
-      await clickElement(findButtonByText(document.body, 'Export'));
+      await clickElement(exportTab);
+      // Export reopens on QR labels, the option last used in it
+      expect(findButtonByText(document.body, 'QR labels')).toHaveAttribute('aria-pressed', 'true');
+      await clickElement(findButtonByText(document.body, 'Catalog data'));
       await selectExportContents('books');
       await clickElement(findButtonByText(document.body, 'Clear'));
       expect(findButtonByText(document.body, 'Download book list')).toBeDisabled();
@@ -2089,7 +2096,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       expect(mockToastError).toHaveBeenCalledWith('Import failed: Import crash');
 
       // ISBN list: nothing to send, and more than 500
-      await clickElement(findButtonByText(document.body, 'ISBN list'));
+      await clickElement(findButtonByText(document.body, 'Type ISBNs'));
       const isbnTextarea = document.body.querySelector('#inventory-isbns') as HTMLTextAreaElement;
       await typeIntoInput(isbnTextarea, ' , \n ');
       expect(findButtonByText(document.body, 'Import titles')).toBeDisabled();

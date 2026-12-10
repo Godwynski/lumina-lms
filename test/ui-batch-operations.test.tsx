@@ -7,14 +7,11 @@ import { cleanupClients, clickElement, pressKey, renderClient, selectOption, typ
 const actions = vi.hoisted(() => ({
   batchImportBooks: vi.fn(), previewBatchImport: vi.fn(), getSavedRegisterCopies: vi.fn(), importRegisterBatch: vi.fn(),
   getLabelsByAccession: vi.fn(), getLabelsForSelection: vi.fn(), getBooksForExport: vi.fn(), getCopyRecordsForExport: vi.fn(),
-  getCoverSummary: vi.fn(), matchCoverFiles: vi.fn(), setBookCover: vi.fn(), queueCoverLookup: vi.fn(), getTitlesWithoutCover: vi.fn(),
 }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }));
-const upload = vi.hoisted(() => ({ uploadCover: vi.fn() }));
 const task = vi.hoisted(() => ({ isISBNProcessing: false, isbnProgress: { current: 0, total: 0, currentIsbn: '' }, isbnLogs: [], startISBNLookup: vi.fn(), refreshJobs: vi.fn(), clearTask: vi.fn() }));
 vi.mock('@/lib/actions/catalog', () => actions);
 vi.mock('sonner', () => ({ toast }));
-vi.mock('@/lib/upload-cover', () => upload);
 vi.mock('@/components/providers/BatchTaskProvider', () => ({ useBatchTask: () => task }));
 
 import { BatchOperationsDialog } from '@/components/inventory/BatchOperationsDialog';
@@ -24,15 +21,19 @@ const onOpenChange = vi.fn();
 const onCatalogChange = vi.fn();
 const onReport = vi.fn();
 const text = () => document.body;
-const button = (label: string) => Array.from(document.querySelectorAll('button')).find((item) => item.textContent?.trim() === label);
+const named = (selector: string, label: string) => Array.from(document.querySelectorAll<HTMLButtonElement>(selector)).find((item) => item.textContent?.trim() === label);
+// Tabs and their options first, so "Import" means the tab when one exists; button() skips the Import/Export tabs.
+const tab = (label: string) => named('[aria-label="Batch tasks"] button, [aria-label^="What to"] button', label);
+const button = (label: string) => Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find((item) => item.textContent?.trim() === label && !item.closest('[aria-label="Batch tasks"]'));
 const stat = (label: string) => Array.from(document.querySelectorAll('dt')).find((item) => item.textContent === label)?.nextElementSibling?.textContent;
 const visible = () => Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"] div[hidden]')).length;
 
-async function open(panel?: string) {
+async function open(...path: string[]) {
   await renderClient(<BatchOperationsDialog open onOpenChange={onOpenChange} filters={{ query: 'x', status: 'ACTIVE' }} filterSummary="Status: Visible" onReport={onReport} onCatalogChange={onCatalogChange} />);
-  if (panel) await clickElement(button(panel));
+  for (const label of path) await clickElement(tab(label));
   await settle();
 }
+const labels = (group: string) => Array.from(document.querySelectorAll(`[aria-label="${group}"] button`)).map((item) => [item.textContent, item.getAttribute('aria-pressed')]);
 async function choose(selector: string, files: File[]) {
   const input = document.querySelector(selector)!;
   await act(async () => {
@@ -52,21 +53,36 @@ beforeEach(() => {
   let last: Blob;
   vi.stubGlobal('URL', { ...URL, createObjectURL: (blob: Blob) => { last = blob; return 'blob:x'; }, revokeObjectURL: vi.fn() });
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { downloads.push({ name: this.download, blob: last }); });
-  actions.getCoverSummary.mockResolvedValue({ success: true, data: { titles: 5900, missing: 5898, missingWithIsbn: 0 } });
 });
 afterEach(() => { cleanupClients(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('Batch Operations window', () => {
-  it('names every task in full and keeps opened ones while switching', async () => {
+  it('offers only Import and Export, each with its own two options', async () => {
     await open();
-    expect(Array.from(document.querySelectorAll('[aria-label="Batch tasks"] button')).map((item) => item.textContent)).toEqual(['Import file', 'ISBN list', 'Covers', 'QR labels', 'Export']);
-    expect(actions.getCoverSummary).not.toHaveBeenCalled();
-    await clickElement(button('ISBN list'));
+    expect(labels('Batch tasks')).toEqual([['Import', 'true'], ['Export', 'false']]);
+    expect(labels('What to import')).toEqual([['Upload a file', 'true'], ['Type ISBNs', 'false']]);
+    expect(document.querySelector('input[aria-label^="Choose JSON"]')).toBeInTheDocument();
+    expect(text()).not.toHaveTextContent(/cover images|Covers/);
+    await clickElement(tab('Export'));
+    expect(labels('Batch tasks')).toEqual([['Import', 'false'], ['Export', 'true']]);
+    expect(labels('What to export')).toEqual([['Catalog data', 'true'], ['QR labels', 'false']]);
+    expect(document.querySelector('[aria-label="What to import"]')).toBeNull();
+    expect(document.querySelector('[aria-label="Export options"]')).toBeInTheDocument();
+    await clickElement(tab('QR labels'));
+    expect(document.querySelector('[aria-label="Print labels"]')).toBeVisible();
+  });
+
+  it('keeps opened options while switching, and reopens each tab on the option last used', async () => {
+    await open('Type ISBNs');
     await typeIntoInput(document.querySelector<HTMLTextAreaElement>('#inventory-isbns'), '9780132350884');
-    await clickElement(button('Export'));
-    expect(visible()).toBe(2);
-    await clickElement(button('ISBN list'));
+    await clickElement(tab('Export'));
+    await clickElement(tab('QR labels'));
+    expect(visible()).toBe(3); // Upload a file, Type ISBNs and Catalog data stay mounted behind QR labels
+    await clickElement(tab('Import'));
+    expect(labels('What to import')).toEqual([['Upload a file', 'false'], ['Type ISBNs', 'true']]);
     expect(document.querySelector('#inventory-isbns')).toHaveValue('9780132350884');
+    await clickElement(tab('Export'));
+    expect(labels('What to export')).toEqual([['Catalog data', 'false'], ['QR labels', 'true']]);
   });
 
   it('cannot be closed while something is saving', async () => {
@@ -93,7 +109,8 @@ describe('Batch Operations window', () => {
       </>;
     }
     await renderClient(<Inventory />);
-    await clickElement(button('QR labels'));
+    await clickElement(tab('Export'));
+    await clickElement(tab('QR labels'));
     await clickElement(button('Find a book in Inventory'));
     await settle();
     expect(document.querySelector('[role="dialog"]')).toBeNull();
@@ -205,7 +222,7 @@ describe('ISBN list', () => {
 
   it('sends only valid ISBNs and leaves the rest to be corrected', async () => {
     task.startISBNLookup.mockResolvedValue(true);
-    await open('ISBN list');
+    await open('Type ISBNs');
     await type('9780132350884\n9780132350884\n9780132350885');
     expect(text()).toHaveTextContent('Ready: 1 title, 2 copies');
     expect(text()).toHaveTextContent('1 entry will not be sent');
@@ -216,93 +233,12 @@ describe('ISBN list', () => {
 
   it('keeps the list when it could not be queued, and can add to existing titles', async () => {
     task.startISBNLookup.mockResolvedValue(false);
-    await open('ISBN list');
+    await open('Type ISBNs');
     await type('9780132350884');
     await clickElement(Array.from(document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')).at(-1));
     await clickElement(button('Import 1 title'));
     expect(task.startISBNLookup).toHaveBeenCalledWith(['9780132350884'], { addToExisting: true });
     expect(document.querySelector('#inventory-isbns')).toHaveValue('9780132350884');
-  });
-});
-
-describe('Covers', () => {
-  const photo = (name: string, type = 'image/jpeg') => new File([name], name, { type });
-  const title = (bookId: string, hasCover = false) => ({ bookId, title: `Title ${bookId}`, author: 'A', hasCover });
-  const pick = (files: File[]) => choose('input[multiple]', files);
-  const matches = (...list: unknown[]) => actions.matchCoverFiles.mockResolvedValue({ success: true, data: { matches: list } });
-  beforeEach(() => {
-    upload.uploadCover.mockImplementation(async (file: File) => `stored/${file.name}`);
-    actions.setBookCover.mockResolvedValue({ success: true, data: {} });
-  });
-
-  it('matches photos to titles, saves them one by one, and reports each file', async () => {
-    matches(title('1'), null, title('3', true), title('1'));
-    await open('Covers');
-    expect(text()).toHaveTextContent('5,898 of 5,900 titles have no cover.');
-    expect(text()).toHaveTextContent('Choose cover images');
-    await pick([photo('4622.jpg'), photo('9999.jpg'), photo('5000.jpg'), photo('4623.jpg')]);
-    for (const line of ['1 ready to save.', '1 already has a cover.', 'No copy has accession number "9999"', 'Keeps its cover: Title 3', 'Same title as 4622.jpg.']) expect(text()).toHaveTextContent(line);
-    await clickElement(button('Save 1 cover'));
-    await settle();
-    expect(actions.setBookCover.mock.calls).toEqual([[{ bookId: '1', coverUrl: 'stored/4622.jpg', replace: false }]]);
-    expect(text()).toHaveTextContent('Saved: Title 1');
-    expect(onCatalogChange).toHaveBeenCalledOnce();
-    expect(actions.getCoverSummary).toHaveBeenCalledTimes(2);
-  });
-
-  it('replaces covers only when asked', async () => {
-    matches(title('3', true));
-    await open('Covers');
-    await pick([photo('5000.jpg')]);
-    expect(button('Save 0 covers')).toBeDisabled();
-    await clickElement(Array.from(document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')).at(-1));
-    await clickElement(button('Save 1 cover'));
-    await settle();
-    expect(actions.setBookCover).toHaveBeenCalledWith(expect.objectContaining({ replace: true }));
-  });
-
-  it('carries on after a failure and tries only the failed file again', async () => {
-    matches(title('1'), title('2'));
-    upload.uploadCover.mockRejectedValueOnce(new Error('Image is corrupt'));
-    await open('Covers');
-    await pick([photo('1.jpg'), photo('2.jpg')]);
-    await clickElement(button('Save 2 covers'));
-    await settle();
-    expect(text()).toHaveTextContent('1 saved, 1 failed.');
-    expect(text()).toHaveTextContent('Image is corrupt');
-    await clickElement(button('Try again (1)'));
-    await settle();
-    expect(upload.uploadCover).toHaveBeenCalledTimes(3);
-    expect(actions.setBookCover.mock.calls.map(([input]) => input.bookId)).toEqual(['2', '1']);
-    expect(text()).toHaveTextContent('2 saved.');
-  });
-
-  it('limits a selection to 100 and reports a failed match', async () => {
-    await open('Covers');
-    await pick(Array.from({ length: 101 }, (_, index) => photo(`${index}.jpg`)));
-    expect(toast.error).toHaveBeenCalledWith('Choose at most 100 images at a time.');
-    expect(actions.matchCoverFiles).not.toHaveBeenCalled();
-    actions.matchCoverFiles.mockResolvedValue({ success: false, error: 'Could not match the file names.' });
-    await pick([photo('1.jpg')]);
-    expect(toast.error).toHaveBeenLastCalledWith('Could not match the file names.');
-  });
-
-  it('looks up covers online only when a title has an ISBN, and downloads the photo list', async () => {
-    await open('Covers');
-    expect(button('Find missing covers')).toBeDisabled();
-    actions.getTitlesWithoutCover.mockResolvedValue('Photo file name,Title\n4622.jpg,Noli');
-    await clickElement(button('Download list of titles with no cover'));
-    await settle();
-    expect(downloads.map(({ name }) => name)).toEqual(['titles_without_covers.csv']);
-    cleanupClients();
-
-    actions.getCoverSummary.mockResolvedValue({ success: true, data: { titles: 10, missing: 4, missingWithIsbn: 3 } });
-    actions.queueCoverLookup.mockResolvedValue({ success: true, data: { jobId: 'job', queued: 3 } });
-    await open('Covers');
-    await clickElement(button('Find missing covers'));
-    await settle();
-    expect(task.refreshJobs).toHaveBeenCalledWith('job');
-    expect(toast.info).toHaveBeenCalledWith(expect.stringContaining('3 titles'));
   });
 });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseImportRows, unusedImportColumns } from '@/lib/catalog-import';
-import { coverFileError, coverFileKey, reviewCoverFiles } from '@/lib/cover-files';
+import { coverFileError } from '@/lib/cover-files';
 import { exportJson, exportRows, type ExportBook } from '@/lib/catalog-export';
 import { isValidIsbn, readIsbnList, toIsbn13 } from '@/lib/isbn';
 
@@ -69,9 +69,6 @@ describe('Title list rows', () => {
 });
 
 describe('Cover files', () => {
-  it.each([['4622.jpg', '4622'], ['6367a (1).JPEG', '6367a'], ['ACC-00010.png', 'ACC-00010'], [' 978-0132350884.webp', '978-0132350884']])('%s means %s', (name, key) =>
-    expect(coverFileKey(name)).toBe(key));
-
   it('refuses empty, oversized, HEIC and non-image files', () => {
     expect(coverFileError(image('1.jpg'))).toBeNull();
     expect(coverFileError(image('1.jpg', 20 * 1024 * 1024))).toBeNull();
@@ -79,12 +76,6 @@ describe('Cover files', () => {
     expect(coverFileError(image('1.jpg', 0))).toContain('empty');
     expect(coverFileError(image('1.HEIC', 5, 'image/heic'))).toContain('JPG');
     expect(coverFileError(image('1.svg', 5, 'image/svg+xml'))).toContain('Unsupported');
-  });
-
-  it('gives each title one image and says why the rest are left out', () => {
-    const match = { bookId: 'b1', title: 'T', author: 'A', hasCover: false };
-    const rows = reviewCoverFiles([image('1.pdf', 5, 'application/pdf'), image('4622.jpg'), image('4623.jpg'), image('9999.jpg')], [match, match, match, null]);
-    expect(rows.map(({ error }) => error)).toEqual([expect.stringContaining('Unsupported'), null, 'Same title as 4622.jpg.', expect.stringContaining('"9999"')]);
   });
 });
 
