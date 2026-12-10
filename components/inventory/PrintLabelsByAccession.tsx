@@ -39,8 +39,7 @@ export function PrintLabelsByAccession({ range, onFindBook }: { range?: LabelRan
   return (
     <section aria-label="Print labels" className="space-y-4 text-sm">
       <div>
-        <h3 className="font-semibold">Print QR labels</h3>
-        <p className="text-muted-foreground">Print one label per copy, up to 200 at a time. Preview the copies before printing.</p>
+        <p className="text-muted-foreground">Preview the copies before printing.</p>
         {onFindBook && (
           <p className="text-muted-foreground">
             Looking for an accession number?{" "}

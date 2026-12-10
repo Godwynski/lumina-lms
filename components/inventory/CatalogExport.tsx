@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { Download, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,10 @@ interface CatalogExportProps {
   filters: ExportFilters;
   filterSummary: string;
   onReport: (rows: ExportRow[], headers: string[]) => void;
+  choice: ExportChoice;
+  onChoiceChange: (choice: ExportChoice) => void;
+  /** Shown in place of the download button when "QR labels" is chosen. */
+  labels: ReactNode;
 }
 
 const EXPORT_CHOICES = [
@@ -22,14 +26,14 @@ const EXPORT_CHOICES = [
   { id: "books", label: "Book list", description: "One row per title, using your current Inventory filters." },
   { id: "copies", label: "Copy records", description: "One row per physical copy with its accession number. Includes archived titles. CSV." },
   { id: "covers", label: "Cover images", description: "Available cover image files in one ZIP." },
+  { id: "labels", label: "QR labels", description: "One printable label per copy, by accession number or range, up to 200 at a time." },
 ] as const;
 
-type ExportChoice = (typeof EXPORT_CHOICES)[number]["id"];
+export type ExportChoice = (typeof EXPORT_CHOICES)[number]["id"];
 type BookListFormat = "excel" | "csv" | "json";
 
-export function CatalogExport({ filters, filterSummary, onReport }: CatalogExportProps) {
+export function CatalogExport({ filters, filterSummary, onReport, choice, onChoiceChange: setChoice, labels }: CatalogExportProps) {
   const choiceName = useId();
-  const [choice, setChoice] = useState<ExportChoice>("bundle");
   const [format, setFormat] = useState<BookListFormat>("excel");
   const [columns, setColumns] = useState<string[]>(AVAILABLE_BOOK_COLUMNS.map(({ id }) => id));
   const [running, setRunning] = useState("");
@@ -113,13 +117,13 @@ export function CatalogExport({ filters, filterSummary, onReport }: CatalogExpor
     return `Downloaded ${titles.length} titles, ${Math.max(0, records.length - 1)} copy records, and ${Object.keys(filenames).length} covers.`;
   });
 
-  const download = { bundle, books: { excel, csv, json }[format], copies, covers }[choice];
-  const downloadLabel = {
-    bundle: "Download catalog with covers",
-    books: "Download book list",
-    copies: "Download copy records",
-    covers: "Download cover images",
-  }[choice];
+  const downloads = {
+    bundle: [bundle, "Download catalog with covers"],
+    books: [{ excel, csv, json }[format], "Download book list"],
+    copies: [copies, "Download copy records"],
+    covers: [covers, "Download cover images"],
+  } as const;
+  const [download, downloadLabel] = choice === "labels" ? [null, ""] : downloads[choice];
   const bookList = choice === "books";
   const disabled = Boolean(running) || (bookList && columns.length === 0);
 
@@ -171,8 +175,8 @@ export function CatalogExport({ filters, filterSummary, onReport }: CatalogExpor
         </details>
       </section>}
 
-      <div className="flex flex-wrap items-center gap-2 border-t pt-3">
-        <Button type="button" className="min-h-11 w-full sm:w-auto" disabled={disabled} onClick={() => void download()}>
+      {choice === "labels" ? <div className="border-t pt-3">{labels}</div> : <div className="flex flex-wrap items-center gap-2 border-t pt-3">
+        <Button type="button" className="min-h-11 w-full sm:w-auto" disabled={disabled} onClick={() => void download?.()}>
           {running && running !== "Report preview" ? <Loader2 className="animate-spin" /> : <Download />}
           {running && running !== "Report preview" ? "Preparing download…" : downloadLabel}
         </Button>
@@ -182,8 +186,8 @@ export function CatalogExport({ filters, filterSummary, onReport }: CatalogExpor
             Preview report
           </Button>
         )}
-      </div>
-      {!bookList && filterSummary && <p className="text-xs text-muted-foreground">Inventory filters apply only to the book list.</p>}
+      </div>}
+      {!bookList && choice !== "labels" && filterSummary && <p className="text-xs text-muted-foreground">Inventory filters apply only to the book list.</p>}
     </section>
   );
 }

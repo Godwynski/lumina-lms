@@ -23,7 +23,7 @@ export function IsbnImport() {
     <div className="space-y-4 text-sm">
       <p className="text-muted-foreground">
         Adds books by ISBN. Title, author and cover come from Google Books and Open Library, so check them afterwards.
-        Books with no ISBN, or not found online, are added with Upload a file or Add Book.
+        Books with no ISBN, or not found online, are added from a file or with Add Book.
       </p>
 
       <div className="space-y-1.5">

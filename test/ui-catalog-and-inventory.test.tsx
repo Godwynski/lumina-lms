@@ -12,6 +12,8 @@ import {
   pressKey,
 } from './helpers/render';
 
+/** Radix tabs switch on keyboard or mouse down, not a plain click. */
+const batchTab = (label: string) => pressKey(Array.from(document.querySelectorAll('[role="tab"]')).find((item) => item.textContent === label), 'Enter');
 const selectExportContents = (value: string) => clickElement(document.querySelector(`input[type="radio"][value="${value}"]`));
 const selectBookListFormat = (value: string) => selectOption(document.querySelector('select[aria-label="Book list format"]'), value);
 
@@ -1845,7 +1847,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       const { container } = await renderInventory();
       await flushPromises();
       await clickElement(container.querySelector('button[aria-label="Batch operations"]'));
-      expect(document.body).toHaveTextContent('Import many books at once, or export the catalog and QR labels.');
+      expect(document.body.querySelector('[role="dialog"] h2')).toHaveTextContent('Batch Operations');
 
       // Tab 1: Import JSON file
       const fileInput = document.body.querySelector('input[aria-label="Choose JSON, CSV or Excel file"]') as HTMLInputElement;
@@ -1874,13 +1876,12 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       // The new copies' numbers are carried to the label panel
       await clickElement(findButtonByText(document.body, 'Print QR labels for these copies'));
       expect(document.body.querySelector('#qr-accession-selection')).toHaveValue('ACC-00010–ACC-00011');
-      const [importTab, exportTab] = Array.from(document.body.querySelectorAll('[aria-label="Batch tasks"] button'));
-      expect(exportTab).toHaveAttribute('aria-pressed', 'true');
-      expect(findButtonByText(document.body, 'QR labels')).toHaveAttribute('aria-pressed', 'true');
+      expect(Array.from(document.body.querySelectorAll('[role="tab"]')).map((item) => item.getAttribute('aria-selected'))).toEqual(['false', 'true']);
+      expect(document.body.querySelector('input[type="radio"][value="labels"]')).toBeChecked();
 
       // ISBN list (queues job via BatchTaskProvider)
-      await clickElement(importTab);
-      await clickElement(findButtonByText(document.body, 'Type ISBNs'));
+      await batchTab('Import');
+      await clickElement(findButtonByText(document.body, 'Type a list of ISBNs instead'));
       const isbnTextarea = document.body.querySelector('#inventory-isbns') as HTMLTextAreaElement;
       await typeIntoInput(isbnTextarea, '978-0135957059');
       await clickElement(findButtonByText(document.body, 'Import 1 title'));
@@ -1898,10 +1899,9 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       expect(document.body).toHaveTextContent('9780135957059 — The Pragmatic Programmer: saved.');
 
       // Export
-      await clickElement(exportTab);
-      // Export reopens on QR labels, the option last used in it
-      expect(findButtonByText(document.body, 'QR labels')).toHaveAttribute('aria-pressed', 'true');
-      await clickElement(findButtonByText(document.body, 'Catalog data'));
+      await batchTab('Export');
+      // Export keeps QR labels, the choice last used in it
+      expect(document.body.querySelector('input[type="radio"][value="labels"]')).toBeChecked();
       await selectExportContents('books');
       await clickElement(findButtonByText(document.body, 'Clear'));
       expect(findButtonByText(document.body, 'Download book list')).toBeDisabled();
@@ -1965,7 +1965,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
         }),
       ], { addCopiesToDuplicates: false });
 
-      await clickElement(findButtonByText(document.body, 'Export'));
+      await batchTab('Export');
       await selectExportContents('books');
       await clickElement(findButtonByText(document.body, 'Clear'));
       await selectExportContents('copies');
@@ -2096,7 +2096,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       expect(mockToastError).toHaveBeenCalledWith('Import failed: Import crash');
 
       // ISBN list: nothing to send, and more than 500
-      await clickElement(findButtonByText(document.body, 'Type ISBNs'));
+      await clickElement(findButtonByText(document.body, 'Type a list of ISBNs instead'));
       const isbnTextarea = document.body.querySelector('#inventory-isbns') as HTMLTextAreaElement;
       await typeIntoInput(isbnTextarea, ' , \n ');
       expect(findButtonByText(document.body, 'Import titles')).toBeDisabled();
@@ -2107,7 +2107,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       expect(findButtonByText(document.body, 'Import 11 titles')).toBeDisabled();
 
       // Export error paths + ZIP covers export
-      await clickElement(findButtonByText(document.body, 'Export'));
+      await batchTab('Export');
       await selectExportContents('books');
       mockGetBooksForExport.mockRejectedValue(new Error('Export DB down'));
       await clickElement(findButtonByText(document.body, 'Download book list'));
@@ -2283,7 +2283,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
         },
       ]);
 
-      await clickElement(findButtonByText(document.body, 'Export'));
+      await batchTab('Export');
       await selectExportContents('books');
       // Uncheck Description so preview only shows selected columns
       const descCheckbox = Array.from(document.body.querySelectorAll('label')).find((el) =>

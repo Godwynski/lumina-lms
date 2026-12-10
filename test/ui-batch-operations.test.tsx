@@ -21,19 +21,24 @@ const onOpenChange = vi.fn();
 const onCatalogChange = vi.fn();
 const onReport = vi.fn();
 const text = () => document.body;
-const named = (selector: string, label: string) => Array.from(document.querySelectorAll<HTMLButtonElement>(selector)).find((item) => item.textContent?.trim() === label);
-// Tabs and their options first, so "Import" means the tab when one exists; button() skips the Import/Export tabs.
-const tab = (label: string) => named('[aria-label="Batch tasks"] button, [aria-label^="What to"] button', label);
-const button = (label: string) => Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find((item) => item.textContent?.trim() === label && !item.closest('[aria-label="Batch tasks"]'));
+const tabs = () => Array.from(document.querySelectorAll<HTMLElement>('[role="tab"]'));
+const tab = (label: string) => tabs().find((item) => item.textContent?.trim() === label);
+const button = (label: string) => Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find((item) => item.textContent?.trim() === label && item.getAttribute('role') !== 'tab');
+const exportChoice = (value: string) => document.querySelector<HTMLInputElement>(`input[type="radio"][value="${value}"]`);
+/** Moves to an Import/Export tab, the typed ISBN list, or the QR labels export choice. */
+async function go(label: string) {
+  if (tab(label)) return pressKey(tab(label), 'Enter'); // Radix tabs switch on keyboard or mouse down, not click
+  if (label === 'Type ISBNs') return clickElement(button('Type a list of ISBNs instead'));
+  if (label === 'QR labels') return clickElement(exportChoice('labels'));
+  throw new Error(`No place called ${label}`);
+}
 const stat = (label: string) => Array.from(document.querySelectorAll('dt')).find((item) => item.textContent === label)?.nextElementSibling?.textContent;
-const visible = () => Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"] div[hidden]')).length;
 
 async function open(...path: string[]) {
   await renderClient(<BatchOperationsDialog open onOpenChange={onOpenChange} filters={{ query: 'x', status: 'ACTIVE' }} filterSummary="Status: Visible" onReport={onReport} onCatalogChange={onCatalogChange} />);
-  for (const label of path) await clickElement(tab(label));
+  for (const label of path) await go(label);
   await settle();
 }
-const labels = (group: string) => Array.from(document.querySelectorAll(`[aria-label="${group}"] button`)).map((item) => [item.textContent, item.getAttribute('aria-pressed')]);
 async function choose(selector: string, files: File[]) {
   const input = document.querySelector(selector)!;
   await act(async () => {
@@ -57,32 +62,39 @@ beforeEach(() => {
 afterEach(() => { cleanupClients(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('Batch Operations window', () => {
-  it('offers only Import and Export, each with its own two options', async () => {
+  it('offers only Import and Export, with typed ISBNs inside Import and QR labels inside Export', async () => {
     await open();
-    expect(labels('Batch tasks')).toEqual([['Import', 'true'], ['Export', 'false']]);
-    expect(labels('What to import')).toEqual([['Upload a file', 'true'], ['Type ISBNs', 'false']]);
-    expect(document.querySelector('input[aria-label^="Choose JSON"]')).toBeInTheDocument();
-    expect(text()).not.toHaveTextContent(/cover images|Covers/);
-    await clickElement(tab('Export'));
-    expect(labels('Batch tasks')).toEqual([['Import', 'false'], ['Export', 'true']]);
-    expect(labels('What to export')).toEqual([['Catalog data', 'true'], ['QR labels', 'false']]);
-    expect(document.querySelector('[aria-label="What to import"]')).toBeNull();
-    expect(document.querySelector('[aria-label="Export options"]')).toBeInTheDocument();
-    await clickElement(tab('QR labels'));
+    expect(tabs().map((item) => [item.textContent, item.getAttribute('aria-selected')])).toEqual([['Import', 'true'], ['Export', 'false']]);
+    expect(document.querySelector('[aria-label^="What to"]')).toBeNull();
+    expect(document.querySelector('input[aria-label^="Choose JSON"]')).toBeVisible();
+    expect(document.querySelector('#inventory-isbns')).not.toBeVisible();
+    expect(text()).not.toHaveTextContent(/Covers|Upload cover/);
+    await go('Type ISBNs');
+    expect(document.querySelector('#inventory-isbns')).toBeVisible();
+    expect(document.querySelector('input[aria-label^="Choose JSON"]')).not.toBeVisible();
+    await clickElement(button('Upload a file instead'));
+    expect(document.querySelector('input[aria-label^="Choose JSON"]')).toBeVisible();
+
+    await go('Export');
+    expect(tabs().map((item) => item.getAttribute('aria-selected'))).toEqual(['false', 'true']);
+    expect(document.querySelector('[aria-label="Export options"]')).toBeVisible();
+    expect(document.querySelector('[aria-label="Print labels"]')).toBeNull();
+    await go('QR labels');
     expect(document.querySelector('[aria-label="Print labels"]')).toBeVisible();
+    expect(Array.from(document.querySelectorAll('button')).some((item) => /^Download/.test(item.textContent ?? ''))).toBe(false);
+    expect(text()).not.toHaveTextContent('Inventory filters apply only to the book list.');
   });
 
-  it('keeps opened options while switching, and reopens each tab on the option last used', async () => {
+  it('keeps typed ISBNs and the export choice while switching tabs', async () => {
     await open('Type ISBNs');
     await typeIntoInput(document.querySelector<HTMLTextAreaElement>('#inventory-isbns'), '9780132350884');
-    await clickElement(tab('Export'));
-    await clickElement(tab('QR labels'));
-    expect(visible()).toBe(3); // Upload a file, Type ISBNs and Catalog data stay mounted behind QR labels
-    await clickElement(tab('Import'));
-    expect(labels('What to import')).toEqual([['Upload a file', 'false'], ['Type ISBNs', 'true']]);
+    await go('Export');
+    await go('QR labels');
+    await go('Import');
+    expect(document.querySelector('#inventory-isbns')).toBeVisible();
     expect(document.querySelector('#inventory-isbns')).toHaveValue('9780132350884');
-    await clickElement(tab('Export'));
-    expect(labels('What to export')).toEqual([['Catalog data', 'false'], ['QR labels', 'true']]);
+    await go('Export');
+    expect(exportChoice('labels')).toBeChecked();
   });
 
   it('cannot be closed while something is saving', async () => {
@@ -109,8 +121,8 @@ describe('Batch Operations window', () => {
       </>;
     }
     await renderClient(<Inventory />);
-    await clickElement(tab('Export'));
-    await clickElement(tab('QR labels'));
+    await go('Export');
+    await go('QR labels');
     await clickElement(button('Find a book in Inventory'));
     await settle();
     expect(document.querySelector('[role="dialog"]')).toBeNull();

@@ -418,16 +418,15 @@ describe('Mobile Layout & Progressive Disclosure Behavioral Tests', () => {
     ) as HTMLElement;
     expect(batchMenuItem).toBeDefined();
     await clickElement(batchMenuItem);
-    expect(document.body).toHaveTextContent('Import many books at once, or export the catalog and QR labels.');
+    expect(document.body.querySelector('[role="dialog"] h2')).toHaveTextContent('Batch Operations');
 
-    const [importTabBtn, exportTabBtn] = Array.from(document.body.querySelectorAll<HTMLButtonElement>('[aria-label="Batch tasks"] button'));
+    const [importTabBtn, exportTabBtn] = Array.from(document.body.querySelectorAll<HTMLElement>('[role="tab"]'));
     expect([importTabBtn.textContent, exportTabBtn.textContent]).toEqual(['Import', 'Export']);
-    expect(importTabBtn).toHaveAttribute('aria-pressed', 'true');
-    const isbnTabBtn = findButtonByText(document.body, 'Type ISBNs')!;
-    await clickElement(isbnTabBtn);
-    expect(isbnTabBtn).toHaveAttribute('aria-pressed', 'true');
-    await clickElement(exportTabBtn);
-    expect(exportTabBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(importTabBtn).toHaveAttribute('aria-selected', 'true');
+    await clickElement(findButtonByText(document.body, 'Type a list of ISBNs instead')!);
+    expect(document.body.querySelector('#inventory-isbns')).toBeVisible();
+    await pressKey(exportTabBtn, 'Enter');
+    expect(exportTabBtn).toHaveAttribute('aria-selected', 'true');
 
     await pressKey(document.body.querySelector('[role="dialog"]') as HTMLElement, 'Escape');
     managedHandle.unmount();

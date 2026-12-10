@@ -3,7 +3,7 @@ import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as XLSX from 'xlsx';
 import { SWRConfig } from 'swr';
-import { renderClient, cleanupClients, clickElement, selectOption } from './helpers/render';
+import { renderClient, cleanupClients, clickElement, selectOption, pressKey } from './helpers/render';
 import { createMockSupabaseClient } from './mocks/supabase';
 
 // Polyfills for jsdom + Radix UI
@@ -287,10 +287,10 @@ describe('P2 client performance and duplicate work', () => {
     const createObjectURLSpy = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:csv');
     const anchorClickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
 
-    const exportTab = Array.from(document.body.querySelectorAll('button')).find((b) =>
+    const exportTab = Array.from(document.body.querySelectorAll('[role="tab"]')).find((b) =>
       b.textContent === 'Export'
     );
-    await clickElement(exportTab);
+    await pressKey(exportTab, 'Enter');
 
     await clickElement(document.querySelector('input[type="radio"][value="books"]'));
     await selectOption(document.querySelector('select[aria-label="Book list format"]'), 'csv');
