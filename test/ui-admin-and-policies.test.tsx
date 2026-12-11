@@ -558,13 +558,16 @@ describe('Admin & Policies UI Components', () => {
       expect(handle.container.querySelector('main')).toBeNull();
       expect(handle.container.querySelector('h2')).toHaveTextContent('Borrowing Duration');
 
-      // Admin does not see Lifecycle, and Reservations category / Simulation Engine are removed
+      // Admin does not see Lifecycle, and Reservations is a separate tab under System Core without Simulation Engine
       expect(findButtonByText(handle.container, 'Lifecycle')).toBeUndefined();
-      expect(findButtonByText(handle.container, 'Reservations')).toBeUndefined();
-      expect(handle.container).not.toHaveTextContent('Simulation Engine');
+      expect(findButtonByText(handle.container, 'Reservations')).toBeDefined();
       expect(handle.container).toHaveTextContent('Borrowing Duration');
+      expect(handle.container).not.toHaveTextContent('Pickup Hold Window');
+      expect(handle.container).not.toHaveTextContent('Maximum Active Holds');
 
-      // Circulation lists Pickup Hold Window and Maximum Active Holds as fixed outputs
+      // Switch to Reservations -> lists Pickup Hold Window and Maximum Active Holds as fixed outputs
+      await clickElement(findButtonByText(handle.container, 'Reservations'));
+      expect(handle.container).not.toHaveTextContent('Simulation Engine');
       expect(handle.container).toHaveTextContent('Pickup Hold Window');
       expect(handle.container).toHaveTextContent('Maximum Active Holds');
       expect(handle.container.querySelector('output[aria-label="Pickup Hold Window (days)"]')).toHaveTextContent('3');

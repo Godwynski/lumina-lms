@@ -725,7 +725,7 @@ describe('Admin, Catalog & Attendance UI Components', () => {
       expect(shown.parentElement).toHaveTextContent('PHP / Day');
       expect(shown.parentElement).toHaveTextContent('Fixed');
       expect(onChange).not.toHaveBeenCalled();
-      expect(handle.container).toHaveTextContent('Charged for each calendar day a borrowed book is overdue.');
+      expect(handle.container).toHaveTextContent('A fixed penalty of 5 PHP for each calendar day a borrowed book is overdue. The rate is set by the school and cannot be changed here.');
     });
 
     it('shows borrowing durations, book limit, hold window, and active holds as fixed text with no input element', async () => {
@@ -754,7 +754,7 @@ describe('Admin, Catalog & Attendance UI Components', () => {
       expect(activeHolds.parentElement).toHaveTextContent('Books');
       expect(activeHolds.parentElement).toHaveTextContent('Fixed');
       expect(handle.container).toHaveTextContent('Days a non-fiction title can be kept');
-      expect(handle.container).not.toHaveTextContent('Set by the school and cannot be changed here.');
+      expect(handle.container).toHaveTextContent('Set by the school and cannot be changed here.');
       expect(handle.container.querySelectorAll('output')).toHaveLength(5);
     });
 

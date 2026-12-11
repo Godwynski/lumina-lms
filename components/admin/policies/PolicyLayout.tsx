@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { 
   ShieldCheck, 
   History, 
+  Ticket, 
   HelpCircle, 
   User, 
   RefreshCw,
@@ -29,6 +30,7 @@ import { toast } from "sonner";
 
 const CATEGORY_MAP: Record<string, { label: string; icon: React.ElementType; group: string }> = {
   circulation: { label: "Circulation", icon: History, group: "System Core" },
+  reservations: { label: "Reservations", icon: Ticket, group: "System Core" },
   identity: { label: "Identity", icon: User, group: "System Data" },
   categories: { label: "Categories", icon: Tag, group: "System Data" },
   broadcasts: { label: "Broadcasts", icon: Megaphone, group: "Communication" },
@@ -148,6 +150,7 @@ export function PolicyLayout({
   const sidebarItems = useMemo(() => {
     const items = [
       { id: "circulation", ...CATEGORY_MAP.circulation },
+      { id: "reservations", ...CATEGORY_MAP.reservations },
       { id: "identity", ...CATEGORY_MAP.identity },
       { id: "categories", ...CATEGORY_MAP.categories },
       { id: "broadcasts", ...CATEGORY_MAP.broadcasts },

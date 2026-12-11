@@ -51,7 +51,6 @@ Normal access uses Microsoft sign-in with an institutional account. Account acti
 | Command | Purpose |
 |---|---|
 | npm run dev | Start the development server |
-| npm run dev:demo | Start the development server with Quick Demo Access on 127.0.0.1:3000 |
 | npm run build | Create a production build |
 | npm run start | Serve a production build |
 | npm run typecheck | Check TypeScript |
@@ -73,25 +72,6 @@ Lumina is a **Restricted / Authenticated OPAC** for patrons (students and facult
 
 Cash fine payments and official receipts are handled manually in a physical ledger. Lumina computes fines and tracks Receivable, Paid, and Condoned resolutions, but does not provide full digital accounting or receipt issuance. Each copy records how it was acquired (bought or donated, date, purchase price) and how it left the collection (sold, donated out, lost). Replacement cost and online payment are not implemented.
 
-### Capstone evaluation
+### Accounts
 
-Run `npm run dev:demo`, then open `http://127.0.0.1:3000/demo` for Quick Demo Access.
-The local server binds to `127.0.0.1:3000` and signs in existing demo accounts
-with the configured Supabase service role. The accounts must be active and
-have their fixture roles. No shared demo password is needed for this command.
-The demo roles use the database configured in `.env.local`.
-
-Set server-only `DEMO_PASSWORD` (at least 12 characters) to show the four
-one-click Quick Demo Access buttons on `/demo`. No access code or extra flag
-is needed. Optional `DEMO_ONLY=true` also disables outbound mail. On the institutional deployment, set `DEMO_SITE_ORIGIN`
-to the demo deployment's HTTPS origin. On the demo deployment, set
-`DEMO_LANDING_ORIGIN` to the institutional origin to accept sign-in from its
-`/demo` page.
-
-Against the explicitly selected Supabase host, run
-`npx ts-node -T scripts/seed-demo.ts <supabase-host>`. This stops if any account is
-not a demo account, writes a JSON backup to `backups/`, and changes nothing. Add
-`--replace` to delete the catalog and activity (accounts and settings are kept) and
-load about 100 days of consistent demo records. `DEMO_PASSWORD` is only needed when
-one of the four demo accounts does not exist yet. Remove the deployment's
-demo configuration after evaluation and rotate or disable the demo users in Supabase.
+There is no demo sign-in. Everyone signs in with their STI College Alabang Microsoft account; roles are assigned by a Super Admin in Users.

@@ -67,7 +67,7 @@ export function PolicyField({
   
   // Type detection logic
   const validation = config.validation;
-  const isCorePolicy = config.category === "circulation";
+  const isCorePolicy = config.category === "circulation" || config.category === "reservations";
   const isDays = policyKey.includes("days") || policyKey.includes("period");
   const unit = isDays
     ? "Days"

@@ -1123,11 +1123,17 @@ describe('Auth & Settings UI Components', () => {
       });
 
       expect(handle.container).toHaveTextContent(DEFAULT_POLICIES.borrow_period_days.label);
+      expect(handle.container).not.toHaveTextContent('Pickup Hold Window');
+      expect(handle.container).not.toHaveTextContent('Maximum Active Holds');
+      expect(findButtonByText(handle.container, 'Reservations')).toBeDefined();
+      expect(handle.container).toHaveTextContent('Lifecycle');
+
+      // Reservations tab shows fixed hold rules without Simulation Engine
+      await clickElement(findButtonByText(handle.container, 'Reservations'));
       expect(handle.container).toHaveTextContent('Pickup Hold Window');
       expect(handle.container).toHaveTextContent('Maximum Active Holds');
-      expect(findButtonByText(handle.container, 'Reservations')).toBeUndefined();
       expect(handle.container).not.toHaveTextContent('Simulation Engine');
-      expect(handle.container).toHaveTextContent('Lifecycle');
+      await clickElement(findButtonByText(handle.container, 'Circulation'));
 
       // The book limit is fixed text, so edit the closing time 17:00 -> 18:00
       expect(handle.container.querySelector('output[aria-label="Maximum Books Allowed (books)"]')).toHaveTextContent('2');
