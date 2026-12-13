@@ -81,6 +81,7 @@ import PublicBookDetailPage from '@/app/(public)/book/[id]/page';
 import { PublicBookCover } from '@/components/public/PublicBookCover';
 import { Hero } from '@/components/hero';
 import Home from '@/app/page';
+import DemoPage from '@/app/demo/page';
 import nextConfig from '../next.config';
 
 if (typeof window !== 'undefined' && !window.matchMedia) {
@@ -135,14 +136,77 @@ describe('B8 — Auth, Landing & Public Pages UI', () => {
     vi.unstubAllEnvs();
   });
 
-  it('has no demo sign-in: one site-wide CSP and no /demo form-action exception, even with old demo env set', async () => {
-    vi.stubEnv('DEMO_SITE_ORIGIN', 'https://demo.example.com');
+  it('opens /demo directly and submits the selected account without a code', async () => {
     vi.stubEnv('DEMO_PASSWORD', 'test-demo-password');
-    const headers = await nextConfig.headers!();
-    expect(headers.map(({ source }) => source)).toEqual(['/(.*)']);
-    const csp = headers[0].headers.find(({ key }) => key === 'Content-Security-Policy')?.value;
-    expect(csp).toContain("form-action 'self';");
-    expect(csp).not.toContain('demo.example.com');
+    vi.stubEnv('DEMO_SITE_ORIGIN', '');
+    const demoRequest = vi.fn(async () => Response.json({ ok: true }));
+    vi.stubGlobal('fetch', demoRequest);
+    try {
+      const { container } = await renderClient(<DemoPage />);
+      const choices = [...container.querySelectorAll('button')];
+      expect(container.querySelector('h1')).toHaveTextContent('Quick Demo Access');
+      expect(container).not.toHaveTextContent('Sign in with Microsoft');
+      expect(choices.map((button) => button.textContent)).toEqual([
+        'Super Admin', 'Librarian', 'Library Staff', 'Patron',
+      ]);
+      expect(container.querySelector('input')).toBeNull();
+      await clickElement(choices[3]);
+      expect(demoRequest).toHaveBeenCalledWith('/api/demo-login', expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ email: 'demo.bautista.20220271@alabang.sti.edu.ph' }),
+      }));
+      expect(mockRouterPush).toHaveBeenCalledWith('/dashboard');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('submits all demo roles to the isolated site from /demo', async () => {
+    const origin = 'https://demo.example.com';
+    vi.stubEnv('DEMO_SITE_ORIGIN', origin);
+    const { container } = await renderClient(<DemoPage />);
+    const policies = (await nextConfig.headers!()).map(({ source, headers }) => [
+      source,
+      headers.find(({ key }) => key === 'Content-Security-Policy')?.value,
+    ]);
+    expect(policies).toEqual([
+      ['/(.*)', expect.stringContaining("form-action 'self';")],
+      ['/demo', expect.stringContaining(`form-action 'self' ${origin};`)],
+    ]);
+    expect(container.querySelector('input')).toBeNull();
+    const form = container.querySelector('form');
+    expect(form).toHaveAttribute('action', 'https://demo.example.com/api/demo-login');
+    expect(form).toHaveAttribute('method', 'post');
+    const buttons = [...form!.querySelectorAll('button')];
+    expect(buttons.map((button) => button.textContent)).toEqual(['Super Admin', 'Librarian', 'Library Staff', 'Patron']);
+    expect(buttons.every((button) => button.name === 'email' && button.type === 'submit')).toBe(true);
+  });
+
+  it('shows the disabled state when demo login is unconfigured', async () => {
+    vi.stubEnv('DEMO_PASSWORD', '');
+    vi.stubEnv('DEMO_SITE_ORIGIN', '');
+    vi.stubEnv('LUMINA_LOCAL_DEMO', '');
+    const { container } = await renderClient(<DemoPage />);
+    expect(container).toHaveTextContent('Demo sign-in is unavailable.');
+    expect(container.querySelector('button')).toBeNull();
+  });
+
+  it('reports a demo sign-in failure and lets the visitor retry', async () => {
+    vi.stubEnv('DEMO_PASSWORD', 'test-demo-password');
+    vi.stubEnv('DEMO_SITE_ORIGIN', '');
+    vi.stubGlobal('fetch', vi.fn(async () =>
+      Response.json({ error: 'Demo sign-in is unavailable.' }, { status: 401 })
+    ));
+    try {
+      const { container } = await renderClient(<DemoPage />);
+      const first = container.querySelector('button')!;
+      await clickElement(first);
+      expect(mockToastError).toHaveBeenCalledWith('Demo sign-in is unavailable.');
+      expect(mockRouterPush).not.toHaveBeenCalled();
+      expect(first).toBeEnabled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('/error uses AuthPageShell and derives dynamic subtitle per error code', async () => {
@@ -226,9 +290,9 @@ describe('B8 — Auth, Landing & Public Pages UI', () => {
   });
 
   it.each([
-    ['old demo password', 'DEMO_PASSWORD', 'test-demo-password'],
-    ['old demo site', 'DEMO_SITE_ORIGIN', 'https://demo.example.com'],
-  ])('Home landing offers only Microsoft sign-in even with an %s still set', async (_mode, key, value) => {
+    ['server demo password', 'DEMO_PASSWORD', 'test-demo-password'],
+    ['isolated demo site', 'DEMO_SITE_ORIGIN', 'https://demo.example.com'],
+  ])('Home landing keeps only normal sign-in with a configured %s', async (_mode, key, value) => {
     vi.stubEnv(key, value);
     mockGetMe.mockResolvedValue(null);
     const { container } = await renderClient(await Home());
