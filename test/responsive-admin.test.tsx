@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanupClients, clickElement, renderClient, selectOption, typeIntoInput } from './helpers/render';
+import { cleanupClients, clickElement, renderClient, typeIntoInput } from './helpers/render';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
@@ -154,6 +154,11 @@ describe('audit log', () => {
     expect(classesOf(old)).toContain('break-words');
     expect(classesOf(old)).not.toContain('truncate');
     expect(classesOf(old.parentElement)).toEqual(expect.arrayContaining(['flex-col', 'sm:flex-row']));
+    // The new value wraps after a dash or dot, never inside a number.
+    const changed = old.parentElement!.lastElementChild!;
+    expect(classesOf(changed)).toEqual(expect.arrayContaining(['min-w-0', 'max-w-full', 'break-words']));
+    expect(classesOf(changed)).not.toContain('break-all');
+    expect(changed.innerHTML).toMatch(/^2026-<wbr>12-<wbr>24.16:09:41\.<wbr>584/);
   });
 
   it('lets the export dialog scroll as one on a short screen, and keeps Download off with no columns', async () => {
@@ -353,10 +358,16 @@ describe('dates and choices in reports', () => {
       <ReportScope config={{ title: 'T', from: '2026-12-01', to: '2026-12-24', sections: [section] } as never} overdue={section as never} usesDates={false}
         today="2026-12-24" departments={['BS Tourism and International Hospitality Management']} onChange={vi.fn()} onOverdueChange={onOverdueChange} />,
     );
-    const department = [...container.querySelectorAll('select')].find((select) => select.textContent!.includes('BS Tourism'))!;
+    const department = container.querySelector('button[role="combobox"][aria-label="Department"]')!;
     expect(classesOf(department.closest('label')!.parentElement)).toEqual(expect.arrayContaining(['grid', 'sm:grid-cols-2', 'xl:grid-cols-1']));
-    await selectOption(department, 'BS Tourism and International Hospitality Management');
-    expect(onOverdueChange).toHaveBeenCalled();
+    // Choosing a program sends its name; "All departments" clears the choice.
+    Element.prototype.scrollIntoView ??= () => {}; // jsdom has none; the picker calls it when it opens
+    const pick = async (name: string) => {
+      await act(async () => { department.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+      await clickElement([...document.querySelectorAll('[role="option"]')].find((option) => option.textContent === name));
+    };
+    await pick('BS Tourism and International Hospitality Management');
+    expect(onOverdueChange).toHaveBeenLastCalledWith({ overdueDepartment: 'BS Tourism and International Hospitality Management' });
   });
 });
 

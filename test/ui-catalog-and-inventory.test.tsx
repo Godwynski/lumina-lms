@@ -419,6 +419,8 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       expect(handle.container).not.toHaveTextContent('on shelf');
       // On the narrowest phone a smaller cover leaves room for long title words.
       expect(handle.container.querySelector('section[aria-label="Book overview"] .shrink-0')).toHaveClass('w-16', 'max-[299px]:w-12');
+      const category = [...handle.container.querySelectorAll('dt')].find((dt) => dt.textContent === 'Category')!;
+      expect(category.closest('dl')).toHaveClass('grid-cols-2', 'max-[299px]:grid-cols-1');
 
       await handle.rerender(<CatalogBookDetails book={detail} availability={avail} isAvailabilityLoading={false} />);
       expect(handle.container.querySelector('[role="status"]')).toBeNull();

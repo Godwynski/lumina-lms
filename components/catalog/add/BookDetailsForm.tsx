@@ -138,7 +138,7 @@ export function BookDetailsForm({
         <div className={cn("grid grid-cols-1 gap-4", hideIsbnField ? "md:grid-cols-2" : "md:grid-cols-3")}>
           <FieldGroup label="Category">
             <Select value={formData.categoryId || 'none'} onValueChange={(value) => onUpdate({ categoryId: value === 'none' ? '' : value })}>
-              <SelectTrigger className={UNIFIED_INPUT_CLASS}>
+              <SelectTrigger wrap className={UNIFIED_INPUT_CLASS}>
                 <SelectValue placeholder="Uncategorized" />
               </SelectTrigger>
               <SelectContent className="rounded-xl">

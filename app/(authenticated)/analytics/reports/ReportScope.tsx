@@ -1,9 +1,13 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { analyticsDates } from "@/lib/analytics-dates";
 import { isStockDataset, type getOverdueScope, type ReportConfig } from "@/lib/report-builder";
 import { cn } from "@/lib/utils";
-import { Dates, Field, selectClass } from "./SectionSettings";
+import { Dates, Field } from "./SectionSettings";
+
+// The picker does not allow an empty value.
+const ALL_DEPARTMENTS = "__all__";
 
 const periods = [["7d", "Last 7 days"], ["30d", "Last 30 days"], ["1y", "Last 12 months"]] as const;
 
@@ -53,12 +57,15 @@ export function ReportScope({ config, usesDates, overdue, today, overdueDateErro
               onChange={event => onOverdueChange({ overdueAsOf: event.target.value || null })} />
           </Field>
           <Field label="Department">
-            <select className={selectClass} value={department} disabled={!departments.length && !department}
-              onChange={event => onOverdueChange({ overdueDepartment: event.target.value })}>
-              <option value="">All departments</option>
-              {department && !departments.includes(department) && <option value={department}>{department}</option>}
-              {departments.map(name => <option key={name} value={name}>{name}</option>)}
-            </select>
+            <Select value={department || ALL_DEPARTMENTS} disabled={!departments.length && !department}
+              onValueChange={value => onOverdueChange({ overdueDepartment: value === ALL_DEPARTMENTS ? "" : value })}>
+              <SelectTrigger wrap aria-label="Department" className="w-full rounded-lg bg-background"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL_DEPARTMENTS}>All departments</SelectItem>
+                {department && !departments.includes(department) && <SelectItem value={department}>{department}</SelectItem>}
+                {departments.map(name => <SelectItem key={name} value={name}>{name}</SelectItem>)}
+              </SelectContent>
+            </Select>
           </Field>
         </div>
         {overdueDateError && <p id="overdue-date-error" role="alert" className="text-sm text-destructive">{overdueDateError}</p>}

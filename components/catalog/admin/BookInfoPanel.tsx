@@ -206,7 +206,7 @@ function EditBookForm({ book, onChanged, onArchived, onClose }: Omit<BookInfoPan
             {textField('author', 'Author', 255, '')}
             <FieldGroup label="Category" className="min-w-0">
               <Select value={draft.category_id || 'none'} disabled={busy !== null} onValueChange={(value) => change({ category_id: value === 'none' ? '' : value })}>
-                <SelectTrigger className={cn('min-h-11 w-full', FIELD_CLASS)}>
+                <SelectTrigger wrap className={cn('min-h-11 w-full', FIELD_CLASS)}>
                   <SelectValue placeholder="Select a category" />
                 </SelectTrigger>
                 <SelectContent>

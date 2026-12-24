@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Camera, Loader2, LogIn, LogOut, QrCode, RefreshCcw, RefreshCw, ScanLine } from "lucide-react";
 import { toast } from "sonner";
+import { PatronId } from "@/components/common/PatronId";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useScanner } from "@/hooks/use-scanner";
@@ -144,7 +145,7 @@ function ScannerPanel({ desk: { mode, setMode, isProcessing, isBlocked, warning,
 
       {pending && (
         <div className="w-full space-y-3 rounded-xl border border-border p-3">
-          <p className="text-center text-sm">Card ready: <span className="font-mono break-all">{pending}</span></p>
+          <p className="text-center text-sm">Card ready: <span className="break-words font-mono"><PatronId id={pending} /></span></p>
           {isPendingBlocked && warning && (
             <p role="alert" className="text-center text-xs font-medium text-amber-700">
               {warning.message} — switch to Check-Out to log out.

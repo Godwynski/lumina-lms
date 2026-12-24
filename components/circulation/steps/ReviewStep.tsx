@@ -8,6 +8,7 @@ import {
     ShieldAlert, 
     User 
 } from 'lucide-react';
+import { PatronId } from '@/components/common/PatronId';
 
 interface ReviewStepProps {
   type: 'checkout' | 'return';
@@ -79,7 +80,7 @@ export function ReviewStep({
             <div>
               <p className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">Book / Item</p>
               <p className="text-base font-bold mt-1 text-foreground leading-tight">{bookTitle}</p>
-              <p className="mt-2 text-sm text-muted-foreground">Item ID <span className="font-mono text-foreground break-all">{copyCode}</span></p>
+              <p className="mt-2 text-sm text-muted-foreground">Item ID <span className="break-words font-mono text-foreground"><PatronId id={copyCode} /></span></p>
             </div>
 
             <div className="space-y-2 pt-3 border-t border-border/10">

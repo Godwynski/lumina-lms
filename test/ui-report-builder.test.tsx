@@ -28,6 +28,14 @@ async function choose(container: HTMLElement, label: string, value: string) {
   });
 }
 
+async function openDepartments(container: HTMLElement) {
+  Element.prototype.scrollIntoView ??= () => {}; // jsdom has none; the picker calls it when it opens
+  const picker = container.querySelector('button[role="combobox"][aria-label="Department"]')!;
+  await act(async () => { picker.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); });
+  const options = [...document.querySelectorAll('[role="option"]')];
+  return { picker, names: options.map(option => option.textContent), pick: (name: string) => clickElement(options.find(option => option.textContent === name)) };
+}
+
 async function openTemplate(container: HTMLElement, name: string) {
   await clickElement(container.querySelector(`button[data-report-template="${name}"]`));
 }
@@ -359,12 +367,19 @@ describe("Report starters", () => {
     expect(container.querySelector('table[aria-label="Students and totals"]')).toBeNull();
     expect(container.textContent).toContain("Excel includes 2 sections");
     expect(download).toBeEnabled();
-    await choose(container, "Department", "BSCS");
+    const departments = await openDepartments(container);
+    expect(departments.picker).toHaveTextContent("All departments");
+    expect(departments.picker).toHaveClass("whitespace-normal"); // a long program name wraps
+    await departments.pick("BSCS");
+    expect(departments.picker).toHaveTextContent("BSCS");
     expect(download).toBeDisabled();
     await refreshPreview();
     expect(container.querySelector("#report-preview")).not.toHaveTextContent("Practical Botany");
     expect(container.querySelector("#report-preview")).toHaveTextContent("Computing Fundamentals");
-    expect(container.querySelector('option[value="BSIT"]')).toBeInTheDocument();
+    const again = await openDepartments(container);
+    expect(again.names[0]).toBe("All departments");
+    expect(again.names).toEqual(expect.arrayContaining(["BSIT", "BSCS"]));
+    await again.pick("BSCS");
     await clickElement(container.querySelector('[data-preview-section="students"]'));
     expect(container.querySelector('table[aria-label="Students and totals"]')).toHaveTextContent("Second Student");
     expect(container.querySelector('table[aria-label="Overdue books"]')).toBeNull();

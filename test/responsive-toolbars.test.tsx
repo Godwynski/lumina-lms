@@ -233,13 +233,17 @@ describe('inventory and catalog bars', () => {
 
   it('fits the "Filters" and "Find shelf" words on the narrowest phone', async () => {
     const { container } = await renderClient(inPreferences('librarian',
-      <BatchTaskProvider><ModernInventoryClient books={[]} totalItems={0} categories={[]} canManage /></BatchTaskProvider>));
+      <BatchTaskProvider><ModernInventoryClient books={[]} totalItems={0} categories={[]} sections={['Filipiniana, Theses and Special Collections']} canManage /></BatchTaskProvider>));
     await settle();
     const filters = button(container, 'Filters');
     expect(filters).toHaveClass('max-[359px]:px-2');
     expect(filters.querySelector('svg')).toHaveClass('max-[299px]:hidden');
     await clickElement(filters);
     expect(button(document.body, 'Find shelf')).toHaveClass('shrink-0');
+    // Section names come from the library and can be long; the toolbar's fixed height would squeeze two lines.
+    const section = document.querySelector('[role="combobox"][aria-label="Section"]')!;
+    expect(section).toHaveClass('h-auto', 'min-h-11', 'whitespace-normal');
+    expect(section).not.toHaveClass('app-toolbar-control');
   });
 
   it('pins the inventory bar only on screens tall enough to still show books below it', async () => {
@@ -252,13 +256,14 @@ describe('inventory and catalog bars', () => {
 
   it('gives the catalog search its own row on phones and shares one from 768px', async () => {
     const { container } = await renderClient(inPreferences('patron',
-      <StudentCatalogClient booksPromise={Promise.resolve({ books: [], total: 0, hasMore: false })} categoriesPromise={Promise.resolve([])} reservationsPromise={Promise.resolve([])} />));
+      <StudentCatalogClient booksPromise={Promise.resolve({ books: [], total: 0, hasMore: false })} categoriesPromise={Promise.resolve([])} reservationsPromise={Promise.resolve([])} sectionsPromise={Promise.resolve(['Filipiniana, Theses and Special Collections'])} />));
     await settle();
     expect(container.querySelector('input[aria-label="Search the catalog"]')!.parentElement).toHaveClass('max-md:basis-full');
     const filters = container.querySelector('button[aria-label="Catalog filters"]')!;
     expect(filters.parentElement).toHaveClass('flex-1', 'md:flex-none', 'lg:hidden');
     await clickElement(filters);
     expect(document.querySelector('[role="dialog"]')).toHaveTextContent('Catalog Filters');
+    expect(document.querySelector('[role="dialog"] [aria-label="Section (mobile)"]')).toHaveClass('h-auto', 'min-h-11', 'whitespace-normal', 'w-full');
   });
 });
 

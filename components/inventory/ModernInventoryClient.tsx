@@ -238,7 +238,7 @@ export function ModernInventoryClient({
                     <div className="space-y-2.5">
                       <label className="text-xs font-semibold text-muted-foreground">Section</label>
                       <Select value={section || "all"} onValueChange={(value) => update({ section: value })}>
-                        <SelectTrigger aria-label="Section" className="app-toolbar-control min-h-11 w-full border-border/50 bg-background"><SelectValue /></SelectTrigger>
+                        <SelectTrigger wrap aria-label="Section" className="min-h-11 w-full rounded-lg border-border/50 bg-background shadow-none"><SelectValue /></SelectTrigger>
                         <SelectContent className="rounded-lg border-border/40">
                           <SelectItem value="all">All sections</SelectItem>
                           {sections.map((name) => <SelectItem key={name} value={name}>{name}</SelectItem>)}

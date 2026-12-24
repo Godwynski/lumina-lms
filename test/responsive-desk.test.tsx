@@ -79,12 +79,15 @@ describe('circulation desk layout', () => {
     expect(fieldset.className).not.toContain('space-y-4');
     await clickElement(container.querySelector('input[type=radio]'));
     expect(onChange).toHaveBeenCalledTimes(1);
+    // On a phone the hint runs over several lines, so the box is taller there.
+    has(container.querySelector('textarea'), 'max-sm:min-h-28');
   });
 
   it('lets a long patron ID wrap and keeps the two review cards the same height', async () => {
     const { container } = await renderClient(
       <ReviewStep type="checkout" studentName="Ben" studentId="FAC-DEMO.GALANG" copyCode="QR-1" bookTitle="T" dueDate="Dec 27" />,
     );
+    expect(byText(container, 'span', 'QR-1').innerHTML).toBe('QR-<wbr>1');
     const id = byText(container, 'p', 'FAC-DEMO.GALANG');
     has(id, 'break-words', 'text-base', 'min-[400px]:text-xl');
     has(id.parentElement!.parentElement, 'h-full');
@@ -106,6 +109,7 @@ describe('borrowing block', () => {
     const override = byText(container, 'button', 'Override');
     has(override.parentElement, 'flex-wrap', 'max-sm:[&>*]:flex-auto');
     await clickElement(override);
+    has(container.querySelector('textarea'), 'max-sm:min-h-28');
     await typeIntoInput(container.querySelector('textarea'), 'too short');
     await clickElement(byText(container, 'button', 'Continue'));
     expect(onOverride).not.toHaveBeenCalled();
@@ -205,6 +209,8 @@ describe('add and manage book layout', () => {
     const { container } = await renderClient(<BookDetailsForm formData={empty} onUpdate={vi.fn()} categories={[]} hideIsbnField />);
     const authorNumber = byText(container, 'label', 'Author number').parentElement!;
     expect(authorNumber.className).not.toContain('col-span');
+    // Category names are typed by the library, so a long one wraps.
+    has(byText(container, 'label', 'Category').parentElement!.querySelector('[role="combobox"]'), 'h-auto', 'whitespace-normal');
 
     const cover = await renderClient(<CoverUploader coverPreviewUrl={null} coverUrl="" onCoverSelected={vi.fn()} />);
     has(cover.container.querySelector('.aspect-\\[2\\/3\\]'), 'max-w-64', 'lg:max-w-none', 'mx-auto');
@@ -217,6 +223,7 @@ describe('add and manage book layout', () => {
     has(grid, 'sm:grid-cols-2');
     expect(grid.innerHTML).not.toMatch(/lg:col-span/);
     has(grid.firstElementChild, 'sm:col-span-2');
+    has(byText(grid, 'label', 'Category').parentElement!.querySelector('[role="combobox"]'), 'h-auto', 'min-h-11', 'whitespace-normal');
   });
 
   it('keeps the first accession box wide enough to type in', async () => {
@@ -231,6 +238,9 @@ describe('add and manage book layout', () => {
     const copy = { id: 'c1', qr_string: 'QR-1', accession_number: 'ACC-1', status: 'AVAILABLE' } as BookCopyWithReservation;
     const { container } = await renderClient(<CopiesPanel book={book} copies={[copy]} canManage onChanged={vi.fn()} />);
     has(container.querySelector('[aria-label="Filter copies by status"]'), 'max-sm:flex-1');
+    const qr = byText(container, 'span', 'QR-1');
+    expect(qr.innerHTML).toBe('QR-<wbr>1');
+    expect(qr.className).not.toContain('break-all');
     has(container.querySelector('button[aria-label="Copy actions for ACC-1"]')!.parentElement, 'max-sm:w-full', 'max-sm:[&>*]:flex-auto');
   });
 

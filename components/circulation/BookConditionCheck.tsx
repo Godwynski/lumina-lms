@@ -84,6 +84,7 @@ export function BookConditionCheck({ stage, value, onChange, borrowCondition, di
           value={remarks}
           maxLength={MAX_CONDITION_REMARKS}
           rows={2}
+          className="max-sm:min-h-28"
           placeholder={remarksRequired ? 'Describe the condition, e.g. water stain on the cover' : 'e.g. pages 12–14 missing'}
           aria-required={remarksRequired}
           onChange={(e) => onChange({ condition: condition!, remarks: e.target.value })}

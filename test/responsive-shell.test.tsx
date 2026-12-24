@@ -1,3 +1,4 @@
+import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import postcss, { type AtRule, type Rule } from 'postcss';
 import tailwindcss from 'tailwindcss';
@@ -180,6 +181,32 @@ describe('shared pieces', () => {
     expect(root.toString()).toContain('text-overflow: ellipsis');
   });
 
+  it('wraps a long chosen name when the picker asks for it, and keeps the open list inside the screen', async () => {
+    Element.prototype.scrollIntoView ??= () => {}; // jsdom has none; the picker calls it when it opens
+    const onChange = vi.fn();
+    const long = 'BS Tourism and International Hospitality Management';
+    const { container } = await renderClient(
+      <Select defaultValue="a" onValueChange={onChange}>
+        <SelectTrigger wrap aria-label="Program" className="h-10 min-h-11 w-full"><SelectValue /></SelectTrigger>
+        <SelectContent><SelectItem value="a">{long}</SelectItem><SelectItem value="b">BS Information Technology</SelectItem></SelectContent>
+      </Select>
+    );
+    const trigger = container.querySelector('button[aria-label="Program"]')!;
+    expect(trigger).toHaveTextContent(long);
+    // The box grows with the name, whatever fixed height the caller gave it.
+    expect(trigger).toHaveClass('h-auto', 'min-h-11', 'whitespace-normal', 'text-left');
+    expect(trigger).not.toHaveClass('h-10');
+    expect(trigger.className).not.toMatch(/truncate|whitespace-nowrap/);
+
+    await act(async () => { trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+    expect(document.querySelector('[data-slot="select-content"]')).toHaveClass('max-w-[var(--radix-select-content-available-width)]');
+    const options = [...document.querySelectorAll('[role="option"]')];
+    expect(options.map((option) => option.textContent)).toEqual([long, 'BS Information Technology']);
+    await clickElement(options[1]);
+    expect(onChange).toHaveBeenCalledWith('b');
+    expect(trigger).toHaveTextContent('BS Information Technology');
+  });
+
   it('ends a long placeholder with "…" instead of cutting it mid-letter', async () => {
     const { container } = await renderClient(<Input placeholder="Search timeline, borrower, book, barcode..." />);
     expect(container.querySelector('input')).toHaveClass('text-ellipsis');
@@ -238,6 +265,7 @@ describe('shared pieces', () => {
     );
     const labels = Array.from(document.querySelectorAll('[data-slot="dialog-footer"] button'), (button) => button.textContent);
     expect(labels).toEqual(['Cancel', 'Return Only (Pay Later)', 'Mark as Condoned', 'Mark as Paid (₱25.00)']);
+    expect(document.querySelector('[role="dialog"] textarea')).toHaveClass('max-sm:min-h-28');
     await clickElement(document.querySelector('[data-slot="dialog-footer"] div:last-child button:last-child'));
     expect(onResolve).toHaveBeenCalledWith('PAID', '', undefined);
   });

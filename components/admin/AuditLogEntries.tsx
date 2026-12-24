@@ -3,6 +3,7 @@
 import { Fragment, useState } from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
+import { PatronId } from "@/components/common/PatronId";
 import { SortableTableHeader } from "@/components/common/TableSort";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -104,7 +105,7 @@ function Field({ name, value }: { name: string; value: unknown }) {
   return (
     <div className="flex gap-2">
       <span className="shrink-0 font-semibold text-muted-foreground xl:w-24">{fieldLabel(name)}:</span>
-      <span className="break-all font-mono">{formatValue(value)}</span>
+      <span className="min-w-0 break-words font-mono"><PatronId id={formatValue(value)} /></span>
     </div>
   );
 }
@@ -153,9 +154,9 @@ function ValueChanges({ oldValue, newValue }: { oldValue: Values | null; newValu
           <div key={name} className="flex flex-col gap-2 border-b border-border/5 py-1 font-mono text-[11px] last:border-0 sm:flex-row sm:items-center">
             <span className="w-32 shrink-0 break-words font-bold text-muted-foreground">{fieldLabel(name)}</span>
             <div className="flex min-w-0 flex-1 flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-2">
-              <span className="min-w-0 max-w-[200px] break-words text-muted-foreground line-through">{formatValue(oldValue[name])}</span>
+              <span className="min-w-0 max-w-[200px] break-words text-muted-foreground line-through"><PatronId id={formatValue(oldValue[name])} /></span>
               <ChevronRight className="size-3 shrink-0 rotate-90 text-muted-foreground/30 sm:rotate-0" aria-hidden="true" />
-              <span className="break-all rounded border border-primary/5 bg-primary/10 px-1.5 py-0.5 font-bold text-primary shadow-sm">{formatValue(newValue[name])}</span>
+              <span className="min-w-0 max-w-full break-words rounded border border-primary/5 bg-primary/10 px-1.5 py-0.5 font-bold text-primary shadow-sm"><PatronId id={formatValue(newValue[name])} /></span>
             </div>
           </div>
         ))}

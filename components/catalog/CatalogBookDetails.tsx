@@ -98,7 +98,7 @@ export function CatalogBookDetails({ book, availability, isAvailabilityLoading, 
         </p>
       </section>
 
-      <dl className="grid grid-cols-2 gap-4 border-t border-border pt-4 sm:grid-cols-3">
+      <dl className="grid grid-cols-2 gap-4 border-t border-border pt-4 max-[299px]:grid-cols-1 sm:grid-cols-3">
         {[
           { label: 'ISBN', value: book.isbn || 'N/A' },
           { label: 'Call number', value: [book.dewey_decimal, book.author_number].filter(Boolean).join(' ') || 'N/A' },

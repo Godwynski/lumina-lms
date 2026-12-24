@@ -50,7 +50,8 @@ describe('onboarding form on small screens', () => {
   it('makes both selects as wide as the text inputs', async () => {
     const { container } = await renderClient(<OnboardingForm />);
     expect(container.querySelector('#patron_type')).toHaveClass('w-full');
-    expect(container.querySelector('#program')).toHaveClass('w-full');
+    // A long program name wraps instead of ending with "…".
+    expect(container.querySelector('#program')).toHaveClass('w-full', 'h-auto', 'whitespace-normal');
     expect(container.querySelector('#patron_type')).not.toHaveClass('w-fit');
   });
 

@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { FieldGroup } from '@/components/common/FieldGroup';
+import { PatronId } from '@/components/common/PatronId';
 import { QRPrinterModal } from '@/components/qr-printer-modal';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -188,7 +189,7 @@ function CopyRow({ book, copy, canManage, expanded, notice, onOpen, onClose, onA
           <div className="min-w-0">
             <p className="break-words text-sm font-semibold">{name}</p>
             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-              {copy.accession_number && <span className="break-all font-mono">{copy.qr_string}</span>}
+              {copy.accession_number && <span className="min-w-0 break-words font-mono"><PatronId id={copy.qr_string} /></span>}
               <span className="rounded-md bg-muted px-1.5 py-0.5 font-medium text-foreground">{status.label}</span>
               {canReadDetails && <span>{ACQUISITION_LABELS[copy.lifecycle?.acquisition_method ?? ''] ?? 'Acquisition not recorded'}</span>}
             </div>

@@ -130,7 +130,7 @@ export function StudentCatalogClient({
 
   const sectionSelect = (label: string, className: string) => sections.length > 0 && (
     <Select value={section || 'all'} onValueChange={(value) => update({ section: value })}>
-      <SelectTrigger aria-label={label} className={cn('app-toolbar-control min-h-11 border-border/50 bg-background', className)}>
+      <SelectTrigger wrap aria-label={label} className={cn('min-h-11 rounded-lg border-border/50 bg-background shadow-none', className)}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

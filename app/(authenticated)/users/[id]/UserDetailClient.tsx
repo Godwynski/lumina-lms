@@ -36,7 +36,7 @@ function IconSelect({ label, value, options, disabled, onChange }: {
   return (
     <FieldGroup label={label}>
       <Select value={value} onValueChange={onChange} disabled={disabled}>
-        <SelectTrigger className="w-full rounded-lg"><SelectValue /></SelectTrigger>
+        <SelectTrigger wrap className="w-full rounded-lg"><SelectValue /></SelectTrigger>
         <SelectContent>
           {options.map((option) => (
             <SelectItem key={option.id} value={option.id} disabled={option.disabled}>

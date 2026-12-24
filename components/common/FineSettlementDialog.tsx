@@ -117,6 +117,7 @@ export function FineSettlementDialog({
             }}
             maxLength={500}
             rows={3}
+            className="max-sm:min-h-28"
             disabled={isSubmitting}
             aria-invalid={Boolean(remarkError)}
             placeholder={allowCondone ? "Optional for Paid; required (at least 5 characters) for Condoned" : "Optional remarks"}

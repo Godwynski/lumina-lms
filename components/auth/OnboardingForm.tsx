@@ -207,7 +207,7 @@ export function OnboardingForm({ initialData, activeAccount = false }: Onboardin
               onValueChange={(val) => setFormData(prev => ({ ...prev, department: val }))}
               required
             >
-              <SelectTrigger id="program" className="h-11 w-full rounded-xl transition-all focus-visible:ring-primary/20">
+              <SelectTrigger wrap id="program" className="min-h-11 w-full rounded-xl transition-all focus-visible:ring-primary/20">
                 <SelectValue placeholder="Select your program" />
               </SelectTrigger>
               <SelectContent className="rounded-xl">
