@@ -22,9 +22,10 @@ const buttonVariants = cva(
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-10 px-4",
-        sm: "h-9 rounded-lg px-3 text-xs",
-        lg: "h-11 rounded-lg px-8",
+        // The narrowest phones (folded, 280px) need the padding for the label.
+        default: "h-10 px-4 max-[299px]:px-2",
+        sm: "h-9 rounded-lg px-3 text-xs max-[299px]:px-2",
+        lg: "h-11 rounded-lg px-8 max-[299px]:px-2",
         icon: "h-10 w-10",
       },
     },

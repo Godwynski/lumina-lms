@@ -6,6 +6,7 @@ import {
   User,
 } from "lucide-react";
 import Image from "next/image";
+import { PatronId } from "@/components/common/PatronId";
 import { cn } from "@/lib/utils";
 
 export interface LibraryCard {
@@ -198,7 +199,7 @@ function CardFront({
               )}
             </button>
             <div className="flex flex-col items-center leading-none">
-              <p className={cn("font-mono font-bold tracking-tight text-foreground text-center", exportMode ? "break-all text-[14px]" : "break-words text-xs [@container(min-width:520px)]:text-[14px]")}>{cardNumber}</p>
+              <p className={cn("font-mono font-bold tracking-tight text-foreground text-center", exportMode ? "break-all text-[14px]" : "break-words text-xs [@container(min-width:520px)]:text-[14px]")}><PatronId id={cardNumber} /></p>
               <p className={cn("mt-0.5 text-center font-bold uppercase tracking-tight text-foreground", exportMode ? "text-[8px]" : "text-[11px]")}>Scan</p>
             </div>
           </div>

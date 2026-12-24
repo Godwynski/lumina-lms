@@ -97,7 +97,7 @@ export function AttendanceHistoryFilters({ isOpen, onOpenChange, search, from, t
         }}
       >
         <ListFilter className={toolbarStyles.compactLabel} aria-hidden="true" />
-        <CalendarIcon className={toolbarStyles.wideLabel} aria-hidden="true" />
+        <CalendarIcon className={toolbarStyles.wideIcon} aria-hidden="true" />
         <span className={toolbarStyles.wideLabel}>Date range</span>
         {hasRange && <span aria-hidden="true" className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-primary" />}
       </Button>

@@ -128,10 +128,10 @@ export function AuditLogFilterDialog({ open, onOpenChange, filters, onChange, on
         </div>
 
         <DialogFooter className="shrink-0 flex-row items-center justify-between border-t border-border/30 bg-muted/10 px-5 py-4 sm:justify-between sm:px-6">
-          <Button type="button" variant="ghost" size="sm" onClick={onClear} disabled={!onClear}>Clear all</Button>
+          <Button type="button" variant="ghost" size="sm" className="shrink-0" onClick={onClear} disabled={!onClear}>Clear all</Button>
           <div className="flex items-center gap-3">
             <span role="status" className="text-xs text-muted-foreground">{status}</span>
-            <Button type="button" size="sm" onClick={() => onOpenChange(false)}>Done</Button>
+            <Button type="button" size="sm" className="shrink-0" onClick={() => onOpenChange(false)}>Done</Button>
           </div>
         </DialogFooter>
       </DialogContent>

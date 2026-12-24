@@ -26,7 +26,7 @@ export function CatalogBookDetails({ book, availability, isAvailabilityLoading, 
       <section aria-label="Book overview" className="rounded-xl border border-border bg-card p-4 sm:p-5">
         <div className="flex min-w-0 items-start gap-4">
           <div className={cn(
-            'relative aspect-[2/3] w-16 shrink-0 overflow-hidden rounded-lg border border-border bg-muted',
+            'relative aspect-[2/3] w-16 max-[299px]:w-12 shrink-0 overflow-hidden rounded-lg border border-border bg-muted',
             fullPage ? 'sm:w-28 lg:w-32' : 'sm:w-24',
           )}>
             <BookCover

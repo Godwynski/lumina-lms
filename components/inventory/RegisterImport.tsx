@@ -168,7 +168,7 @@ export function RegisterImport({ fileName, register, onBusyChange, onSaved }: Re
         <p role="alert" className="text-destructive">{outcome} Earlier batches are saved. Import again to continue from here.</p>
       )}
       {review && outcome !== "done" && (
-        <Button type="button" className="min-h-11 w-full" disabled={busy || !copies} onClick={() => void save()}>
+        <Button type="button" className="h-auto min-h-11 w-full whitespace-normal py-2" disabled={busy || !copies} onClick={() => void save()}>
           {busy ? "Saving…" : copies ? `Import ${count(copies, "copy", "copies")}` : "Nothing new to import"}
         </Button>
       )}

@@ -8,6 +8,8 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./test/setup.ts'],
     globals: true,
+    // Tests read the compiled global styles with "globals.css?inline".
+    css: { include: [/globals\.css\?inline/, /\.module\./] },
     testTimeout: 15000,
     exclude: ['**/node_modules/**', '**/.next/**', '**/.claude/**'],
   },

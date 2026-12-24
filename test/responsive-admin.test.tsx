@@ -39,7 +39,7 @@ import { UserDetailClient } from '@/app/(authenticated)/users/[id]/UserDetailCli
 import { AnalyticsDetailModal } from '@/app/(authenticated)/analytics/AnalyticsDetailModal';
 import { CategoryPieChart, PeakHoursBarChart } from '@/app/(authenticated)/analytics/AnalyticsCharts';
 import { Dates } from '@/app/(authenticated)/analytics/reports/SectionSettings';
-import { VerifyDialog } from '@/app/(authenticated)/users/[id]/UserDialogs';
+import { OtherInformationDialog, VerifyDialog } from '@/app/(authenticated)/users/[id]/UserDialogs';
 import { profileForm } from '@/app/(authenticated)/users/[id]/user-form';
 import { SectionList } from '@/app/(authenticated)/analytics/reports/SectionList';
 import { createReportSection } from '@/lib/report-builder';
@@ -48,7 +48,7 @@ import { UserBorrowingHistorySection } from '@/components/users/UserBorrowingHis
 import tableStyles from '@/components/users/user-tables.module.css';
 import { AuditLogEntries, type AuditLog } from '@/components/admin/AuditLogEntries';
 import { AuditLogExportModal } from '@/components/admin/AuditLogExportModal';
-import { AuditSubjectChip } from '@/components/admin/AuditSubjectFilter';
+import { AuditSubjectChip, AuditSubjectFilter } from '@/components/admin/AuditSubjectFilter';
 import { PolicyLayout } from '@/components/admin/policies/PolicyLayout';
 import { PolicyField } from '@/components/admin/policies/PolicyField';
 import { PolicyCommitModal } from '@/components/admin/PolicyCommitModal';
@@ -176,6 +176,28 @@ describe('audit log', () => {
     expect(classesOf(chip)).toContain('touch:min-h-11');
     await clickElement(chip);
     expect(onRemove).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
+
+  it('wraps a long ID or email in the audit choices and chip at its own dots and "@"', async () => {
+    const option = { id: 'long-id', label: 'Leonora Buenaventura', description: 'FAC.LEONORA.BUENAVENTURA · leonora@alabang.sti.edu.ph · student' };
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ options: [option] }) })));
+    const onChange = vi.fn();
+    const { container } = await renderClient(<>
+      <AuditSubjectFilter kind="student" label="Student" value="" onChange={onChange} />
+      <AuditSubjectChip kind="student" label="Student" value="long-id" onRemove={vi.fn()} />
+    </>);
+    const details = container.querySelector('details')!;
+    await act(async () => { details.open = true; details.dispatchEvent(new Event('toggle')); });
+    await act(async () => { await new Promise((done) => setTimeout(done, 20)); });
+
+    const choice = details.querySelector('button[aria-pressed]')!;
+    const line = choice.querySelector('span:last-child')!;
+    expect(line.textContent).toBe(option.description);
+    expect(line.innerHTML).toBe('FAC.<wbr>LEONORA.<wbr>BUENAVENTURA · leonora<wbr>@alabang.sti.edu.ph · student');
+    expect(container.querySelector('button[aria-label="Remove student filter"]')!.innerHTML).toContain('FAC.<wbr>LEONORA.<wbr>BUENAVENTURA');
+    await clickElement(choice);
+    expect(onChange).toHaveBeenCalledWith(option);
     vi.unstubAllGlobals();
   });
 });
@@ -371,6 +393,22 @@ describe('other admin screens on small or short windows', () => {
   it('lets the audit filter dialog scroll as one on a short screen', async () => {
     await renderClient(<AuditLogFilterDialog open onOpenChange={vi.fn()} filters={readAuditFilters(new URLSearchParams())} onChange={vi.fn()} status="0" />);
     expect(classesOf(document.querySelector('[role="dialog"]'))).toContain(`${SHORT}:overflow-y-auto`);
+    for (const label of ['Clear all', 'Done']) {
+      const button = [...document.querySelectorAll('[role="dialog"] button')].find((item) => item.textContent === label);
+      expect(classesOf(button)).toContain('shrink-0');
+    }
+  });
+
+  it('keeps a long card number inside the Other Information box', async () => {
+    const withCard = { ...user, library_card: { card_number: 'LIB-2026-288AAEC4', status: 'ACTIVE', expires_at: null } } as unknown as User;
+    await renderClient(<OtherInformationDialog open onOpenChange={vi.fn()} user={withCard} />);
+    const value = [...document.querySelectorAll('dd')].find((item) => item.textContent === 'LIB-2026-288AAEC4')!;
+    expect(classesOf(value)).toEqual(expect.arrayContaining(['min-w-0', 'break-words', 'text-right']));
+    expect(value.querySelectorAll('wbr')).toHaveLength(2);
+
+    cleanupClients();
+    await renderClient(<OtherInformationDialog open onOpenChange={vi.fn()} user={user} />);
+    expect([...document.querySelectorAll('dd')].map((item) => item.textContent)).toContain('None');
   });
 
   it('keeps the audit sort picker for every width that shows cards', async () => {

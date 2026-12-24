@@ -193,7 +193,7 @@ export function ReportBuilder({ datasets, accountId, initialDates }: {
                   </button>
                 ))}
               </div>
-              <Button type="button" className="min-w-0 px-3 max-xl:flex-1 max-[359px]:flex-none sm:px-4" onClick={() => void exportReport()} disabled={!canPreview || !result || exporting}>
+              <Button type="button" className="min-w-0 px-3 max-xl:flex-1 max-[379px]:px-2 max-[359px]:flex-none sm:px-4" onClick={() => void exportReport()} disabled={!canPreview || !result || exporting}>
                 <Download aria-hidden="true" /> {exporting ? "Preparing…" : format === "pdf" ? "Print / Save PDF" : "Download " + FORMATS[format].label}
               </Button>
             </div>
@@ -216,7 +216,7 @@ export function ReportBuilder({ datasets, accountId, initialDates }: {
         </div>
 
         <div className="min-w-0 xl:grid xl:grid-cols-[22rem_minmax(0,1fr)]">
-          <div data-pane="setup" className={cn("min-w-0 space-y-5 p-4 pt-0 xl:border-r xl:p-5", pane !== "setup" && "max-xl:hidden")}>
+          <div data-pane="setup" className={cn("min-w-0 space-y-5 p-4 pt-0 max-[359px]:px-3 xl:border-r xl:p-5", pane !== "setup" && "max-xl:hidden")}>
             <ReportScope config={config} usesDates={usesDates} overdue={overdue} today={today} overdueDateError={overdueDateError}
               departments={departments} onChange={setConfig} onOverdueChange={changeOverdue} />
 
@@ -238,7 +238,7 @@ export function ReportBuilder({ datasets, accountId, initialDates }: {
                   <span className="min-w-0 [overflow-wrap:anywhere]">Edit {sectionName(active)}</span>
                   <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
                 </summary>
-                <section aria-label="Selected section settings" className="border-t p-3">
+                <section aria-label="Selected section settings" className="border-t p-3 max-[359px]:px-2">
                   <SectionSettings key={active.id} section={active} datasets={datasets} dates={{ from: config.from, to: config.to }} change={changeSection} />
                 </section>
               </details>

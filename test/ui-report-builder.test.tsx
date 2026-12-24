@@ -450,8 +450,11 @@ describe("Report workspace layout", () => {
     await refreshPreview();
     const setup = container.querySelector('[data-pane="setup"]');
     const preview = container.querySelector('[data-pane="preview"]');
-    expect(setup).toHaveClass("max-xl:hidden");
+    expect(setup).toHaveClass("max-xl:hidden", "max-[359px]:px-3");
     expect(preview).not.toHaveClass("max-xl:hidden");
+    // Settings nest inside the setup pane, so each box gives up side room on the narrowest phones.
+    expect(setup?.querySelector('[aria-label="Selected section settings"]')).toHaveClass("max-[359px]:px-2");
+    expect(findButtonByText(container, "Download Excel")).toHaveClass("max-[379px]:px-2");
     // A long title wraps beside "Change report"; the export bar is pinned only where the report still shows above it.
     expect(findButtonByText(container, "Change report")).toHaveClass("shrink-0");
     expect(container.querySelector('[aria-label="Report export"]')).toHaveClass("[@media(min-height:600px)]:max-xl:sticky");
@@ -464,6 +467,8 @@ describe("Report workspace layout", () => {
 
     const picker = container.querySelector<HTMLSelectElement>('select[aria-label="Section to preview"]')!;
     expect([...picker.options].map(option => option.text)).toEqual(["1. Check-ins", "2. Attendance records"]);
+    // A long choice ends with "…" instead of a half letter.
+    expect(picker).toHaveClass("text-ellipsis");
     await act(async () => {
       picker.value = "attendance-records";
       picker.dispatchEvent(new Event("change", { bubbles: true }));

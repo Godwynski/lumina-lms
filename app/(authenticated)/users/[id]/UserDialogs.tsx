@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { AlertCircle, CheckCircle2, Key, Trash2 } from "lucide-react";
+import { PatronId } from "@/components/common/PatronId";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -130,7 +131,7 @@ function InfoCard({ title, rows }: { title: string; rows: Array<[label: string, 
         {rows.map(([label, value]) => (
           <div key={label} className="flex items-center justify-between gap-3">
             <dt className="text-muted-foreground">{label}</dt>
-            <dd className="font-medium">{value}</dd>
+            <dd className="min-w-0 break-words text-right font-medium">{value}</dd>
           </div>
         ))}
       </dl>
@@ -151,7 +152,7 @@ export function OtherInformationDialog({ user, ...dialog }: DialogProps & { user
           <DialogDescription>Secondary identity details and system metadata.</DialogDescription>
         </DialogHeader>
         <InfoCard title="Library Identity" rows={[
-          ["Card Number", <span key="number" className="font-mono font-bold">{card?.card_number || "None"}</span>],
+          ["Card Number", <span key="number" className="font-mono font-bold"><PatronId id={card?.card_number || "None"} /></span>],
           ["Card Status", <StatusBadge key="status" status={card?.status || "None"} />],
           ["Expires At", card?.expires_at ? formatDisplayDate(card.expires_at) : "N/A"],
         ]} />

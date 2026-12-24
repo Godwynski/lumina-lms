@@ -113,7 +113,7 @@ export function InventoryReportPreview({
           </div>
 
           <div className="pt-3 border-t border-border/10 flex flex-wrap items-center justify-between gap-2 shrink-0 max-sm:[&>*]:flex-auto">
-            <div className="flex flex-wrap items-center gap-2 max-sm:[&>*]:flex-1">
+            <div className="flex flex-wrap items-center gap-2 max-sm:[&>*]:flex-auto">
               <Button
                 type="button"
                 variant="default"

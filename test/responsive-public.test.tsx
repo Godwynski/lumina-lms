@@ -65,6 +65,13 @@ describe('onboarding form on small screens', () => {
     expect(mocks.submitOnboarding).not.toHaveBeenCalled();
   });
 
+  it('keeps "Submit for Approval" inside its button on the narrowest phone', async () => {
+    const { container } = await renderClient(<OnboardingForm />);
+    const submit = byText(container, 'button', 'Submit for Approval')!;
+    expect(submit).toHaveClass('px-2');
+    expect(submit.querySelector('svg')).toHaveClass('max-[299px]:ml-0');
+  });
+
   it('still refuses to submit an empty form', async () => {
     const { container } = await renderClient(<OnboardingForm />);
     await submitForm(container.querySelector('form'));

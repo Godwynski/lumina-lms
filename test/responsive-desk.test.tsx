@@ -183,7 +183,7 @@ describe('inventory layout', () => {
     const dialog = document.querySelector('[role=dialog]')!;
     expect(dialog.className.split(/\s+/)).not.toContain('w-full');
     has(dialog, '[@media(max-height:500px)]:!p-4', 'max-h-[88dvh]');
-    has(byText(dialog, 'button', 'Print').parentElement, 'max-sm:[&>*]:flex-1');
+    has(byText(dialog, 'button', 'Print').parentElement, 'max-sm:[&>*]:flex-auto');
   });
 
   it('gives the inline "Find a book" link a finger-sized area', async () => {

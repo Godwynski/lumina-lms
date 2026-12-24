@@ -165,11 +165,11 @@ export function ModernInventoryClient({
                 variant="outline"
                 aria-label={activeFilterCount > 0 ? `Filters (${activeFilterCount} active)` : "Filters"}
                 className={cn(
-                  "app-toolbar-control flex-1 justify-center gap-2 border-border/50 bg-background px-3.5 md:flex-none",
+                  "app-toolbar-control flex-1 justify-center gap-2 border-border/50 bg-background px-3.5 max-[359px]:px-2 md:flex-none",
                   activeFilterCount > 0 && "border-primary/30 bg-primary/5 text-primary"
                 )}
               >
-                <SlidersHorizontal className="h-4 w-4 sm:h-3.5 sm:w-3.5 text-muted-foreground shrink-0" />
+                <SlidersHorizontal className="h-4 w-4 sm:h-3.5 sm:w-3.5 text-muted-foreground shrink-0 max-[299px]:hidden" />
                 <span>Filters</span>
                 {activeFilterCount > 0 && (
                   <Badge className="h-5 min-w-5 rounded-full bg-primary px-1.5 text-xs text-primary-foreground">
@@ -254,7 +254,7 @@ export function ModernInventoryClient({
                     <label htmlFor="inventory-shelf" className="text-xs font-semibold text-muted-foreground">Shelf</label>
                     <div className="flex gap-2">
                       <Input id="inventory-shelf" name="shelf" defaultValue={shelf} maxLength={80} placeholder="e.g. 12-C" className="h-11 min-w-0" />
-                      <Button type="submit" variant="outline" className="h-11">Find shelf</Button>
+                      <Button type="submit" variant="outline" className="h-11 shrink-0">Find shelf</Button>
                     </div>
                   </form>
 

@@ -25,7 +25,8 @@
   padding-inline: 0;
 }
 
-.toolbar .wideLabel {
+.toolbar .wideLabel,
+.toolbar .wideIcon {
   display: none;
 }
 
@@ -69,6 +70,13 @@
 
     .logsLayout .logTable {
       display: table;
+    }
+  }
+
+  /* Below this the search hint needs the icon's room. */
+  @container attendance-logs (min-width: 47rem) {
+    .toolbar .wideIcon {
+      display: inline;
     }
   }
 }

@@ -1,7 +1,7 @@
-import { Fragment } from "react";
 import { Calendar, CheckCircle2, Clock, Loader2 } from "lucide-react";
 import { BookCover } from "@/components/common/BookCover";
 import type { LuminaColumn } from "@/components/common/LuminaTable";
+import { PatronId } from "@/components/common/PatronId";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import type { TableSortDirection } from "@/components/common/TableSort";
 import { Button } from "@/components/ui/button";
@@ -49,11 +49,6 @@ function BookConditionLines({ record }: { record: BorrowingRecord }) {
       )}
     </div>
   );
-}
-
-/** An ID made from a name ("FAC.ERNESTO.GATDULA") wraps after a dot, not in the middle of a word. */
-function PatronId({ id }: { id: string }) {
-  return id.split(".").map((part, index) => <Fragment key={index}>{index > 0 && <>.<wbr /></>}{part}</Fragment>);
 }
 
 interface HistoryColumnOptions {

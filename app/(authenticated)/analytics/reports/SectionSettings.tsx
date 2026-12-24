@@ -10,7 +10,7 @@ import {
 export type ReportDates = Pick<ReportConfig, "from" | "to">;
 
 export const summaryClass = "flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm font-medium hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden";
-export const selectClass = "min-h-10 touch:min-h-11 w-full min-w-0 rounded-lg border border-input bg-background px-2.5 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+export const selectClass = "min-h-10 touch:min-h-11 w-full min-w-0 text-ellipsis rounded-lg border border-input bg-background px-2.5 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export function sectionName(section: ReportSection) {
   if (section.name?.trim()) return section.name.trim();
@@ -107,7 +107,7 @@ export function SectionSettings({ section, datasets, dates, change }: {
           <span>Filters {section.search.trim() || section.filter !== Object.keys(definition.filters)[0] || section.dates ? "· Applied" : ""}</span>
           <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
         </summary>
-        <div className="grid grid-cols-1 gap-3 border-t p-3">
+        <div className="grid grid-cols-1 gap-3 border-t p-3 max-[359px]:px-2">
           <Field label="Status">
             <select className={selectClass} value={section.filter} onChange={event => change({ ...section, filter: event.target.value })}>
               {Object.entries(definition.filters).map(([key, text]) => <option key={key} value={key}>{text}</option>)}

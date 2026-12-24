@@ -417,6 +417,8 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       expect(placeholder).toHaveTextContent('Checking availability…');
       expect(placeholder.querySelector('.animate-pulse.size-4')).not.toBeNull();
       expect(handle.container).not.toHaveTextContent('on shelf');
+      // On the narrowest phone a smaller cover leaves room for long title words.
+      expect(handle.container.querySelector('section[aria-label="Book overview"] .shrink-0')).toHaveClass('w-16', 'max-[299px]:w-12');
 
       await handle.rerender(<CatalogBookDetails book={detail} availability={avail} isAvailabilityLoading={false} />);
       expect(handle.container.querySelector('[role="status"]')).toBeNull();

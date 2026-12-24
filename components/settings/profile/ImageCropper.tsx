@@ -120,14 +120,14 @@ export function ImageCropper({ image, onCropComplete, onCancel }: ImageCropperPr
             <Button 
               variant="outline" 
               onClick={onCancel}
-              className="flex-1 rounded-2xl font-bold uppercase tracking-widest text-[11px] border-border/40"
+              className="flex-auto rounded-2xl font-bold uppercase tracking-widest max-[299px]:tracking-normal text-[11px] border-border/40"
             >
               Cancel
             </Button>
             <Button 
               onClick={handleSave}
               disabled={isProcessing}
-              className="flex-1 rounded-2xl font-bold uppercase tracking-widest text-[11px] shadow-lg shadow-primary/20"
+              className="flex-auto rounded-2xl font-bold uppercase tracking-widest max-[299px]:tracking-normal text-[11px] shadow-lg shadow-primary/20"
             >
               {isProcessing ? (
                 <><Loader2 className="h-3 w-3 animate-spin" /> Saving</>

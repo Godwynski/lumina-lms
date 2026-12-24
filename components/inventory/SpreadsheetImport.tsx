@@ -173,7 +173,7 @@ export function SpreadsheetImport({ onBusyChange, onSaved, onPrintLabels }: Spre
   const downloadSkipped = () => downloadCsv("rows_not_imported.csv",
     toCsv(["Row", "Title", "Author", "ISBN", "Reason"], skipped.map(({ row, title, author, isbn, reason }) => [row, title, author, isbn, reason])));
   const skippedButton = skipped.length > 0 && (
-    <Button type="button" variant="outline" className="h-11 w-full" onClick={downloadSkipped}>Download {count(skipped.length, "row")} not imported</Button>
+    <Button type="button" variant="outline" className="h-auto min-h-11 w-full whitespace-normal py-2" onClick={downloadSkipped}>Download {count(skipped.length, "row")} not imported</Button>
   );
   const totals = (entries: [string, number][]) => (
     <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -256,7 +256,7 @@ export function SpreadsheetImport({ onBusyChange, onSaved, onPrintLabels }: Spre
             <input type="checkbox" className="size-4 shrink-0 accent-primary" checked={addCopies} disabled={busy} onChange={(event) => setAddCopies(event.target.checked)} />
             <span>Also add copies to titles that are already in the catalog</span>
           </label>
-          <Button type="button" className="min-h-11 w-full" disabled={busy || !preview || (!newTitles && !copies)} onClick={() => void save()}>
+          <Button type="button" className="h-auto min-h-11 w-full whitespace-normal py-2" disabled={busy || !preview || (!newTitles && !copies)} onClick={() => void save()}>
             {busy ? <><Loader2 className="animate-spin" /> Importing…</>
               : preview && !newTitles && !copies ? "Nothing new to import"
                 : preview ? `Import ${count(newTitles, "new title")} and ${count(copies, "copy", "copies")}` : "Import"}
@@ -272,7 +272,7 @@ export function SpreadsheetImport({ onBusyChange, onSaved, onPrintLabels }: Spre
           {result.accessions && (
             <div className="space-y-2">
               <p>New accession numbers: {result.accessions.first} to {result.accessions.last}</p>
-              <Button type="button" variant="outline" className="h-11 w-full" onClick={() => onPrintLabels(result.accessions!)}>Print QR labels for these copies</Button>
+              <Button type="button" variant="outline" className="h-auto min-h-11 w-full whitespace-normal py-2" onClick={() => onPrintLabels(result.accessions!)}>Print QR labels for these copies</Button>
             </div>
           )}
           <RowList title={`Not imported (${skipped.length})`} rows={skipped.map(({ row, title, reason }) => ({ row, text: `${title ? `${title}. ` : ""}${reason}` }))} />

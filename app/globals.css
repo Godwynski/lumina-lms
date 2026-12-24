@@ -70,9 +70,10 @@
     background-image: linear-gradient(to bottom, hsl(210 20% 99%), hsl(210 20% 98%));
     min-height: 100vh;
   }
+  /* Safari keeps room for these even when they are unstyled, which cuts the hint text. */
+  input[type="search"]::-webkit-search-decoration,
   input[type="search"]::-webkit-search-cancel-button {
-    -webkit-appearance: none;
-    appearance: none;
+    display: none;
   }
 }
 

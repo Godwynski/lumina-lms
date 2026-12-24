@@ -6,6 +6,10 @@ import { cleanupClients, clickElement, renderClient } from './helpers/render';
 import { SidebarProvider, SidebarTrigger, Sidebar, SidebarMenuButton } from '@/components/ui/sidebar';
 import { LuminaTable } from '@/components/common/LuminaTable';
 import { EmailText } from '@/components/common/EmailText';
+import { PatronId } from '@/components/common/PatronId';
+import { Button, type ButtonProps } from '@/components/ui/button';
+import { ImageCropper } from '@/components/settings/profile/ImageCropper';
+import globalStyles from '../app/globals.css?inline';
 import { SortableTableHeader } from '@/components/common/TableSort';
 import { FineSettlementDialog } from '@/components/common/FineSettlementDialog';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -179,6 +183,45 @@ describe('shared pieces', () => {
   it('ends a long placeholder with "…" instead of cutting it mid-letter', async () => {
     const { container } = await renderClient(<Input placeholder="Search timeline, borrower, book, barcode..." />);
     expect(container.querySelector('input')).toHaveClass('text-ellipsis');
+  });
+
+  it('leaves the whole search box for its hint: no hidden Safari parts taking room', async () => {
+    const hidden: string[] = [];
+    postcss.parse(globalStyles).walkRules((rule) => {
+      if (rule.nodes.some((node) => String(node) === 'display: none')) hidden.push(...rule.selectors.filter((selector) => selector.includes('search')));
+    });
+    expect(hidden).toEqual(['input[type="search"]::-webkit-search-decoration', 'input[type="search"]::-webkit-search-cancel-button']);
+  });
+
+  it.each([
+    ['LIB-2026-52B27C71', ['LIB-', '2026-', '52B27C71']],
+    ['FAC.ERNESTO.GATDULA', ['FAC.', 'ERNESTO.', 'GATDULA']],
+    ['STU381781', ['STU381781']],
+    ['', ['']],
+  ])('lets the ID "%s" wrap only after a dot or a dash', async (id, pieces) => {
+    const { container } = await renderClient(<p><PatronId id={id} /></p>);
+    const line = container.querySelector('p')!;
+    expect(line.textContent).toBe(id);
+    expect(line.innerHTML.split('<wbr>')).toEqual(pieces);
+  });
+
+  it.each<[ButtonProps['size']]>([['default'], ['sm'], ['lg']])('gives a %s button label the padding room on a folded 280px phone', async (size) => {
+    const { container } = await renderClient(<Button size={size}>Download 2 rows not imported</Button>);
+    expect(container.querySelector('button')).toHaveClass('max-[299px]:px-2');
+    expect(await cssFor('px-4 max-[299px]:px-2')).toEqual([
+      ['', 'padding-left: 1rem;padding-right: 1rem'],
+      ['(max-width: 299px)', 'padding-left: 0.5rem;padding-right: 0.5rem'],
+    ]);
+  });
+
+  it('lets each photo cropper button take the width its label needs', async () => {
+    const onCancel = vi.fn();
+    await renderClient(<ImageCropper image="data:image/png;base64,AA==" onCancel={onCancel} onCropComplete={vi.fn()} />);
+    const buttons = [...document.querySelectorAll('[data-slot="dialog-footer"] button')];
+    expect(buttons.map((item) => item.textContent)).toEqual(['Cancel', 'Save Changes']);
+    for (const item of buttons) expect(item).toHaveClass('flex-auto', 'max-[299px]:tracking-normal');
+    await clickElement(buttons[0]);
+    expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
   it('shows a catalog loading picture that fits any width', async () => {

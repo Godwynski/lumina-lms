@@ -27,6 +27,8 @@ describe('library card on small screens', () => {
     }
     const number = byText(container, card.cardNumber);
     expect(number.className).not.toContain('break-all');
+    // Every browser may wrap it after a dash, so it never runs past the card's edge.
+    expect(number.innerHTML).toBe('LIB-<wbr>2026-<wbr>819F1017');
     expect(container.firstElementChild!.className).toContain('[container-type:inline-size]');
     expect(container.innerHTML).not.toMatch(/text-\[(7|8|9|10)px\]/);
   });
@@ -144,7 +146,7 @@ describe('borrowing history cells', () => {
     const { container } = await renderClient(staffCell('Borrower', { profiles: { full_name: 'Ernesto Gatdula', student_id: 'FAC.ERNESTO.GATDULA' } }));
     const id = [...container.querySelectorAll('span')].find((el) => el.textContent === 'FAC.ERNESTO.GATDULA')!;
     expect(id.querySelectorAll('wbr')).toHaveLength(2);
-    expect(id.querySelector('wbr')!.previousSibling!.textContent).toBe('.');
+    expect(id.innerHTML).toBe('FAC.<wbr>ERNESTO.<wbr>GATDULA');
   });
 
   it.each([

@@ -142,6 +142,7 @@ describe('Import file', () => {
     expect(document.querySelector('[aria-label="Register import"]')).toBeInTheDocument();
     expect(actions.importRegisterBatch).not.toHaveBeenCalled();
     const submit = Array.from(document.querySelectorAll('button')).find((item) => /^Import 1 copy/i.test(item.textContent?.trim() ?? ''));
+    expect(submit).toHaveClass('h-auto', 'min-h-11', 'whitespace-normal');
     await clickElement(submit);
     expect(actions.importRegisterBatch).toHaveBeenCalledWith(expect.objectContaining({
       fileName: 'register.json',
@@ -182,11 +183,15 @@ describe('Import file', () => {
     actions.batchImportBooks.mockResolvedValue({ success: true, imported: 2, copiesAdded: 52, duplicates: 1, rows: outcomes, logs: [], accessions: { first: 'ACC-1', last: 'ACC-52', copyIds } });
     await open();
     await sheet(csv);
+    // A big count makes this label long, so it wraps instead of running past the button.
+    expect(button('Import 2 new titles and 52 copies')).toHaveClass('h-auto', 'min-h-11', 'whitespace-normal');
+    expect(button('Import 2 new titles and 52 copies')).not.toHaveClass('whitespace-nowrap');
     await clickElement(button('Import 2 new titles and 52 copies'));
     await settle();
     expect(actions.batchImportBooks.mock.calls[0][0]).toHaveLength(3);
     expect(onCatalogChange).toHaveBeenCalledOnce();
     expect(stat('Not imported')).toBe('2');
+    expect(button('Download 2 rows not imported')).toHaveClass('h-auto', 'min-h-11', 'whitespace-normal');
     await clickElement(button('Download 2 rows not imported'));
     expect(downloads[0].name).toBe('rows_not_imported.csv');
     expect((await readBlob(downloads[0].blob)).replace('﻿', '').split('\n')).toEqual([

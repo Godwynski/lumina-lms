@@ -4,6 +4,7 @@ import { SWRConfig } from 'swr';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanupClients, clickElement, renderClient, typeIntoInput } from './helpers/render';
 import { attendancePage } from './helpers/attendance';
+import attendanceStyles from '@/app/(authenticated)/attendance/AttendanceToolbar.module.css';
 
 /** The bar at the top of each page: search, filters, sort and actions, from a small phone to a desktop. */
 
@@ -108,6 +109,16 @@ describe('attendance bar', () => {
     await clickElement(enterId);
     expect(enterId).toHaveAttribute('aria-expanded', 'true');
     expect(document.activeElement).toBe(container.querySelector('#attendance-card-id'));
+  });
+
+  it('gives the date button its calendar icon only after its words, so the search hint fits first', async () => {
+    const { container } = await renderClient(<StaffAttendance initialHistory={attendancePage()} />);
+    const dates = button(container, 'Date range');
+    expect(dates.querySelector('span')).toHaveClass(attendanceStyles.wideLabel);
+    expect(dates.querySelector('svg:last-of-type')).toHaveClass(attendanceStyles.wideIcon);
+    expect(attendanceStyles.wideIcon).not.toBe(attendanceStyles.wideLabel);
+    await clickElement(dates);
+    expect(dates).toHaveAttribute('aria-expanded', 'true');
   });
 
   it('clears the log search with one tap and loads all records again', async () => {
@@ -218,6 +229,17 @@ describe('inventory and catalog bars', () => {
     expect(batch).toHaveClass('hidden', 'xl:inline-flex');
     await clickElement(batch);
     expect(document.querySelector('[role="dialog"]')).toHaveTextContent('Batch Operations');
+  });
+
+  it('fits the "Filters" and "Find shelf" words on the narrowest phone', async () => {
+    const { container } = await renderClient(inPreferences('librarian',
+      <BatchTaskProvider><ModernInventoryClient books={[]} totalItems={0} categories={[]} canManage /></BatchTaskProvider>));
+    await settle();
+    const filters = button(container, 'Filters');
+    expect(filters).toHaveClass('max-[359px]:px-2');
+    expect(filters.querySelector('svg')).toHaveClass('max-[299px]:hidden');
+    await clickElement(filters);
+    expect(button(document.body, 'Find shelf')).toHaveClass('shrink-0');
   });
 
   it('pins the inventory bar only on screens tall enough to still show books below it', async () => {
