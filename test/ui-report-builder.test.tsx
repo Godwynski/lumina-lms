@@ -131,7 +131,11 @@ describe("Analytics Report Builder", () => {
     await typeIntoInput(from, range.from);
     await refreshPreview();
     expect(settings?.querySelector('[role="alert"]')).toBeNull();
-    expect(findButtonByText(container, "Download Excel")).toBeEnabled();
+    const download = findButtonByText(container, "Download Excel");
+    expect(download).toBeEnabled();
+    // The button is never narrower than its label; the bar wraps instead.
+    expect(download).toHaveClass("min-w-fit", "touch:min-w-fit");
+    expect(download?.parentElement).toHaveClass("flex-wrap");
   });
 
   it("switches a chart to a table, adds and reorders a catalog section, and prints the full report", async () => {
@@ -158,6 +162,7 @@ describe("Analytics Report Builder", () => {
     await clickElement(filterSettings?.querySelector("summary"));
     expect(filterSettings?.querySelector('input[type="search"]')).toBeVisible();
     const columnSettings = editor?.querySelector("details[data-column-settings]");
+    expect(columnSettings?.querySelector("fieldset")).toHaveClass("min-w-0", "grid-cols-1");
     expect(columnSettings).not.toHaveAttribute("open");
     await clickElement(columnSettings?.querySelector("summary"));
     const isbn = [...(columnSettings?.querySelectorAll("label") ?? [])].find(label => label.textContent === "ISBN");
@@ -468,11 +473,11 @@ describe("Report workspace layout", () => {
     expect(setup).toHaveClass("max-xl:hidden", "max-[359px]:px-3");
     expect(preview).not.toHaveClass("max-xl:hidden");
     // Settings nest inside the setup pane, so each box gives up side room on the narrowest phones.
-    expect(setup?.querySelector('[aria-label="Selected section settings"]')).toHaveClass("max-[359px]:px-2");
+    expect(setup?.querySelector('[aria-label="Selected section settings"]')).toHaveClass("max-[379px]:px-2");
     expect(findButtonByText(container, "Download Excel")).toHaveClass("max-[379px]:px-2");
     // A long title wraps beside "Change report"; the export bar is pinned only where the report still shows above it.
     expect(findButtonByText(container, "Change report")).toHaveClass("shrink-0");
-    expect(container.querySelector('[aria-label="Report export"]')).toHaveClass("[@media(min-height:600px)]:max-xl:sticky");
+    expect(container.querySelector('[aria-label="Report export"]')).toHaveClass("[@media(min-height:37.5rem)]:max-xl:sticky");
     await clickElement(container.querySelector('[data-report-pane="setup"]'));
     expect(setup).not.toHaveClass("max-xl:hidden");
     expect(preview).toHaveClass("max-xl:hidden");

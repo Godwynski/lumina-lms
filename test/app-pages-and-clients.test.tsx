@@ -1130,6 +1130,13 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
       expect(findButtonByText(document.body, 'Super Admin')).toBeDefined();
     });
 
+    it('pairs the user fields only where each still has room for its text', async () => {
+      const { container } = await renderClient(<UserDetailClient initialUser={sampleUser} currentRole="super_admin" />);
+      const pairs = 'sm:grid-cols-[repeat(auto-fit,minmax(max(9rem,40%),1fr))]';
+      expect(container.querySelector('input[placeholder="Full name"]')!.closest('.grid')).toHaveClass(pairs);
+      expect(container.querySelector('button[role="combobox"]')!.closest('.grid')).toHaveClass(pairs);
+    });
+
     it.each(['INACTIVE', 'GRADUATED', 'DELETED'])('shows the current %s account status', async (status) => {
       const { container } = await renderClient(<UserDetailClient initialUser={{ ...sampleUser, status }} currentRole="super_admin" />);
       expect(container).toHaveTextContent(status[0] + status.slice(1).toLowerCase());

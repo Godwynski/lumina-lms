@@ -58,7 +58,7 @@ export function StaffDashboard({ stats, card }: StaffDashboardProps) {
             All caught up. No pending administrative actions.
           </p>
         ) : (
-          <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-[repeat(auto-fill,minmax(max(12rem,30%),1fr))]">
             {tasks.map(({ label, count, detail, href, icon: Icon }) => (
               <CardLink
                 key={label}
@@ -83,16 +83,16 @@ export function StaffDashboard({ stats, card }: StaffDashboardProps) {
         )}
       </section>
 
-      <section aria-label="Library totals" className="grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-4">
+      <section aria-label="Library totals" className="grid grid-cols-[repeat(auto-fit,minmax(max(7rem,40%),1fr))] gap-3.5 sm:gap-4 lg:grid-cols-[repeat(auto-fill,minmax(max(8.5rem,22%),1fr))]">
         {metrics.map(({ label, value, href, icon: Icon }) => (
           <CardLink
             key={label}
             href={href}
-            className="group flex flex-col justify-between border-border/40 p-4 transition-all hover:border-primary/30 hover:shadow-md sm:p-5"
+            className="group flex flex-col justify-between border-border/40 p-4 transition-all max-[299px]:p-3 hover:border-primary/30 hover:shadow-md sm:p-5"
           >
-            <span className="mb-3 flex items-start justify-between sm:mb-4">
+            <span className="mb-3 flex items-start justify-between gap-1 sm:mb-4">
               <span className="text-xs font-semibold text-muted-foreground transition-colors group-hover:text-foreground">{label}</span>
-              <span className="rounded-lg bg-primary/10 p-2 text-primary transition-transform group-hover:scale-105">
+              <span className="shrink-0 rounded-lg bg-primary/10 p-2 text-primary transition-transform group-hover:scale-105">
                 <Icon size={16} aria-hidden="true" />
               </span>
             </span>

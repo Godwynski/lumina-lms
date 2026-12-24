@@ -74,7 +74,8 @@ function SidebarProvider({ defaultOpen = true, children }: { defaultOpen?: boole
       <TooltipProvider delayDuration={0}>
         <div
           data-slot="sidebar-wrapper"
-          style={{ "--sidebar-width": "16rem", "--sidebar-width-icon": "3rem" } as React.CSSProperties}
+          // Follows the window too, so large browser text does not let it squeeze the page.
+          style={{ "--sidebar-width": "min(16rem, 31.5vw)", "--sidebar-width-icon": "3rem" } as React.CSSProperties}
           className="flex min-h-svh w-full"
         >
           {children}

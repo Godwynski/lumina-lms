@@ -37,7 +37,7 @@ export function CategoryDialog({ isOpen, onOpenChange, editingId, formData, setF
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
-        <form onSubmit={(event) => { event.preventDefault(); if (canSave) onSave(); }} className="grid gap-5">
+        <form onSubmit={(event) => { event.preventDefault(); if (canSave) onSave(); }} className="grid grid-cols-1 gap-5">
           <DialogHeader>
             <DialogTitle>{editingId ? "Edit Category" : "Add Category"}</DialogTitle>
             <DialogDescription>

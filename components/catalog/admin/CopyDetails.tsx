@@ -258,7 +258,7 @@ export function CopyDetails({ copy, title, canManage, reportLost, editAcquisitio
         <div>
           <form noValidate onSubmit={saveDisposition} className="space-y-3">
             <h4 className="text-sm font-semibold">Record status change</h4>
-            <fieldset disabled={busy} className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3">
+            <fieldset disabled={busy} className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(max(9.5rem,30%),1fr))]">
               <FieldGroup label="New status">
                 <CopyLifecycleSelect value={status} required onChange={(event) => {
                   const value = event.target.value as Disposition | '';

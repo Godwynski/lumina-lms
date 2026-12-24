@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 // On phones every button is at least 44px, whatever size the caller picks.
 const buttonVariants = cva(
-  "inline-flex touch:min-h-11 touch:min-w-11 items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-semibold transition-[background-color,color,border-color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex touch:min-h-11 touch:min-w-11 items-center justify-center gap-2 whitespace-nowrap [@media(max-width:14.5rem)]:h-auto [@media(max-width:14.5rem)]:whitespace-normal rounded-lg text-sm font-semibold transition-[background-color,color,border-color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:ring-offset-1 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {

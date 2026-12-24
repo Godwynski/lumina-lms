@@ -187,7 +187,7 @@ export function AccountPendingScreen({
         </CardContent>
 
         <CardFooter className="flex flex-col gap-3 pb-8 px-4 min-[360px]:px-8">
-          <div className="grid grid-cols-2 gap-3 w-full">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(6rem,1fr))] gap-3 w-full">
             <Button 
               variant="outline" 
               className="w-full h-11 rounded-xl group font-semibold shadow-sm"

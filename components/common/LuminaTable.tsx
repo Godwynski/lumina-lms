@@ -100,7 +100,7 @@ export function LuminaTable<T extends { id: string | number }>({
     return (
       <div className="flex flex-col gap-1">
         <div className="font-semibold">{renderCell(item, mainCol)}</div>
-        <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-[repeat(auto-fit,minmax(7rem,1fr))]">
+        <div className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(max(6rem,40%),1fr))] gap-x-4 gap-y-2 sm:grid-cols-[repeat(auto-fit,minmax(7rem,1fr))]">
           {columns.filter(c => c !== mainCol).map((c, i) => (
             <div key={i} className="text-xs">
               <span className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground block mb-0.5">{c.header}</span>

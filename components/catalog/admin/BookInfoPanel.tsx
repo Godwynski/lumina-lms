@@ -311,7 +311,7 @@ function EditBookForm({ book, onChanged, onArchived, onClose }: Omit<BookInfoPan
         </div>
       </div>
 
-      <div className="[@media(min-height:600px)]:sticky bottom-0 z-10 space-y-2 rounded-b-xl border-t border-border bg-card px-4 py-3 sm:px-5">
+      <div className="[@media(min-height:37.5rem)]:sticky bottom-0 z-10 space-y-2 rounded-b-xl border-t border-border bg-card px-4 py-3 sm:px-5">
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <div className="flex flex-wrap justify-end gap-2">
           <Button type="button" variant="outline" onClick={onClose} disabled={busy === 'saving'} className="min-h-11">Cancel</Button>

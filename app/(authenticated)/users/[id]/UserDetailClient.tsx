@@ -212,7 +212,7 @@ export function UserDetailClient({
           </div>
 
           <div className="min-w-0 flex-1 space-y-6">
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-[repeat(auto-fit,minmax(max(9rem,40%),1fr))]">
               <FieldGroup label="Display Name">
                 <Input maxLength={120} placeholder="Full name" value={form.name} disabled={isReadOnly} onChange={e => change({ name: e.target.value })} />
               </FieldGroup>
@@ -224,7 +224,7 @@ export function UserDetailClient({
                 value={form.address} disabled={isReadOnly} onChange={e => change({ address: e.target.value })} />
             </div>
 
-            <div className="grid gap-4 border-t border-border/40 pt-2 sm:grid-cols-2">
+            <div className="grid gap-4 border-t border-border/40 pt-2 sm:grid-cols-[repeat(auto-fit,minmax(max(9rem,40%),1fr))]">
               <IconSelect label="System Role" value={form.role} options={roleOptions} disabled={isReadOnly || isLibrarian}
                 onChange={role => change({ role: role as User["role"] })} />
               <IconSelect label="Account Status" value={form.status} options={statusOptions} disabled={isReadOnly}

@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useRef, useState } from 'react';
 import useSWR from 'swr';
-import { Input } from '@/components/ui/input';
+import { FittingInput } from '@/components/common/FittingInput';
 import { EmailText } from '@/components/common/EmailText';
 import { PatronId } from '@/components/common/PatronId';
 
@@ -52,7 +52,9 @@ export function AuditSubjectFilter({ kind, label, value, bookId, onChange }: {
         <span className="text-muted-foreground">{label}: </span><span>{selected?.options[0]?.label || (value ? 'Selected record' : 'All')}</span>
       </summary>
       {open && <div className="mt-2 w-full rounded-xl border bg-popover p-2 text-popover-foreground">
-        <Input autoFocus maxLength={120} aria-label={`Search ${label.toLowerCase()}`} placeholder={kind === 'book' ? 'Title, ISBN, or barcode…' : kind === 'copy' ? 'Barcode or accession…' : 'Name, ID, or email…'} value={search} onChange={event => setSearch(event.target.value)} />
+        <FittingInput autoFocus maxLength={120} aria-label={`Search ${label.toLowerCase()}`}
+          placeholder={kind === 'book' ? 'Title, ISBN, or barcode…' : kind === 'copy' ? 'Barcode or accession…' : 'Name, ID, or email…'}
+          shortPlaceholder={kind === 'book' ? 'Title or ISBN…' : kind === 'copy' ? 'Barcode…' : 'Name or ID…'} value={search} onChange={event => setSearch(event.target.value)} />
         <div className="mt-2 max-h-64 overflow-y-auto p-1" aria-label={`${label} choices`}>
           <button type="button" className="w-full rounded-md px-2 py-2 touch:min-h-11 text-left text-sm hover:bg-accent focus-visible:bg-accent" onClick={() => { onChange(null); if (details.current) details.current.open = false; }}>Clear {label.toLowerCase()} selection</button>
           {isLoading && <p role="status" className="p-2 text-sm text-muted-foreground">Loading choices…</p>}

@@ -1043,7 +1043,10 @@ describe('Auth & Settings UI Components', () => {
       expect(container).toHaveTextContent('Your account credentials and access permissions are managed by the system.');
       expect(container.querySelector('a[href="/security"]')).toBeNull();
       expect(container.firstElementChild?.className).not.toContain('max-w-3xl');
-      const grid = container.querySelector('.lg\\:grid-cols-12')!;
+      const grid = container.querySelector('.grid')!;
+      // Side by side only where the page is wide enough for the text size, so large text stacks them.
+      expect(grid.parentElement).toHaveClass('[container-type:inline-size]');
+      expect(grid).toHaveClass('lg:[@container(min-width:42rem)]:grid-cols-12');
       expect(grid).toHaveClass('grid-cols-1');
       // Two equal-height cards: identity (photo, membership, access) beside details
       expect(grid.className).not.toContain('items-start');

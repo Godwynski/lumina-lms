@@ -69,7 +69,7 @@ describe('onboarding form on small screens', () => {
   it('keeps "Submit for Approval" inside its button on the narrowest phone', async () => {
     const { container } = await renderClient(<OnboardingForm />);
     const submit = byText(container, 'button', 'Submit for Approval')!;
-    expect(submit).toHaveClass('px-2');
+    expect(submit).toHaveClass('px-2', 'h-auto', 'min-h-12', 'whitespace-normal');
     expect(submit.querySelector('svg')).toHaveClass('max-[299px]:ml-0');
   });
 
@@ -86,6 +86,8 @@ describe('account screens', () => {
     const profile = { onboarding_completed: true, address: 'Alabang', phone: '09123456789', department: 'BSIT' };
     const { container } = await renderClient(<AccountPendingScreen status="PENDING" isStudent profile={profile} />);
     for (const label of ['Status', 'Edit Info', 'Sign Out']) expect(byText(container, 'button', label)).toBeTruthy();
+    // Side by side where both labels fit, one under the other where they do not.
+    expect(byText(container, 'button', 'Status')!.parentElement).toHaveClass('grid-cols-[repeat(auto-fit,minmax(6rem,1fr))]');
     expect(byText(container, 'a', 'Return to Landing Page')).toHaveAttribute('href', '/');
     await clickElement(byText(container, 'button', 'Edit Info'));
     expect(container).toHaveTextContent('Complete Your Profile');
@@ -182,7 +184,7 @@ describe('full-page messages on short landscape screens', () => {
   it('pads and tightens the not-found page without losing its links', async () => {
     const { container } = await renderClient(<NotFound />);
     expect(container.querySelector('main')).toHaveClass('py-8');
-    expect(container.querySelector('h1')!.previousElementSibling).toHaveClass('[@media(max-height:480px)]:mb-4');
+    expect(container.querySelector('h1')!.previousElementSibling).toHaveClass('[@media(max-height:30rem)]:mb-4');
     expect(Array.from(container.querySelectorAll('a'), (a) => a.getAttribute('href'))).toEqual(['/', '/dashboard']);
   });
 

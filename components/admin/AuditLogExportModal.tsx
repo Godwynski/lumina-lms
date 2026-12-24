@@ -75,7 +75,7 @@ export function AuditLogExportModal({ filters, sort, totalCount, onClose }: {
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="flex max-h-[88dvh] max-w-xl flex-col overflow-hidden rounded-2xl border border-border/40 bg-background/95 p-0 shadow-2xl backdrop-blur-md md:max-w-2xl [@media(max-height:500px)]:block [@media(max-height:500px)]:overflow-y-auto">
+      <DialogContent className="flex max-h-[88dvh] max-w-xl flex-col overflow-hidden rounded-2xl border border-border/40 bg-background/95 p-0 shadow-2xl backdrop-blur-md md:max-w-2xl [@media(max-height:31.25rem)]:block [@media(max-height:31.25rem)]:overflow-y-auto">
         <div className="shrink-0 border-b border-border/20 bg-muted/15 p-5 pb-4 sm:p-6">
           <DialogTitle className="flex items-center gap-2 text-lg font-black tracking-tight text-foreground">
             <Layers className="size-5 text-primary" aria-hidden="true" />
@@ -86,7 +86,7 @@ export function AuditLogExportModal({ filters, sort, totalCount, onClose }: {
           </DialogDescription>
         </div>
 
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5 sm:p-6 [@media(max-height:500px)]:overflow-visible">
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5 sm:p-6 [@media(max-height:31.25rem)]:overflow-visible">
           <div role="group" aria-labelledby="export-format-heading" className="space-y-2">
             <span id="export-format-heading" className={heading}>File Output Format</span>
             <div className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-3">
@@ -128,7 +128,7 @@ export function AuditLogExportModal({ filters, sort, totalCount, onClose }: {
                   ))}
                 </div>
               </div>
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div className="date-pair">
                 <label className="min-w-0 space-y-1 text-[11px] text-muted-foreground">
                   From
                   <Input
@@ -137,7 +137,7 @@ export function AuditLogExportModal({ filters, sort, totalCount, onClose }: {
                     value={startDate}
                     max={endDate || today}
                     onChange={({ target: { value } }) => setDates({ startDate: value, endDate: value && endDate && value > endDate ? value : endDate })}
-                    className="min-w-0 text-xs h-9"
+                    className="min-w-0 px-2 text-xs h-9"
                   />
                 </label>
                 <label className="min-w-0 space-y-1 text-[11px] text-muted-foreground">
@@ -149,7 +149,7 @@ export function AuditLogExportModal({ filters, sort, totalCount, onClose }: {
                     min={startDate || undefined}
                     max={today}
                     onChange={({ target: { value } }) => setDates({ startDate: value && startDate && value < startDate ? value : startDate, endDate: value })}
-                    className="min-w-0 text-xs h-9"
+                    className="min-w-0 px-2 text-xs h-9"
                   />
                 </label>
               </div>
@@ -160,14 +160,14 @@ export function AuditLogExportModal({ filters, sort, totalCount, onClose }: {
                 <ArrowUpDown className="size-3.5" aria-hidden="true" />
                 Sort Order
               </span>
-              <div className="grid grid-cols-2 gap-2 md:grid-cols-1">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(5rem,1fr))] gap-2 md:grid-cols-1">
                 {(["newest", "oldest"] as const).map((value) => (
                   <button
                     key={value}
                     type="button"
                     aria-pressed={exportSort === value}
                     onClick={() => setExportSort(value)}
-                    className={cn("h-9 rounded-xl border px-3 text-left text-xs font-semibold transition-colors touch:h-11", exportSort === value ? picked : "border-border/30 bg-background/70 text-muted-foreground hover:bg-muted/25 hover:text-foreground")}
+                    className={cn("min-h-9 rounded-xl border px-3 text-left text-xs font-semibold transition-colors touch:min-h-11", exportSort === value ? picked : "border-border/30 bg-background/70 text-muted-foreground hover:bg-muted/25 hover:text-foreground")}
                   >
                     {value === "newest" ? "Newest first" : "Oldest first"}
                   </button>
@@ -177,7 +177,7 @@ export function AuditLogExportModal({ filters, sort, totalCount, onClose }: {
           </div>
 
           <div role="group" aria-labelledby="export-columns-heading" className="space-y-2.5">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-x-3">
               <span id="export-columns-heading" className={heading}>
                 <Settings className="size-3.5" aria-hidden="true" />
                 Customize Columns ({columns.length} / {COLUMNS.length})
@@ -223,7 +223,7 @@ export function AuditLogExportModal({ filters, sort, totalCount, onClose }: {
           </p>
           <div className="flex flex-wrap items-center justify-end gap-3 max-sm:[&>*]:flex-auto">
             <Button variant="outline" onClick={onClose} className="rounded-xl border border-border/20 text-xs">Cancel</Button>
-            <Button onClick={download} disabled={!columns.length} className="rounded-xl text-xs font-bold">
+            <Button onClick={download} disabled={!columns.length} className="h-auto min-h-9 whitespace-normal rounded-xl text-xs font-bold">
               <Download className="mr-2 size-3.5" aria-hidden="true" />
               Download Backup File
             </Button>

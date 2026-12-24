@@ -92,7 +92,7 @@ function NavLinkStatus() {
   return (
     <span
       role="status"
-      className="ml-auto size-4 shrink-0 group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:bottom-0 group-data-[collapsible=icon]:right-0 group-data-[collapsible=icon]:size-3"
+      className="absolute right-2 top-1/2 size-4 -translate-y-1/2 group-data-[collapsible=icon]:bottom-0 group-data-[collapsible=icon]:right-0 group-data-[collapsible=icon]:top-auto group-data-[collapsible=icon]:size-3 group-data-[collapsible=icon]:translate-y-0"
     >
       {pending && (
         <>

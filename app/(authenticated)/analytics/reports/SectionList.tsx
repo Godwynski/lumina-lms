@@ -80,7 +80,7 @@ export function SectionList({ sections, activeId, report, onSelect, onChange, on
               {index + 1}. {name}
               {count !== undefined && <> <span className="block text-xs font-normal tabular-nums text-muted-foreground">{countLabel(section, count)}</span></>}
             </button>
-            <div className="ml-auto flex shrink-0" role="group" aria-label={"Actions for " + name}>
+            <div className="ml-auto flex max-w-full flex-wrap justify-end" role="group" aria-label={"Actions for " + name}>
               <RowAction title="Move up" label={`Move ${name} up`} icon={ArrowUp} disabled={index === 0} onClick={() => move(index, -1)} />
               <RowAction title="Move down" label={`Move ${name} down`} icon={ArrowDown} disabled={index === sections.length - 1} onClick={() => move(index, 1)} />
               <RowAction title="Duplicate" label={`Duplicate ${name}`} icon={Copy} disabled={isFull}

@@ -50,16 +50,16 @@ export function ReviewStep({
         </p>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-[1.2fr_1fr]">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-[1.2fr_1fr]">
         <div className="space-y-4">
           <div className="rounded-2xl border border-border/20 bg-muted/10 p-5 space-y-5 h-full">
             <div className="flex items-center gap-4">
-              <div className="h-10 w-10 rounded-full bg-primary/5 flex items-center justify-center border border-primary/10">
+              <div className="h-10 w-10 shrink-0 rounded-full bg-primary/5 flex items-center justify-center border border-primary/10">
                 <User className="h-5 w-5 text-primary" />
               </div>
               <div>
                 <p className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">Borrower</p>
-                <p className="text-sm font-bold text-foreground">{studentName}</p>
+                <p className="text-sm font-bold text-foreground [overflow-wrap:anywhere]">{studentName}</p>
               </div>
             </div>
             

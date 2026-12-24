@@ -91,6 +91,9 @@ describe('circulation desk layout', () => {
     const id = byText(container, 'p', 'FAC-DEMO.GALANG');
     has(id, 'break-words', 'text-base', 'min-[400px]:text-xl');
     has(id.parentElement!.parentElement, 'h-full');
+    // A long name breaks inside its card instead of widening it past the screen.
+    has(byText(container, 'p', 'Ben'), '[overflow-wrap:anywhere]');
+    has(id.closest('.grid'), 'grid-cols-1');
   });
 
   it('gives Start camera the full row on phones', async () => {
@@ -109,7 +112,7 @@ describe('borrowing block', () => {
     const override = byText(container, 'button', 'Override');
     has(override.parentElement, 'flex-wrap', 'max-sm:[&>*]:flex-auto');
     await clickElement(override);
-    has(container.querySelector('textarea'), 'max-sm:min-h-28');
+    has(container.querySelector('textarea'), 'max-sm:min-h-32');
     await typeIntoInput(container.querySelector('textarea'), 'too short');
     await clickElement(byText(container, 'button', 'Continue'));
     expect(onOverride).not.toHaveBeenCalled();
@@ -186,7 +189,7 @@ describe('inventory layout', () => {
     );
     const dialog = document.querySelector('[role=dialog]')!;
     expect(dialog.className.split(/\s+/)).not.toContain('w-full');
-    has(dialog, '[@media(max-height:500px)]:!p-4', 'max-h-[88dvh]');
+    has(dialog, '[@media(max-height:31.25rem)]:!p-4', 'max-h-[88dvh]');
     has(byText(dialog, 'button', 'Print').parentElement, 'max-sm:[&>*]:flex-auto');
   });
 
@@ -213,7 +216,9 @@ describe('add and manage book layout', () => {
     has(byText(container, 'label', 'Category').parentElement!.querySelector('[role="combobox"]'), 'h-auto', 'whitespace-normal');
 
     const cover = await renderClient(<CoverUploader coverPreviewUrl={null} coverUrl="" onCoverSelected={vi.fn()} />);
-    has(cover.container.querySelector('.aspect-\\[2\\/3\\]'), 'max-w-64', 'lg:max-w-none', 'mx-auto');
+    has(cover.container.querySelector('.aspect-\\[2\\/3\\]'), 'max-w-64', 'lg:[@container(min-width:42rem)]:max-w-none', 'mx-auto');
+    // The label over the cover wraps inside its button instead of being cut.
+    has(byText(cover.container, 'button', 'Upload Image'), 'h-auto', 'min-h-8', 'max-w-full', 'whitespace-normal');
   });
 
   it('lays the edit form out in pairs, with no uneven column spans left', async () => {
@@ -226,14 +231,14 @@ describe('add and manage book layout', () => {
     has(byText(grid, 'label', 'Category').parentElement!.querySelector('[role="combobox"]'), 'h-auto', 'min-h-11', 'whitespace-normal');
     // The save bar only follows the page where it leaves room for the field being typed in.
     const bar = byText(container, 'button', 'Save Changes').parentElement!.parentElement!;
-    has(bar, '[@media(min-height:600px)]:sticky');
+    has(bar, '[@media(min-height:37.5rem)]:sticky');
     expect(bar.classList.contains('sticky')).toBe(false);
   });
 
   it('keeps the first accession box wide enough to type in', async () => {
     const onClose = vi.fn();
     const { container } = await renderClient(<AddCopiesForm bookId="b1" onAdded={vi.fn()} onClose={onClose} />);
-    has(container.querySelector('input[aria-label="First accession number"]')!.parentElement, 'min-w-48');
+    has(container.querySelector('input[aria-label="First accession number"]')!.parentElement, 'min-w-[min(12rem,100%)]');
     await clickElement(byText(container, 'button', 'Cancel'));
     expect(onClose).toHaveBeenCalled();
   });

@@ -148,6 +148,9 @@ describe('notifications bar', () => {
 
   it('offers a clear button that brings the full list back', async () => {
     const { container } = await renderClient(<NotificationsPage />);
+    expect(container.querySelector('[aria-label="Filter notifications"]')).toHaveClass(
+      'max-w-full', 'flex-wrap', 'touch:group-data-[orientation=horizontal]/tabs:h-auto',
+    );
     const search = container.querySelector<HTMLInputElement>('input[aria-label="Search all notifications"]')!;
     await typeIntoInput(search, 'zzz');
     await act(async () => { await new Promise((done) => setTimeout(done, 600)); });
@@ -225,10 +228,16 @@ describe('inventory and catalog bars', () => {
       <BatchTaskProvider><ModernInventoryClient books={[]} totalItems={0} categories={[]} canManage /></BatchTaskProvider>));
     await settle();
     expect(container.querySelector('button[aria-label="Inventory actions"]')).toHaveClass('xl:hidden');
+    // On a phone the button is never narrower than its own word; the row wraps instead.
+    expect(container.querySelector('button[aria-label="Filters"]')).toHaveClass('flex-1', 'touch:min-w-fit');
     const batch = container.querySelector('button[aria-label="Batch operations"]');
     expect(batch).toHaveClass('hidden', 'xl:inline-flex');
     await clickElement(batch);
     expect(document.querySelector('[role="dialog"]')).toHaveTextContent('Batch Operations');
+    // At very large text on a small phone the tabs keep their words and drop their icons.
+    const tabs = [...document.querySelectorAll('[role="dialog"] [role="tab"]')];
+    expect(tabs.map((tab) => tab.textContent)).toEqual(['Import', 'Export']);
+    for (const tab of tabs) expect(tab.querySelector('svg')).toHaveClass('[@media(max-width:14.5rem)]:hidden');
   });
 
   it('fits the "Filters" and "Find shelf" words on the narrowest phone', async () => {
@@ -250,7 +259,7 @@ describe('inventory and catalog bars', () => {
     const { container } = await renderClient(inPreferences('librarian',
       <BatchTaskProvider><ModernInventoryClient books={[]} totalItems={0} categories={[]} canManage={false} /></BatchTaskProvider>));
     const bar = container.querySelector('.app-toolbar')!;
-    expect(bar).toHaveClass('[@media(min-height:600px)]:sticky');
+    expect(bar).toHaveClass('[@media(min-height:37.5rem)]:sticky');
     expect(bar).not.toHaveClass('sticky');
   });
 

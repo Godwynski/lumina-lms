@@ -186,6 +186,8 @@ describe('physical copy details', () => {
     expect(actions.recordCopyDisposition).toHaveBeenCalledWith({ id: 'copy-1', status: 'LOST', occurredOn: '2025-01-03' });
     expect(container.querySelector('[role="alert"]')).toHaveTextContent('A reservation must be resolved first.');
     expect(input(container, 'Date of change')).toHaveValue('2025-01-03');
+    // Columns are never narrower than a full date and its calendar icon.
+    expect(input(container, 'Date of change')!.closest('fieldset')).toHaveClass('sm:grid-cols-[repeat(auto-fill,minmax(max(9.5rem,30%),1fr))]');
   });
 
   it('requires sale amount, accepts zero, and reports a waiting queue after recording a sale', async () => {

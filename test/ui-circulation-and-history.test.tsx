@@ -1285,6 +1285,8 @@ describe('Circulation & History UI Components', () => {
       expect(container).toHaveTextContent('Gabriela Silang');
       expect(container).toHaveTextContent('2026-0099');
       expect(container).toHaveTextContent('ACTIVE');
+      const name = Array.from(container.querySelectorAll('p')).find((p) => p.textContent === 'Gabriela Silang');
+      expect(name).toHaveClass('min-w-0', 'max-w-full', '[overflow-wrap:anywhere]');
     });
 
     it('renders MemberPreview blocking summary and override reason when blocked', async () => {

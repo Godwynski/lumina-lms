@@ -120,7 +120,7 @@ export const NotificationItem = memo(({
               </button>
             </h2>
           </div>
-          <span className="ml-auto text-xs text-muted-foreground whitespace-nowrap">
+          <span className="ml-auto text-right text-xs text-muted-foreground">
             {timeAgo(notification.created_at)}
           </span>
         </div>

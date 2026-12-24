@@ -224,7 +224,7 @@ export function OnboardingForm({ initialData, activeAccount = false }: Onboardin
           <div className="pt-2">
             <Button 
               type="submit" 
-              className="w-full h-12 rounded-xl px-2 text-base font-bold group relative overflow-hidden bg-primary text-primary-foreground shadow-lg transition-all active:scale-[0.98]"
+              className="w-full h-auto min-h-12 whitespace-normal rounded-xl px-2 text-base font-bold group relative overflow-hidden bg-primary text-primary-foreground shadow-lg transition-all active:scale-[0.98]"
               disabled={isSubmitting}
             >
               {isSubmitting ? (

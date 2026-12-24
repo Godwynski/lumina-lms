@@ -106,7 +106,7 @@ export function BreadcrumbNav() {
           <span className="hidden whitespace-nowrap lg:inline">{backLabel}</span>
         </Link>
       )}
-      <h1 className="line-clamp-2 min-w-0 break-words text-base font-bold leading-tight tracking-tight text-foreground md:text-xl md:leading-tight">
+      <h1 className="line-clamp-2 min-w-0 break-words text-base font-bold leading-tight tracking-tight text-foreground [@media(max-width:14.5rem)]:text-xs md:text-xl md:leading-tight">
         {title}
       </h1>
     </nav>

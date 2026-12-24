@@ -138,9 +138,11 @@ export function IdentityListManager({ value, initialValue, onChange, disabled }:
       ) : (
         <ul className="grid gap-2.5">
           {programs.map((program, index) => (
-            <li key={`${program}-${index}`} className="flex items-center gap-2 rounded-xl border border-border/60 bg-card p-2 pl-3.5">
-              <span className="min-w-0 break-words text-sm font-semibold text-foreground">{program}</span>
-              {!savedPrograms.includes(program) && <Badge variant="secondary">New</Badge>}
+            <li key={`${program}-${index}`} className="flex flex-wrap items-center gap-2 rounded-xl border border-border/60 bg-card p-2 pl-3.5">
+              <div className="flex min-w-0 flex-1 basis-32 flex-wrap items-center gap-2">
+                <span className="min-w-0 break-words text-sm font-semibold text-foreground">{program}</span>
+                {!savedPrograms.includes(program) && <Badge variant="secondary">New</Badge>}
+              </div>
               <div className="ml-auto flex shrink-0 items-center gap-1">
                 <Hint text="Rename this academic program.">
                   <Button type="button" variant="ghost" size="icon" onClick={() => openDialog(index)} disabled={disabled} aria-label="Edit program name">

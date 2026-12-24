@@ -186,7 +186,7 @@ export function PolicyLayout({ settings, role, categories }: {
             <span className="text-xs font-medium text-foreground">
               {changedKeys.length} unsaved {changedKeys.length === 1 ? "change" : "changes"}
             </span>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button variant="outline" size="sm" disabled={edits.isSaving} onClick={() => { edits.discard(); toast.success("All unsaved changes discarded"); }}>Discard</Button>
               <Button size="sm" disabled={edits.isSaving || conflictKeys.length > 0 || !edits.isValid} onClick={() => setReviewOpen(true)}>
                 {edits.isSaving ? "Saving..." : "Review Changes"}

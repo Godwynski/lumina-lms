@@ -360,6 +360,10 @@ describe('Admin & Policies UI Components', () => {
       expect(handle.container).toHaveTextContent('New');
       expect(handle.container).toHaveTextContent('Pending Removal');
       expect(handle.container).toHaveTextContent('Q: What is the fine?');
+      // Edit and Remove drop below the answer before they push the row off a narrow screen.
+      const row = handle.container.querySelector('button[aria-label="Edit FAQ"]')!.closest('li')!;
+      expect(row).toHaveClass('flex-wrap');
+      expect(row.firstElementChild).toHaveClass('min-w-0', 'flex-1', 'basis-36');
 
       await handle.rerender(
         <SupportFAQManager value="[]" initialValue="[]" onChange={vi.fn()} disabled={false} />

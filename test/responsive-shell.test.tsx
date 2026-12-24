@@ -18,6 +18,7 @@ import { FineSettlementDialog } from '@/components/common/FineSettlementDialog';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { ToolbarSearchField } from '@/components/common/ToolbarSearchField';
 import CatalogLoading from '@/app/(authenticated)/student-catalog/loading';
 
@@ -128,8 +129,9 @@ describe('shared pieces', () => {
       <LuminaTable data={[{ id: 1, name: 'Ana', program: 'BSIT', due: 'Dec 5' }]}
         columns={[{ header: 'Name', accessor: 'name' }, { header: 'Program', accessor: 'program' }, { header: 'Due', accessor: 'due' }]} />
     );
-    const details = container.querySelector('.grid-cols-2')!;
-    expect(details).toHaveClass('sm:grid-cols-[repeat(auto-fit,minmax(7rem,1fr))]');
+    const details = container.querySelector('.grid')!;
+    // Never more than two on a phone, and one where large text leaves no room for two.
+    expect(details).toHaveClass('grid-cols-[repeat(auto-fit,minmax(max(6rem,40%),1fr))]', 'sm:grid-cols-[repeat(auto-fit,minmax(7rem,1fr))]');
     expect(details).toHaveTextContent('ProgramBSITDueDec 5');
   });
 
@@ -298,6 +300,24 @@ describe('shared pieces', () => {
     expect(await cssFor('focus-visible:-outline-offset-2')).toEqual([['', 'outline-offset: -2px']]);
   });
 
+  it('caps the sidebar at a share of the window, so large browser text cannot squeeze the page', async () => {
+    const { container } = await renderClient(<SidebarProvider><p>Page</p></SidebarProvider>);
+    const wrapper = container.querySelector<HTMLElement>('[data-slot="sidebar-wrapper"]')!;
+    expect(wrapper.style.getPropertyValue('--sidebar-width')).toBe('min(16rem, 31.5vw)');
+    // Normal text keeps the full 256px from the first width that shows the sidebar beside the page.
+    expect(1024 * 0.315).toBeGreaterThan(16 * 16);
+  });
+
+  it('puts a side column beside the page only where the page itself is wide enough for the text size', async () => {
+    const { css } = await postcss([
+      tailwindcss({ ...tailwindConfig, content: [{ raw: '<i class="grid-cols-1 lg:[@container(min-width:42rem)]:grid-cols-3"></i>' }] }),
+    ]).process('@tailwind utilities', { from: undefined });
+    // One column first, then three, but only inside both the window rule and the page-width rule.
+    expect(css.replace(/\s+/g, ' ')).toMatch(
+      /repeat\(1, .*@media \(min-width: 1024px\) ?\{ ?@container ?\(min-width:42rem\) ?\{[^{]*\{ ?grid-template-columns: repeat\(3, /,
+    );
+  });
+
   it('measures a full-height screen without the part a phone hides under its address bar', async () => {
     const { container } = await renderClient(<SidebarProvider><p>Page</p></SidebarProvider>);
     expect(container.querySelector('p')!.closest('.min-h-svh')).not.toBeNull();
@@ -310,6 +330,31 @@ describe('shared pieces', () => {
       if (rule.nodes.some((node) => String(node) === 'display: none')) hidden.push(...rule.selectors.filter((selector) => selector.includes('search')));
     });
     expect(hidden).toEqual(['input[type="search"]::-webkit-search-decoration', 'input[type="search"]::-webkit-search-cancel-button']);
+  });
+
+  it('lets button labels wrap and text boxes grow only where very large text fills a small phone', async () => {
+    const { container } = await renderClient(<><Button size="sm">Reset student accounts</Button><Textarea /></>);
+    const button = container.querySelector('button')!;
+    const classes = button.className.split(/\s+/).filter((name) => /^(h-|whitespace-)|max-width:14\.5rem/.test(name)).join(' ');
+    // The browser reads "rem" here as its own text size: 232px at normal text, 348px at 150%.
+    const { css } = await postcss([
+      tailwindcss({ ...tailwindConfig, content: [{ raw: `<i class="${classes}"></i>` }] }),
+    ]).process('@tailwind utilities', { from: undefined });
+    const large = css.replace(/\s+/g, ' ').match(/@media ?\(max-width:14\.5rem\) ?\{(?:[^{}]*\{[^{}]*\})+ ?\}/g)!.join(' ');
+    expect(large).toContain('height: auto');
+    expect(large).toContain('white-space: normal');
+    // These come last, so they win over the button's fixed height.
+    expect(css.lastIndexOf('height: auto')).toBeGreaterThan(css.search(/height: 2\.?\d*rem/));
+    expect(button).toHaveClass('whitespace-nowrap');
+    expect(container.querySelector('textarea')).toHaveClass('min-h-16', '[@media(max-width:14.5rem)]:min-h-44');
+  });
+
+  it('gives date fields the room Chrome keeps empty before the calendar icon', () => {
+    const margins: string[] = [];
+    postcss.parse(globalStyles).walkRules('input::-webkit-calendar-picker-indicator', (rule) => {
+      rule.walkDecls('margin-inline-start', (declaration) => { margins.push(declaration.value); });
+    });
+    expect(margins).toEqual(['0']);
   });
 
   it.each([
@@ -357,6 +402,10 @@ describe('shared pieces', () => {
     );
     const labels = Array.from(document.querySelectorAll('[data-slot="dialog-footer"] button'), (button) => button.textContent);
     expect(labels).toEqual(['Cancel', 'Return Only (Pay Later)', 'Mark as Condoned', 'Mark as Paid (₱25.00)']);
+    // Four long labels wrap to another row instead of leaving the dialog.
+    const footer = document.querySelector('[data-slot="dialog-footer"]')!;
+    expect(footer).toHaveClass('md:flex-wrap');
+    for (const group of footer.children) expect(group).toHaveClass('sm:flex-wrap');
     expect(document.querySelector('[role="dialog"] textarea')).toHaveClass('max-sm:min-h-28');
     await clickElement(document.querySelector('[data-slot="dialog-footer"] div:last-child button:last-child'));
     expect(onResolve).toHaveBeenCalledWith('PAID', '', undefined);

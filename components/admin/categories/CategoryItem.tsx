@@ -21,8 +21,8 @@ export function CategoryItem({ category, onEdit, onArchive, onRestore }: {
   onRestore: (id: string) => void;
 }) {
   return (
-    <li className={cn(ROW, "flex items-center gap-2", !category.is_active && "bg-muted/20")}>
-      <div className="min-w-0 flex-1 space-y-1">
+    <li className={cn(ROW, "flex flex-wrap items-center gap-2", !category.is_active && "bg-muted/20")}>
+      <div className="min-w-0 flex-1 basis-36 space-y-1">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="text-sm font-semibold text-foreground">{category.name}</h3>
           {!category.is_active && <Badge variant="outline">Archived</Badge>}
@@ -32,7 +32,7 @@ export function CategoryItem({ category, onEdit, onArchive, onRestore }: {
           {category.description && <p className="min-w-0 break-words">{category.description}</p>}
         </div>
       </div>
-      <div className="flex shrink-0 items-center gap-1">
+      <div className="ml-auto flex shrink-0 items-center gap-1">
         <Hint text="Change this category's name, web link, or summary.">
           <Button type="button" variant="ghost" size="icon" onClick={() => onEdit(category)} aria-label="Edit category"><Edit2 /></Button>
         </Hint>

@@ -37,7 +37,7 @@ export function ActivitySection({
     <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-3">
       {/* My Active Borrows */}
       <section className="min-w-0 overflow-x-clip space-y-3">
-        <div className="flex items-center justify-between px-1">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 px-1">
           <h2 className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
             <BookOpen className="h-3.5 w-3.5 text-primary" />
             Current Borrows
@@ -105,7 +105,7 @@ export function ActivitySection({
 
       {/* My Reservations & Holds */}
       <section className="min-w-0 overflow-x-clip space-y-3">
-        <div className="flex items-center justify-between px-1">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 px-1">
           <h2 className="text-2xs font-semibold uppercase tracking-wider text-primary flex items-center gap-2">
             <Ticket className="h-3.5 w-3.5" />
             Reservations
@@ -163,7 +163,7 @@ export function ActivitySection({
 
       {/* Recent Attendance */}
       <section className="min-w-0 overflow-x-clip space-y-3">
-        <div className="flex items-center justify-between px-1">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 px-1">
           <h2 className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
             <Clock className="h-3.5 w-3.5 text-primary" />
             Recent Attendance

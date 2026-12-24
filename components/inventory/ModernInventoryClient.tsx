@@ -134,7 +134,7 @@ export function ModernInventoryClient({
   return (
     <div className="relative space-y-6 overflow-x-clip">
       <div className={cn("space-y-4", isReportPreviewOpen && "print:hidden")}>
-      <div className="app-toolbar z-30 bg-background/95 backdrop-blur-xl [@media(min-height:600px)]:sticky [@media(min-height:600px)]:top-14 md:[@media(min-height:600px)]:top-16">
+      <div className="app-toolbar z-30 bg-background/95 backdrop-blur-xl [@media(min-height:37.5rem)]:sticky [@media(min-height:37.5rem)]:top-14 md:[@media(min-height:37.5rem)]:top-16">
         <div className="app-toolbar-row w-full">
           {/* One row from 768px up; on phones search and Add come first. */}
           <div className="flex min-w-0 basis-full items-center gap-2 md:flex-1 md:basis-80">
@@ -165,7 +165,7 @@ export function ModernInventoryClient({
                 variant="outline"
                 aria-label={activeFilterCount > 0 ? `Filters (${activeFilterCount} active)` : "Filters"}
                 className={cn(
-                  "app-toolbar-control flex-1 justify-center gap-2 border-border/50 bg-background px-3.5 max-[359px]:px-2 md:flex-none",
+                  "app-toolbar-control flex-1 touch:min-w-fit justify-center gap-2 border-border/50 bg-background px-3.5 max-[359px]:px-2 md:flex-none",
                   activeFilterCount > 0 && "border-primary/30 bg-primary/5 text-primary"
                 )}
               >
@@ -185,7 +185,7 @@ export function ModernInventoryClient({
                 </SheetClose>
               </div>
 
-              <div className="p-5 sm:p-8 space-y-6 sm:space-y-8 flex-1 overflow-y-auto [@media(max-height:500px)]:!space-y-4 [@media(max-height:500px)]:!p-4">
+              <div className="p-5 sm:p-8 space-y-6 sm:space-y-8 flex-1 overflow-y-auto [@media(max-height:31.25rem)]:!space-y-4 [@media(max-height:31.25rem)]:!p-4">
                 <div className="space-y-1 pr-10">
                   <SheetTitle className="text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
                     Filters
@@ -297,7 +297,7 @@ export function ModernInventoryClient({
                 </div>
               </div>
 
-              <div className="p-4 sm:p-6 bg-muted/20 border-t border-border/20 flex gap-3 [@media(max-height:500px)]:!py-2">
+              <div className="p-4 sm:p-6 bg-muted/20 border-t border-border/20 flex gap-3 [@media(max-height:31.25rem)]:!py-2">
                 <Button 
                   variant="outline" 
                   className="flex-1 rounded-lg text-sm font-semibold border-border/50"

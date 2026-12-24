@@ -331,7 +331,7 @@ export default function HistoryContent({
           columns={columns}
           noBorder
           className={canExport ? "record-table-head" : undefined}
-          layoutClasses={{ compact: "xl:hidden", table: "hidden table-fixed xl:table" }}
+          layoutClasses={{ compact: "xl:hidden", table: "hidden min-w-[59rem] table-fixed xl:table" }}
           onRowClick={isPrivileged && records.some(isReceivable) ? (record) => { if (isReceivable(record)) setSettling(record); } : undefined}
           emptyState={{
             title: hasFilters ? "No matches found" : "Timeline empty",

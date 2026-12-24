@@ -26,14 +26,14 @@ export function CoverUploader({ coverPreviewUrl, coverUrl, onCoverSelected }: Co
           Book Cover
         </h2>
 
-        <div className="relative mx-auto flex aspect-[2/3] w-full max-w-64 lg:max-w-none flex-col items-center justify-center overflow-hidden rounded-xl border border-border/30 bg-muted/20 group transition-all">
+        <div className="relative mx-auto flex aspect-[2/3] w-full max-w-64 lg:[@container(min-width:42rem)]:max-w-none flex-col items-center justify-center overflow-hidden rounded-xl border border-border/30 bg-muted/20 group transition-all">
           <BookCover src={coverPreviewUrl || coverUrl} alt="Preview" className="transition-transform group-hover:scale-105" />
           <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity flex items-center justify-center z-10">
             <Button
               type="button"
               variant="secondary"
               size="sm"
-              className="h-8 rounded-lg text-xs font-bold border border-white/20"
+              className="h-auto min-h-8 max-w-full whitespace-normal rounded-lg text-xs font-bold border border-white/20"
               onClick={() => (document.getElementById('file-upload') as HTMLInputElement).click()}
             >
               {(coverPreviewUrl || coverUrl) ? 'Change Image' : 'Upload Image'}

@@ -91,7 +91,7 @@ export function InventoryReportPreview({
       )}
 
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="sm:max-w-5xl rounded-3xl border border-border/20 bg-background p-6 shadow-2xl flex flex-col max-h-[88dvh] z-[10000] print:hidden max-sm:gap-3 max-sm:p-4 [@media(max-height:500px)]:!p-4">
+        <DialogContent className="sm:max-w-5xl rounded-3xl border border-border/20 bg-background p-6 shadow-2xl flex flex-col max-h-[88dvh] z-[10000] print:hidden max-sm:gap-3 max-sm:p-4 [@media(max-height:31.25rem)]:!p-4">
           <DialogHeader className="pb-3 border-b border-border/10 text-left">
             <div className="flex flex-wrap items-center justify-between gap-2 pr-6">
               <div>

@@ -55,7 +55,7 @@ export function BorrowingBlockPanel({ canOverride, onOverride, onReset }: {
             maxLength={OVERRIDE_MAX}
             aria-invalid={Boolean(error)}
             aria-describedby={`${fieldId}-help`}
-            className="min-h-24 max-sm:min-h-28"
+            className="min-h-24 max-sm:min-h-32"
           />
           <div id={`${fieldId}-help`} className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
             <span>Minimum {OVERRIDE_MIN} characters required.</span>

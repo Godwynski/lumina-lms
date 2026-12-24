@@ -57,6 +57,7 @@ import { StaffDashboard } from '@/components/dashboard/StaffDashboard';
 import { AuditLogFilterDialog } from '@/components/admin/AuditLogFilterDialog';
 import { AuditLogClient } from '@/components/admin/AuditLogClient';
 import { AnalyticsClient } from '@/app/(authenticated)/analytics/AnalyticsClient';
+import { EMPTY_ANNOUNCEMENT, SystemAnnouncement } from '@/components/admin/system-announcement';
 import { IdentityListManager } from '@/components/admin/policies/IdentityListManager';
 import { LiveActivityTicker } from '@/components/dashboard/LiveActivityTicker';
 import { readAuditFilters } from '@/components/admin/audit-filters';
@@ -68,7 +69,7 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-const SHORT = '[@media(max-height:500px)]';
+const SHORT = '[@media(max-height:31.25rem)]';
 const classesOf = (el: Element | null | undefined) => (el?.getAttribute('class') ?? '').split(/\s+/);
 
 const user = {
@@ -166,6 +167,12 @@ describe('audit log', () => {
     const dialog = document.querySelector('[role="dialog"]')!;
     expect(classesOf(dialog)).toEqual(expect.arrayContaining([`${SHORT}:block`, `${SHORT}:overflow-y-auto`]));
 
+    // With large text the dates stack and "Select All / Clear" drops below its heading.
+    const [from, to] = dialog.querySelectorAll('input[type="date"]');
+    expect(classesOf(from.closest('label')!.parentElement)).toEqual(['date-pair']);
+    expect(to.closest('.date-pair')).toBe(from.closest('.date-pair'));
+    expect(classesOf(dialog.querySelector('#export-columns-heading')!.parentElement)).toContain('flex-wrap');
+
     const clear = [...dialog.querySelectorAll('button')].find((b) => b.textContent === 'Clear')!;
     expect(classesOf(clear)).toContain('touch:min-w-11');
     await clickElement(clear);
@@ -196,6 +203,7 @@ describe('audit log', () => {
     await act(async () => { details.open = true; details.dispatchEvent(new Event('toggle')); });
     await act(async () => { await new Promise((done) => setTimeout(done, 20)); });
 
+    expect(details.querySelector('input')).toHaveAttribute('placeholder', 'Name, ID, or email…');
     const choice = details.querySelector('button[aria-pressed]')!;
     const line = choice.querySelector('span:last-child')!;
     expect(line.textContent).toBe(option.description);
@@ -258,6 +266,11 @@ describe('system configuration', () => {
         onEdit={vi.fn()} onArchive={vi.fn()} onRestore={vi.fn()} /></ul>,
     );
     expect(classesOf(container.querySelector('p'))).not.toContain('line-clamp-2');
+    // The row buttons drop below the text before they push the row off a narrow screen.
+    const row = container.querySelector('li')!;
+    expect(classesOf(row)).toContain('flex-wrap');
+    expect(classesOf(row.firstElementChild)).toEqual(expect.arrayContaining(['min-w-0', 'flex-1', 'basis-36']));
+    expect(classesOf(container.querySelector('button[aria-label="Edit category"]')!.parentElement)).toEqual(expect.arrayContaining(['ml-auto', 'shrink-0']));
   });
 });
 
@@ -277,6 +290,22 @@ describe('staff dashboard and analytics', () => {
     // Tasks with nothing to do stay hidden.
     expect(container).toHaveTextContent('Card Applications');
     expect(container).not.toHaveTextContent('Overdue Borrows');
+  });
+
+  it('drops dashboard cards to a new row before their labels break, and never squeezes an icon', async () => {
+    const { container } = await renderClient(
+      <StaffDashboard stats={stats as never} card={{ fullName: 'Ana Cruz', studentId: 'STU-1', cardNumber: 'LIB-1', department: 'IT', status: 'active' }} />,
+    );
+    const totals = container.querySelector('[aria-label="Library totals"]')!;
+    expect(classesOf(totals)).toEqual(expect.arrayContaining([
+      'grid-cols-[repeat(auto-fit,minmax(max(7rem,40%),1fr))]',
+      'lg:grid-cols-[repeat(auto-fill,minmax(max(8.5rem,22%),1fr))]',
+    ]));
+    const cards = [...totals.querySelectorAll('a')];
+    expect(cards).toHaveLength(4);
+    for (const card of cards) expect(classesOf(card.querySelector('svg')!.parentElement)).toContain('shrink-0');
+    const tasks = container.querySelector('[aria-label="Action Center"] a')!.parentElement!;
+    expect(classesOf(tasks)).toEqual(expect.arrayContaining(['grid-cols-1', 'lg:grid-cols-[repeat(auto-fill,minmax(max(12rem,30%),1fr))]']));
   });
 
   it('gives genre legend buttons a finger-sized height and selects the genre', async () => {
@@ -332,7 +361,7 @@ describe('staff dashboard and analytics', () => {
     expect(classesOf(row)).toEqual(expect.arrayContaining(['border-l-4', 'border-l-primary']));
     const name = row.querySelector('[data-preview-section]')!;
     expect(classesOf(name)).toContain('basis-32');
-    expect(classesOf(row.querySelector('[role="group"]'))).toContain('ml-auto');
+    expect(classesOf(row.querySelector('[role="group"]'))).toEqual(expect.arrayContaining(['ml-auto', 'max-w-full', 'flex-wrap']));
     expect(row.querySelector('button[title="Remove"]')).toBeDisabled();
     await clickElement(name);
     expect(onSelect).toHaveBeenCalledWith('s1');
@@ -408,6 +437,10 @@ describe('other admin screens on small or short windows', () => {
       const button = [...document.querySelectorAll('[role="dialog"] button')].find((item) => item.textContent === label);
       expect(classesOf(button)).toContain('shrink-0');
     }
+    const footer = document.querySelector('[role="dialog"] [data-slot="dialog-footer"]')!;
+    expect(classesOf(footer)).toContain('flex-wrap');
+    // One row on every phone at normal text; two only when large text needs them.
+    expect(classesOf(footer.querySelector('[role="status"]')!.parentElement)).toEqual(expect.arrayContaining(['min-w-0', 'flex-1', 'basis-32']));
   });
 
   it('keeps a long card number inside the Other Information box', async () => {
@@ -450,5 +483,15 @@ describe('other admin screens on small or short windows', () => {
     const text = [...container.querySelectorAll('li span')].find((span) => span.textContent === name)!;
     expect(classesOf(text)).toContain('break-words');
     expect(classesOf(text)).not.toContain('truncate');
+    const row = text.closest('li')!;
+    expect(classesOf(row)).toContain('flex-wrap');
+    expect(classesOf(row.firstElementChild)).toEqual(expect.arrayContaining(['min-w-0', 'flex-1', 'basis-32']));
+  });
+
+  it('wraps the chosen announcement audience instead of widening the form', async () => {
+    const { container } = await renderClient(<SystemAnnouncement draft={EMPTY_ANNOUNCEMENT} onDraftChange={vi.fn()} />);
+    const audience = container.querySelector('[role="combobox"]')!;
+    expect(classesOf(audience)).toEqual(expect.arrayContaining(['w-full', 'h-auto', 'whitespace-normal']));
+    expect(classesOf(audience.closest('.grid'))).toEqual(expect.arrayContaining(['grid-cols-1', 'md:grid-cols-2']));
   });
 });

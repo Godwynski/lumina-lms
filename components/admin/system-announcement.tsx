@@ -62,10 +62,10 @@ export function SystemAnnouncement({ draft, onDraftChange }: {
 
   return (
     <div className="w-full space-y-5">
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <FieldGroup label="Target Audience" hint={`${PATRONS_AND_STAFF} excludes admins and librarians. All Users includes every registered account.`}>
           <Select value={draft.target} onValueChange={(target) => change({ target: target as AnnouncementDraft["target"] })}>
-            <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+            <SelectTrigger wrap className="w-full"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="students">{PATRONS_AND_STAFF}</SelectItem>
               <SelectItem value="all">All Registered Users</SelectItem>

@@ -84,8 +84,8 @@ export function SupportFAQManager({ value, initialValue, onChange, disabled }: {
         {faqs.map((faq, index) => {
           const badge = badgeFor(faq);
           return (
-            <li key={index} className="flex items-start gap-3 rounded-xl border border-border/60 bg-card p-4">
-              <div className="min-w-0 flex-1 space-y-1">
+            <li key={index} className="flex flex-wrap items-start gap-3 rounded-xl border border-border/60 bg-card p-4">
+              <div className="min-w-0 flex-1 basis-36 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="text-sm font-semibold text-foreground">{faq.question}</p>
                   {badge && <Badge variant="secondary">{badge}</Badge>}
@@ -93,7 +93,7 @@ export function SupportFAQManager({ value, initialValue, onChange, disabled }: {
                 <p className="text-xs leading-relaxed text-muted-foreground">{faq.answer}</p>
               </div>
               {!disabled && (
-                <div className="flex shrink-0 gap-1">
+                <div className="ml-auto flex shrink-0 gap-1">
                   <Hint text="Edit this question and answer.">
                     <Button type="button" variant="ghost" size="icon" onClick={() => openDialog(index)} aria-label="Edit FAQ"><Edit2 /></Button>
                   </Hint>

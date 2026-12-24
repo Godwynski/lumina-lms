@@ -34,15 +34,15 @@ export function MemberPreview({ student, overrideReason }: MemberPreviewProps) {
 
   return (
     <div className="mb-8 space-y-3">
-      <div className={`p-4 rounded-2xl border flex items-center gap-4 ${cardTone}`}>
-        <Avatar className="h-10 w-10 border border-primary/20 bg-background">
+      <div className={`p-4 rounded-2xl border flex flex-wrap items-center gap-4 ${cardTone}`}>
+        <Avatar className="h-10 w-10 shrink-0 border border-primary/20 bg-background">
           <AvatarFallback>
             <User className="h-5 w-5 text-primary/60" />
           </AvatarFallback>
         </Avatar>
-        <div className="flex-1 min-w-0">
+        <div className="flex-1 min-w-0 basis-32">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="text-xs font-bold break-words">{student.fullName}</p>
+            <p className="min-w-0 max-w-full text-xs font-bold [overflow-wrap:anywhere]">{student.fullName}</p>
             <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[11px] font-bold uppercase tracking-wider">
               {student.status}
             </span>

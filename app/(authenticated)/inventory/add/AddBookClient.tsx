@@ -170,10 +170,10 @@ export function AddBookClient() {
   };
 
   return (
-    <div className="w-full space-y-6">
+    <div className="w-full space-y-6 [container-type:inline-size]">
       <NavigationGuard isDirty={isDirty} message="You have an unsaved book draft. Leave this page and discard it?" />
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
-        <div className="lg:col-span-2 space-y-6">
+      <div className="grid grid-cols-1 gap-8 lg:[@container(min-width:42rem)]:grid-cols-3">
+        <div className="min-w-0 space-y-6 lg:[@container(min-width:42rem)]:col-span-2">
           <form noValidate onSubmit={handleSubmit} className="space-y-8 rounded-2xl border border-border/40 bg-card p-4 sm:p-8 relative overflow-hidden">
             
             <ISBNLookupBar 

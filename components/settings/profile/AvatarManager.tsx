@@ -139,9 +139,9 @@ export function AvatarManager({ initialAvatarUrl, fullName }: AvatarManagerProps
   };
 
   return (
-    <div className="flex flex-col items-center gap-4 w-full sm:w-44 lg:w-full shrink-0 group/avatar">
-      <div className="relative">
-        <Avatar className="h-32 w-32 rounded-2xl border-4 border-background shadow-md transition-transform duration-500 group-hover/avatar:scale-[1.02]">
+    <div className="flex flex-col items-center gap-4 w-full sm:w-44 lg:[@container(min-width:42rem)]:w-full shrink-0 group/avatar">
+      <div className="relative max-w-full">
+        <Avatar className="aspect-square h-auto w-32 max-w-full rounded-2xl border-4 border-background shadow-md transition-transform duration-500 group-hover/avatar:scale-[1.02]">
           <AvatarImage src={avatarUrl || undefined} alt={fullName || "Profile"} className="object-cover" />
           <AvatarFallback className="rounded-2xl bg-muted text-2xl font-bold text-muted-foreground">
             {(fullName || "U").charAt(0).toUpperCase()}

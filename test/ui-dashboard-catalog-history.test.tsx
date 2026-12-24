@@ -141,6 +141,8 @@ describe('B4 Dashboard, Catalog & History UI', () => {
       expect(sec.className).toContain('min-w-0');
       // Sideways only, so the focus outline of the link at the top is not cut off.
       expect(sec.className).toContain('overflow-x-clip');
+      // The heading and its link take two lines rather than run into each other.
+      expect(sec.querySelector('h2')!.parentElement).toHaveClass('flex-wrap', 'gap-x-2');
     }
 
     const borrowCard = container.querySelector('button[aria-label*="An Extraordinarily Long Book Title"]') as HTMLButtonElement;

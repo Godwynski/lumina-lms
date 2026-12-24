@@ -127,7 +127,7 @@ export function CompactPagination({
             onChange={(event) => setDraft(event.currentTarget.value.replace(/\D/g, "").slice(0, 6))}
             onKeyDown={onKeyDown}
             onBlur={commit}
-            className="h-9 touch:h-11 w-12 rounded-lg border border-border/50 bg-background text-center text-xs font-semibold text-foreground tabular-nums outline-none transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-60"
+            className="h-9 touch:h-11 w-12 min-w-0 rounded-lg border border-border/50 bg-background text-center text-xs font-semibold text-foreground tabular-nums outline-none transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-60"
           />
           <span className="whitespace-nowrap">of {totalPages}</span>
         </div>

@@ -22,14 +22,15 @@ interface ProfileSectionProps {
 
 export function ProfileSection({ role, initialProfile }: ProfileSectionProps) {
   return (
-        <div className="grid w-full grid-cols-1 gap-6 pb-12 lg:grid-cols-12">
-          <div className="flex min-w-0 flex-col gap-6 rounded-2xl border border-border/60 bg-card p-5 shadow-sm sm:flex-row sm:items-center sm:p-6 lg:col-span-4 lg:flex-col lg:items-stretch">
+      <div className="w-full [container-type:inline-size]">
+        <div className="grid w-full grid-cols-1 gap-6 pb-12 lg:[@container(min-width:42rem)]:grid-cols-12">
+          <div className="flex min-w-0 flex-col gap-6 rounded-2xl border border-border/60 bg-card p-5 shadow-sm sm:flex-row sm:items-center sm:p-6 lg:[@container(min-width:42rem)]:col-span-4 lg:[@container(min-width:42rem)]:flex-col lg:[@container(min-width:42rem)]:items-stretch">
             <AvatarManager
               initialAvatarUrl={initialProfile.avatar_url}
               fullName={initialProfile.full_name}
             />
 
-            <div className="flex min-w-0 flex-1 flex-col gap-5 border-t border-border/50 pt-6 sm:border-l sm:border-t-0 sm:pl-6 sm:pt-0 lg:border-l-0 lg:border-t lg:pl-0 lg:pt-6">
+            <div className="flex min-w-0 flex-1 flex-col gap-5 border-t border-border/50 pt-6 sm:border-l sm:border-t-0 sm:pl-6 sm:pt-0 lg:[@container(min-width:42rem)]:border-l-0 lg:[@container(min-width:42rem)]:border-t lg:[@container(min-width:42rem)]:pl-0 lg:[@container(min-width:42rem)]:pt-6">
               <div className="flex items-start gap-4">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border/60 bg-background shadow-sm">
                   <UserCheck className="h-5 w-5 text-primary" aria-hidden="true" />
@@ -63,7 +64,7 @@ export function ProfileSection({ role, initialProfile }: ProfileSectionProps) {
             </div>
           </div>
 
-          <div className="flex min-w-0 flex-col rounded-2xl border border-border/60 bg-card p-5 shadow-sm sm:p-6 lg:col-span-8">
+          <div className="flex min-w-0 flex-col rounded-2xl border border-border/60 bg-card p-5 shadow-sm sm:p-6 lg:[@container(min-width:42rem)]:col-span-8">
             <PersonalInfoForm
               role={role}
               initialProfile={initialProfile}
@@ -73,5 +74,6 @@ export function ProfileSection({ role, initialProfile }: ProfileSectionProps) {
             />
           </div>
         </div>
+      </div>
   );
 }

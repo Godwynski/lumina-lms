@@ -129,8 +129,8 @@ export function FineSettlementDialog({
           )}
         </Field>
 
-        <DialogFooter className="flex-col-reverse gap-2 border-t border-border/60 pt-4 sm:flex-col-reverse md:flex-row md:items-center md:justify-between">
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
+        <DialogFooter className="flex-col-reverse gap-2 border-t border-border/60 pt-4 sm:flex-col-reverse md:flex-row md:flex-wrap md:items-center md:justify-between">
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
             <Button
               type="button"
               variant="ghost"
@@ -152,7 +152,7 @@ export function FineSettlementDialog({
               </Button>
             )}
           </div>
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
             {allowCondone && (
               <Button
                 type="button"
