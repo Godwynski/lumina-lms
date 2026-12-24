@@ -654,7 +654,8 @@ describe('Dashboard Components', () => {
       id, book_copy_id: 'c', user_id: 'u', status: 'ACTIVE', borrowed_at: new Date().toISOString(),
       due_date: due.toISOString(), returned_at: null, books: { ...book, id: `b-${id}`, title: `Book ${id}` }, profiles: null,
     });
-    const laterToday = new Date(); laterToday.setHours(23, 59, 0, 0);
+    // The library's day, whatever the time zone of the computer running the test.
+    const laterToday = new Date(`${new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' })}T23:59:59+08:00`);
     const nextWeek = new Date(Date.now() + 7 * 864e5);
     const { container } = await renderClient(
       <ActivitySection

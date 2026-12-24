@@ -2,7 +2,7 @@ import * as React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { renderClient, cleanupClients } from './helpers/render';
-import { withLive } from './helpers/realtime';
+import { createLiveSocket, withLive } from './helpers/realtime';
 
 // --- External boundary mocks ---
 const mockRouterReplace = vi.fn();
@@ -1103,7 +1103,25 @@ describe('Custom Hooks Behavioral Suite', () => {
       list = useServerList<Request, string>({ firstRequest: { page: 1, search: '' }, firstData: 'first page', load, tables });
       return <span aria-busy={list.isLoading}>{list.data}</span>;
     }
-    beforeEach(() => { load.mockReset(); });
+    let socket: ReturnType<typeof createLiveSocket>;
+    beforeEach(() => {
+      load.mockReset();
+      socket = createLiveSocket();
+      mockCreateClient.mockReturnValue(socket);
+    });
+
+    it('loads the current page again when someone else changes the data, but not on the first connect', async () => {
+      load.mockResolvedValue('changed page');
+      const { container } = await renderClient(withLive(<List />));
+      await vi.waitFor(() => expect(socket.channels.size).toBeGreaterThan(0));
+      await socket.join();
+      await socket.send('lumina:staff', 'books', 'UPDATE');
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 400)); });
+      expect(load).not.toHaveBeenCalled();
+      await socket.send('lumina:staff', 'profiles', 'UPDATE');
+      await act(async () => { await vi.waitFor(() => expect(load).toHaveBeenCalledWith({ page: 1, search: '' })); });
+      expect(container).toHaveTextContent('changed page');
+    });
 
     it('shows the first page without asking again, and goes back to page 1 when the search changes', async () => {
       load.mockImplementation(async ({ page, search }) => `${search || 'everyone'} page ${page}`);
