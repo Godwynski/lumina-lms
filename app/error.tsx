@@ -18,7 +18,7 @@ export default function Error({
   }, [error]);
 
   return (
-    <main className="flex min-h-[80vh] flex-col items-center justify-center px-4 py-8 text-center animate-in fade-in-0 zoom-in-95 duration-300">
+    <main className="flex min-h-[80svh] flex-col items-center justify-center px-4 py-8 text-center animate-in fade-in-0 zoom-in-95 duration-300">
       <div className="relative mb-8 [@media(max-height:480px)]:mb-4 flex h-20 w-20 items-center justify-center rounded-3xl bg-destructive/10 text-destructive shadow-sm ring-1 ring-destructive/20">
         <AlertCircle size={40} />
         <div className="absolute -inset-1 animate-pulse rounded-3xl bg-destructive/5" />

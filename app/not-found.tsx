@@ -9,7 +9,7 @@ export default function NotFound() {
   const [loading, setLoading] = useState<string | null>(null);
 
   return (
-    <main className="flex min-h-[80vh] flex-col items-center justify-center px-4 py-8 text-center">
+    <main className="flex min-h-[80svh] flex-col items-center justify-center px-4 py-8 text-center">
       <div className="relative mb-8 [@media(max-height:480px)]:mb-4 flex h-20 w-20 items-center justify-center rounded-3xl bg-muted text-muted-foreground shadow-sm ring-1 ring-border/50">
         <Search size={40} aria-hidden="true" />
         <div className="absolute -inset-1 animate-pulse rounded-3xl bg-muted/50" />

@@ -83,7 +83,7 @@ export function AuditLogClient() {
   return (
     <>
       <AdminTableShell
-        className="min-h-[calc(100vh-140px)]"
+        className="min-h-[calc(100svh-140px)]"
         controls={
           <div className="flex w-full flex-col gap-3">
             <div className="app-toolbar-row w-full">
@@ -91,6 +91,7 @@ export function AuditLogClient() {
                 <ToolbarSearchField
                   label="Search audit records"
                   placeholder="Search records, names, or actions…"
+                  shortPlaceholder="Search records"
                   value={search.text}
                   onChange={search.type}
                   onClear={() => updateUrl({ query: search.clear() })}

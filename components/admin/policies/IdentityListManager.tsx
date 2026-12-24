@@ -4,14 +4,14 @@ import { useState, type FormEvent } from "react";
 import { Check, Edit2, Edit3, GraduationCap, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { FieldGroup } from "@/components/common/FieldGroup";
+import { FittingInput } from "@/components/common/FittingInput";
 import { Hint } from "@/components/common/Hint";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { MAX_PROGRAM_LENGTH, MAX_PROGRAMS, parseProgramList } from "@/lib/actions/policy-constants";
 
-const PLACEHOLDER = "e.g. BS Computer Science";
+const HINTS = { placeholder: "e.g. BS Computer Science", shortPlaceholder: "e.g. BS Nursing" };
 
 /** Same rule as the server: names differing only in letter case are one program. */
 const programKey = (name: string) => name.trim().toLowerCase();
@@ -105,10 +105,10 @@ export function IdentityListManager({ value, initialValue, onChange, disabled }:
             {rows.map((row, index) => (
               <li key={index} className="flex items-center gap-3 rounded-xl border border-border/60 bg-card p-2.5">
                 <span className="w-6 shrink-0 text-center font-mono text-xs text-muted-foreground">{index + 1}</span>
-                <Input
+                <FittingInput
                   value={row}
                   onChange={(event) => setRows(rows.map((other, i) => i === index ? event.target.value : other))}
-                  placeholder={PLACEHOLDER}
+                  {...HINTS}
                   aria-label={`Program ${index + 1} name`}
                   disabled={disabled}
                   maxLength={MAX_PROGRAM_LENGTH}
@@ -176,7 +176,7 @@ export function IdentityListManager({ value, initialValue, onChange, disabled }:
               </DialogDescription>
             </DialogHeader>
             <FieldGroup label="Program Name" count={{ used: name.length, max: MAX_PROGRAM_LENGTH }}>
-              <Input placeholder={PLACEHOLDER} value={name} onChange={(event) => setName(event.target.value)} disabled={disabled} autoFocus />
+              <FittingInput {...HINTS} value={name} onChange={(event) => setName(event.target.value)} disabled={disabled} autoFocus />
             </FieldGroup>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>

@@ -27,7 +27,7 @@ export function AnalyticsDetailModal({ selection, onClose }: { selection: Analyt
       <DialogContent className="flex max-h-[85dvh] flex-col overflow-hidden sm:max-w-2xl [@media(max-height:500px)]:block [@media(max-height:500px)]:max-h-[95dvh] [@media(max-height:500px)]:space-y-3 [@media(max-height:500px)]:overflow-y-auto">
         <DialogHeader className="shrink-0 pr-8"><DialogTitle>{selection.title}</DialogTitle>
           <DialogDescription>{selection.from} – {selection.to} · Manila time</DialogDescription></DialogHeader>
-        <div ref={recordsRef} role="region" aria-label="Analytics records" tabIndex={0} className="min-h-0 overflow-y-auto overscroll-contain pr-1 [@media(max-height:500px)]:overflow-visible">
+        <div ref={recordsRef} role="region" aria-label="Analytics records" tabIndex={0} className="-ml-1 min-h-0 overflow-y-auto overscroll-contain px-1 [@media(max-height:500px)]:overflow-visible">
         {error ? <div role="alert" className="space-y-2 text-sm"><p>Records could not be loaded.</p><button type="button" className="underline touch:min-h-11" onClick={() => { setError(false); setAttempt(n => n + 1); }}>Retry</button></div>
           : !data ? <p role="status" className="text-sm text-muted-foreground">Loading records…</p>
           : <><p className="text-sm text-muted-foreground">{data.total} records</p>

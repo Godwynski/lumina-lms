@@ -74,7 +74,7 @@ export default async function ProtectedLayout({
             </a>
             <ProtectedNav user={me.user} />
 
-            <SidebarInset className="flex min-h-screen min-w-0 flex-1 flex-col bg-background">
+            <SidebarInset className="flex min-h-svh min-w-0 flex-1 flex-col bg-background">
               <MainHeader />
 
               {/* Page content */}

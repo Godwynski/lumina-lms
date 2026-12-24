@@ -129,7 +129,7 @@ export function UsersContent({ users: initialUsers, count, currentRole, initialT
   return (
     <>
       <AdminTableShell
-        className={cn("min-h-[calc(100vh-120px)]", tableStyles.area)}
+        className={cn("min-h-[calc(100svh-120px)]", tableStyles.area)}
         feedback={
           error ? <div role="alert" className="status-danger rounded-lg px-3 py-2 text-sm">{error instanceof Error ? error.message : "Failed to load users"}</div> : null
         }

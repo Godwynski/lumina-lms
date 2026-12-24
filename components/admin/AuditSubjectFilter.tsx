@@ -53,7 +53,7 @@ export function AuditSubjectFilter({ kind, label, value, bookId, onChange }: {
       </summary>
       {open && <div className="mt-2 w-full rounded-xl border bg-popover p-2 text-popover-foreground">
         <Input autoFocus maxLength={120} aria-label={`Search ${label.toLowerCase()}`} placeholder={kind === 'book' ? 'Title, ISBN, or barcode…' : kind === 'copy' ? 'Barcode or accession…' : 'Name, ID, or email…'} value={search} onChange={event => setSearch(event.target.value)} />
-        <div className="mt-2 max-h-64 overflow-y-auto" aria-label={`${label} choices`}>
+        <div className="mt-2 max-h-64 overflow-y-auto p-1" aria-label={`${label} choices`}>
           <button type="button" className="w-full rounded-md px-2 py-2 touch:min-h-11 text-left text-sm hover:bg-accent focus-visible:bg-accent" onClick={() => { onChange(null); if (details.current) details.current.open = false; }}>Clear {label.toLowerCase()} selection</button>
           {isLoading && <p role="status" className="p-2 text-sm text-muted-foreground">Loading choices…</p>}
           {error && <p role="alert" className="p-2 text-sm text-destructive">{error.message}</p>}

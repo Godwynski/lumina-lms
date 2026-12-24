@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import postcss, { type AtRule, type Rule } from 'postcss';
 import tailwindcss from 'tailwindcss';
 import tailwindConfig from '../tailwind.config';
-import { cleanupClients, clickElement, renderClient } from './helpers/render';
+import { cleanupClients, clickElement, renderClient, typeIntoInput } from './helpers/render';
 import { SidebarProvider, SidebarTrigger, Sidebar, SidebarMenuButton } from '@/components/ui/sidebar';
 import { LuminaTable } from '@/components/common/LuminaTable';
 import { EmailText } from '@/components/common/EmailText';
@@ -12,10 +12,13 @@ import { Button, type ButtonProps } from '@/components/ui/button';
 import { ImageCropper } from '@/components/settings/profile/ImageCropper';
 import globalStyles from '../app/globals.css?inline';
 import { SortableTableHeader } from '@/components/common/TableSort';
+import { ISBNLookupBar } from '@/components/catalog/add/ISBNLookupBar';
+import { CardButton } from '@/components/ui/card-action';
 import { FineSettlementDialog } from '@/components/common/FineSettlementDialog';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
+import { ToolbarSearchField } from '@/components/common/ToolbarSearchField';
 import CatalogLoading from '@/app/(authenticated)/student-catalog/loading';
 
 globalThis.ResizeObserver ??= class {
@@ -39,6 +42,8 @@ function setWidth(width: number) {
 }
 
 afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   cleanupClients();
   setWidth(1024);
   document.cookie = 'sidebar_state=; max-age=0; path=/';
@@ -210,6 +215,93 @@ describe('shared pieces', () => {
   it('ends a long placeholder with "…" instead of cutting it mid-letter', async () => {
     const { container } = await renderClient(<Input placeholder="Search timeline, borrower, book, barcode..." />);
     expect(container.querySelector('input')).toHaveClass('text-ellipsis');
+  });
+
+  it('shows a shorter hint in a search box too narrow for the full one, and the full one again once it fits', async () => {
+    const resized = new Map<Element, (entries: { contentRect: { width: number } }[]) => void>();
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(private notify: (entries: { contentRect: { width: number } }[]) => void) {}
+      observe(element: Element) { resized.set(element, this.notify); }
+      disconnect() { for (const [element, notify] of resized) if (notify === this.notify) resized.delete(element); }
+    });
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ measureText: (text: string) => ({ width: text.length * 8 }) } as never);
+    const full = 'Search by title, author, or ISBN...'; // 35 letters, 280px here
+    const onClear = vi.fn();
+    const search = (value: string, shortPlaceholder?: string) => (
+      <ToolbarSearchField label="Search" placeholder={full} shortPlaceholder={shortPlaceholder} value={value} onChange={vi.fn()} onClear={onClear} />
+    );
+    const { container, rerender, unmount } = await renderClient(search('', 'Title, author, or ISBN'));
+    const field = container.querySelector('input')!;
+    const resizeTo = async (width: number) => {
+      await act(async () => resized.get(field)?.([{ contentRect: { width } }]));
+      return field.placeholder;
+    };
+    expect(field.placeholder).toBe(full);
+    expect(await resizeTo(279)).toBe('Title, author, or ISBN');
+    expect(await resizeTo(280)).toBe(full); // exactly enough room
+
+    // Clearing still puts the cursor back in the box.
+    await rerender(search('dune', 'Title, author, or ISBN'));
+    await clickElement(container.querySelector('button[aria-label="Clear search"]'));
+    expect(onClear).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(field);
+
+    // A box with only one hint is not measured, and leaving the page stops the measuring.
+    await rerender(search(''));
+    expect(resized.size).toBe(0);
+    await rerender(search('', 'Title'));
+    expect(resized.size).toBe(1);
+    unmount();
+    expect(resized.size).toBe(0);
+  });
+
+  it('fits the hint in a form field too, without losing what is typed', async () => {
+    const resized = new Map<Element, (entries: { contentRect: { width: number } }[]) => void>();
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(private notify: (entries: { contentRect: { width: number } }[]) => void) {}
+      observe(element: Element) { resized.set(element, this.notify); }
+      unobserve() {}
+      disconnect() {}
+    });
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ measureText: (text: string) => ({ width: text.length * 8 }) } as never);
+    const onIsbnChange = vi.fn();
+    const { container } = await renderClient(<ISBNLookupBar isbn="" onIsbnChange={onIsbnChange} onFetchData={vi.fn()} isbnLoading={false} />);
+    const field = container.querySelector('input')!;
+    expect(field.placeholder).toBe('Enter ISBN-10 or ISBN-13');
+    await act(async () => resized.get(field)!([{ contentRect: { width: 162 } }]));
+    expect(field.placeholder).toBe('ISBN-10 or ISBN-13');
+    await typeIntoInput(field, '9780132350884');
+    expect(onIsbnChange).toHaveBeenLastCalledWith('9780132350884');
+  });
+
+  it('keeps the field in use clear of the page header and of a save bar at the bottom', () => {
+    const room: string[] = [];
+    postcss.parse(globalStyles).walkDecls('scroll-padding-block', (declaration) => { room.push(declaration.value); });
+    expect(room).toEqual(['4.5rem 6rem']);
+  });
+
+  it('draws the focus outline inside full-width rows and cards, where the edge of their box would cut it', async () => {
+    const onRowClick = vi.fn();
+    const onOpen = vi.fn();
+    const { container } = await renderClient(<>
+      <LuminaTable data={[{ id: 1, name: 'Ana' }]} columns={[{ header: 'Name', accessor: 'name' }]} onRowClick={onRowClick} />
+      <CardButton onClick={onOpen}>Open</CardButton>
+    </>);
+    const row = container.querySelector('[tabindex="0"]');
+    expect(row).toHaveClass('focus-visible:-outline-offset-2');
+    await clickElement(row);
+    expect(onRowClick).toHaveBeenCalledWith({ id: 1, name: 'Ana' });
+    const card = [...container.querySelectorAll('button')].find((button) => button.textContent === 'Open')!;
+    expect(card).toHaveClass('focus-visible:-outline-offset-2');
+    await clickElement(card);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(await cssFor('focus-visible:-outline-offset-2')).toEqual([['', 'outline-offset: -2px']]);
+  });
+
+  it('measures a full-height screen without the part a phone hides under its address bar', async () => {
+    const { container } = await renderClient(<SidebarProvider><p>Page</p></SidebarProvider>);
+    expect(container.querySelector('p')!.closest('.min-h-svh')).not.toBeNull();
+    expect(await cssFor('min-h-svh')).toEqual([['', 'min-height: 100svh']]);
   });
 
   it('leaves the whole search box for its hint: no hidden Safari parts taking room', async () => {

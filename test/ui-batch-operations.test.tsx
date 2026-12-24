@@ -87,6 +87,14 @@ describe('Batch Operations window', () => {
     expect(text()).not.toHaveTextContent('Inventory filters apply only to the book list.');
   });
 
+  it('leaves room around both tabs for the focus outline of their fields, and wraps a long button on a 280px phone', async () => {
+    await open();
+    const panels = [...document.querySelectorAll('[role="tabpanel"]')];
+    expect(panels).toHaveLength(2);
+    for (const panel of panels) expect(panel).toHaveClass('overflow-y-auto', '-mx-2', 'px-2', '-my-1', 'py-1');
+    expect(button('Download title list template')).toHaveClass('h-auto', 'min-h-11', 'max-w-full', 'whitespace-normal');
+  });
+
   it('keeps typed ISBNs and the export choice while switching tabs', async () => {
     await open('Type ISBNs');
     await typeIntoInput(document.querySelector<HTMLTextAreaElement>('#inventory-isbns'), '9780132350884');

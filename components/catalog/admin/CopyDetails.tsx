@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { FieldGroup } from '@/components/common/FieldGroup';
+import { FittingInput } from '@/components/common/FittingInput';
 import { CopyAcquisitionFields, CopyLifecycleSelect } from '@/components/catalog/CopyAcquisitionFields';
 import { recordCopyDisposition, updateCopyAcquisition, updateCopyDetails } from '@/lib/actions/catalog';
 import type { CopyAcquisition } from '@/lib/copy-acquisition';
@@ -227,7 +228,7 @@ export function CopyDetails({ copy, title, canManage, reportLost, editAcquisitio
             </FieldGroup>
             {PLACE_FIELDS.map(({ key, label, titleKey }) => (
               <FieldGroup key={key} label={label}>
-                <Input maxLength={key === 'section' || key === 'location' ? 80 : 40} className="h-11 min-w-0" value={place[key]} placeholder={title?.[titleKey] ? `Same as title: ${title[titleKey]}` : 'Same as title'}
+                <FittingInput maxLength={key === 'section' || key === 'location' ? 80 : 40} className="h-11 min-w-0" value={place[key]} placeholder={title?.[titleKey] ? `Same as title: ${title[titleKey]}` : 'Same as title'} shortPlaceholder="Same as title"
                   onChange={(event) => { setPlace({ ...place, [key]: event.target.value }); setError(null); }} />
               </FieldGroup>
             ))}

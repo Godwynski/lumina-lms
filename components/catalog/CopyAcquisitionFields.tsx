@@ -80,7 +80,7 @@ export function OptionalCopyAcquisition(props: AcquisitionFieldsProps) {
         type="button"
         variant="ghost"
         size="sm"
-        className="gap-2 px-0 text-sm font-medium hover:bg-transparent hover:text-primary"
+        className="gap-2 px-0 text-sm font-medium hover:bg-transparent hover:text-primary h-auto max-w-full flex-wrap whitespace-normal"
         aria-label="Acquisition details"
         aria-expanded={open}
         aria-controls={detailsId}

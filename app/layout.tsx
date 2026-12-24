@@ -15,6 +15,8 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
+  // Android: the page shrinks to the space above the keyboard, so a dialog's buttons stay in reach.
+  interactiveWidget: "resizes-content",
 };
 
 export const metadata: Metadata = {

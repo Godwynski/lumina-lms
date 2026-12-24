@@ -71,6 +71,11 @@ describe('SEO Metadata & Sitemap', () => {
     expect(withLocal.metadata.metadataBase?.toString()).toBe('http://127.0.0.1:3000/');
   });
 
+  it('lets the page shrink above an Android keyboard and still lets people zoom in', async () => {
+    const { viewport } = await import('@/app/layout');
+    expect(viewport).toMatchObject({ width: 'device-width', initialScale: 1, maximumScale: 5, interactiveWidget: 'resizes-content' });
+  });
+
   it('generates sitemap() entries using NEXT_PUBLIC_SITE_URL or canonical fallback', async () => {
     const { default: sitemap } = await import('@/app/sitemap');
 

@@ -1,12 +1,15 @@
-import { useRef, type KeyboardEventHandler } from "react";
+import type { KeyboardEventHandler } from "react";
 import { Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useFittingHint } from "@/hooks/use-fitting-hint";
 import { cn } from "@/lib/utils";
 
 interface ToolbarSearchFieldProps {
   label: string;
   placeholder: string;
+  /** Shown where the field is too narrow for `placeholder`. */
+  shortPlaceholder?: string;
   value: string;
   onChange: (value: string) => void;
   onClear: () => void;
@@ -16,12 +19,13 @@ interface ToolbarSearchFieldProps {
 export function ToolbarSearchField({
   label,
   placeholder,
+  shortPlaceholder = placeholder,
   value,
   onChange,
   onClear,
   onKeyDown,
 }: ToolbarSearchFieldProps) {
-  const input = useRef<HTMLInputElement>(null);
+  const hint = useFittingHint(placeholder, shortPlaceholder);
 
   return (
     <>
@@ -30,11 +34,10 @@ export function ToolbarSearchField({
         aria-hidden="true"
       />
       <Input
-        ref={input}
+        {...hint}
         type="search"
         maxLength={120}
         aria-label={label}
-        placeholder={placeholder}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={onKeyDown}
@@ -50,7 +53,7 @@ export function ToolbarSearchField({
           onClick={() => {
             onClear();
             // This button goes away, so keep the cursor in the field.
-            input.current?.focus();
+            hint.ref.current?.focus();
           }}
         >
           <X className="h-3.5 w-3.5" aria-hidden="true" />

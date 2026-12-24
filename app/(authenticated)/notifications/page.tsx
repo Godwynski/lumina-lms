@@ -114,7 +114,7 @@ export default function NotificationsPage() {
     <>
       <Tabs defaultValue="all" className="w-full space-y-4">
         <div className="app-toolbar app-toolbar-row">
-          <div className="flex min-w-0 items-center justify-between gap-2 max-md:basis-full">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 max-md:basis-full">
           <TabsList aria-label="Filter notifications" className="group-data-[orientation=horizontal]/tabs:h-auto">
             <TabsTrigger value="all" className="touch:min-h-11 touch:min-w-11 px-2 sm:px-3 text-xs sm:text-sm">
               All

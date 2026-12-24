@@ -75,7 +75,7 @@ function SidebarProvider({ defaultOpen = true, children }: { defaultOpen?: boole
         <div
           data-slot="sidebar-wrapper"
           style={{ "--sidebar-width": "16rem", "--sidebar-width-icon": "3rem" } as React.CSSProperties}
-          className="flex min-h-screen w-full"
+          className="flex min-h-svh w-full"
         >
           {children}
         </div>

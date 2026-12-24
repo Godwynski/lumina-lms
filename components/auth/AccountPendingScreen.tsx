@@ -53,7 +53,7 @@ export function AccountPendingScreen({
   if (accountStatus !== "PENDING" && !isActive) {
     const copy = BLOCKED_COPY[accountStatus] ?? { title: "Account Unavailable", description: "Your account cannot be used right now." };
     return (
-      <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-b from-background to-muted/20">
+      <div className="min-h-svh flex items-center justify-center p-4 bg-gradient-to-b from-background to-muted/20">
         <Card className="max-w-md w-full border-border shadow-2xl" role="alert">
           <CardHeader className="text-center space-y-4 pb-2">
             <div className="mx-auto w-16 h-16 rounded-2xl bg-destructive/10 flex items-center justify-center">
@@ -106,7 +106,7 @@ export function AccountPendingScreen({
 
   if (needsOnboarding || isEditing) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center p-4 bg-gradient-to-b from-background to-muted/20 gap-6">
+      <div className="min-h-svh flex flex-col items-center justify-center p-4 bg-gradient-to-b from-background to-muted/20 gap-6">
         <OnboardingForm initialData={profile} activeAccount={isActive} />
         {isEditing && (
           <Button 
@@ -122,7 +122,7 @@ export function AccountPendingScreen({
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-b from-background to-muted/20">
+    <div className="min-h-svh flex items-center justify-center p-4 bg-gradient-to-b from-background to-muted/20">
       <Card className="max-w-md w-full border-border shadow-2xl animate-in fade-in zoom-in duration-500">
         <CardHeader className="text-center space-y-4 pb-2">
           <div className="mx-auto w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center">

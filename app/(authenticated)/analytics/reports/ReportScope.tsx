@@ -1,3 +1,4 @@
+import { FittingInput } from "@/components/common/FittingInput";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -70,7 +71,7 @@ export function ReportScope({ config, usesDates, overdue, today, overdueDateErro
         </div>
         {overdueDateError && <p id="overdue-date-error" role="alert" className="text-sm text-destructive">{overdueDateError}</p>}
         <Field label="Search overdue records">
-          <Input type="search" maxLength={120} placeholder="Book, borrower, or copy QR" value={overdue.search}
+          <FittingInput type="search" maxLength={120} placeholder="Book, borrower, or copy QR" shortPlaceholder="Search records" value={overdue.search}
             onChange={event => onOverdueChange({ search: event.target.value })} />
         </Field>
         {overdue.search && <Button type="button" variant="ghost" size="sm" onClick={() => onOverdueChange({ search: "" })}>Clear overdue search</Button>}

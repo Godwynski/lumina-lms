@@ -104,7 +104,7 @@ describe('B4 Dashboard, Catalog & History UI', () => {
     vi.unstubAllGlobals();
   });
 
-  it('ActivitySection applies min-w-0 overflow-hidden on columns and cards so overdue badges do not overflow', async () => {
+  it('ActivitySection keeps columns and cards inside their width so overdue badges do not overflow', async () => {
     const { container } = await renderClient(
       <ActivitySection
         activeBorrows={[
@@ -139,7 +139,8 @@ describe('B4 Dashboard, Catalog & History UI', () => {
     expect(sections).toHaveLength(3);
     for (const sec of sections) {
       expect(sec.className).toContain('min-w-0');
-      expect(sec.className).toContain('overflow-hidden');
+      // Sideways only, so the focus outline of the link at the top is not cut off.
+      expect(sec.className).toContain('overflow-x-clip');
     }
 
     const borrowCard = container.querySelector('button[aria-label*="An Extraordinarily Long Book Title"]') as HTMLButtonElement;

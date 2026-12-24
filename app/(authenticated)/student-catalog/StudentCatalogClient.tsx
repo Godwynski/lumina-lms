@@ -149,6 +149,7 @@ export function StudentCatalogClient({
             <ToolbarSearchField
               label="Search the catalog"
               placeholder="Search by title, author, or ISBN..."
+              shortPlaceholder="Title, author, or ISBN"
               value={search.text}
               onChange={search.type}
               onClear={() => update({ q: search.clear() })}

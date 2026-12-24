@@ -197,7 +197,7 @@ export function AddBookClient() {
               acquisitionError={acquisitionError}
             />
 
-            <div className="flex flex-col-reverse sm:flex-row gap-3 pt-6 border-t border-border/30 mt-8">
+            <div className="flex flex-col-reverse sm:flex-row sm:flex-wrap gap-3 pt-6 border-t border-border/30 mt-8">
               <Button 
                 type="button" 
                 variant="outline"

@@ -4,11 +4,11 @@ import { useState, type FormEvent } from "react";
 import { Edit2, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { FieldGroup } from "@/components/common/FieldGroup";
+import { FittingInput } from "@/components/common/FittingInput";
 import { Hint } from "@/components/common/Hint";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { MAX_FAQ_ANSWER_LENGTH, MAX_FAQ_QUESTION_LENGTH, MAX_FAQS } from "@/lib/actions/policy-constants";
 
@@ -145,9 +145,10 @@ export function SupportFAQManager({ value, initialValue, onChange, disabled }: {
               <DialogDescription>Shown to patrons on their dashboard.</DialogDescription>
             </DialogHeader>
             <FieldGroup label="Question" count={{ used: question.length, max: MAX_FAQ_QUESTION_LENGTH }}>
-              <Input
+              <FittingInput
                 maxLength={MAX_FAQ_QUESTION_LENGTH}
                 placeholder="How do I borrow a book?"
+                shortPlaceholder="How do I borrow?"
                 value={question}
                 onChange={(event) => setQuestion(event.target.value)}
               />

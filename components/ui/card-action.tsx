@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 // Same look as <Card>, but rendered as a native link or button so it is
 // keyboard reachable and announced correctly.
 const cardActionBase =
-  "block w-full text-left rounded-xl border border-border/50 bg-card text-card-foreground shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+  "block w-full text-left rounded-xl border border-border/50 bg-card text-card-foreground shadow-sm focus-visible:-outline-offset-2";
 
 export function CardLink({
   className,

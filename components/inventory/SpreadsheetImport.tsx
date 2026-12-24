@@ -194,7 +194,7 @@ export function SpreadsheetImport({ onBusyChange, onSaved, onPrintLabels }: Spre
           <li><span className="font-medium text-foreground">Title list:</span> one row per title with Title and Author, up to {MAX_IMPORT_ROWS} rows. Copies get automatic accession numbers.</li>
           <li><span className="font-medium text-foreground">Accession register:</span> one row per physical copy with its own accession number. Any number of rows.</li>
         </ul>
-        <Button type="button" variant="outline" className="h-11 text-foreground" onClick={() => void downloadTemplate()}><Download className="text-primary" /> Download title list template</Button>
+        <Button type="button" variant="outline" className="h-auto min-h-11 max-w-full whitespace-normal text-foreground" onClick={() => void downloadTemplate()}><Download className="text-primary" /> Download title list template</Button>
       </div>
 
       <div className="relative flex flex-col items-center justify-center rounded-lg border-2 border-dashed p-6 text-center focus-within:ring-2 focus-within:ring-primary hover:border-primary/40">

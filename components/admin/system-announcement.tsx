@@ -4,10 +4,10 @@ import { useState } from "react";
 import { CheckCircle2, Send } from "lucide-react";
 import { toast } from "sonner";
 import { FieldGroup } from "@/components/common/FieldGroup";
+import { FittingInput } from "@/components/common/FittingInput";
 import { ROLE_LABELS } from "@/components/common/RoleBadge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { sendJson } from "@/lib/send-json";
@@ -73,7 +73,7 @@ export function SystemAnnouncement({ draft, onDraftChange }: {
           </Select>
         </FieldGroup>
         <FieldGroup label="Subject" hint="A short headline shown at the top of the notification." count={{ used: draft.title.length, max: TITLE_MAX }}>
-          <Input placeholder="e.g. Scheduled Library Maintenance This Weekend" maxLength={TITLE_MAX}
+          <FittingInput placeholder="e.g. Scheduled Library Maintenance This Weekend" shortPlaceholder="e.g. Library closed Friday" maxLength={TITLE_MAX}
             value={draft.title} onChange={(event) => change({ title: event.target.value })} />
         </FieldGroup>
       </div>

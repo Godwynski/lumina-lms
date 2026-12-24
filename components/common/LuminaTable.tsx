@@ -147,7 +147,7 @@ export function LuminaTable<T extends { id: string | number }>({
                     key={`mobile-${item.id}`}
                     className={cn(
                       "p-4 transition-colors hover:bg-muted/40",
-                      onRowClick && "cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary",
+                      onRowClick && "cursor-pointer focus-visible:-outline-offset-2",
                       rowClassName
                     )}
                     onClick={() => onRowClick?.(item)}

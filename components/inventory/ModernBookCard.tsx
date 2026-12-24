@@ -37,7 +37,7 @@ export function ModernBookCard({ book, priority = false, canManage = true }: Mod
             setModalOpen(true);
           }
         }}
-        className="group h-full block w-full text-left cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl"
+        className="group h-full block w-full text-left cursor-pointer focus-visible:-outline-offset-2 rounded-xl"
       >
         <div className="animate-in fade-in-0 zoom-in-95 duration-300 relative flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card p-3 transition-all group-hover:-translate-y-1 group-hover:bg-accent/50 group-hover:border-primary/30">
           <div className="mb-3 flex items-start gap-4">

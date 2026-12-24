@@ -68,7 +68,7 @@
     color: hsl(var(--foreground));
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     background-image: linear-gradient(to bottom, hsl(210 20% 99%), hsl(210 20% 98%));
-    min-height: 100vh;
+    min-height: 100svh;
   }
   /* Safari keeps room for these even when they are unstyled, which cuts the hint text. */
   input[type="search"]::-webkit-search-decoration,
@@ -86,7 +86,8 @@
 @media (forced-colors: active) {
   :focus-visible { outline-color: Highlight !important; }
 }
-html { scroll-padding-block-start: 4.5rem; }
+/* Room for the page header and for a save bar at the bottom, so neither hides the field in use. */
+html { scroll-padding-block: 4.5rem 6rem; }
 
 /* iOS zooms the page into any field whose text is under 16px. */
 @media (pointer: coarse) {

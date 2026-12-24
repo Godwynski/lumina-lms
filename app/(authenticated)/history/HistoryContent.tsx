@@ -236,6 +236,7 @@ export default function HistoryContent({
             <ToolbarSearchField
               label="Search borrowing history"
               placeholder="Search timeline, borrower, book, barcode..."
+              shortPlaceholder="Search history"
               value={search.text}
               onChange={search.type}
               onClear={() => update({ q: search.clear() })}

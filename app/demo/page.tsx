@@ -14,7 +14,7 @@ export default function DemoPage() {
   const demoLoginUrl = localDemo ? undefined : getDemoLoginUrl();
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center gap-6 px-5 py-12">
+    <main className="mx-auto flex min-h-svh w-full max-w-md flex-col justify-center gap-6 px-5 py-12">
       <h1 className="text-2xl font-extrabold tracking-tight">Quick Demo Access</h1>
       {localDemo || demoLoginUrl || isDemoModeEnabled() ? (
         <DemoAccess demoLoginUrl={demoLoginUrl} />

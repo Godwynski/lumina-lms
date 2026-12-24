@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
+import { FittingInput } from "@/components/common/FittingInput";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -117,7 +118,7 @@ export function SectionSettings({ section, datasets, dates, change }: {
             <p className="text-xs text-muted-foreground">Includes overdue borrows and returned copies with unpaid fines.</p>
           )}
           <Field label="Search records">
-            <Input type="search" maxLength={120} placeholder={definition.search} value={section.search} onChange={event => change({ ...section, search: event.target.value })} />
+            <FittingInput type="search" maxLength={120} placeholder={definition.search} shortPlaceholder="Search records" value={section.search} onChange={event => change({ ...section, search: event.target.value })} />
           </Field>
           {section.search && <Button type="button" variant="ghost" size="sm" className="justify-self-start"
             onClick={() => change({ ...section, search: "" })}>Clear section search</Button>}

@@ -224,6 +224,10 @@ describe('add and manage book layout', () => {
     expect(grid.innerHTML).not.toMatch(/lg:col-span/);
     has(grid.firstElementChild, 'sm:col-span-2');
     has(byText(grid, 'label', 'Category').parentElement!.querySelector('[role="combobox"]'), 'h-auto', 'min-h-11', 'whitespace-normal');
+    // The save bar only follows the page where it leaves room for the field being typed in.
+    const bar = byText(container, 'button', 'Save Changes').parentElement!.parentElement!;
+    has(bar, '[@media(min-height:600px)]:sticky');
+    expect(bar.classList.contains('sticky')).toBe(false);
   });
 
   it('keeps the first accession box wide enough to type in', async () => {

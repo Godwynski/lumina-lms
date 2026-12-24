@@ -2,7 +2,7 @@
 
 import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { FittingInput } from "@/components/common/FittingInput";
 import { sanitizeIsbnInput } from "@/lib/input-sanitizers";
 
 interface ISBNLookupBarProps {
@@ -27,7 +27,7 @@ export function ISBNLookupBar({
       
       <div className="flex flex-col sm:flex-row gap-2">
         <div className="flex-1">
-          <Input
+          <FittingInput
             aria-label="ISBN quick lookup"
             onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); if (!isbnLoading && isbn) onFetchData(); } }}
             type="text" 
@@ -36,6 +36,7 @@ export function ISBNLookupBar({
             onChange={(e) => onIsbnChange(sanitizeIsbnInput(e.target.value, false))}
             className="w-full rounded-lg border-border/60 bg-background px-3 text-sm"
             placeholder="Enter ISBN-10 or ISBN-13"
+            shortPlaceholder="ISBN-10 or ISBN-13"
           />
         </div>
         <Button 

@@ -301,7 +301,7 @@ export function AnalyticsClient({ statsPromise, initialSummaryPromise, initialDa
                       setSelectedBookId(book.id);
                       setModalOpen(true);
                     }}
-                    className="w-full text-left flex items-center justify-between py-5 px-6 hover:bg-primary/[0.04] transition-colors group focus:outline-none focus:bg-primary/[0.04]"
+                    className="w-full text-left flex items-center justify-between py-5 px-6 hover:bg-primary/[0.04] transition-colors group focus-visible:-outline-offset-2 focus:bg-primary/[0.04]"
                   >
                     <div className="flex items-center gap-4 flex-1 min-w-0">
                       <span className="text-[11px] font-black text-muted-foreground w-4 shrink-0 group-hover:text-primary/40 transition-colors">0{i + 1}</span>

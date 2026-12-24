@@ -73,7 +73,7 @@ export function BatchOperationsDialog({ open, onOpenChange, filters, filterSumma
             <TabsTrigger value="export" className="min-h-11"><Download aria-hidden />Export</TabsTrigger>
           </TabsList>
           {/* Both tabs stay mounted, so a chosen file or a running import is not lost when switching. */}
-          <TabsContent value="import" forceMount hidden={tab !== "import"} className="-mr-2 min-h-0 space-y-3 overflow-y-auto pr-2">
+          <TabsContent value="import" forceMount hidden={tab !== "import"} className="-mx-2 -my-1 min-h-0 space-y-3 overflow-y-auto px-2 py-1">
             <button type="button" className="min-h-11 text-sm font-medium text-primary underline underline-offset-4" onClick={() => setTypingIsbns((typing) => !typing)}>
               {typingIsbns ? "Upload a file instead" : "Type a list of ISBNs instead"}
             </button>
@@ -86,7 +86,7 @@ export function BatchOperationsDialog({ open, onOpenChange, filters, filterSumma
             </div>
             <div hidden={!typingIsbns}><IsbnImport /></div>
           </TabsContent>
-          <TabsContent value="export" forceMount hidden={tab !== "export"} className="-mr-2 min-h-0 overflow-y-auto pr-2">
+          <TabsContent value="export" forceMount hidden={tab !== "export"} className="-mx-2 -my-1 min-h-0 overflow-y-auto px-2 py-1">
             <CatalogExport filters={filters} filterSummary={filterSummary} onReport={onReport} choice={exportChoice} onChoiceChange={setExportChoice}
               labels={<PrintLabelsByAccession key={range?.first} range={range} onFindBook={() => {
                 focusInventorySearch.current = !busy;

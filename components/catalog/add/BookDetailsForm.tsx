@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BookTypeSelect } from "@/components/catalog/BookTypeSelect";
 import { FieldGroup } from "@/components/common/FieldGroup";
+import { FittingInput } from "@/components/common/FittingInput";
 import { cn } from "@/lib/utils";
 import {
   blockNonIntegerKeys,
@@ -106,7 +107,7 @@ export function BookDetailsForm({
           </FieldGroup>
 
           <FieldGroup label="Publication Year">
-            <Input
+            <FittingInput
               type="number"
               inputMode="numeric"
               min="1000"
@@ -115,6 +116,7 @@ export function BookDetailsForm({
               onKeyDown={blockNonIntegerKeys}
               onChange={event => onUpdate({ published_year: sanitizeIntegerInput(event.target.value, 4) })}
               placeholder="When available from the ISBN lookup"
+              shortPlaceholder="From the ISBN lookup"
               className={cn(UNIFIED_INPUT_CLASS, "placeholder:text-xs xl:placeholder:text-sm")}
             />
           </FieldGroup>
@@ -186,12 +188,13 @@ export function BookDetailsForm({
         <FieldGroup label="Subject Tags (Comma Separated)">
           <div className="relative group">
             <Tag className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground group-focus-within:text-primary transition-colors" aria-hidden="true" />
-            <Input
+            <FittingInput
               type="text"
               maxLength={300}
               value={formData.tags}
               onChange={e => onUpdate({ tags: e.target.value })}
               placeholder="Programming, Best Practices, Engineering"
+              shortPlaceholder="Programming, Design"
               className="w-full rounded-lg border-border/60 bg-background pl-9 pr-3 text-sm"
             />
           </div>
@@ -203,12 +206,13 @@ export function BookDetailsForm({
         <SectionHeader icon={MapPin} title="Inventory & Placement" />
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <FieldGroup label="Section">
-            <Input
+            <FittingInput
               type="text"
               maxLength={80}
               value={formData.section}
               onChange={e => onUpdate({ section: e.target.value })}
               placeholder="e.g. Reference"
+              shortPlaceholder="Reference"
               className={UNIFIED_INPUT_CLASS}
             />
           </FieldGroup>

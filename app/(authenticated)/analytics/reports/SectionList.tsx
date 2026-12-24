@@ -16,7 +16,7 @@ function RowAction({ title, label, icon: Icon, disabled, onClick }: {
   title: string; label: string; icon: LucideIcon; disabled: boolean; onClick: () => void;
 }) {
   return (
-    <Button type="button" variant="ghost" size="icon" className="size-9" title={title} aria-label={label} disabled={disabled} onClick={onClick}>
+    <Button type="button" variant="ghost" size="icon" className="size-9 focus-visible:-outline-offset-2" title={title} aria-label={label} disabled={disabled} onClick={onClick}>
       <Icon aria-hidden="true" />
     </Button>
   );
