@@ -111,16 +111,16 @@ export function PolicyLayout({ settings, role, categories }: {
   ));
 
   return (
-    <div className={cn("grid w-full items-start gap-6 lg:grid-cols-[220px_1fr] lg:gap-8", changedKeys.length > 0 && "pb-32 sm:pb-20")}>
+    <div className={cn("grid w-full items-start gap-6 xl:grid-cols-[220px_1fr] xl:gap-8", changedKeys.length > 0 && "pb-32 sm:pb-20")}>
       <NavigationGuard isDirty={isDirty} />
 
       {/* Pills on phones and tablets, a grouped list on desktop. */}
-      <div role="group" aria-label="Policy categories" className="app-toolbar flex flex-wrap gap-2 lg:sticky lg:top-20 lg:block lg:space-y-6 lg:border-0 lg:bg-transparent lg:p-0">
+      <div role="group" aria-label="Policy categories" className="app-toolbar flex flex-wrap gap-2 xl:sticky xl:top-20 xl:block xl:space-y-6 xl:border-0 xl:bg-transparent xl:p-0">
         {GROUPS.map((group) => {
           const sections = group.sections.filter((item) => !item.superAdminOnly || role === "super_admin");
           return sections.length > 0 && (
-            <div key={group.label} className="contents lg:block lg:space-y-0.5">
-              <p className="hidden px-3 pb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground lg:block">{group.label}</p>
+            <div key={group.label} className="contents xl:block xl:space-y-0.5">
+              <p className="hidden px-3 pb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground xl:block">{group.label}</p>
               {sections.map(({ id, label, icon: Icon }) => (
                 <button
                   key={id}
@@ -128,10 +128,10 @@ export function PolicyLayout({ settings, role, categories }: {
                   aria-pressed={section === id}
                   onClick={() => openSection(id)}
                   className={cn(
-                    "flex min-h-11 items-center gap-2 rounded-lg border px-3.5 text-xs font-medium transition-colors lg:min-h-9 lg:w-full lg:gap-3 lg:border-transparent lg:px-3 lg:text-sm",
+                    "flex min-h-9 items-center justify-center gap-2 rounded-lg border px-3.5 text-xs font-medium transition-colors max-sm:grow touch:min-h-11 xl:w-full xl:justify-start xl:gap-3 xl:border-transparent xl:px-3 xl:text-sm",
                     section === id
-                      ? "border-primary bg-primary text-primary-foreground lg:bg-primary/5 lg:font-semibold lg:text-primary"
-                      : "border-border bg-card text-muted-foreground hover:text-foreground lg:bg-transparent lg:hover:bg-muted/40",
+                      ? "border-primary bg-primary text-primary-foreground xl:bg-primary/5 xl:font-semibold xl:text-primary"
+                      : "border-border bg-card text-muted-foreground hover:text-foreground xl:bg-transparent xl:hover:bg-muted/40",
                   )}
                 >
                   <Icon size={16} className="shrink-0" aria-hidden="true" />

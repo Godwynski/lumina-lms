@@ -36,12 +36,12 @@ export function CatalogBookDetails({ book, availability, isAvailabilityLoading, 
             />
           </div>
           <div className="min-w-0 flex-1 space-y-1">
-            <h2 className={cn("break-words text-xl font-semibold leading-tight tracking-tight sm:text-2xl", fullPage && "lg:text-3xl")}>{book.title}</h2>
+            <h2 className={cn("break-words text-lg font-semibold leading-tight tracking-tight min-[360px]:text-xl sm:text-2xl", fullPage && "lg:text-3xl")}>{book.title}</h2>
             <p className="break-words text-sm text-muted-foreground">{book.author}</p>
             {tags.length > 0 && (
               <div className="flex flex-wrap gap-1.5 pt-2">
                 {tags.slice(0, tagLimit).map((tag, index) => (
-                  <Badge key={index} variant="secondary" className="max-w-full whitespace-normal break-all font-medium">{tag}</Badge>
+                  <Badge key={index} variant="secondary" className="max-w-full whitespace-normal break-words font-medium">{tag}</Badge>
                 ))}
                 {tags.length > tagLimit && <Badge variant="outline">+{tags.length - tagLimit}</Badge>}
               </div>

@@ -31,7 +31,7 @@ export function BookConditionCheck({ stage, value, onChange, borrowCondition, di
   const pick = (next: BookConditionValue) => onChange({ condition: next, remarks: value?.remarks ?? '' });
 
   return (
-    <fieldset className="rounded-2xl border border-border/40 bg-muted/10 p-5 space-y-4" disabled={disabled}>
+    <fieldset className="rounded-2xl border border-border/40 bg-muted/10 p-5 flex flex-col gap-4" disabled={disabled}>
       <legend className="sr-only">Book condition</legend>
       <div className="flex items-center gap-2">
         <ClipboardCheck className="h-4 w-4 text-primary" aria-hidden="true" />

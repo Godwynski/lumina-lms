@@ -103,7 +103,7 @@ type Entry = ReturnType<typeof describeEntry>;
 function Field({ name, value }: { name: string; value: unknown }) {
   return (
     <div className="flex gap-2">
-      <span className="shrink-0 font-semibold text-muted-foreground lg:w-24">{fieldLabel(name)}:</span>
+      <span className="shrink-0 font-semibold text-muted-foreground xl:w-24">{fieldLabel(name)}:</span>
       <span className="break-all font-mono">{formatValue(value)}</span>
     </div>
   );
@@ -138,7 +138,7 @@ function ValueChanges({ oldValue, newValue }: { oldValue: Values | null; newValu
         {shownFields(newValue ?? oldValue ?? {}).map(([name, value]) => (
           <div key={name} className={cn("flex min-w-0 flex-col gap-1", !newValue && "line-through decoration-muted-foreground/30")}>
             <span className="text-[11px] font-black uppercase tracking-widest text-muted-foreground">{fieldLabel(name)}</span>
-            <span className={cn("truncate", newValue ? "font-bold text-primary" : "font-medium text-muted-foreground")}>{formatValue(value)}</span>
+            <span className={cn("break-words", newValue ? "font-bold text-primary" : "font-medium text-muted-foreground")}>{formatValue(value)}</span>
           </div>
         ))}
       </div>
@@ -151,10 +151,10 @@ function ValueChanges({ oldValue, newValue }: { oldValue: Values | null; newValu
         .filter(([name]) => JSON.stringify(oldValue[name]) !== JSON.stringify(newValue[name]))
         .map(([name]) => (
           <div key={name} className="flex flex-col gap-2 border-b border-border/5 py-1 font-mono text-[11px] last:border-0 sm:flex-row sm:items-center">
-            <span className="w-32 shrink-0 truncate font-bold text-muted-foreground">{fieldLabel(name)}</span>
-            <div className="flex min-w-0 flex-1 items-center gap-2">
-              <span className="max-w-[200px] truncate text-muted-foreground line-through">{formatValue(oldValue[name])}</span>
-              <ChevronRight className="size-3 shrink-0 text-muted-foreground/30" aria-hidden="true" />
+            <span className="w-32 shrink-0 break-words font-bold text-muted-foreground">{fieldLabel(name)}</span>
+            <div className="flex min-w-0 flex-1 flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-2">
+              <span className="min-w-0 max-w-[200px] break-words text-muted-foreground line-through">{formatValue(oldValue[name])}</span>
+              <ChevronRight className="size-3 shrink-0 rotate-90 text-muted-foreground/30 sm:rotate-0" aria-hidden="true" />
               <span className="break-all rounded border border-primary/5 bg-primary/10 px-1.5 py-0.5 font-bold text-primary shadow-sm">{formatValue(newValue[name])}</span>
             </div>
           </div>
@@ -165,7 +165,7 @@ function ValueChanges({ oldValue, newValue }: { oldValue: Values | null; newValu
 
 function EntryDetails({ log, entry }: { log: AuditLog; entry: Entry }) {
   return (
-    <div className="space-y-4 rounded-r-xl border-l-2 border-l-primary bg-muted/20 p-3 text-xs lg:mx-3 lg:my-2 lg:p-4">
+    <div className="space-y-4 rounded-r-xl border-l-2 border-l-primary bg-muted/20 p-3 text-xs xl:mx-3 xl:my-2 xl:p-4">
       <ChangedItems title="Added Elements" items={entry.added} className="text-emerald-700" />
       <ChangedItems title="Removed Elements" items={entry.removed} className="text-rose-700" itemClassName="line-through decoration-rose-500/40" />
       {entry.details.map(([name, value]) => <Field key={name} name={name} value={value} />)}
@@ -183,7 +183,7 @@ function EntrySubject({ log, onOpenBook }: { log: AuditLog; onOpenBook: (bookId:
   const student = [log.student_name || "View student", log.student_number].filter(Boolean).join(" · ");
   const link = "tap-area block w-fit text-left text-primary hover:underline";
   return (
-    <div className="space-y-3 break-words text-xs text-muted-foreground lg:max-w-52 lg:space-y-1 lg:font-medium">
+    <div className="space-y-3 break-words text-xs text-muted-foreground xl:max-w-52 xl:space-y-1 xl:font-medium">
       {log.subject_book_id
         ? <button type="button" className={cn(link, "font-semibold")} onClick={(event) => { event.stopPropagation(); onOpenBook(log.subject_book_id!); }}>{log.book_title || "View book"}</button>
         : log.book_title && <span className="block text-foreground/90">{log.book_title}</span>}
@@ -202,7 +202,7 @@ function DetailsButton({ entry, isExpanded, onToggle }: { entry: Entry; isExpand
     <Button
       variant="outline"
       size="sm"
-      className="h-11 shrink-0 rounded-lg px-3 text-xs font-medium lg:h-7 lg:px-2.5"
+      className="h-7 shrink-0 rounded-lg px-2.5 text-xs font-medium touch:h-11 touch:px-3"
       aria-expanded={isExpanded}
       aria-label={`${isExpanded ? "Hide" : "View"} details for ${entry.action} at ${entry.time}`}
       onClick={(event) => { event.stopPropagation(); onToggle(); }}
@@ -214,7 +214,7 @@ function DetailsButton({ entry, isExpanded, onToggle }: { entry: Entry; isExpand
 
 const noReason = <span className="italic text-muted-foreground">No reason</span>;
 
-/** The entries of one page: cards up to 1023px wide, a table from there. */
+/** The entries of one page: cards up to 1279px wide, a table from there. */
 export function AuditLogEntries({ logs, sort, onSortChange, onOpenBook }: {
   logs: AuditLog[];
   sort: AuditSort;
@@ -230,12 +230,12 @@ export function AuditLogEntries({ logs, sort, onSortChange, onOpenBook }: {
 
   return (
     <>
-      <div role="list" aria-label="Audit entries" className="flex flex-col divide-y divide-border/40 lg:hidden">
+      <div role="list" aria-label="Audit entries" className="flex flex-col divide-y divide-border/40 xl:hidden">
         {rows.map(({ log, entry, isExpanded, toggle }) => (
           <div key={log.id} role="listitem" className={cn("space-y-2.5 p-3.5 transition-colors", isExpanded && "bg-muted/10")}>
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-foreground">{entry.actor}</p>
+                <p className="break-words text-sm font-semibold text-foreground">{entry.actor}</p>
                 <p className="whitespace-nowrap font-mono text-xs text-muted-foreground">{entry.time}</p>
               </div>
               <Badge variant="outline" className={cn("max-w-[165px] shrink-0 overflow-hidden rounded-lg border-transparent px-2 py-0.5 text-xs font-semibold", entry.tone)}>
@@ -252,7 +252,7 @@ export function AuditLogEntries({ logs, sort, onSortChange, onOpenBook }: {
         ))}
       </div>
 
-      <div className="hidden overflow-x-auto lg:block">
+      <div className="hidden overflow-x-auto xl:block">
         <table className="w-full border-collapse text-left">
           <thead>
             <tr className="border-b border-border/20 bg-muted/30 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">

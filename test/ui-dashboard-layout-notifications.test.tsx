@@ -1289,6 +1289,8 @@ describe('Layout Components', () => {
       'a[href="/dashboard"]'
     )?.parentElement;
     expect(brandWrapperCollapsed?.className).toContain('opacity-100');
+    // On a touch laptop the brand is a finger-sized way home.
+    expect(container.querySelector('a[href="/dashboard"]')).toHaveClass('touch:min-h-11');
   });
 
   it('NavigationGuard intercepts internal anchor clicks and beforeunload only when isDirty is true', async () => {
@@ -2336,8 +2338,8 @@ describe('UI Primitives', () => {
     );
 
     const trigger = container.querySelector('[data-slot="select-trigger"]') as HTMLElement;
-    // The caller's height wins on a computer; a phone never gets less than 44px.
-    expect(trigger).toHaveClass('h-8', 'max-sm:min-h-11');
+    // The caller's height wins on a computer; a phone or tablet never gets less than 44px.
+    expect(trigger).toHaveClass('h-8', 'touch:min-h-11');
     expect(trigger).not.toHaveClass('h-10');
     await openRadixPopup(trigger);
 

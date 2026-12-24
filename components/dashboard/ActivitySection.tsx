@@ -34,7 +34,7 @@ export function ActivitySection({
   isPending,
 }: ActivityProps) {
   return (
-    <div className="grid gap-6 lg:grid-cols-3">
+    <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-3">
       {/* My Active Borrows */}
       <section className="min-w-0 overflow-hidden space-y-3">
         <div className="flex items-center justify-between px-1">
@@ -42,7 +42,7 @@ export function ActivitySection({
             <BookOpen className="h-3.5 w-3.5 text-primary" />
             Current Borrows
           </h2>
-          <Link href="/history" className="min-h-11 sm:min-h-0 px-1 sm:px-0 text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 whitespace-nowrap">
+          <Link href="/history" className="touch:min-h-11 px-1 sm:px-0 text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 whitespace-nowrap">
             History <ArrowRight size={12} />
           </Link>
         </div>
@@ -50,7 +50,7 @@ export function ActivitySection({
           <div className="flex flex-col items-center justify-center py-10 border border-dashed border-border/40 rounded-xl bg-muted/10 text-muted-foreground">
             <BookOpen size={24} className="mb-2 text-muted-foreground/60" />
             <p className="text-xs font-medium">No active borrows</p>
-            <Link href="/student-catalog" className="mt-2 min-h-11 sm:min-h-0 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
+            <Link href="/student-catalog" className="mt-2 touch:min-h-11 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
               Browse catalog <ArrowRight size={12} />
             </Link>
           </div>
@@ -74,7 +74,7 @@ export function ActivitySection({
                         <BookCover sizes="28px" src={borrow.books?.cover_url} />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-xs font-semibold text-foreground group-hover:text-primary transition-colors">{borrow.books?.title || 'Unknown Book'}</p>
+                        <p className="line-clamp-2 break-words text-xs font-semibold text-foreground group-hover:text-primary transition-colors">{borrow.books?.title || 'Unknown Book'}</p>
                         <p className="truncate text-xs text-muted-foreground">
                           {isReturnedUnsettled
                             ? `Returned ${formatDisplayDate(borrow.returned_at)}`
@@ -110,7 +110,7 @@ export function ActivitySection({
             <Ticket className="h-3.5 w-3.5" />
             Reservations
           </h2>
-          <Link href="/student-catalog" className="min-h-11 sm:min-h-0 px-1 sm:px-0 text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 whitespace-nowrap">
+          <Link href="/student-catalog" className="touch:min-h-11 px-1 sm:px-0 text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 whitespace-nowrap">
             Catalog <ArrowRight size={12} />
           </Link>
         </div>
@@ -132,7 +132,7 @@ export function ActivitySection({
                       type="button"
                       onClick={() => onOpenBook(res.books?.id ?? '')}
                       aria-label={`Open details for ${res.books?.title || 'this book'}`}
-                      className="shrink-0 group cursor-pointer rounded outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      className="flex shrink-0 items-center justify-center touch:-mx-2 touch:min-h-11 touch:w-11 group cursor-pointer rounded outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     >
                       <span className="relative block h-10 w-7 rounded bg-muted/30 overflow-hidden shadow-sm ring-1 ring-border/15 group-hover:ring-primary/30 transition-all">
                         <BookCover sizes="28px" src={res.books?.cover_url} />
@@ -140,16 +140,16 @@ export function ActivitySection({
                     </button>
 
                     <div className="flex-1 min-w-0">
-                      <p className="truncate text-xs font-semibold text-foreground leading-tight">
+                      <p className="line-clamp-2 break-words text-xs font-semibold text-foreground leading-tight">
                         {res.books?.title || 'Unknown Book'}
                       </p>
-                      <p className={`truncate text-xs font-medium ${isReady ? 'text-emerald-700' : 'text-muted-foreground'}`}>
+                      <p className={`text-xs font-medium ${isReady ? 'text-emerald-700' : 'text-muted-foreground'}`}>
                         {isReady ? 'Ready for Pickup' : `Queue Position #${res.queue_position}`}
                       </p>
                     </div>
 
                     <div className="flex flex-col items-end gap-1 shrink-0">
-                      <button type="button" aria-label={`Cancel reservation for ${res.books?.title || 'this book'}`} onClick={() => onCancelReservation(res.id, res.books?.title || 'Unknown Book')} disabled={isPending} className="min-h-11 sm:min-h-0 px-2 sm:px-0 text-xs font-medium text-muted-foreground hover:text-destructive inline-flex items-center gap-1 whitespace-nowrap disabled:opacity-40">
+                      <button type="button" aria-label={`Cancel reservation for ${res.books?.title || 'this book'}`} onClick={() => onCancelReservation(res.id, res.books?.title || 'Unknown Book')} disabled={isPending} className="touch:min-h-11 px-2 sm:px-0 text-xs font-medium text-muted-foreground hover:text-destructive inline-flex items-center gap-1 whitespace-nowrap disabled:opacity-40">
                         <XCircle size={13} /> Cancel
                       </button>
                     </div>
@@ -168,7 +168,7 @@ export function ActivitySection({
             <Clock className="h-3.5 w-3.5 text-primary" />
             Recent Attendance
           </h2>
-          <Link href="/attendance" className="min-h-11 sm:min-h-0 px-1 sm:px-0 text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 whitespace-nowrap">
+          <Link href="/attendance" className="touch:min-h-11 px-1 sm:px-0 text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 whitespace-nowrap">
             View all <ArrowRight size={12} />
           </Link>
         </div>
@@ -182,7 +182,7 @@ export function ActivitySection({
           <div className="grid gap-2 min-w-0">
             {attendanceLogs.map((log) => (
               <Card key={log.id} className="min-w-0 overflow-hidden border-border/30 bg-card/40 shadow-none">
-                <CardContent className="p-3 flex items-center justify-between gap-2 min-w-0">
+                <CardContent className="p-3 flex flex-wrap items-center justify-between gap-2 min-w-0">
                   <div className="space-y-1 min-w-0">
                     <p className="text-xs font-medium text-muted-foreground">
                       {formatDisplayDate(log.check_in_at, { weekday: 'short', month: 'short', day: 'numeric' })}

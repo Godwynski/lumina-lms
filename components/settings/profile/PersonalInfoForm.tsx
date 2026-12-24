@@ -3,6 +3,7 @@
 import { cn } from "@/lib/utils";
 import { Info } from "lucide-react";
 import { InfoHint } from "@/components/common/Hint";
+import { EmailText } from "@/components/common/EmailText";
 
 interface PersonalInfoFormProps {
   role: string;
@@ -77,8 +78,8 @@ export function PersonalInfoForm({
             <SummaryTerm tooltip="Your institutional email address used for borrowing and notification emails.">
               Official Email
             </SummaryTerm>
-            <dd className="text-xs sm:text-sm font-medium text-foreground break-all sm:break-words">
-              {initialProfile.email || "No Email"}
+            <dd className="text-xs sm:text-sm font-medium text-foreground break-words">
+              {initialProfile.email ? <EmailText email={initialProfile.email} /> : "No Email"}
             </dd>
           </div>
 

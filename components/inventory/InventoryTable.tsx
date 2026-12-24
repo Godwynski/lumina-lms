@@ -8,6 +8,7 @@ import { BookDetailModal } from "@/components/catalog/BookDetailModal";
 import { getCategoryName } from "@/lib/utils";
 import type { Book } from "@/lib/types";
 import type { BookSortColumn } from "@/lib/catalog-sort";
+import styles from "./InventoryTable.module.css";
 
 interface InventoryTableProps {
   books: Book[];
@@ -31,9 +32,10 @@ export function InventoryTable({
       header: "Title",
       sort: columnSort?.("title"),
       mobileMain: true,
+      className: "min-w-[12rem]",
       accessor: (book) => (
         <div className="min-w-0">
-          <p className="font-semibold text-foreground line-clamp-1">{book.title}</p>
+          <p className="font-semibold text-foreground line-clamp-2">{book.title}</p>
           {book.location && (
             <p className="text-xs text-muted-foreground truncate">{book.location}</p>
           )}
@@ -128,6 +130,8 @@ export function InventoryTable({
         columns={columns}
         onRowClick={(book) => setSelectedBook(book)}
         emptyState={emptyState}
+        className={styles.root}
+        layoutClasses={{ compact: styles.compact, table: styles.table }}
       />
 
       {selectedBook && (

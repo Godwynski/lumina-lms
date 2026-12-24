@@ -186,7 +186,7 @@ export function OnboardingForm({ initialData, activeAccount = false }: Onboardin
               value={formData.patron_type}
               onValueChange={(val) => setFormData(prev => ({ ...prev, patron_type: val as "student" | "faculty" }))}
             >
-              <SelectTrigger id="patron_type" className="h-11 rounded-xl transition-all focus-visible:ring-primary/20">
+              <SelectTrigger id="patron_type" className="h-11 w-full rounded-xl transition-all focus-visible:ring-primary/20">
                 <SelectValue placeholder="Select patron type" />
               </SelectTrigger>
               <SelectContent className="rounded-xl">
@@ -207,7 +207,7 @@ export function OnboardingForm({ initialData, activeAccount = false }: Onboardin
               onValueChange={(val) => setFormData(prev => ({ ...prev, department: val }))}
               required
             >
-              <SelectTrigger id="program" className="h-11 rounded-xl transition-all focus-visible:ring-primary/20">
+              <SelectTrigger id="program" className="h-11 w-full rounded-xl transition-all focus-visible:ring-primary/20">
                 <SelectValue placeholder="Select your program" />
               </SelectTrigger>
               <SelectContent className="rounded-xl">
@@ -224,7 +224,7 @@ export function OnboardingForm({ initialData, activeAccount = false }: Onboardin
           <div className="pt-2">
             <Button 
               type="submit" 
-              className="w-full h-12 rounded-xl text-base font-bold group relative overflow-hidden bg-primary text-primary-foreground shadow-lg transition-all active:scale-[0.98]"
+              className="w-full h-12 rounded-xl px-2 text-base font-bold group relative overflow-hidden bg-primary text-primary-foreground shadow-lg transition-all active:scale-[0.98]"
               disabled={isSubmitting}
             >
               {isSubmitting ? (
@@ -237,12 +237,12 @@ export function OnboardingForm({ initialData, activeAccount = false }: Onboardin
               )}
             </Button>
           </div>
-          <div className="text-center pt-2">
+          <div className="text-center">
             <button
               type="button"
               onClick={() => logout()}
               disabled={isLoggingOut}
-              className="text-xs text-muted-foreground hover:text-foreground transition-colors font-medium"
+              className="inline-flex min-h-8 touch:min-h-11 items-center rounded-lg px-3 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
             >
               {isLoggingOut ? "Signing out..." : "Return to Landing Page"}
             </button>

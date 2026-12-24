@@ -59,8 +59,8 @@ export function DemoAccess({ demoLoginUrl }: { demoLoginUrl?: string }) {
   });
 
   if (demoLoginUrl) {
-    return <form method="post" action={demoLoginUrl} className="grid grid-cols-2 gap-3">{demoButtons}</form>;
+    return <form method="post" action={demoLoginUrl} className="grid grid-cols-1 min-[320px]:grid-cols-2 gap-3">{demoButtons}</form>;
   }
 
-  return <div className="grid grid-cols-2 gap-3">{demoButtons}</div>;
+  return <div className="grid grid-cols-1 min-[320px]:grid-cols-2 gap-3">{demoButtons}</div>;
 }

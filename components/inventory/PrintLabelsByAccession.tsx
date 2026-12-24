@@ -43,7 +43,7 @@ export function PrintLabelsByAccession({ range, onFindBook }: { range?: LabelRan
         {onFindBook && (
           <p className="text-muted-foreground">
             Looking for an accession number?{" "}
-            <button type="button" className="font-medium text-primary underline underline-offset-4" onClick={onFindBook}>Find a book in Inventory</button>
+            <button type="button" className="tap-area font-medium text-primary underline underline-offset-4" onClick={onFindBook}>Find a book in Inventory</button>
             {" "}and open Copies &amp; acquisition.
           </p>
         )}

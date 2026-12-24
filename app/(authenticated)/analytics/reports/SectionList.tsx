@@ -72,15 +72,15 @@ export function SectionList({ sections, activeId, report, onSelect, onChange, on
         const selected = section.id === activeId;
         const count = report?.sections.find(item => item.id === section.id)?.rowCount;
         return (
-          <li key={section.id} className={cn("flex items-center gap-1 pr-1", selected && "bg-primary/10")}>
+          <li key={section.id} className={cn("flex flex-wrap items-center gap-1 border-l-4 pr-1", selected ? "border-l-primary bg-primary/10" : "border-l-transparent")}>
             <button type="button" data-preview-section={section.id} aria-pressed={selected} aria-controls="section-preview"
-              className={cn("min-h-14 min-w-0 flex-1 border-l-4 px-2.5 py-2 text-left text-sm [overflow-wrap:anywhere] hover:bg-muted/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
-                selected ? "border-l-primary font-semibold" : "border-l-transparent font-medium")}
+              className={cn("min-h-14 min-w-0 flex-1 basis-32 px-2.5 py-2 text-left text-sm [overflow-wrap:anywhere] hover:bg-muted/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                selected ? "font-semibold" : "font-medium")}
               onClick={() => onSelect(section.id)}>
               {index + 1}. {name}
               {count !== undefined && <> <span className="block text-xs font-normal tabular-nums text-muted-foreground">{countLabel(section, count)}</span></>}
             </button>
-            <div className="flex shrink-0" role="group" aria-label={"Actions for " + name}>
+            <div className="ml-auto flex shrink-0" role="group" aria-label={"Actions for " + name}>
               <RowAction title="Move up" label={`Move ${name} up`} icon={ArrowUp} disabled={index === 0} onClick={() => move(index, -1)} />
               <RowAction title="Move down" label={`Move ${name} down`} icon={ArrowDown} disabled={index === sections.length - 1} onClick={() => move(index, 1)} />
               <RowAction title="Duplicate" label={`Duplicate ${name}`} icon={Copy} disabled={isFull}

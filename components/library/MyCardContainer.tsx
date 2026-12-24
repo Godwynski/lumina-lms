@@ -167,11 +167,11 @@ export default function MyCardContainer({ card }: { card: LibraryCard }) {
   return (
     <div className="relative w-full">
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+        <div className="min-w-0">
           <Badge className="mb-1 h-6 border-none bg-primary/15 px-2.5 text-2xs font-semibold uppercase tracking-wider text-primary">Official Library ID</Badge>
-          <h2 className="text-lg font-bold tracking-tight text-foreground">{card.fullName}</h2>
+          <h2 className="break-words text-lg font-bold tracking-tight text-foreground">{card.fullName}</h2>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 sm:shrink-0">
           <Button type="button" onClick={() => setShowBack((back) => !back)} variant="outline" size="sm" className="min-h-9 gap-1.5 text-xs font-semibold">
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             {showBack ? "Show card front" : "Show card back"}
@@ -215,8 +215,8 @@ export default function MyCardContainer({ card }: { card: LibraryCard }) {
 
       <Dialog open={isQrOpen} onOpenChange={setIsQrOpen}>
         <DialogContent className="flex max-w-[320px] flex-col items-center gap-4 rounded-2xl border border-border/20 bg-card p-6 text-center shadow-xl sm:max-w-[360px]">
-          <DialogHeader className="flex w-full flex-col items-center">
-            <DialogTitle className="text-lg font-black uppercase tracking-tight text-foreground">{card.fullName}</DialogTitle>
+          <DialogHeader className="flex w-full min-w-0 flex-col items-center px-8">
+            <DialogTitle className="break-words text-lg font-black uppercase tracking-tight text-foreground">{card.fullName}</DialogTitle>
             <DialogDescription className="mt-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Library Card QR</DialogDescription>
           </DialogHeader>
           <div className="flex h-48 w-48 items-center justify-center rounded-2xl border border-foreground/20 bg-white p-3 shadow-inner sm:h-56 sm:w-56">

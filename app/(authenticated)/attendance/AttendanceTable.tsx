@@ -68,7 +68,7 @@ export function AttendanceTable({
       header: "Date",
       className: "w-[130px]",
       cell: (record) => (
-        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <div className="flex items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground">
           <CalendarIcon className="size-3.5 shrink-0" aria-hidden="true" />
           <time dateTime={record.check_in_at}>{logDateFormatter.format(new Date(record.check_in_at))}</time>
         </div>
@@ -90,7 +90,7 @@ export function AttendanceTable({
       {
         header: "Check Out",
         sort: columnSort('checkout'),
-        className: "w-[210px]",
+        className: "w-[190px]",
         cell: (record) => (
           <div className="flex items-center gap-1.5 flex-wrap text-xs font-medium">
             {record.check_out_at ? (
@@ -135,7 +135,7 @@ export function AttendanceTable({
               {logDateFormatter.format(new Date(record.check_in_at))}
             </time>
           </header>
-          <dl className="grid grid-cols-2 gap-2">
+          <dl className="grid grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] gap-2">
             <div className="min-w-0 space-y-1">
               <dt className="text-xs text-muted-foreground">Check in</dt>
               <dd className="font-medium tabular-nums">

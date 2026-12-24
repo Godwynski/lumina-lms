@@ -10,7 +10,7 @@ export function Hint({ text, children }: { text: string; children: ReactElement 
     <TooltipProvider>
       <Tooltip>
         <TooltipTrigger asChild>{children}</TooltipTrigger>
-        <TooltipContent side="top" className="max-w-xs">{text}</TooltipContent>
+        <TooltipContent side="top">{text}</TooltipContent>
       </Tooltip>
     </TooltipProvider>
   );
@@ -33,7 +33,7 @@ export function InfoHint({ label, children }: { label: string; children: ReactNo
             <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </TooltipTrigger>
-        <TooltipContent side="top" className="max-w-xs">{children}</TooltipContent>
+        <TooltipContent side="top">{children}</TooltipContent>
       </Tooltip>
     </TooltipProvider>
   );

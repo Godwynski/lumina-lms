@@ -1,13 +1,12 @@
 'use client'
 
 import React from 'react'
-import { Search } from 'lucide-react'
 import { OverflowActionsMenu } from '@/components/common/OverflowActionsMenu'
+import { ToolbarSearchField } from '@/components/common/ToolbarSearchField'
 import { useNotifications, type Notification } from '@/hooks/use-notifications'
 import { NotificationList } from '@/components/notifications/NotificationList'
 import { NotificationDetailsDialog } from '@/components/notifications/NotificationDetailsDialog'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
 const TYPE_GROUPS: Record<string, Notification['type'][]> = {
@@ -96,6 +95,7 @@ export default function NotificationsPage() {
   const readNotifications = source.filter(n => n.is_read)
   const listLoading = loading || searching
   const listError = isSearching ? searchError : error
+  const noMatches = search ? 'No matches found. Try another search keyword.' : undefined
 
   const loadMoreButton = !isSearching && hasMore && !loading && (
     <div className="flex flex-col items-center gap-1 border-t border-border/40 p-3">
@@ -114,40 +114,39 @@ export default function NotificationsPage() {
     <>
       <Tabs defaultValue="all" className="w-full space-y-4">
         <div className="app-toolbar app-toolbar-row">
+          <div className="flex min-w-0 items-center justify-between gap-2 max-md:basis-full">
           <TabsList aria-label="Filter notifications" className="group-data-[orientation=horizontal]/tabs:h-auto">
-            <TabsTrigger value="all" className="min-h-11 min-w-[44px] md:min-w-0 md:min-h-0 px-2 sm:px-3 text-xs sm:text-sm">
+            <TabsTrigger value="all" className="touch:min-h-11 touch:min-w-11 px-2 sm:px-3 text-xs sm:text-sm">
               All
             </TabsTrigger>
-            <TabsTrigger value="unread" className="min-h-11 md:min-h-0 px-2 sm:px-3 text-xs sm:text-sm">
+            <TabsTrigger value="unread" className="touch:min-h-11 px-2 sm:px-3 text-xs sm:text-sm">
               Unread
               {unreadCount > 0 && (
                 <span className="ml-1.5 sm:ml-2 h-1.5 w-1.5 rounded-full bg-primary" aria-hidden="true" />
               )}
               {unreadCount > 0 && <span className="sr-only"> ({unreadCount})</span>}
             </TabsTrigger>
-            <TabsTrigger value="read" className="min-h-11 md:min-h-0 px-2 sm:px-3 text-xs sm:text-sm">
+            <TabsTrigger value="read" className="touch:min-h-11 px-2 sm:px-3 text-xs sm:text-sm">
               History
             </TabsTrigger>
           </TabsList>
 
           <OverflowActionsMenu
             label="Notification actions"
-            className="ml-auto lg:hidden"
+            className="xl:hidden"
             actions={[
               ...(unreadCount > 0 ? [{ id: 'clear-unread', label: 'Clear unread', onSelect: markAllAsRead }] : []),
               ...(hasRead ? [{ id: 'clear-read', label: 'Clear read', onSelect: handleClearRead }] : []),
             ]}
           />
-          <div className="app-toolbar-search max-sm:basis-full lg:ml-auto lg:max-w-80">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" aria-hidden="true" />
-            <Input
-              type="search"
-              maxLength={120}
-              aria-label="Search all notifications"
+          </div>
+          <div className="app-toolbar-search max-md:basis-40 xl:ml-auto xl:max-w-80">
+            <ToolbarSearchField
+              label="Search all notifications"
               placeholder="Filter events..."
-              className="app-toolbar-control h-11 pl-9 border-border/50"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={setSearch}
+              onClear={() => setSearch('')}
             />
           </div>
 
@@ -168,7 +167,7 @@ export default function NotificationsPage() {
               variant="outline"
               size="sm"
               onClick={markAllAsRead}
-              className="app-toolbar-control hidden h-11 shrink-0 px-3 lg:inline-flex"
+              className="app-toolbar-control hidden h-11 shrink-0 px-3 xl:inline-flex"
             >
               Clear unread
             </Button>
@@ -178,7 +177,7 @@ export default function NotificationsPage() {
               variant="outline"
               size="sm"
               onClick={handleClearRead}
-              className="app-toolbar-control hidden h-11 shrink-0 px-3 lg:inline-flex"
+              className="app-toolbar-control hidden h-11 shrink-0 px-3 xl:inline-flex"
             >
               Clear read
             </Button>
@@ -194,7 +193,7 @@ export default function NotificationsPage() {
                onOpen={handleOpen}
                error={listError}
                onRetry={() => void refresh()}
-               emptyMessage={search ? 'No matches found. Try another search keyword.' : "You're all caught up. Borrowing reminders and hold alerts will appear here."}
+               emptyMessage={noMatches ?? "You're all caught up. Borrowing reminders and hold alerts will appear here."}
              />
              {loadMoreButton}
           </TabsContent>
@@ -206,7 +205,7 @@ export default function NotificationsPage() {
                onOpen={handleOpen}
                error={listError}
                onRetry={() => void refresh()}
-               emptyMessage={!isSearching && olderUnread > 0 ? 'Load older notifications to see the rest.' : 'No unread notifications right now.'}
+               emptyMessage={noMatches ?? (olderUnread > 0 ? 'Load older notifications to see the rest.' : 'No unread notifications right now.')}
              />
              {loadMoreButton}
           </TabsContent>
@@ -218,7 +217,7 @@ export default function NotificationsPage() {
                onOpen={handleOpen}
                error={listError}
                onRetry={() => void refresh()}
-               emptyMessage="No read notification history yet."
+               emptyMessage={noMatches ?? 'No read notification history yet.'}
              />
              {loadMoreButton}
           </TabsContent>

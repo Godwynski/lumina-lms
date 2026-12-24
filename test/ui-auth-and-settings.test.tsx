@@ -1010,7 +1010,10 @@ describe('Auth & Settings UI Components', () => {
       const emailNode = Array.from(container.querySelectorAll('dd')).find((dd) =>
         dd.textContent?.includes('demo.bautista.20220271@alabang.sti.edu.ph')
       );
-      expect(emailNode).toHaveClass('break-all');
+      // A long address wraps before the "@", never in the middle of a word.
+      expect(emailNode).toHaveClass('break-words');
+      expect(emailNode).not.toHaveClass('break-all');
+      expect(emailNode?.querySelector('wbr')?.nextSibling?.textContent).toBe('@alabang.sti.edu.ph');
     });
 
     it('ProfileSection uses two responsive equal-height cards, shrink-0 side icons, and displays department', async () => {

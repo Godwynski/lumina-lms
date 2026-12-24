@@ -485,6 +485,8 @@ describe('Mobile Layout & Progressive Disclosure Behavioral Tests', () => {
     expect(dates.className).toContain('max-sm:hidden');
     expect(dates.className).not.toMatch(/(^|\s)hidden(\s|$)/);
     expect(dates.className).toContain('sm:flex');
+    // Side by side only where both dates and their calendar icons fit.
+    expect(dates).toHaveClass('date-pair');
 
     const toggle = toolbar.querySelector('button[aria-label="Filter by date"]') as HTMLButtonElement;
     expect(toggle.className).toContain('sm:hidden');
@@ -629,7 +631,7 @@ describe('Mobile Layout & Progressive Disclosure Behavioral Tests', () => {
     expect(filterButton).toHaveTextContent(/^Filters$/);
   });
 
-  it('UserDetailClient mobile overflow menu shows Archive only for super_admin and hides it for librarian', async () => {
+  it('UserDetailClient shows its actions as plain buttons at every size, and Archive only to super_admin', async () => {
     const targetUser: User = {
       id: 'u-2',
       name: 'Maria Clara',
@@ -649,30 +651,18 @@ describe('Mobile Layout & Progressive Disclosure Behavioral Tests', () => {
     const libHandle = await renderClient(
       <UserDetailClient initialUser={targetUser} currentRole="librarian" />
     );
-    const libTrigger = libHandle.container.querySelector(
-      'button[aria-label="More user actions"]'
-    ) as HTMLButtonElement;
-    await pressKey(libTrigger, 'Enter');
-    const libMenuTexts = Array.from(document.body.querySelectorAll('[role="menuitem"]')).map((m) =>
-      m.textContent?.trim()
-    );
-    expect(libMenuTexts).toContain('Other Information');
-    expect(libMenuTexts).not.toContain('Archive');
-    await pressKey(document.body.querySelector('[role="menu"]') as HTMLElement, 'Escape');
+    const otherInfo = findButtonByText(libHandle.container, 'Other Information');
+    expect(otherInfo).toBeInTheDocument();
+    expect(otherInfo).not.toHaveClass('hidden');
+    expect(findButtonByText(libHandle.container, 'Archive')).toBeUndefined();
     libHandle.unmount();
 
     const adminHandle = await renderClient(
       <UserDetailClient initialUser={targetUser} currentRole="super_admin" />
     );
-    const adminTrigger = adminHandle.container.querySelector(
-      'button[aria-label="More user actions"]'
-    ) as HTMLButtonElement;
-    await pressKey(adminTrigger, 'Enter');
-    const archiveMenuItem = Array.from(document.body.querySelectorAll('[role="menuitem"]')).find((m) =>
-      m.textContent?.includes('Archive')
-    ) as HTMLElement;
-    expect(archiveMenuItem).toBeDefined();
-    await clickElement(archiveMenuItem);
+    const archive = findButtonByText(adminHandle.container, 'Archive')!;
+    expect(archive).not.toHaveClass('hidden');
+    await clickElement(archive);
     expect(document.body).toHaveTextContent('Archive Identity');
   });
 
@@ -688,7 +678,7 @@ describe('Mobile Layout & Progressive Disclosure Behavioral Tests', () => {
     expect(items.map((i) => i.textContent?.trim())).toEqual(['Export']);
   });
 
-  it('CategoryManagement keeps Add Category available and starts bulk editing from the compact menu', async () => {
+  it('CategoryManagement keeps Add Category available and starts bulk editing with one tap', async () => {
     const { container } = await renderClient(
       <CategoryManagement initialCategories={[{ id: 'c1', name: 'Science', slug: 'science', is_active: true }]} />
     );
@@ -701,10 +691,9 @@ describe('Mobile Layout & Progressive Disclosure Behavioral Tests', () => {
     expect(document.body.querySelector('[role="dialog"]')).toHaveTextContent('Add Category');
     await pressKey(document.activeElement, 'Escape');
 
-    await pressKey(container.querySelector('button[aria-label="Category actions"]'), 'Enter');
-    const menuItem = document.body.querySelector('[role="menuitem"]');
-    expect(menuItem).toHaveTextContent('Bulk Management');
-    await clickElement(menuItem);
+    // One tap at every width: no menu to open first.
+    expect(container.querySelector('[aria-haspopup="menu"]')).toBeNull();
+    await clickElement(bulkBtn);
     expect(findButtonByText(container, 'Save Changes')).toBeDisabled();
     expect(findButtonByText(container, 'Discard')).toBeInTheDocument();
   });
@@ -805,7 +794,8 @@ describe('Mobile Layout & Progressive Disclosure Behavioral Tests', () => {
       await new Promise((r) => setTimeout(r, 30));
     });
 
-    const desktopTableWrapper = container.querySelector('div.hidden.lg\\:block');
+    // The table needs 1280px beside the sidebar; narrower screens get the list.
+    const desktopTableWrapper = container.querySelector('div.hidden.xl\\:block');
     expect(desktopTableWrapper?.querySelector('table')).toBeInTheDocument();
 
     const toggleBtn = container.querySelector('[role="list"][aria-label="Audit entries"] button[aria-expanded]') as HTMLButtonElement;

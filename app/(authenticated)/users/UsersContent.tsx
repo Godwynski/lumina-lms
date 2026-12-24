@@ -21,6 +21,9 @@ import { TableSortSelect } from "@/components/common/TableSort";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { RoleBadge, ROLE_LABELS } from "@/components/common/RoleBadge";
 import { bustAvatarCache } from "@/lib/utils/avatar-cache";
+import { EmailText } from "@/components/common/EmailText";
+import tableStyles from "@/components/users/user-tables.module.css";
+import { cn } from "@/lib/utils";
 import type { UserRole } from "@/lib/auth-helpers";
 import type { User } from "@/lib/types";
 import { getUsers, type UserDirectorySort } from "@/lib/actions/users";
@@ -83,15 +86,17 @@ export function UsersContent({ users: initialUsers, count, currentRole, initialT
     {
       header: "User",
       sort: columnSort("name"),
+      // Takes what the other columns leave, so long names wrap instead of widening the table.
+      className: "w-full max-w-0",
       cell: (user) => (
         <div className="flex items-center gap-3">
           <Avatar className="h-8 w-8">
             <AvatarImage src={bustAvatarCache(user.avatarUrl, user.updatedAt)} alt={user.name} className="object-cover" />
             <AvatarFallback>{user.name.charAt(0)}</AvatarFallback>
           </Avatar>
-          <div className="min-w-0">
-            <Link href={`/users/${user.id}`} className="block truncate font-medium text-foreground underline-offset-2 hover:underline after:absolute after:inset-0">{user.name}</Link>
-            <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+          <div className="min-w-0 break-words">
+            <Link href={`/users/${user.id}`} className="block font-medium text-foreground underline-offset-2 hover:underline after:absolute after:inset-0">{user.name}</Link>
+            <p className="break-words text-xs text-muted-foreground"><EmailText email={user.email} /></p>
           </div>
         </div>
       )
@@ -104,6 +109,7 @@ export function UsersContent({ users: initialUsers, count, currentRole, initialT
     },
     {
       header: "Role",
+      className: "whitespace-nowrap",
       cell: (user) => <RoleBadge role={user.role} />
     },
     {
@@ -123,13 +129,13 @@ export function UsersContent({ users: initialUsers, count, currentRole, initialT
   return (
     <>
       <AdminTableShell
-        className="min-h-[calc(100vh-120px)]"
+        className={cn("min-h-[calc(100vh-120px)]", tableStyles.area)}
         feedback={
           error ? <div role="alert" className="status-danger rounded-lg px-3 py-2 text-sm">{error instanceof Error ? error.message : "Failed to load users"}</div> : null
         }
         controls={(
           <div className="app-toolbar-row w-full">
-            <div className="app-toolbar-search sm:max-w-md">
+            <div className="app-toolbar-search max-sm:basis-full">
               <ToolbarSearchField
                 label="Search users by name or email"
                 placeholder="Search by name or email"
@@ -142,7 +148,7 @@ export function UsersContent({ users: initialUsers, count, currentRole, initialT
               <SheetTrigger asChild>
                 <Button
                   variant="outline"
-                  className="app-toolbar-control max-w-full shrink-0 gap-2 px-3.5"
+                  className="app-toolbar-control max-w-full shrink-0 gap-2 px-3.5 max-sm:grow"
                 >
                   <SlidersHorizontal size={14} aria-hidden="true" />
                   <span>Filters</span>
@@ -177,7 +183,7 @@ export function UsersContent({ users: initialUsers, count, currentRole, initialT
               </SheetContent>
             </Sheet>
             <TableSortSelect
-              className="md:hidden"
+              className={cn(tableStyles.sort, "max-sm:grow")}
               options={sortOptions}
               value={sort}
               onChange={(value) => changeSort(value as UserDirectorySort)}
@@ -203,6 +209,7 @@ export function UsersContent({ users: initialUsers, count, currentRole, initialT
             isLoading={isLoading && users.length === 0}
             rowClassName="relative"
             noBorder
+            layoutClasses={{ compact: tableStyles.compact, table: tableStyles.table }}
             renderMobileRow={(user) => (
               <div className="flex items-start gap-3">
                 <Avatar className="h-10 w-10 shrink-0">
@@ -210,15 +217,15 @@ export function UsersContent({ users: initialUsers, count, currentRole, initialT
                   <AvatarFallback>{user.name.charAt(0)}</AvatarFallback>
                 </Avatar>
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <Link href={`/users/${user.id}`} className="block truncate font-medium text-foreground text-sm underline-offset-2 hover:underline after:absolute after:inset-0">{user.name}</Link>
+                  <div className="flex items-start justify-between gap-2">
+                    <Link href={`/users/${user.id}`} className="min-w-0 break-words font-medium text-foreground text-sm underline-offset-2 hover:underline after:absolute after:inset-0">{user.name}</Link>
                     <StatusBadge status={user.status} />
                   </div>
-                  <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+                  <p className="break-words text-xs text-muted-foreground"><EmailText email={user.email} /></p>
                   <div className="mt-2 flex items-center flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
                     <RoleBadge role={user.role} />
-                    <span className="font-mono">{user.student_id || "No ID"}</span>
-                    <span className="truncate">{user.department}</span>
+                    <span className="min-w-0 break-words font-mono">{user.student_id || "No ID"}</span>
+                    <span className="min-w-0 break-words">{user.department}</span>
                   </div>
                 </div>
               </div>

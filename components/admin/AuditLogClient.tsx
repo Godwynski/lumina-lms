@@ -87,7 +87,7 @@ export function AuditLogClient() {
         controls={
           <div className="flex w-full flex-col gap-3">
             <div className="app-toolbar-row w-full">
-              <div className="app-toolbar-search lg:max-w-md">
+              <div className="app-toolbar-search">
                 <ToolbarSearchField
                   label="Search audit records"
                   placeholder="Search records, names, or actions…"
@@ -96,11 +96,11 @@ export function AuditLogClient() {
                   onClear={() => updateUrl({ query: search.clear() })}
                 />
               </div>
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-2 max-sm:basis-full">
                 <Button
                   variant={dialogFilterCount > 0 ? "secondary" : "outline"}
                   onClick={() => setOpenDialog("filters")}
-                  className={cn("app-toolbar-control gap-2 px-3.5", dialogFilterCount > 0 && "border-primary/20 bg-primary/10 text-primary hover:bg-primary/15")}
+                  className={cn("app-toolbar-control gap-2 px-3.5 max-sm:grow", dialogFilterCount > 0 && "border-primary/20 bg-primary/10 text-primary hover:bg-primary/15")}
                 >
                   <SlidersHorizontal aria-hidden="true" />
                   <span>Filters</span>
@@ -108,7 +108,7 @@ export function AuditLogClient() {
                     <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-bold text-primary-foreground">{dialogFilterCount}</span>
                   )}
                 </Button>
-                <TableSortSelect value={sort} onChange={changeSort} options={sortOptions} className="lg:hidden" />
+                <TableSortSelect value={sort} onChange={changeSort} options={sortOptions} className="shrink-0 max-sm:order-last max-sm:grow xl:hidden" />
                 <OverflowActionsMenu
                   label="Audit log actions"
                   className="lg:hidden"
@@ -130,7 +130,7 @@ export function AuditLogClient() {
                   <button
                     key={key}
                     type="button"
-                    className="min-h-11 rounded-lg border px-3 py-1.5 text-xs hover:bg-muted sm:min-h-0"
+                    className="rounded-lg border px-3 py-1.5 text-xs hover:bg-muted touch:min-h-11"
                     aria-label={`Remove ${name.toLowerCase()} filter`}
                     onClick={() => updateUrl({ [key]: "" })}
                   >

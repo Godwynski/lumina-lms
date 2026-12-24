@@ -116,7 +116,7 @@ export function TestEmailTool() {
 
   return (
     <Tool title="Email Configuration Test" description="Sends one real email to check the mail server settings, credentials and delivery.">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
         <Input type="email" maxLength={254} placeholder="Recipient email address" aria-label="Recipient email address"
           value={email} onChange={(event) => setEmail(event.target.value)} className="sm:max-w-64" />
         <Select value={type} onValueChange={setType}>

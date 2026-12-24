@@ -174,12 +174,12 @@ export function ReportBuilder({ datasets, accountId, initialDates }: {
         <header className="contents xl:sticky xl:top-16 xl:z-10 xl:flex xl:items-center xl:justify-between xl:gap-6 xl:rounded-t-xl xl:border-b xl:bg-card xl:px-5 xl:py-4">
           <div className="flex min-w-0 items-center justify-between gap-3 p-4 pb-3 xl:justify-start xl:p-0">
             <h2 ref={heading} tabIndex={-1} className="min-w-0 text-xl font-semibold tracking-tight outline-none [overflow-wrap:anywhere]">{config.title || "Untitled report"}</h2>
-            <Button type="button" variant="outline" size="sm" disabled={exporting} onClick={() => {
+            <Button type="button" variant="outline" size="sm" className="shrink-0" disabled={exporting} onClick={() => {
               setReportOpen(false);
               setAddingSection(false);
             }}>Change report</Button>
           </div>
-          <div aria-label="Report export" role="group" className="max-xl:sticky max-xl:bottom-0 max-xl:z-20 max-xl:order-last max-xl:rounded-b-xl max-xl:border-t max-xl:bg-card max-xl:px-4 max-xl:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-xl:pt-3 xl:shrink-0">
+          <div aria-label="Report export" role="group" className="max-xl:bottom-0 max-xl:z-20 [@media(min-height:600px)]:max-xl:sticky max-xl:order-last max-xl:rounded-b-xl max-xl:border-t max-xl:bg-card max-xl:px-4 max-xl:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-xl:pt-3 xl:shrink-0">
             <div className="flex items-center gap-2 max-[359px]:flex-col max-[359px]:items-stretch xl:justify-end">
               <div role="group" aria-label="File format" className="flex shrink-0 rounded-lg border bg-muted/50 p-0.5 max-[359px]:grid max-[359px]:grid-cols-3">
                 {(["excel", "pdf", "csv"] as const).map(value => (
@@ -187,7 +187,7 @@ export function ReportBuilder({ datasets, accountId, initialDates }: {
                     title={FORMATS[value].scope} onClick={() => {
                       setFormat(value);
                       setExportMessage(undefined);
-                    }} className={cn("min-h-9 rounded-md px-2.5 sm:px-3", toggleClass,
+                    }} className={cn("min-h-9 rounded-md px-2.5 touch:min-h-11 sm:px-3", toggleClass,
                       value === format ? "bg-primary/15 font-semibold text-foreground" : "text-muted-foreground hover:text-foreground")}>
                     {FORMATS[value].label}
                   </button>
@@ -208,7 +208,7 @@ export function ReportBuilder({ datasets, accountId, initialDates }: {
         <div role="group" aria-label="Report view" className="mx-4 mb-4 grid grid-cols-2 rounded-lg border bg-muted/50 p-0.5 xl:hidden">
           {(["preview", "setup"] as const).map(value => (
             <button key={value} type="button" data-report-pane={value} aria-pressed={pane === value} onClick={() => setPane(value)}
-              className={cn("min-h-10 rounded-md", toggleClass,
+              className={cn("min-h-10 rounded-md touch:min-h-11", toggleClass,
                 pane === value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}>
               {value === "preview" ? "Preview" : "Settings"}
             </button>

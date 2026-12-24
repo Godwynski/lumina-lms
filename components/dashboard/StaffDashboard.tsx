@@ -70,8 +70,8 @@ export function StaffDashboard({ stats, card }: StaffDashboardProps) {
                     <Icon size={15} aria-hidden="true" />
                   </span>
                   <span className="min-w-0">
-                    <span className="block truncate text-xs font-semibold text-foreground">{label}</span>
-                    <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                    <span className="block text-xs font-semibold text-foreground">{label}</span>
+                    <span className="mt-0.5 block text-xs text-muted-foreground">
                       <span className="font-semibold text-foreground">{count}</span> {detail}
                     </span>
                   </span>
@@ -112,7 +112,7 @@ export function StaffDashboard({ stats, card }: StaffDashboardProps) {
         {stats.recentBooks.length === 0 ? (
           <p className="py-4 text-center text-xs font-medium text-muted-foreground">No recent additions</p>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 2xl:grid-cols-5">
             {stats.recentBooks.map((book) => (
               <CardButton
                 key={book.id}
@@ -126,8 +126,8 @@ export function StaffDashboard({ stats, card }: StaffDashboardProps) {
                   <BookCover src={book.cover_url} sizes="36px" className="transition-transform duration-300 group-hover:scale-105" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold text-foreground transition-colors group-hover:text-primary">{book.title}</span>
-                  <span className="mt-0.5 block truncate text-xs text-muted-foreground">{book.author}</span>
+                  <span className="line-clamp-2 break-words text-sm font-semibold text-foreground transition-colors group-hover:text-primary">{book.title}</span>
+                  <span className="mt-0.5 line-clamp-2 break-words text-xs text-muted-foreground">{book.author}</span>
                 </span>
               </CardButton>
             ))}
@@ -146,7 +146,7 @@ export function StaffDashboard({ stats, card }: StaffDashboardProps) {
               type="button"
               aria-expanded={showCard}
               onClick={() => setShowCard((shown) => !shown)}
-              className="inline-flex min-h-11 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:min-h-8"
+              className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground touch:min-h-11"
             >
               {showCard ? 'Hide card' : 'Show card'}
               <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', showCard && 'rotate-180')} aria-hidden="true" />

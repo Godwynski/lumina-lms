@@ -145,7 +145,7 @@ export function StudentCatalogClient({
       variant="ghost"
       controls={
         <div className="app-toolbar-row w-full">
-          <div className="app-toolbar-search max-lg:basis-full">
+          <div className="app-toolbar-search max-md:basis-full">
             <ToolbarSearchField
               label="Search the catalog"
               placeholder="Search by title, author, or ISBN..."
@@ -157,7 +157,7 @@ export function StudentCatalogClient({
           </div>
 
           {/* Mobile compact filter + view bar */}
-          <div className="app-toolbar-row flex-1 lg:hidden">
+          <div className="app-toolbar-row flex-1 md:flex-none lg:hidden">
             <Sheet>
               <SheetTrigger asChild>
                 <Button
@@ -165,7 +165,7 @@ export function StudentCatalogClient({
                   variant="outline"
                   aria-label={activeFilterCount > 0 ? `Catalog filters (${activeFilterCount} active)` : "Catalog filters"}
                   className={cn(
-                    "app-toolbar-control flex-1 min-w-0 justify-between border-border/50 bg-background px-3.5",
+                    "app-toolbar-control flex-1 min-w-0 justify-center border-border/50 bg-background px-3.5",
                     activeFilterCount > 0 && "border-primary/30 bg-primary/5 text-primary"
                   )}
                 >
@@ -243,7 +243,7 @@ export function StudentCatalogClient({
                             variant={isSelected ? 'default' : 'outline'}
                             aria-pressed={isSelected}
                             onClick={() => toggleCategory(category.id)}
-                            className="h-11 rounded-xl px-4 text-xs font-bold"
+                            className="h-auto min-h-11 max-w-full whitespace-normal rounded-xl py-2 px-4 text-xs font-bold"
                           >
                             {category.name}
                           </Button>

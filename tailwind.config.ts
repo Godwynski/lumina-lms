@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import plugin from "tailwindcss/plugin";
 import tailwindcssAnimate from "tailwindcss-animate";
 
 export default {
@@ -95,5 +96,9 @@ export default {
       },
     },
   },
-  plugins: [tailwindcssAnimate],
+  plugins: [
+    tailwindcssAnimate,
+    // Phone width, or a finger at any width: a tablet needs 44px targets as much as a phone does.
+    plugin(({ addVariant }) => addVariant("touch", "@media (max-width: 639.98px), (pointer: coarse)")),
+  ],
 } satisfies Config;

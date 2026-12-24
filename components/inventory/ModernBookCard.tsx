@@ -46,7 +46,7 @@ export function ModernBookCard({ book, priority = false, canManage = true }: Mod
                 <h2 className="line-clamp-2 text-sm font-bold leading-tight text-foreground transition-colors group-hover:text-primary">
                   {book.title}
                 </h2>
-                <p className="mt-1 truncate text-xs font-semibold text-muted-foreground">by {book.author}</p>
+                <p className="mt-1 line-clamp-2 break-words text-xs font-semibold text-muted-foreground">by {book.author}</p>
               </div>
 
               <dl className="space-y-1.5 text-xs">
@@ -55,7 +55,7 @@ export function ModernBookCard({ book, priority = false, canManage = true }: Mod
                   { icon: Layers, label: 'ISBN', value: book.isbn },
                   { icon: Tag, label: 'Call no.', value: book.dewey_decimal },
                 ].map(({ icon: Icon, label, value }) => value && (
-                  <div key={label} className="flex items-baseline gap-2">
+                  <div key={label} className="flex items-start gap-2">
                     <dt className="flex shrink-0 items-center gap-1.5 font-medium text-muted-foreground">
                       <Icon size={12} aria-hidden="true" /> {label}:
                     </dt>

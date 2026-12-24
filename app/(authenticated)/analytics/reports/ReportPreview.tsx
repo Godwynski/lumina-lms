@@ -119,7 +119,7 @@ export function ReportPreview({ report, format, sample = true }: { report: Repor
                 <div className="print:break-inside-avoid"><ReportChart section={section} interactive={sample} /></div>
                 {sample && (
                   <details data-chart-data>
-                    <summary className="min-h-10 cursor-pointer rounded px-1 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">View as table</summary>
+                    <summary className="min-h-10 touch:min-h-11 cursor-pointer rounded px-1 py-2 touch:py-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">View as table</summary>
                     <ReportTable section={section} rows={rows} interactive />
                   </details>
                 )}

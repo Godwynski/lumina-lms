@@ -201,10 +201,10 @@ function EditBookForm({ book, onChanged, onArchived, onClose }: Omit<BookInfoPan
 
         <fieldset disabled={busy !== null} className="min-w-0">
           <legend className="mb-3 text-sm font-semibold">Catalog details</legend>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6 [&_label]:text-sm">
-            {textField('title', 'Title', MAX_BOOK_TITLE_LENGTH, 'sm:col-span-2 lg:col-span-6')}
-            {textField('author', 'Author', 255, 'lg:col-span-2')}
-            <FieldGroup label="Category" className="min-w-0 lg:col-span-2">
+          <div className="grid gap-3 sm:grid-cols-2 [&_label]:text-sm">
+            {textField('title', 'Title', MAX_BOOK_TITLE_LENGTH, 'sm:col-span-2')}
+            {textField('author', 'Author', 255, '')}
+            <FieldGroup label="Category" className="min-w-0">
               <Select value={draft.category_id || 'none'} disabled={busy !== null} onValueChange={(value) => change({ category_id: value === 'none' ? '' : value })}>
                 <SelectTrigger className={cn('min-h-11 w-full', FIELD_CLASS)}>
                   <SelectValue placeholder="Select a category" />
@@ -215,10 +215,10 @@ function EditBookForm({ book, onChanged, onArchived, onClose }: Omit<BookInfoPan
                 </SelectContent>
               </Select>
             </FieldGroup>
-            <FieldGroup label="Book type" className="min-w-0 lg:col-span-3">
+            <FieldGroup label="Book type" className="min-w-0">
               <BookTypeSelect isFiction={draft.is_fiction} className={cn('min-h-11 w-full', FIELD_CLASS)} onChange={(is_fiction) => change({ is_fiction })} />
             </FieldGroup>
-            <FieldGroup label="Published year" className="min-w-0 sm:col-span-2 lg:col-span-2">
+            <FieldGroup label="Published year" className="min-w-0">
               <Input
                 type="number"
                 inputMode="numeric"
@@ -230,7 +230,7 @@ function EditBookForm({ book, onChanged, onArchived, onClose }: Omit<BookInfoPan
                 className={FIELD_CLASS}
               />
             </FieldGroup>
-            <FieldGroup label="ISBN" className="min-w-0 lg:col-span-3">
+            <FieldGroup label="ISBN" className="min-w-0">
               <Input
                 value={draft.isbn}
                 readOnly={Boolean(book.isbn)}
@@ -240,11 +240,11 @@ function EditBookForm({ book, onChanged, onArchived, onClose }: Omit<BookInfoPan
                 className={cn(FIELD_CLASS, book.isbn && 'bg-muted/40 text-muted-foreground')}
               />
             </FieldGroup>
-            {textField('dewey_decimal', 'Call number', 40, 'lg:col-span-3')}
-            {textField('edition', 'Edition or volume', 120, 'lg:col-span-3', 'e.g. 2nd or Vol 1')}
-            {textField('publisher', 'Publisher', 255, 'lg:col-span-3')}
-            {textField('author_number', 'Author number', 40, 'lg:col-span-3', 'e.g. M37c')}
-            {textField('copyright_text', 'Copyright (if not a single year)', 40, 'lg:col-span-3', 'e.g. 1998-99')}
+            {textField('dewey_decimal', 'Call number', 40, '')}
+            {textField('edition', 'Edition or volume', 120, '', 'e.g. 2nd or Vol 1')}
+            {textField('publisher', 'Publisher', 255, '')}
+            {textField('author_number', 'Author number', 40, '', 'e.g. M37c')}
+            {textField('copyright_text', 'Copyright (if not a single year)', 40, '', 'e.g. 1998-99')}
           </div>
         </fieldset>
 

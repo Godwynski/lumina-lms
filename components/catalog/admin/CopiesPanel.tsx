@@ -88,7 +88,7 @@ export function CopiesPanel({ book, copies, canManage, onChanged }: CopiesPanelP
         <h3 className="text-base font-semibold">
           Physical copies <span className="ml-1 text-sm font-normal tabular-nums text-muted-foreground">({copies?.length ?? 0})</span>
         </h3>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
           {printable.length > 1 && (
             <QRPrinterModal
               bookTitle={book.title}
@@ -102,7 +102,7 @@ export function CopiesPanel({ book, copies, canManage, onChanged }: CopiesPanelP
             </Button>
           )}
           <Select value={filter} onValueChange={(status) => { setFilter(status); setChosenPage(1); }}>
-            <SelectTrigger aria-label="Filter copies by status" className="h-11 w-auto min-w-32 rounded-lg border-border bg-card text-sm shadow-none">
+            <SelectTrigger aria-label="Filter copies by status" className="h-11 w-auto min-w-32 rounded-lg max-sm:flex-1 border-border bg-card text-sm shadow-none">
               <SelectValue />
             </SelectTrigger>
             <SelectContent className="border-border/40 shadow-xl">
@@ -195,7 +195,7 @@ function CopyRow({ book, copy, canManage, expanded, notice, onOpen, onClose, onA
           </div>
         </div>
 
-        <div className="flex max-w-full flex-wrap gap-2">
+        <div className="flex max-w-full flex-wrap gap-2 max-sm:w-full max-sm:[&>*]:flex-auto">
           {canManage && (
             <Button
               type="button"

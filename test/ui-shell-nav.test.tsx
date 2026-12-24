@@ -535,7 +535,7 @@ describe('B1 Shell, Nav & Tokens', () => {
     expect(badge?.className).toContain('rounded-lg');
     expect(btn?.className).toContain('rounded-lg');
     expect(btn?.className).toContain('h-9');
-    // Small on a computer, still a full 44px target on a phone.
-    expect(container.querySelector('[aria-label="Remove"]')).toHaveClass('h-7', 'w-7', 'max-sm:min-h-11', 'max-sm:min-w-11');
+    // Small on a computer, still a full 44px target on a phone or tablet.
+    expect(container.querySelector('[aria-label="Remove"]')).toHaveClass('h-7', 'w-7', 'touch:min-h-11', 'touch:min-w-11');
   });
 });

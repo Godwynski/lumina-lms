@@ -79,13 +79,13 @@ export function AuditLogFilterDialog({ open, onOpenChange, filters, onChange, on
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[min(85dvh,760px)] flex-col gap-0 overflow-hidden rounded-2xl border-border/40 p-0 sm:max-w-2xl">
+      <DialogContent className="flex max-h-[min(85dvh,760px)] flex-col gap-0 overflow-hidden rounded-2xl border-border/40 p-0 sm:max-w-2xl [@media(max-height:500px)]:block [@media(max-height:500px)]:overflow-y-auto">
         <DialogHeader className="shrink-0 border-b border-border/30 px-5 py-5 pr-12 sm:px-6">
           <DialogTitle className="text-lg font-semibold">Advanced Audit Filters</DialogTitle>
           <DialogDescription className="text-sm">Combine filters to find a precise history. Results update automatically.</DialogDescription>
         </DialogHeader>
 
-        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
+        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6 [@media(max-height:500px)]:overflow-visible">
           <section className="space-y-3" aria-labelledby="audit-subject-heading">
             <h3 id="audit-subject-heading" className="text-sm font-semibold">Book and student</h3>
             <div className="grid items-start gap-3 sm:grid-cols-2">

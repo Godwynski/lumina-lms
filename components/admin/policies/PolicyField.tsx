@@ -40,16 +40,29 @@ function PolicyHeading({ config, htmlFor, modified }: { config: PolicyConfig; ht
   const Icon = ICONS[config.icon as keyof typeof ICONS] ?? HelpCircle;
   const { type, min, max } = config.validation;
   const range = type !== "number" ? "" : min === max ? "Fixed by the school. " : `Allowed range: ${min} – ${max}. `;
+  // The "?" stays on the same line as the last word of the label.
+  const cut = config.label.lastIndexOf(" ") + 1;
   return (
     <div className="flex min-w-0 flex-1 items-start gap-3">
       <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-border/50 bg-muted/40 text-muted-foreground">
         <Icon size={18} aria-hidden="true" />
       </div>
       <div className="min-w-0 flex-1 space-y-1">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <h2 className="text-sm font-semibold text-foreground"><label htmlFor={htmlFor}>{config.label}</label></h2>
-          {(range || config.example) && <InfoHint label={`About ${config.label}`}>{range}{config.example}</InfoHint>}
-          {modified && <Badge variant="secondary">Modified</Badge>}
+        <div>
+          <h2 aria-label={config.label} className="inline text-sm font-semibold text-foreground">
+            <label htmlFor={htmlFor}>
+              {config.label.slice(0, cut)}
+              <span className="whitespace-nowrap">
+                {config.label.slice(cut)}
+                {(range || config.example) && (
+                  <span className="ml-1.5 inline-block align-middle font-normal">
+                    <InfoHint label={`About ${config.label}`}>{range}{config.example}</InfoHint>
+                  </span>
+                )}
+              </span>
+            </label>
+          </h2>
+          {modified && <Badge variant="secondary" className="ml-1.5 align-middle">Modified</Badge>}
         </div>
         <p className="max-w-xl text-xs leading-relaxed text-muted-foreground">{config.description}</p>
       </div>

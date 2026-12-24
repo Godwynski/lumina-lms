@@ -106,7 +106,7 @@ export function QRPrinterModal({ qrString, accessionNumber, labels, bookTitle, t
             {triggerLabel}
           </Button>
         </DialogTrigger>
-        <DialogContent className="z-[10000] sm:max-w-md max-h-[90vh] overflow-y-auto">
+        <DialogContent className="z-[10000] flex max-h-[90dvh] flex-col overflow-y-auto sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{items.length > 1 ? `Print ${items.length} QR Labels` : 'Print QR Label'}</DialogTitle>
             <DialogDescription>
@@ -114,14 +114,14 @@ export function QRPrinterModal({ qrString, accessionNumber, labels, bookTitle, t
             </DialogDescription>
           </DialogHeader>
 
-          <div className="flex flex-col items-center justify-center space-y-4 py-4">
+          <div className="flex min-h-32 flex-1 flex-col items-center space-y-4 overflow-y-auto py-2">
             <div className="flex flex-wrap justify-center gap-3">{items.map((item) => label(item, 'border rounded-lg'))}</div>
             <p className="text-sm text-muted-foreground text-center">
               Load adhesive sticker paper into your printer before continuing.
             </p>
           </div>
 
-          <div className="flex justify-end space-x-2">
+          <div className="flex shrink-0 justify-end space-x-2">
             <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
             <Button onClick={() => window.print()}>{items.length > 1 ? 'Print Labels' : 'Print Label'}</Button>
           </div>

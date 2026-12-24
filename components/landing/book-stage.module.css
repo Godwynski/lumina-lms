@@ -36,6 +36,7 @@
 .cards { list-style: none; margin: 0; padding: 0; }
 .card { display: flex; flex-direction: column; padding-block: 1.25rem; border-top: 1px solid hsl(var(--border) / 0.6); }
 .card:first-child { border-top: 0; padding-top: 0.5rem; }
+@media (min-width: 768px) { .card:first-child { padding-top: 1.25rem; } }
 .card:last-child { padding-bottom: 0.5rem; }
 @media (min-width: 640px) { .card { padding-block: 1.5rem; } }
 .ico { display: none; }
@@ -239,4 +240,20 @@
   .card p { margin-top: 4px; font-size: 13px; }
   .caption { bottom: 6svh; }
   .cta { bottom: 3.5svh; }
+}
+
+/* Short, wide windows: the row of cards sits higher than the heading has room for, so the cards get shorter. */
+@media (prefers-reduced-motion: no-preference) and (scripting: enabled) and (min-height: 560px) and (max-height: 680px) and (min-width: 768px) {
+  .card { --cw: clamp(224px, 26vw, 278px); min-height: 0; padding: 12px 14px 14px; }
+  .card:first-child, .card:last-child { padding: 12px 14px 14px; }
+  .ico { display: none; }
+  .n { margin-top: 0; }
+  .card h3 { font-size: 15px; }
+  .card p { margin-top: 5px; font-size: 12.5px; line-height: 1.4; }
+}
+
+/* Narrow tablets: the chapter names would sit on top of the third card, so only the dots show. */
+@media (min-width: 768px) and (max-width: 879.98px) {
+  .hud { right: 10px; }
+  .hud span { display: none; }
 }

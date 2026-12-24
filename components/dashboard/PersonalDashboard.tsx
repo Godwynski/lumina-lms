@@ -70,7 +70,7 @@ export function PersonalDashboard({ card, deskPermissions, borrows, reservations
     <div className="relative flex flex-col gap-6 overflow-x-clip">
       <LiveActivityTicker />
 
-      <Card className="space-y-4 overflow-hidden rounded-xl border border-border/20 bg-card/30 p-5 shadow-sm sm:p-7">
+      <Card className="space-y-4 overflow-hidden rounded-xl border border-border/20 bg-card/30 p-3 shadow-sm sm:p-7">
         <LazyMyCard card={card} />
         {activeVisit && (
           <div className="flex items-center justify-between rounded-xl border border-green-500/20 bg-green-500/[0.03] px-3 py-2.5">

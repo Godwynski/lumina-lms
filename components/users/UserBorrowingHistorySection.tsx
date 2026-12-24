@@ -9,6 +9,7 @@ import { StatusBadge } from "@/components/common/StatusBadge";
 import { Badge } from "@/components/ui/badge";
 import { getUserBorrowingHistory, type BorrowingRecord } from "@/lib/actions/history";
 import { formatDisplayDate } from "@/lib/utils";
+import tableStyles from "./user-tables.module.css";
 
 export interface UserBorrowingHistoryData {
   records: BorrowingRecord[];
@@ -124,12 +125,14 @@ export function UserBorrowingHistorySection({
       header: "Title",
       sort: columnSort("title"),
       mobileMain: true,
+      // Takes what the other columns leave, so long titles wrap instead of widening the table.
+      className: "w-full max-w-0",
       accessor: (record) => (
-        <div className="min-w-0">
-          <p className="text-xs font-bold text-foreground truncate max-w-[240px]">
+        <div className="min-w-0 break-words">
+          <p className="text-xs font-bold text-foreground">
             {record.books?.title || "Unknown Title"}
           </p>
-          <p className="text-[11px] text-muted-foreground truncate max-w-[240px]">
+          <p className="text-[11px] text-muted-foreground">
             {record.books?.author || "Unknown Author"}
           </p>
         </div>
@@ -174,10 +177,11 @@ export function UserBorrowingHistorySection({
           {error}
         </p>
       )}
-      <TableSortSelect value={sort} onChange={changeSort} options={[...SORT_OPTIONS]} className="mb-2 md:hidden" />
-      <div aria-busy={isLoading}>
+      <div aria-busy={isLoading} className={tableStyles.area}>
+        <TableSortSelect value={sort} onChange={changeSort} options={[...SORT_OPTIONS]} className={`mb-2 ${tableStyles.sort}`} />
         <LuminaTable
           data={records}
+          layoutClasses={{ compact: tableStyles.compact, table: tableStyles.table }}
           columns={columns}
           isLoading={isLoading && records.length === 0}
           totalCount={totalCount}

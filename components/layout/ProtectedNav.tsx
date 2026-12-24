@@ -133,10 +133,10 @@ export function ProtectedNav({ user }: { user?: AccountUser | null }) {
   return (
     <Sidebar>
       <SidebarHeader className="flex h-16 shrink-0 flex-row items-center gap-4 px-4 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
-        <SidebarTrigger className="hidden h-8 w-8 shrink-0 text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground md:flex" />
+        <SidebarTrigger className="hidden h-8 w-8 shrink-0 text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground touch:h-11 touch:w-11 lg:flex" />
         <Link
           href="/dashboard"
-          className="flex shrink-0 items-center gap-3 group-data-[collapsible=icon]:hidden"
+          className="flex shrink-0 items-center gap-3 group-data-[collapsible=icon]:hidden touch:min-h-11"
           onClick={() => setOpenMobile(false)}
         >
           <Logo size={20} className="shrink-0 scale-90" />

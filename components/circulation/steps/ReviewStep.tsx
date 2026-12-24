@@ -51,7 +51,7 @@ export function ReviewStep({
 
       <div className="grid gap-4 md:grid-cols-[1.2fr_1fr]">
         <div className="space-y-4">
-          <div className="rounded-2xl border border-border/20 bg-muted/10 p-5 space-y-5">
+          <div className="rounded-2xl border border-border/20 bg-muted/10 p-5 space-y-5 h-full">
             <div className="flex items-center gap-4">
               <div className="h-10 w-10 rounded-full bg-primary/5 flex items-center justify-center border border-primary/10">
                 <User className="h-5 w-5 text-primary" />
@@ -67,7 +67,7 @@ export function ReviewStep({
                  <ShieldAlert className="h-3 w-3" />
                  Patron ID
                </p>
-               <p className="mt-1 font-mono text-xl font-bold tracking-widest text-foreground">
+               <p className="mt-1 break-words font-mono text-base font-bold tracking-wide text-foreground min-[400px]:text-xl min-[400px]:tracking-widest">
                  {studentId}
                </p>
             </div>}

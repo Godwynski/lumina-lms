@@ -38,7 +38,7 @@ interface AcquisitionFieldsProps {
 
 export function CopyAcquisitionFields({ value, onChange, disabled }: AcquisitionFieldsProps) {
   return (
-    <fieldset disabled={disabled} className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3">
+    <fieldset disabled={disabled} className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(10.5rem,100%),1fr))] gap-3">
       <FieldGroup label="Acquisition method">
         <CopyLifecycleSelect value={value.method ?? ''} onChange={(event) => {
           const method = event.target.value === 'PURCHASED' ? 'PURCHASED' : event.target.value === 'DONATED' ? 'DONATED' : null;

@@ -120,7 +120,7 @@ export function TemplatesPanel({ config, template, disabled, usesDates, update, 
       </summary>
       <div className="space-y-3 border-t p-3">
         <p className="text-sm text-muted-foreground">Templates save this setup for your account in this browser.</p>
-        {usesDates && <label className="flex items-start gap-2 text-sm">
+        {usesDates && <label className="flex items-start gap-2 text-sm touch:min-h-11">
           <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-primary" checked={rollingDates}
             onChange={event => setRollingDates(event.target.checked)} />
           Use the last 30 days when opened. Section overrides keep their dates.

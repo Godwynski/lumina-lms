@@ -80,8 +80,8 @@ export function CatalogTable({
     return (
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold text-foreground">{book.title}</p>
-          <p className="truncate text-xs text-muted-foreground">{book.author}</p>
+          <p className="line-clamp-2 break-words text-sm font-semibold text-foreground">{book.title}</p>
+          <p className="line-clamp-2 break-words text-xs text-muted-foreground">{book.author}</p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {reserved && (
@@ -106,7 +106,7 @@ export function CatalogTable({
         return (
           <div className="min-w-0 flex items-center gap-2">
             <div className="min-w-0">
-              <p className="font-semibold text-foreground line-clamp-1">{book.title}</p>
+              <p className="font-semibold text-foreground line-clamp-2 break-words">{book.title}</p>
               {book.section && (
                 <p className="text-xs text-muted-foreground">{book.section}</p>
               )}

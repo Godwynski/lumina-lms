@@ -13,7 +13,7 @@ export function MainHeader() {
   return (
     <header className="sticky top-0 z-40 flex min-h-14 min-w-0 shrink-0 items-center border-b border-border bg-background/90 backdrop-blur-md md:min-h-16 md:border-border/50 md:bg-background/60 md:backdrop-blur-2xl print:hidden">
       <div className="app-content-frame flex items-center gap-1 md:gap-4">
-        <SidebarTrigger className="size-11 shrink-0 md:hidden" />
+        <SidebarTrigger className="size-11 shrink-0 lg:hidden" />
         <div className="flex min-w-0 flex-1 items-center">
           <div inert={!isCollapsed}
             className={cn(
@@ -23,7 +23,7 @@ export function MainHeader() {
                 : "max-w-0 opacity-0 -translate-x-8 mr-0 pointer-events-none"
             )}
           >
-            <Link href="/dashboard" className="flex items-center gap-3.5 shrink-0 group">
+            <Link href="/dashboard" className="flex items-center gap-3.5 shrink-0 group touch:min-h-11">
               <div className="relative">
                 <Logo size={20} className="scale-90 shrink-0 group-hover:scale-100 transition-transform duration-300" />
                 <div className="absolute -inset-1 bg-primary/10 rounded-full blur-md opacity-0 group-hover:opacity-100 transition-opacity" />

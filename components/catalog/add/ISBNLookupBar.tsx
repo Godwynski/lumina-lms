@@ -19,7 +19,7 @@ export function ISBNLookupBar({
   isbnLoading,
 }: ISBNLookupBarProps) {
   return (
-    <div className="space-y-3 rounded-xl border border-border/50 bg-muted/20 p-5">
+    <div className="space-y-3 rounded-xl border border-border/50 bg-muted/20 p-4 sm:p-5">
       <div className="flex items-center gap-2 text-foreground">
         <Search className="w-4 h-4 text-primary" aria-hidden="true" />
         <span className="text-sm font-semibold">ISBN Quick Lookup</span>

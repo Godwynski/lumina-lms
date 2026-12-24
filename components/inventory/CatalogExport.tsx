@@ -176,7 +176,7 @@ export function CatalogExport({ filters, filterSummary, onReport, choice, onChoi
       </section>}
 
       {choice === "labels" ? <div className="border-t pt-3">{labels}</div> : <div className="flex flex-wrap items-center gap-2 border-t pt-3">
-        <Button type="button" className="min-h-11 w-full sm:w-auto" disabled={disabled} onClick={() => void download?.()}>
+        <Button type="button" className="h-auto min-h-11 w-full whitespace-normal py-2 sm:w-auto" disabled={disabled} onClick={() => void download?.()}>
           {running && running !== "Report preview" ? <Loader2 className="animate-spin" /> : <Download />}
           {running && running !== "Report preview" ? "Preparing download…" : downloadLabel}
         </Button>

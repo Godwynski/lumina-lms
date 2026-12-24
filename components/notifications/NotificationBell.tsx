@@ -72,7 +72,7 @@ export function NotificationBell() {
           {unreadCount > 0 && (
             <button
               type="button"
-              className="text-xs font-semibold text-primary hover:text-primary/80 transition-colors"
+              className="shrink-0 touch:min-h-11 text-xs font-semibold text-primary hover:text-primary/80 transition-colors"
               onClick={markAllAsRead}
             >
               Mark all read
@@ -99,7 +99,7 @@ export function NotificationBell() {
         <div className="p-3 bg-muted/5">
           <Link 
             href="/notifications" onClick={() => setMenuOpen(false)}
-            className="block w-full py-2 text-xs font-semibold text-muted-foreground hover:text-primary transition-colors text-center"
+            className="flex w-full items-center justify-center py-2 touch:min-h-11 text-xs font-semibold text-muted-foreground hover:text-primary transition-colors text-center"
           >
             Expand Activity Log
           </Link>

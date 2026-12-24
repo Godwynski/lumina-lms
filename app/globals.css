@@ -156,6 +156,11 @@ body [data-sonner-toaster][data-sonner-theme="light"] {
     @apply min-h-11 min-w-0 items-center gap-1 rounded-lg border border-border/50 bg-muted/30 px-1 py-0.5;
   }
 
+  /* Two date fields, side by side only where each one has room for the full date and its calendar icon. */
+  .date-pair {
+    @apply grid grid-cols-[repeat(auto-fit,minmax(min(9rem,100%),1fr))] gap-2 touch:grid-cols-[repeat(auto-fit,minmax(min(10rem,100%),1fr))];
+  }
+
   /* A small link or icon that a finger can still hit: the area reaches past what is drawn. */
   .tap-area {
     @apply relative after:absolute after:-inset-2.5 after:content-[''];

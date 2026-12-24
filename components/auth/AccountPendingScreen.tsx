@@ -69,7 +69,7 @@ export function AccountPendingScreen({
               If you think this is a mistake, visit the Library Circulation Desk and ask a librarian to review your account.
             </p>
           </CardContent>
-          <CardFooter className="flex flex-col gap-3 pb-8 px-8">
+          <CardFooter className="flex flex-col gap-3 pb-8 px-4 min-[360px]:px-8">
             <Button
               variant="outline"
               className="w-full h-11 rounded-xl font-semibold"
@@ -136,7 +136,7 @@ export function AccountPendingScreen({
           </div>
         </CardHeader>
         
-        <CardContent className="space-y-6 pt-4">
+        <CardContent className="space-y-6 px-3 pt-4 min-[360px]:px-6">
           <div className="space-y-4">
             <h4 className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground text-center px-4">
               Verification Protocol
@@ -162,7 +162,7 @@ export function AccountPendingScreen({
               ].map((step, idx) => (
                 <div 
                   key={idx}
-                  className="flex gap-4 p-4 rounded-xl bg-muted/40 border border-border/50 group transition-all hover:bg-muted hover:border-primary/20"
+                  className="flex gap-3 p-3 min-[360px]:gap-4 min-[360px]:p-4 rounded-xl bg-muted/40 border border-border/50 group transition-all hover:bg-muted hover:border-primary/20"
                 >
                   <div className="shrink-0 w-10 h-10 rounded-lg bg-background flex items-center justify-center border group-hover:border-primary/30 transition-colors shadow-sm">
                     <step.icon className="w-5 h-5 text-primary" />
@@ -186,7 +186,7 @@ export function AccountPendingScreen({
           </div>
         </CardContent>
 
-        <CardFooter className="flex flex-col gap-3 pb-8 px-8">
+        <CardFooter className="flex flex-col gap-3 pb-8 px-4 min-[360px]:px-8">
           <div className="grid grid-cols-2 gap-3 w-full">
             <Button 
               variant="outline" 

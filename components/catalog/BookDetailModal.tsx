@@ -202,7 +202,7 @@ function BookDetailModalContent({ bookId, open, onOpenChange, variant, initialDa
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent showCloseButton={false} onCloseAutoFocus={onCloseAutoFocus} className={cn(
         'flex flex-col gap-0 overflow-hidden border-border bg-background p-0 text-foreground',
-        'max-sm:inset-0 max-sm:h-[100dvh] max-sm:max-h-none max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none',
+        'max-sm:inset-0 max-sm:w-full max-sm:h-[100dvh] max-sm:max-h-none max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none',
         isInventory ? 'sm:max-w-[min(calc(100%_-_2rem),58rem)]' : 'sm:max-w-[min(calc(100%_-_2rem),40rem)]'
       )}>
         <DialogHeader className="flex shrink-0 flex-row items-center justify-between gap-3 border-b border-border bg-card px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 text-left sm:px-6">

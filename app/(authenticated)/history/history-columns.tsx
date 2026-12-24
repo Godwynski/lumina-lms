@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { Calendar, CheckCircle2, Clock, Loader2 } from "lucide-react";
 import { BookCover } from "@/components/common/BookCover";
 import type { LuminaColumn } from "@/components/common/LuminaTable";
@@ -37,17 +38,22 @@ function BookConditionLines({ record }: { record: BorrowingRecord }) {
   return (
     <div className="flex flex-col gap-0.5 text-xs text-muted-foreground" data-testid="book-condition">
       {atBorrow && (
-        <span className="line-clamp-2" title={atBorrow}>
+        <span className="line-clamp-4" title={atBorrow}>
           Condition when borrowed: <span className="font-medium text-foreground">{atBorrow}</span>
         </span>
       )}
       {atReturn && (
-        <span className="line-clamp-2" title={atReturn}>
+        <span className="line-clamp-4" title={atReturn}>
           Condition when returned: <span className="font-medium text-foreground">{atReturn}</span>
         </span>
       )}
     </div>
   );
+}
+
+/** An ID made from a name ("FAC.ERNESTO.GATDULA") wraps after a dot, not in the middle of a word. */
+function PatronId({ id }: { id: string }) {
+  return id.split(".").map((part, index) => <Fragment key={index}>{index > 0 && <>.<wbr /></>}{part}</Fragment>);
 }
 
 interface HistoryColumnOptions {
@@ -82,9 +88,7 @@ export function historyColumns({
                   {record.profiles.full_name || "Unknown User"}
                 </button> : <span className="text-xs font-bold">Unknown User</span>}
                 <span className="text-xs text-muted-foreground">
-                  {record.profiles?.student_id ||
-                    record.profiles?.email?.split("@")[0] ||
-                    "No ID"}
+                  <PatronId id={record.profiles?.student_id || record.profiles?.email?.split("@")[0] || "No ID"} />
                 </span>
               </div>
             ),
@@ -104,14 +108,14 @@ export function historyColumns({
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <p className="truncate text-sm font-semibold text-foreground">
+              <p className="line-clamp-2 break-words text-sm font-semibold text-foreground">
                 {record.books?.title || "Unknown Title"}
               </p>
               {record.status?.toUpperCase() === 'RETURNED' && (
                 <CheckCircle2 size={14} className="text-emerald-500 shrink-0" />
               )}
             </div>
-            <p className="truncate text-xs text-muted-foreground">
+            <p className="line-clamp-2 break-words text-xs text-muted-foreground">
               {record.books?.author || "Internal Entity"}
             </p>
           </div>
@@ -122,7 +126,7 @@ export function historyColumns({
     ...(isSettlementsTab
       ? [
           {
-            header: "Fine Amount",
+            header: "Fine Amount", headerClassName: "w-[11%]",
             accessor: (record: BorrowingRecord) => (
               <span className="text-xs font-semibold text-foreground tabular-nums">
                 ₱{Number(record.fine_amount ?? 0).toFixed(2)}
@@ -130,16 +134,16 @@ export function historyColumns({
             ),
           },
           {
-            header: "Resolution",
+            header: "Resolution", headerClassName: "w-[11%]",
             accessor: (record: BorrowingRecord) => (
               <ResolutionBadge resolution={record.fine_resolution} />
             ),
           },
           {
-            header: "Remarks",
+            header: "Remarks", headerClassName: "w-[20%]",
             accessor: (record: BorrowingRecord) => (
               <span
-                className="block max-w-[240px] truncate text-xs text-muted-foreground"
+                className="line-clamp-4 max-w-[240px] break-words text-xs text-muted-foreground"
                 title={record.fine_remarks || undefined}
               >
                 {record.fine_remarks || "—"}
@@ -147,9 +151,9 @@ export function historyColumns({
             ),
           },
           {
-            header: "Settled Date",
+            header: "Settled Date", headerClassName: "w-[13%]",
             accessor: (record: BorrowingRecord) => (
-              <span className="text-xs font-medium text-foreground whitespace-nowrap">
+              <span className="text-xs font-medium text-foreground">
                 {record.fine_settled_at ? formatDisplayDate(record.fine_settled_at) : "—"}
               </span>
             ),
@@ -163,13 +167,13 @@ export function historyColumns({
             accessor: (record: BorrowingRecord) => (
               <div className="flex items-center gap-2">
                 <Calendar size={14} className="text-muted-foreground shrink-0" />
-                <span className="text-xs font-medium text-foreground whitespace-nowrap">{formatDisplayDate(record.borrowed_at)}</span>
+                <span className="min-w-0 text-xs font-medium text-foreground">{formatDisplayDate(record.borrowed_at)}</span>
               </div>
             ),
           },
           {
             header: "Timeline",
-            headerClassName: "w-[17%]",
+            headerClassName: "w-[20%]",
             sort: { direction: sortDirection("due"), onToggle: () => toggleSort("due") },
             accessor: (record: BorrowingRecord) => {
               const overdue = isOverdue(record);
@@ -177,12 +181,12 @@ export function historyColumns({
                 <div className="flex flex-col gap-1">
                   <div className="flex items-center gap-2">
                     <Clock size={14} className={cn("text-muted-foreground shrink-0", overdue && "text-destructive")} />
-                    <span className={cn("text-xs font-medium whitespace-nowrap", overdue ? "text-destructive font-semibold" : "text-foreground")}>
+                    <span className={cn("min-w-0 text-xs font-medium", overdue ? "text-destructive font-semibold" : "text-foreground")}>
                       Due {formatDisplayDate(record.due_date)}
                     </span>
                   </div>
                   {record.returned_at && (
-                    <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700 sm:whitespace-nowrap">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
                       <CheckCircle2 size={12} strokeWidth={2.5} />
                       Returned {formatDisplayDate(record.returned_at)}
                     </div>
@@ -205,7 +209,7 @@ export function historyColumns({
             : [
                 {
                   header: "Penalty",
-                  headerClassName: "w-[19%]",
+                  headerClassName: "w-[16%]",
                   accessor: (record: BorrowingRecord) => {
                     const fine = Number(record.fine_amount ?? 0);
                     if (fine <= 0) {

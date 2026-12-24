@@ -31,7 +31,7 @@ export function StudentBookCard({ book, priority, reservedInfo, onReserveSuccess
                     {book.title}
                   </button>
                 </h2>
-                <p className="mt-1 truncate text-xs font-semibold text-muted-foreground">by {book.author}</p>
+                <p className="mt-1 line-clamp-2 break-words text-xs font-semibold text-muted-foreground">by {book.author}</p>
               </div>
 
               <div className="flex min-h-5 flex-wrap items-center gap-1.5">

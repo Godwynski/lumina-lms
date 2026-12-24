@@ -115,7 +115,7 @@ export function BookDetailsForm({
               onKeyDown={blockNonIntegerKeys}
               onChange={event => onUpdate({ published_year: sanitizeIntegerInput(event.target.value, 4) })}
               placeholder="When available from the ISBN lookup"
-              className={UNIFIED_INPUT_CLASS}
+              className={cn(UNIFIED_INPUT_CLASS, "placeholder:text-xs xl:placeholder:text-sm")}
             />
           </FieldGroup>
 
@@ -165,7 +165,7 @@ export function BookDetailsForm({
             />
           </FieldGroup>
 
-          <FieldGroup label="Author number" className={hideIsbnField ? "md:col-span-2" : undefined}>
+          <FieldGroup label="Author number">
             <Input value={formData.author_number} maxLength={40} onChange={e => onUpdate({ author_number: e.target.value })} placeholder="e.g. M37c" className={UNIFIED_INPUT_CLASS} />
           </FieldGroup>
 

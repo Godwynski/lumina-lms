@@ -19,14 +19,14 @@ export function AttendanceScanner({ desk }: { desk: AttendanceDesk }) {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button type="button" variant="outline" aria-label="Scan QR" title="Scan QR"
+        <Button type="button" variant="outline" aria-label="Scan QR"
           className={cn("app-toolbar-control", toolbarStyles.scanButton)} disabled={desk.isProcessing}>
           <Camera aria-hidden="true" />
-          <span className={toolbarStyles.wideLabel}>Scan QR</span>
+          <span>Scan QR</span>
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-4 sm:max-w-md sm:p-6">
-        <DialogHeader className="text-center w-full pb-1">
+        <DialogHeader className="w-full px-6 pb-1 text-center">
           <DialogTitle className="text-base font-bold flex items-center justify-center gap-2">
             <ScanLine className="w-4 h-4 text-primary" aria-hidden="true" />
             Gate Attendance Scanner
@@ -101,7 +101,7 @@ function ScannerPanel({ desk: { mode, setMode, isProcessing, isBlocked, warning,
         ))}
       </div>
 
-      <div className="relative aspect-square max-w-[280px] mx-auto w-full overflow-hidden rounded-xl border border-border bg-muted/30">
+      <div className="relative aspect-square max-w-[min(280px,50dvh)] mx-auto w-full overflow-hidden rounded-xl border border-border bg-muted/30">
         <div id={scannerId} className="h-full w-full [&>video]:object-cover [&>video]:h-full [&>video]:w-full" />
         <div aria-hidden="true" className="absolute inset-0 pointer-events-none border-[12px] border-background/20 rounded-2xl" />
 

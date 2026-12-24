@@ -1,0 +1,20 @@
+/* Six columns need about 52rem; in anything narrower each book is a card. */
+.root {
+  container: inventory-table / inline-size;
+}
+
+@media screen {
+  .root .table {
+    display: none;
+  }
+
+  @container inventory-table (min-width: 52rem) {
+    .root .compact {
+      display: none;
+    }
+
+    .root .table {
+      display: table;
+    }
+  }
+}

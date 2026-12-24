@@ -1,7 +1,8 @@
-import type { KeyboardEventHandler } from "react";
+import { useRef, type KeyboardEventHandler } from "react";
 import { Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 
 interface ToolbarSearchFieldProps {
   label: string;
@@ -20,6 +21,8 @@ export function ToolbarSearchField({
   onClear,
   onKeyDown,
 }: ToolbarSearchFieldProps) {
+  const input = useRef<HTMLInputElement>(null);
+
   return (
     <>
       <Search
@@ -27,6 +30,7 @@ export function ToolbarSearchField({
         aria-hidden="true"
       />
       <Input
+        ref={input}
         type="search"
         maxLength={120}
         aria-label={label}
@@ -34,7 +38,7 @@ export function ToolbarSearchField({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={onKeyDown}
-        className="app-toolbar-control w-full border-border/50 bg-background pl-9 pr-11"
+        className={cn("app-toolbar-control w-full border-border/50 bg-background pl-9", value ? "pr-11" : "pr-3")}
       />
       {value && (
         <Button
@@ -42,8 +46,12 @@ export function ToolbarSearchField({
           variant="ghost"
           size="icon"
           aria-label="Clear search"
-          className="absolute right-0 top-1/2 size-9 sm:right-1 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-          onClick={onClear}
+          className="absolute right-0 top-1/2 size-9 touch:size-11 sm:right-1 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+          onClick={() => {
+            onClear();
+            // This button goes away, so keep the cursor in the field.
+            input.current?.focus();
+          }}
         >
           <X className="h-3.5 w-3.5" aria-hidden="true" />
         </Button>

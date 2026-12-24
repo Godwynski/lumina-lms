@@ -76,7 +76,7 @@ export function AddCopiesForm({ bookId, onAdded, onClose }: { bookId: string; on
             className="h-9 w-24"
           />
         </FieldGroup>
-        <FieldGroup label="First accession number (optional)" className="min-w-0 flex-1 sm:max-w-64">
+        <FieldGroup label="First accession number (optional)" className="min-w-48 flex-1 sm:max-w-64">
           <Input
             value={firstAccession}
             maxLength={20}

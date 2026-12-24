@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { MAX_PROGRAM_LENGTH, MAX_PROGRAMS, parseProgramList } from "@/lib/actions/policy-constants";
 
-const PLACEHOLDER = "e.g. BS Information Technology";
+const PLACEHOLDER = "e.g. BS Computer Science";
 
 /** Same rule as the server: names differing only in letter case are one program. */
 const programKey = (name: string) => name.trim().toLowerCase();
@@ -139,7 +139,7 @@ export function IdentityListManager({ value, initialValue, onChange, disabled }:
         <ul className="grid gap-2.5">
           {programs.map((program, index) => (
             <li key={`${program}-${index}`} className="flex items-center gap-2 rounded-xl border border-border/60 bg-card p-2 pl-3.5">
-              <span className="min-w-0 truncate text-sm font-semibold text-foreground">{program}</span>
+              <span className="min-w-0 break-words text-sm font-semibold text-foreground">{program}</span>
               {!savedPrograms.includes(program) && <Badge variant="secondary">New</Badge>}
               <div className="ml-auto flex shrink-0 items-center gap-1">
                 <Hint text="Rename this academic program.">

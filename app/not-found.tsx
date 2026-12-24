@@ -9,8 +9,8 @@ export default function NotFound() {
   const [loading, setLoading] = useState<string | null>(null);
 
   return (
-    <main className="flex min-h-[80vh] flex-col items-center justify-center px-4 text-center">
-      <div className="relative mb-8 flex h-20 w-20 items-center justify-center rounded-3xl bg-muted text-muted-foreground shadow-sm ring-1 ring-border/50">
+    <main className="flex min-h-[80vh] flex-col items-center justify-center px-4 py-8 text-center">
+      <div className="relative mb-8 [@media(max-height:480px)]:mb-4 flex h-20 w-20 items-center justify-center rounded-3xl bg-muted text-muted-foreground shadow-sm ring-1 ring-border/50">
         <Search size={40} aria-hidden="true" />
         <div className="absolute -inset-1 animate-pulse rounded-3xl bg-muted/50" />
       </div>
@@ -24,7 +24,7 @@ export default function NotFound() {
       </p>
 
       {/* asChild keeps each action a single native link (no button inside a link). */}
-      <div className="mt-10 flex flex-col items-center gap-3 sm:flex-row">
+      <div className="mt-10 [@media(max-height:480px)]:mt-6 flex flex-col items-center gap-3 sm:flex-row">
         <Button
           asChild
           size="lg"
@@ -52,7 +52,7 @@ export default function NotFound() {
         </Button>
       </div>
 
-      <div className="mt-16 text-xs font-medium text-muted-foreground uppercase tracking-widest">
+      <div className="mt-16 [@media(max-height:480px)]:mt-8 text-xs font-medium text-muted-foreground uppercase tracking-widest">
         Lumina Library Systems
       </div>
     </main>

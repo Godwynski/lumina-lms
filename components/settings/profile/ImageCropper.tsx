@@ -71,7 +71,7 @@ export function ImageCropper({ image, onCropComplete, onCancel }: ImageCropperPr
   return (
     <Dialog open={!!image} onOpenChange={(open) => !open && onCancel()}>
       <DialogContent className="sm:max-w-md bg-background/95 backdrop-blur-xl border-border/40 p-0 max-h-[90dvh] overflow-y-auto rounded-[2rem]">
-        <DialogHeader className="p-6 pb-0">
+        <DialogHeader className="p-6 pb-0 pr-12">
           <DialogTitle className="text-xl font-black uppercase tracking-tight">Adjust Profile Photo</DialogTitle>
           <DialogDescription>Use the direction buttons to position your photo, then adjust the zoom.</DialogDescription>
         </DialogHeader>

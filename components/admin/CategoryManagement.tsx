@@ -4,7 +4,6 @@ import { startTransition, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Edit3, Layers, Plus, Save, X } from "lucide-react";
 import { toast } from "sonner";
-import { OverflowActionsMenu } from "@/components/common/OverflowActionsMenu";
 import { Button } from "@/components/ui/button";
 import { sendJson } from "@/lib/send-json";
 import { toSlug } from "@/lib/utils";
@@ -102,7 +101,7 @@ export function CategoryManagement({ initialCategories }: { initialCategories: C
             {categories.length} Registered {categories.length === 1 ? "Category" : "Categories"}
           </h2>
         </div>
-        <div className="flex w-full flex-wrap items-center gap-2 lg:w-auto">
+        <div className="flex flex-wrap items-center gap-2">
           {drafts ? (
             <>
               {changed.length > 0 && <span className="text-xs font-medium text-primary">{changed.length} changed</span>}
@@ -113,13 +112,8 @@ export function CategoryManagement({ initialCategories }: { initialCategories: C
             </>
           ) : (
             <>
-              <Button variant="outline" size="sm" className="hidden lg:inline-flex" onClick={() => setDrafts({})}><Edit3 /> Bulk Management</Button>
-              <Button size="sm" className="flex-1 lg:flex-none" onClick={() => openDialog()}><Plus /> Add Category</Button>
-              <OverflowActionsMenu
-                label="Category actions"
-                className="lg:hidden"
-                actions={[{ id: "bulk-management", label: "Bulk Management", icon: Edit3, onSelect: () => setDrafts({}) }]}
-              />
+              <Button variant="outline" size="sm" onClick={() => setDrafts({})}><Edit3 /> Bulk Management</Button>
+              <Button size="sm" onClick={() => openDialog()}><Plus /> Add Category</Button>
             </>
           )}
         </div>

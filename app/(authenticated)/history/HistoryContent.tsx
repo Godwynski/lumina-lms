@@ -87,7 +87,7 @@ function FilterTabs({ label, options, value, onChange, className }: {
           aria-pressed={value === option.key}
           onClick={() => onChange(option.key)}
           className={cn(
-            "min-h-11 min-w-11 shrink-0 whitespace-nowrap rounded-lg px-3.5 text-xs font-semibold transition-colors sm:h-9 sm:min-h-0 sm:min-w-0 sm:px-3",
+            "h-9 shrink-0 whitespace-nowrap rounded-lg px-3 text-xs font-semibold transition-colors touch:min-h-11 touch:min-w-11 touch:px-3.5",
             value === option.key ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
           )}
         >
@@ -228,7 +228,7 @@ export default function HistoryContent({
   const controls = (
     <div className={cn("flex w-full flex-col print:hidden", canExport ? "gap-2" : "gap-2.5 sm:gap-3")}>
       <div className="app-toolbar-row">
-        <div className="app-toolbar-search flex items-center gap-2 max-lg:basis-full">
+        <div className="app-toolbar-search flex items-center gap-2 max-md:basis-full">
           <form
             onSubmit={(event) => { event.preventDefault(); update({ q: search.flush() }); }}
             className="relative min-w-0 flex-1"
@@ -244,7 +244,7 @@ export default function HistoryContent({
           {canExport && (
             <OverflowActionsMenu
               label="History report actions"
-              className="lg:hidden"
+              className="xl:hidden"
               actions={[
                 { id: "export-history", label: isExporting ? "Exporting..." : "Export (.xlsx)", icon: Download, disabled: isExporting, onSelect: () => void exportExcel() },
                 { id: "print-history", label: "Print", icon: Printer, onSelect: () => window.print() },
@@ -256,7 +256,7 @@ export default function HistoryContent({
           aria-label="Borrowing status"
           value={chosenStatus}
           onChange={(event) => changeStatus(event.currentTarget.value)}
-          className="app-toolbar-control min-w-28 flex-1 border border-border bg-background pl-3 pr-7 lg:hidden"
+          className="app-toolbar-control w-auto shrink-0 grow border border-border bg-background pl-3 pr-7 md:grow-0 lg:hidden"
         >
           {STATUS_TABS.map((tab) => <option key={tab.key} value={tab.key}>{tab.key === "all" ? "All statuses" : tab.label}</option>)}
         </select>
@@ -264,35 +264,31 @@ export default function HistoryContent({
           value={sortOptions.some((option) => option.value === currentSort) ? currentSort : defaultSort}
           onChange={changeSort}
           options={sortOptions}
-          className="md:hidden"
+          className="grow md:grow-0 xl:hidden"
         />
         <FilterTabs label="Borrowing status" options={STATUS_TABS} value={chosenStatus} onChange={changeStatus} className="hidden lg:flex" />
+        {canExport && (
+          <div className="hidden items-center gap-2 xl:flex">
+            <Button type="button" variant="outline" size="sm" disabled={isExporting} onClick={exportExcel} className="app-toolbar-control gap-1.5">
+              {isExporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+              Export (.xlsx)
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => window.print()} className="app-toolbar-control gap-1.5">
+              <Printer className="h-3.5 w-3.5" />
+              Print
+            </Button>
+          </div>
+        )}
       </div>
 
-      {(isSettlementsTab || canExport) && (
-        <div className={cn("flex flex-wrap items-center gap-3", !isSettlementsTab && "hidden lg:flex")}>
-          {isSettlementsTab && (
-            <FilterTabs
-              label="Filter settlements by resolution"
-              options={RESOLUTION_FILTERS}
-              value={chosenResolution}
-              onChange={(next) => update({ resolution: next })}
-              className="flex-wrap"
-            />
-          )}
-          {canExport && (
-            <div className="ml-auto hidden flex-wrap items-center gap-2 lg:flex">
-              <Button type="button" variant="outline" size="sm" disabled={isExporting} onClick={exportExcel} className="app-toolbar-control gap-1.5">
-                {isExporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
-                Export (.xlsx)
-              </Button>
-              <Button type="button" variant="outline" size="sm" onClick={() => window.print()} className="app-toolbar-control gap-1.5">
-                <Printer className="h-3.5 w-3.5" />
-                Print
-              </Button>
-            </div>
-          )}
-        </div>
+      {isSettlementsTab && (
+        <FilterTabs
+          label="Filter settlements by resolution"
+          options={RESOLUTION_FILTERS}
+          value={chosenResolution}
+          onChange={(next) => update({ resolution: next })}
+          className="max-w-full flex-wrap self-start"
+        />
       )}
     </div>
   );

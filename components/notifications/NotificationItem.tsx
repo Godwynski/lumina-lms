@@ -106,12 +106,12 @@ export const NotificationItem = memo(({
 
       {/* Content Section */}
       <div className="flex-1 min-w-0 space-y-0.5">
-        <div className="flex items-start justify-between gap-2">
+        <div className="flex flex-wrap items-start justify-between gap-x-2">
           <div className="flex items-center gap-2 min-w-0">
             <Icon className={cn("h-4 w-4 shrink-0", notification.is_read ? "text-muted-foreground/50" : config.color)} />
             <h2 className={cn(
-              "text-sm font-medium transition-colors",
-              variant === 'compact' ? "truncate" : "break-words",
+              "min-w-0 text-sm font-medium transition-colors",
+              variant === 'compact' ? "line-clamp-2 break-words" : "break-words",
               !notification.is_read ? "text-foreground" : "text-muted-foreground"
             )}>
               <button type="button" onClick={handleClick} className="cursor-pointer text-left after:absolute after:inset-0 after:z-10 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-primary">
@@ -120,7 +120,7 @@ export const NotificationItem = memo(({
               </button>
             </h2>
           </div>
-          <span className="text-xs text-muted-foreground whitespace-nowrap">
+          <span className="ml-auto text-xs text-muted-foreground whitespace-nowrap">
             {timeAgo(notification.created_at)}
           </span>
         </div>

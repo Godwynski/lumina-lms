@@ -100,7 +100,7 @@ export function CompactPagination({
         </div>
       ) : null}
 
-      <nav aria-label="Pagination" className="flex w-full items-center justify-between gap-1 sm:w-auto sm:justify-start">
+      <nav aria-label="Pagination" className="flex w-full min-w-0 items-center justify-between gap-1 sm:w-auto sm:justify-start">
         <Button
           variant="ghost"
           size="icon"
@@ -112,7 +112,7 @@ export function CompactPagination({
           <ChevronLeft className="h-4 w-4" aria-hidden="true" />
         </Button>
 
-        <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+        <div className="flex min-w-0 flex-wrap items-center justify-center gap-1.5 text-xs font-medium text-muted-foreground">
           <label htmlFor={inputId}>Page</label>
           <input
             id={inputId}
@@ -127,7 +127,7 @@ export function CompactPagination({
             onChange={(event) => setDraft(event.currentTarget.value.replace(/\D/g, "").slice(0, 6))}
             onKeyDown={onKeyDown}
             onBlur={commit}
-            className="h-9 max-sm:h-11 w-12 rounded-lg border border-border/50 bg-background text-center text-xs font-semibold text-foreground tabular-nums outline-none transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-60"
+            className="h-9 touch:h-11 w-12 rounded-lg border border-border/50 bg-background text-center text-xs font-semibold text-foreground tabular-nums outline-none transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-60"
           />
           <span className="whitespace-nowrap">of {totalPages}</span>
         </div>

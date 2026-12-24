@@ -55,27 +55,27 @@ export function PersonalAttendance({ records }: { records: AttendanceRecord[] })
         <div data-testid="personal-attendance-toolbar" className="app-toolbar-row sm:items-end max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto_auto]">
           <p className="flex items-center gap-2 px-1 text-xs font-medium text-muted-foreground sm:h-11 max-sm:min-w-0 max-sm:text-sm max-sm:font-semibold max-sm:text-foreground">
             <CalendarIcon className="w-3.5 h-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span className="max-sm:truncate">{from || to ? 'Filtered History' : 'All-Time History'}</span>
+            <span className="min-w-0 max-sm:break-words">{from || to ? 'Filtered History' : 'All-Time History'}</span>
           </p>
           <div
             id="personal-attendance-dates"
             role="group"
             aria-label="Date range"
             className={cn(
-              "grid min-w-0 grid-cols-2 items-end gap-x-2 gap-y-1 text-xs font-medium text-muted-foreground sm:flex sm:flex-wrap max-sm:col-span-3",
+              "date-pair min-w-0 items-end text-xs font-medium text-muted-foreground sm:flex sm:flex-wrap max-sm:col-span-3",
               !phoneDatesOpen && "max-sm:hidden",
             )}
           >
             <label className="grid min-w-0 gap-1">
               From
-              <Input type="date" value={from} max={to || undefined} onChange={(event) => applyDates(event.target.value, to)} className="app-toolbar-control w-full min-w-0 px-2 sm:w-36" />
+              <Input type="date" value={from} max={to || undefined} onChange={(event) => applyDates(event.target.value, to)} className="app-toolbar-control w-full min-w-0 px-2 sm:w-40" />
             </label>
             <label className="grid min-w-0 gap-1">
               To
-              <Input type="date" value={to} min={from || undefined} onChange={(event) => applyDates(from, event.target.value)} className="app-toolbar-control w-full min-w-0 px-2 sm:w-36" />
+              <Input type="date" value={to} min={from || undefined} onChange={(event) => applyDates(from, event.target.value)} className="app-toolbar-control w-full min-w-0 px-2 sm:w-40" />
             </label>
             {(from || to) && (
-              <Button type="button" variant="ghost" size="sm" className="col-span-2 h-11 justify-self-start xl:h-10" onClick={() => applyDates('', '')}>
+              <Button type="button" variant="ghost" size="sm" className="col-span-full h-11 justify-self-start xl:h-10" onClick={() => applyDates('', '')}>
                 Clear dates
               </Button>
             )}

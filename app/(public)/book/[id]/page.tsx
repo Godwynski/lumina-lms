@@ -25,15 +25,15 @@ async function PublicBookDetailLoader({ params }: { params: Promise<{ id: string
   }
 
   return (
-    <div className="bg-card rounded-2xl shadow-sm border border-border p-6 md:p-8 flex flex-col md:flex-row gap-8">
-      <div className="w-full md:w-1/3 flex-shrink-0">
+    <div className="bg-card rounded-2xl shadow-sm border border-border p-6 md:p-8 flex flex-col sm:flex-row gap-8">
+      <div className="mx-auto w-full max-w-[14rem] flex-shrink-0 sm:mx-0 sm:w-1/3 sm:max-w-none">
         <div className="relative aspect-[2/3] bg-muted rounded-xl overflow-hidden flex items-center justify-center border border-border/60 shadow-inner">
           <BookOpen className="h-10 w-10 text-muted-foreground" aria-hidden="true" />
-          <BookCover src={book.cover_url} alt={book.title} sizes="(min-width: 768px) 230px, 100vw" />
+          <BookCover src={book.cover_url} alt={book.title} sizes="(min-width: 640px) 230px, 224px" />
         </div>
       </div>
 
-      <div className="flex-1 space-y-6">
+      <div className="min-w-0 flex-1 space-y-6 [overflow-wrap:anywhere]">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold text-foreground mb-1.5 tracking-tight">{book.title}</h1>
           <p className="text-lg text-muted-foreground">{book.author}</p>
@@ -58,16 +58,16 @@ async function PublicBookDetailLoader({ params }: { params: Promise<{ id: string
           )}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-4 border-y border-border">
+        <div className="flex flex-wrap gap-x-8 gap-y-3 py-4 border-y border-border">
           <div className="flex items-center text-sm text-muted-foreground">
             <Hash className="w-4 h-4 mr-2 text-muted-foreground shrink-0" />
-            <span className="font-medium text-foreground mr-2">ISBN:</span>
+            <span className="shrink-0 font-medium text-foreground mr-2">ISBN:</span>
             <span>{book.isbn || 'Unknown'}</span>
           </div>
           
           <div className="flex items-center text-sm text-muted-foreground">
             <Tag className="w-4 h-4 mr-2 text-muted-foreground shrink-0" />
-            <span className="font-medium text-foreground mr-2">Category:</span>
+            <span className="shrink-0 font-medium text-foreground mr-2">Category:</span>
             <span>{getCategoryName(book.categories)}</span>
           </div>
         </div>
@@ -113,8 +113,8 @@ export default function PublicBookDetailPage({ params }: { params: Promise<{ id:
       </Button>
 
       <Suspense fallback={
-        <div className="bg-card rounded-2xl shadow-sm border border-border p-6 md:p-8 flex flex-col md:flex-row gap-8 animate-pulse">
-          <div className="w-full md:w-1/3 aspect-[2/3] bg-muted rounded-xl" />
+        <div className="bg-card rounded-2xl shadow-sm border border-border p-6 md:p-8 flex flex-col sm:flex-row gap-8 animate-pulse">
+          <div className="mx-auto w-full max-w-[14rem] self-center aspect-[2/3] bg-muted rounded-xl sm:mx-0 sm:w-1/3 sm:max-w-none sm:self-start" />
           <div className="flex-1 space-y-6">
             <div className="space-y-4">
               <Skeleton className="h-10 w-3/4 rounded-lg" />

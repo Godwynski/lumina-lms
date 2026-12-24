@@ -34,8 +34,8 @@ export function NotificationDetailsDialog({ notification, onClose }: Notificatio
       <DialogContent className="rounded-2xl sm:max-w-md">
         {shown && (
           <>
-            <DialogHeader>
-              <div className="flex items-center gap-2">
+            <DialogHeader className="text-left">
+              <div className="flex flex-wrap items-center gap-2 pr-10">
                 <span className={cn("inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider", config.bg, config.color)}>
                   <Icon className="h-3.5 w-3.5" />
                   {shown.type.replace(/_/g, ' ')}

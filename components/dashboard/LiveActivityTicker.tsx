@@ -40,12 +40,12 @@ function ToastItem({ event, onDismiss }: ToastItemProps) {
             {event.type === 'borrow' ? 'Borrow Processed' : 
              event.type === 'return' ? 'Return Confirmed' : 'New Arrival'}
          </p>
-         <p className="text-xs font-bold truncate text-foreground/90">{event.title}</p>
+         <p className="line-clamp-2 break-words text-xs font-bold text-foreground/90">{event.title}</p>
       </div>
       <button
         type="button"
         onClick={() => onDismiss(event.id)}
-        className="grid size-6 place-items-center rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors shrink-0"
+        className="grid size-6 touch:size-11 place-items-center rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors shrink-0"
         aria-label={`Close notification for ${event.title}`}
       >
         <X size={14} />

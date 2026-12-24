@@ -1,0 +1,22 @@
+/* The user list and borrowing history show cards until their own width has room for every column.
+   A container query counts in root font sizes, so larger text also switches to cards sooner. */
+.area {
+  container: user-table / inline-size;
+}
+
+@media screen {
+  .area .table {
+    display: none;
+  }
+
+  @container user-table (min-width: 56rem) {
+    .area .compact,
+    .area .sort {
+      display: none;
+    }
+
+    .area .table {
+      display: table;
+    }
+  }
+}

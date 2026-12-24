@@ -861,7 +861,7 @@ describe('Circulation & History UI Components', () => {
       expect(penalty).toBeInTheDocument();
       expect(table).toHaveTextContent('₱50.00');
       expect(table!.querySelector('tbody tr td:last-child button')).toHaveTextContent(/Return/i);
-      expect(container.querySelector('.xl\\:hidden')).toHaveTextContent('₱50.00');
+      expect(container.querySelector('div.xl\\:hidden')).toHaveTextContent('₱50.00');
     });
 
     it('renders all 5 filter tabs (including Settlements) and triggers router.replace keeping status=SETTLED', async () => {

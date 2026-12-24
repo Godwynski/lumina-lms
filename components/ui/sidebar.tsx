@@ -23,7 +23,7 @@ import {
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 7
 
 const SidebarContext = React.createContext<{
-  /** On wider screens; phones use `openMobile`. */
+  /** On wider screens; phones and tablets use `openMobile`. */
   open: boolean
   openMobile: boolean
   setOpenMobile: (open: boolean) => void
@@ -84,7 +84,7 @@ function SidebarProvider({ defaultOpen = true, children }: { defaultOpen?: boole
   )
 }
 
-/** The left navigation: a drawer on phones, and a column that shrinks to icons on wider screens. */
+/** The left navigation: a drawer on phones and tablets, and a column that shrinks to icons on wider screens. */
 function Sidebar({ children }: { children: React.ReactNode }) {
   const { isMobile, open, openMobile, setOpenMobile } = useSidebar()
 
@@ -95,7 +95,7 @@ function Sidebar({ children }: { children: React.ReactNode }) {
           data-sidebar="sidebar"
           data-slot="sidebar"
           data-mobile="true"
-          className="w-72 bg-sidebar p-0 text-sidebar-foreground"
+          className="w-72 max-w-[calc(100vw-2.5rem)] bg-sidebar p-0 text-sidebar-foreground"
           side="left"
           onCloseAutoFocus={(event) => {
             const trigger = document.querySelector<HTMLButtonElement>('button[data-sidebar="trigger"][aria-expanded]:not([hidden])')
@@ -118,7 +118,7 @@ function Sidebar({ children }: { children: React.ReactNode }) {
   return (
     <aside
       aria-label="Sidebar"
-      className="group relative hidden text-sidebar-foreground md:block"
+      className="group relative hidden text-sidebar-foreground lg:block"
       data-state={open ? "expanded" : "collapsed"}
       data-collapsible={open ? "" : "icon"}
       data-slot="sidebar"
@@ -127,7 +127,7 @@ function Sidebar({ children }: { children: React.ReactNode }) {
       <div className="h-svh w-[var(--sidebar-width)] transition-[width] duration-200 ease-in-out group-data-[collapsible=icon]:w-[var(--sidebar-width-icon)]" />
       <div
         data-sidebar="sidebar"
-        className="fixed inset-y-0 left-0 z-10 hidden h-svh w-[var(--sidebar-width)] flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-200 ease-in-out group-data-[collapsible=icon]:w-[var(--sidebar-width-icon)] md:flex"
+        className="fixed inset-y-0 left-0 z-10 hidden h-svh w-[var(--sidebar-width)] flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-200 ease-in-out group-data-[collapsible=icon]:w-[var(--sidebar-width-icon)] lg:flex"
       >
         {children}
       </div>
@@ -170,7 +170,7 @@ function SidebarRail() {
       tabIndex={-1}
       onClick={toggleSidebar}
       title="Toggle Sidebar"
-      className="absolute inset-y-0 -right-4 z-20 hidden w-4 -translate-x-1/2 cursor-w-resize transition-all ease-linear after:absolute after:inset-y-0 after:left-1/2 after:w-[2px] hover:after:bg-sidebar-border group-data-[state=collapsed]:cursor-e-resize sm:flex"
+      className="absolute inset-y-0 -right-4 z-20 hidden w-4 -translate-x-1/2 cursor-w-resize transition-all ease-linear after:absolute after:inset-y-0 after:left-1/2 after:w-[2px] hover:after:bg-sidebar-border group-data-[state=collapsed]:cursor-e-resize [@media(pointer:fine)]:flex"
     />
   )
 }
@@ -201,7 +201,7 @@ function SidebarFooter({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="sidebar-footer"
       data-sidebar="footer"
-      className={cn("flex flex-col gap-2 p-2", className)}
+      className={cn("flex flex-col gap-2 p-2 touch:group-data-[collapsible=icon]:px-0.5", className)}
       {...props}
     />
   )
@@ -226,7 +226,7 @@ function SidebarGroup({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="sidebar-group"
       data-sidebar="group"
-      className={cn("relative flex w-full min-w-0 flex-col p-2", className)}
+      className={cn("relative flex w-full min-w-0 flex-col p-2 touch:group-data-[collapsible=icon]:px-0.5", className)}
       {...props}
     />
   )
@@ -296,7 +296,7 @@ function SidebarMenuButton({
       data-active={isActive}
       className={cn(
         "flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm transition-[width,height,padding] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 data-[active=true]:bg-sidebar-accent data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground group-data-[collapsible=icon]:justify-center [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0",
-        size === "lg" ? "h-12" : "h-11",
+        size === "lg" ? "h-12" : "h-9 touch:h-11",
         className
       )}
       onClick={(event: React.MouseEvent<HTMLButtonElement>) => {

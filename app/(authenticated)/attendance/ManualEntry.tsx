@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { AlertTriangle, ChevronDown, CircleCheck, ScanLine, X } from "lucide-react";
+import { AlertTriangle, ChevronDown, CircleCheck, Keyboard, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -57,14 +57,13 @@ export function ManualEntry({ desk: { mode, setMode, isProcessing, isBlocked, wa
       <Button
         type="button"
         variant="outline"
-        aria-label="Enter ID"
-        title="Enter ID"
         aria-controls="attendance-manual-entry"
         aria-expanded={isOpen}
         onClick={() => onOpenChange(!isOpen)}
-        className={cn("app-toolbar-control size-11 px-0", toolbarStyles.manualToggle, isOpen && "bg-accent text-accent-foreground")}
+        className={cn("app-toolbar-control", toolbarStyles.manualToggle, isOpen && "bg-accent text-accent-foreground")}
       >
-        <ScanLine aria-hidden="true" />
+        <Keyboard aria-hidden="true" />
+        Enter ID
       </Button>
 
       <form
@@ -135,7 +134,7 @@ export function ManualEntry({ desk: { mode, setMode, isProcessing, isBlocked, wa
         <p
           role={feedback.ok ? 'status' : 'alert'}
           className={cn(
-            "col-span-full flex items-start gap-2 rounded-lg border px-3 py-2 text-sm",
+            "col-span-full flex w-full items-start gap-2 rounded-lg border px-3 py-2 text-sm",
             feedback.ok ? "status-success" : "border-destructive/25 bg-destructive/5 text-destructive",
           )}
         >
@@ -145,7 +144,7 @@ export function ManualEntry({ desk: { mode, setMode, isProcessing, isBlocked, wa
             <button
               type="button"
               aria-label="Dismiss message"
-              className="-my-1 -mr-1 inline-flex size-7 shrink-0 items-center justify-center rounded-md hover:bg-destructive/10 focus-visible:outline-2 focus-visible:outline-ring"
+              className="-my-1 -mr-1 inline-flex size-7 touch:-my-2.5 touch:size-10 shrink-0 items-center justify-center rounded-md hover:bg-destructive/10 focus-visible:outline-2 focus-visible:outline-ring"
               onClick={() => setFeedback(null)}
             >
               <X className="size-4" aria-hidden="true" />
@@ -156,7 +155,7 @@ export function ManualEntry({ desk: { mode, setMode, isProcessing, isBlocked, wa
       {warning && (
         <div
           role="alert"
-          className="status-warning col-span-full flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm"
+          className="status-warning col-span-full flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm"
         >
           <div className="flex min-w-0 items-start gap-2">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />

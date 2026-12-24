@@ -212,7 +212,7 @@ export function BatchTaskProvider({ children }: { children: ReactNode }) {
       {children}
       {job && (
         <aside aria-label="Catalog import progress" data-floating-panel="" className="pointer-events-auto fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] w-[90vw] max-w-lg">
-          <div className="bg-background/95 backdrop-blur-xl border border-border/20 shadow-2xl rounded-3xl overflow-hidden">
+          <div className="max-h-[calc(100dvh-3rem)] overflow-y-auto bg-background/95 backdrop-blur-xl border border-border/20 shadow-2xl rounded-3xl">
             <div className="p-4 flex items-center justify-between gap-3">
               <button type="button" aria-label={isExpanded ? "Collapse import details" : "Expand import details"} aria-expanded={isExpanded} onClick={() => setIsExpanded(!isExpanded)} className="flex items-center gap-3 text-left min-w-0 flex-1 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                 <span className={cn("h-10 w-10 rounded-2xl flex items-center justify-center shrink-0", processing ? "bg-primary/10 text-primary" : warning ? "bg-amber-500/10 text-amber-600" : "bg-emerald-500/10 text-emerald-600")}>
@@ -224,18 +224,18 @@ export function BatchTaskProvider({ children }: { children: ReactNode }) {
                 </span>
                 {isExpanded ? <ChevronDown className="h-4 w-4 shrink-0" /> : <ChevronUp className="h-4 w-4 shrink-0" />}
               </button>
-              <button type="button" aria-label={processing ? "Hide import progress" : "Dismiss completed import"} onClick={clearTask} className="h-9 w-9 flex items-center justify-center rounded-full hover:bg-muted text-muted-foreground focus-visible:ring-2 focus-visible:ring-primary"><X className="h-4 w-4" /></button>
+              <button type="button" aria-label={processing ? "Hide import progress" : "Dismiss completed import"} onClick={clearTask} className="h-9 w-9 touch:h-11 touch:w-11 shrink-0 flex items-center justify-center rounded-full hover:bg-muted text-muted-foreground focus-visible:ring-2 focus-visible:ring-primary"><X className="h-4 w-4" /></button>
             </div>
             {processing && <div role="progressbar" aria-label="Import items finished" aria-valuenow={isbnProgress.current} aria-valuemin={0} aria-valuemax={isbnProgress.total} className="h-1 w-full bg-muted"><div className="h-full bg-primary transition-all duration-300" style={{ width: `${Math.max(2, isbnProgress.current / (isbnProgress.total || 1) * 100)}%` }} /></div>}
             {isExpanded && <div className="p-4 border-t border-border/10 space-y-3">
               <p className="text-xs text-muted-foreground">Imports keep running on the server when this tab closes. A book is saved even when no details or cover are found online; it uses the default cover and can be edited later.</p>
-              {jobs.length > 1 && <label className="block text-xs text-muted-foreground">Recent imports<select aria-label="Recent imports" value={job.id} onChange={event => { setSelectedId(event.target.value); setDismissedId(null); }} className="block mt-1 w-full bg-background border border-border rounded-lg p-2 text-foreground">{jobs.map(candidate => <option key={candidate.id} value={candidate.id}>{candidate.label} — {new Date(candidate.created_at).toLocaleString()}</option>)}</select></label>}
-              {queueError && <p role="alert" className="text-xs text-destructive">{queueError} <button type="button" className="underline" onClick={() => { void refreshJobs(); void wakeWorker(); }}>Reconnect</button></p>}
+              {jobs.length > 1 && <label className="block text-xs text-muted-foreground">Recent imports<select aria-label="Recent imports" value={job.id} onChange={event => { setSelectedId(event.target.value); setDismissedId(null); }} className="block mt-1 w-full bg-background border border-border rounded-lg p-2 text-foreground touch:min-h-11 touch:text-base">{jobs.map(candidate => <option key={candidate.id} value={candidate.id}>{candidate.label} — {new Date(candidate.created_at).toLocaleString()}</option>)}</select></label>}
+              {queueError && <p role="alert" className="text-xs text-destructive">{queueError} <button type="button" className="tap-area underline" onClick={() => { void refreshJobs(); void wakeWorker(); }}>Reconnect</button></p>}
               <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><ListPlus className="h-3.5 w-3.5" /> {items.length} items</div>
               <ul className="max-h-52 overflow-y-auto space-y-2 text-xs">
                 {isbnLogs.map((log, index) => <li key={items[index].id} className={cn("p-2 rounded-xl break-words", log.status === "success" ? "bg-emerald-500/5 text-emerald-700" : log.status === "exists" ? "bg-amber-500/5 text-amber-700" : log.status === "error" ? "bg-destructive/5 text-destructive" : "bg-muted/40 text-muted-foreground")}>{log.message}</li>)}
               </ul>
-              {warning && <button type="button" disabled={isSubmitting} onClick={() => void submitJob({ retryJobId: job.id })} className="rounded-xl border border-border px-3 py-2 text-xs font-semibold hover:bg-muted disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-primary">{isSubmitting ? "Queuing retry..." : "Retry failed items"}</button>}
+              {warning && <button type="button" disabled={isSubmitting} onClick={() => void submitJob({ retryJobId: job.id })} className="rounded-xl border border-border px-3 py-2 text-xs font-semibold touch:min-h-11 hover:bg-muted disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-primary">{isSubmitting ? "Queuing retry..." : "Retry failed items"}</button>}
             </div>}
           </div>
         </aside>

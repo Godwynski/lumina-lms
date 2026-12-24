@@ -614,8 +614,8 @@ describe('Admin, Catalog & Attendance UI Components', () => {
       const rowCount = () => handle.container.querySelectorAll('tbody tr').length;
       expect(fromInput).toHaveAccessibleName('From');
       expect(toInput).toHaveAccessibleName('To');
-      expect(fromInput).toHaveClass('sm:w-36');
-      expect(toInput).toHaveClass('sm:w-36');
+      expect(fromInput).toHaveClass('sm:w-40');
+      expect(toInput).toHaveClass('sm:w-40');
       expect(fromInput.closest('.app-toolbar-row')).toHaveClass('sm:items-end');
       expect(handle.container.querySelector('.app-toolbar-row p')).toHaveClass('sm:h-11');
       expect(handle.container.querySelector('.record-table-head th[aria-sort]')).toHaveTextContent('Check In');

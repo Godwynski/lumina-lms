@@ -1,0 +1,201 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import postcss, { type AtRule, type Rule } from 'postcss';
+import tailwindcss from 'tailwindcss';
+import tailwindConfig from '../tailwind.config';
+import { cleanupClients, clickElement, renderClient } from './helpers/render';
+import { SidebarProvider, SidebarTrigger, Sidebar, SidebarMenuButton } from '@/components/ui/sidebar';
+import { LuminaTable } from '@/components/common/LuminaTable';
+import { EmailText } from '@/components/common/EmailText';
+import { SortableTableHeader } from '@/components/common/TableSort';
+import { FineSettlementDialog } from '@/components/common/FineSettlementDialog';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Input } from '@/components/ui/input';
+import CatalogLoading from '@/app/(authenticated)/student-catalog/loading';
+
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+
+function setWidth(width: number) {
+  Object.defineProperty(window, 'innerWidth', { value: width, writable: true, configurable: true });
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    configurable: true,
+    value: (query: string) => ({
+      matches: width <= Number(/max-width: (\d+)/.exec(query)?.[1] ?? -1),
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }),
+  });
+}
+
+afterEach(() => {
+  cleanupClients();
+  setWidth(1024);
+  document.cookie = 'sidebar_state=; max-age=0; path=/';
+});
+
+/** The CSS this project's Tailwind setup really produces for some classes, as [media query, declarations]. */
+async function cssFor(classes: string) {
+  const { root } = await postcss([
+    tailwindcss({ ...tailwindConfig, content: [{ raw: `<i class="${classes}"></i>` }] }),
+  ]).process('@tailwind utilities', { from: undefined });
+  const found: [string, string][] = [];
+  root.walkRules((rule: Rule) => {
+    if (!rule.selector.startsWith('.')) return; // the animation plugin always adds its keyframes
+    const media = rule.parent?.type === 'atrule' ? (rule.parent as AtRule).params : '';
+    found.push([media, rule.nodes.map(String).join(';')]);
+  });
+  return found;
+}
+
+describe('touch: variant', () => {
+  it('covers phone width and any finger-driven screen, such as a tablet', async () => {
+    expect(await cssFor('touch:min-h-11')).toEqual([
+      ['(max-width: 639.98px), (pointer: coarse)', 'min-height: 2.75rem'],
+    ]);
+  });
+
+  it('comes after the plain class, so the finger size wins over the mouse size', async () => {
+    const css = await cssFor('h-9 touch:h-11');
+    expect(css.map(([, declarations]) => declarations)).toEqual(['height: 2.25rem', 'height: 2.75rem']);
+  });
+});
+
+describe('navigation', () => {
+  const nav = (
+    <SidebarProvider>
+      <SidebarTrigger />
+      <Sidebar><SidebarMenuButton>Catalog</SidebarMenuButton></Sidebar>
+    </SidebarProvider>
+  );
+
+  it.each([320, 768, 1023])('is a drawer at %ipx, so the page keeps the full width', async (width) => {
+    setWidth(width);
+    const { container } = await renderClient(nav);
+
+    expect(container.querySelector('aside')).toBeNull();
+    expect(document.body.textContent).not.toContain('Catalog');
+
+    await clickElement(container.querySelector('[data-sidebar="trigger"]'));
+    const drawer = document.querySelector('[role="dialog"]');
+    expect(drawer?.textContent).toContain('Catalog');
+    // Never as wide as the screen: some of the page stays visible to tap and close it.
+    expect(drawer).toHaveClass('w-72', 'max-w-[calc(100vw-2.5rem)]');
+  });
+
+  it.each([1024, 1920])('is a column at %ipx that the trigger shrinks to icons', async (width) => {
+    setWidth(width);
+    const { container } = await renderClient(nav);
+
+    const column = container.querySelector('aside');
+    expect(column).toHaveAttribute('data-state', 'expanded');
+    await clickElement(container.querySelector('[data-sidebar="trigger"]'));
+    expect(column).toHaveAttribute('data-state', 'collapsed');
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it('gives each link a finger-sized row on touch and a shorter one for a mouse', async () => {
+    const { container } = await renderClient(nav);
+    expect(container.querySelector('[data-slot="sidebar-menu-button"]')).toHaveClass('h-9', 'touch:h-11');
+  });
+});
+
+describe('shared pieces', () => {
+  it('lets a table wider than its card scroll instead of cutting columns off', async () => {
+    const { container } = await renderClient(
+      <LuminaTable data={[{ id: 1, name: 'Ana' }]} columns={[{ header: 'Name', accessor: 'name' }]} />
+    );
+    expect(container.querySelector('table')?.parentElement).toHaveClass('overflow-x-auto');
+  });
+
+  it('puts card details in two columns on a phone and as many as fit on a tablet, with every value kept', async () => {
+    const { container } = await renderClient(
+      <LuminaTable data={[{ id: 1, name: 'Ana', program: 'BSIT', due: 'Dec 5' }]}
+        columns={[{ header: 'Name', accessor: 'name' }, { header: 'Program', accessor: 'program' }, { header: 'Due', accessor: 'due' }]} />
+    );
+    const details = container.querySelector('.grid-cols-2')!;
+    expect(details).toHaveClass('sm:grid-cols-[repeat(auto-fit,minmax(7rem,1fr))]');
+    expect(details).toHaveTextContent('ProgramBSITDueDec 5');
+  });
+
+  it('gives sort headers a tap area larger than their text', async () => {
+    const onToggle = vi.fn();
+    const { container } = await renderClient(<SortableTableHeader onToggle={onToggle}>Name</SortableTableHeader>);
+    const button = container.querySelector('button');
+    expect(button).toHaveClass('tap-area');
+    await clickElement(button);
+    expect(onToggle).toHaveBeenCalledTimes(1);
+  });
+
+  it('breaks a long email before the @ and keeps its text the same', async () => {
+    const { container } = await renderClient(<EmailText email="juan.delacruz@alabang.sti.edu.ph" />);
+    expect(container.textContent).toBe('juan.delacruz@alabang.sti.edu.ph');
+    expect(container.querySelector('wbr')?.nextSibling?.textContent).toBe('@alabang.sti.edu.ph');
+  });
+
+  it.each(['', 'no-at-sign', '@starts-with-at'])('prints %j as it is', async (email) => {
+    const { container } = await renderClient(<EmailText email={email} />);
+    expect(container.textContent).toBe(email);
+    expect(container.querySelector('wbr')).toBeNull();
+  });
+
+  it('keeps a margin beside a dialog whatever maximum width it asks for', async () => {
+    await renderClient(
+      <Dialog open><DialogContent aria-describedby={undefined} className="sm:max-w-2xl"><DialogTitle>Title</DialogTitle></DialogContent></Dialog>
+    );
+    expect(document.querySelector('[role="dialog"]')).toHaveClass('w-[calc(100%-2rem)]', 'sm:max-w-2xl', 'overflow-y-auto');
+  });
+
+  it('keeps a dialog as wide as its box when a word inside is longer', async () => {
+    await renderClient(
+      <Dialog open><DialogContent aria-describedby={undefined}><DialogTitle>Title</DialogTitle></DialogContent></Dialog>
+    );
+    expect(document.querySelector('[role="dialog"]')).toHaveClass('grid', 'grid-cols-1');
+    // grid-cols-1 is minmax(0, 1fr): the column may be narrower than its longest word.
+    expect(await cssFor('grid-cols-1')).toEqual([['', 'grid-template-columns: repeat(1, minmax(0, 1fr))']]);
+  });
+
+  it('ends a long chosen option with "…" inside its box', async () => {
+    const { container } = await renderClient(
+      <Select value="a">
+        <SelectTrigger aria-label="Program"><SelectValue>BS Tourism and International Hospitality Management</SelectValue></SelectTrigger>
+        <SelectContent><SelectItem value="a">BS Tourism</SelectItem></SelectContent>
+      </Select>
+    );
+    const trigger = container.querySelector('button[aria-label="Program"]')!;
+    const truncate = '[&>[data-slot=select-value]]:truncate';
+    expect(trigger).toHaveClass(truncate);
+    expect(trigger.querySelector(':scope > [data-slot="select-value"]')).toHaveTextContent('BS Tourism and International Hospitality Management');
+    const { root } = await postcss([tailwindcss({ ...tailwindConfig, content: [{ raw: `<i class="${truncate}"></i>` }] })])
+      .process('@tailwind utilities', { from: undefined });
+    expect(root.toString()).toContain('text-overflow: ellipsis');
+  });
+
+  it('ends a long placeholder with "…" instead of cutting it mid-letter', async () => {
+    const { container } = await renderClient(<Input placeholder="Search timeline, borrower, book, barcode..." />);
+    expect(container.querySelector('input')).toHaveClass('text-ellipsis');
+  });
+
+  it('shows a catalog loading picture that fits any width', async () => {
+    const { container } = await renderClient(<CatalogLoading />);
+    const bars = container.querySelectorAll('.w-full');
+    expect(bars.length).toBeGreaterThan(1);
+    expect(container.innerHTML).not.toMatch(/\bw-(\d{2,}|\[)/);
+  });
+
+  it('offers every way to settle a fine when the buttons are stacked on a phone', async () => {
+    const onResolve = vi.fn();
+    await renderClient(
+      <FineSettlementDialog open onOpenChange={vi.fn()} title="Penalty Settlement" description="" fineAmount={25} allowReturnOnly onReturnOnly={vi.fn()} onResolve={onResolve} />
+    );
+    const labels = Array.from(document.querySelectorAll('[data-slot="dialog-footer"] button'), (button) => button.textContent);
+    expect(labels).toEqual(['Cancel', 'Return Only (Pay Later)', 'Mark as Condoned', 'Mark as Paid (₱25.00)']);
+    await clickElement(document.querySelector('[data-slot="dialog-footer"] div:last-child button:last-child'));
+    expect(onResolve).toHaveBeenCalledWith('PAID', '', undefined);
+  });
+});

@@ -50,7 +50,7 @@ export function BatchOperationsDialog({ open, onOpenChange, filters, filterSumma
   return (
     <Dialog open={open} onOpenChange={change}>
       <DialogTrigger asChild>
-        <Button variant="outline" aria-label="Batch operations" className="app-toolbar-control hidden gap-2 border-border/50 bg-background px-3.5 lg:inline-flex">
+        <Button variant="outline" aria-label="Batch operations" className="app-toolbar-control hidden gap-2 border-border/50 bg-background px-3.5 xl:inline-flex">
           <Upload className="h-3.5 w-3.5 text-muted-foreground" />
           <span>Batch Operations</span>
         </Button>
@@ -62,7 +62,7 @@ export function BatchOperationsDialog({ open, onOpenChange, filters, filterSumma
         if (!search) return;
         event.preventDefault();
         search.focus();
-      }} className={cn("z-[9999] flex max-h-[calc(100dvh-2rem)] w-full flex-col gap-4 overflow-hidden p-4 sm:max-w-2xl sm:p-6", className)}>
+      }} className={cn("z-[9999] flex max-h-[calc(100dvh-2rem)] flex-col gap-4 overflow-hidden p-4 sm:max-w-2xl sm:p-6 [@media(max-height:500px)]:!gap-2 [@media(max-height:500px)]:!p-3", className)}>
         <DialogHeader className="pr-8 text-left">
           <DialogTitle>Batch Operations</DialogTitle>
           <DialogDescription className="sr-only">Import many books at once, or export the catalog and QR labels.</DialogDescription>

@@ -18,9 +18,10 @@ import {
 import type { TrendDataPoint } from '@/lib/actions/analytics';
 import { cn } from '@/lib/utils';
 
+/** The chart's points as buttons, for keyboards. They open over the chart: taking up space would move the page as focus comes and goes, and the next click would miss. */
 function ChartAccess({ rows, onSelect }: { rows: { label: string; count: number }[]; onSelect: (index: number) => void }) {
-  return <div className="sr-only focus-within:not-sr-only flex flex-wrap gap-2" aria-label="Chart data selections">
-    {rows.map((row, index) => <button key={index} type="button" className="rounded border px-2 py-1 text-sm focus-visible:outline-2 focus-visible:outline-ring"
+  return <div className="sr-only flex flex-wrap content-start gap-2 focus-within:not-sr-only focus-within:absolute focus-within:inset-x-2 focus-within:bottom-2 focus-within:top-14 focus-within:z-20 focus-within:overflow-y-auto focus-within:rounded-xl focus-within:border focus-within:bg-popover focus-within:p-3 focus-within:shadow-md focus-within:scroll-py-3 transition-none" aria-label="Chart data selections">
+    {rows.map((row, index) => <button key={index} type="button" className="rounded border px-2 py-1 touch:min-h-11 text-sm focus-visible:outline-2 focus-visible:outline-ring"
       onClick={() => onSelect(index)}>{row.label}: {row.count}. View records</button>)}
   </div>;
 }
@@ -108,7 +109,7 @@ export function TrendChart({ data, title, color, onSelect }: TrendChartProps) {
                   dataKey="label" 
                   axisLine={false} 
                   tickLine={false} 
-                  tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))', fontWeight: 600 }}
+                  tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))', fontWeight: 600 }}
                   dy={12}
                   interval="preserveStartEnd"
                   hide={!hasData}
@@ -116,7 +117,7 @@ export function TrendChart({ data, title, color, onSelect }: TrendChartProps) {
                 <YAxis 
                   axisLine={false} 
                   tickLine={false} 
-                  tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))', fontWeight: 600 }}
+                  tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))', fontWeight: 600 }}
                   hide={!hasData}
                   domain={[0, 'auto']}
                 />
@@ -229,7 +230,7 @@ export function CategoryPieChart({ data, title, onSelect }: CategoryPieChartProp
 
       <div className="flex flex-wrap justify-center gap-x-4 gap-y-1.5 mt-2 pt-1">
         {hasData ? data.map((entry, index) => (
-          <button type="button" onClick={() => onSelect?.(entry.name)} key={entry.name} className="flex min-h-6 min-w-6 items-center justify-center gap-1.5 rounded px-1 hover:underline focus-visible:outline-2 focus-visible:outline-ring">
+          <button type="button" onClick={() => onSelect?.(entry.name)} key={entry.name} className="flex min-h-6 min-w-6 touch:min-h-11 touch:min-w-11 items-center justify-center gap-1.5 rounded px-1 hover:underline focus-visible:outline-2 focus-visible:outline-ring">
             <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: CATEGORY_COLORS[index % CATEGORY_COLORS.length] }} />
             <span className="text-xs font-medium text-muted-foreground">{entry.name}</span>
             <span className="text-xs font-semibold text-foreground tabular-nums">{entry.value}</span>
@@ -311,13 +312,13 @@ export function PeakHoursBarChart({ data, title, color, onSelect }: PeakHoursBar
                   dataKey="hour" 
                   axisLine={false} 
                   tickLine={false} 
-                  tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))', fontWeight: 600 }}
+                  tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))', fontWeight: 600 }}
                   dy={10}
                 />
                 <YAxis 
                   axisLine={false} 
                   tickLine={false} 
-                  tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))', fontWeight: 600 }}
+                  tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))', fontWeight: 600 }}
                   domain={[0, 'auto']}
                   allowDecimals={false}
                 />

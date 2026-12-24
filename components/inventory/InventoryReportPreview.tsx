@@ -91,8 +91,8 @@ export function InventoryReportPreview({
       )}
 
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="w-full sm:max-w-5xl rounded-3xl border border-border/20 bg-background p-6 shadow-2xl flex flex-col max-h-[88vh] z-[10000] print:hidden">
-          <DialogHeader className="pb-3 border-b border-border/10">
+        <DialogContent className="sm:max-w-5xl rounded-3xl border border-border/20 bg-background p-6 shadow-2xl flex flex-col max-h-[88dvh] z-[10000] print:hidden max-sm:gap-3 max-sm:p-4 [@media(max-height:500px)]:!p-4">
+          <DialogHeader className="pb-3 border-b border-border/10 text-left">
             <div className="flex flex-wrap items-center justify-between gap-2 pr-6">
               <div>
                 <DialogTitle className="text-lg font-bold text-foreground">
@@ -108,12 +108,12 @@ export function InventoryReportPreview({
             </div>
           </DialogHeader>
 
-          <div className="flex-1 overflow-auto rounded-xl border border-border/20 bg-card/40 my-3">
+          <div className="flex-1 overflow-auto rounded-xl border border-border/20 bg-card/40 sm:my-3">
             <ReportPreviewTable rows={rows} columnHeaders={columnHeaders} />
           </div>
 
-          <div className="pt-3 border-t border-border/10 flex flex-wrap items-center justify-between gap-2 shrink-0">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="pt-3 border-t border-border/10 flex flex-wrap items-center justify-between gap-2 shrink-0 max-sm:[&>*]:flex-auto">
+            <div className="flex flex-wrap items-center gap-2 max-sm:[&>*]:flex-1">
               <Button
                 type="button"
                 variant="default"

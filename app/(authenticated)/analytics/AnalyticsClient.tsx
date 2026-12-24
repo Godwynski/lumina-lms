@@ -114,7 +114,7 @@ export function AnalyticsClient({ statsPromise, initialSummaryPromise, initialDa
   });
 
   return (
-    <div className="space-y-5 animate-in fade-in duration-700">
+    <div className="flex flex-col gap-5 animate-in fade-in duration-700">
       <div className="hidden print:block mb-4 border-b pb-2">
         <h1 className="text-lg font-bold">Lumina LMS — Analytics &amp; High Demand Catalog</h1>
         <p className="text-xs text-muted-foreground">Date Range: {loadedDates.from} – {loadedDates.to}</p>
@@ -124,7 +124,7 @@ export function AnalyticsClient({ statsPromise, initialSummaryPromise, initialDa
         <div className="min-w-0">
           <h2 className="text-lg font-semibold tracking-tight">Library activity</h2>
           <details ref={customRef} aria-label="Analytics period" className="relative mt-1 w-fit max-w-full">
-            <summary className="flex min-h-9 max-sm:min-h-11 cursor-pointer list-none items-center gap-2 rounded-md px-2 text-sm text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+            <summary className="flex min-h-9 touch:min-h-11 cursor-pointer list-none items-center gap-2 rounded-md px-2 text-sm text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
               <span>{range === 'custom' ? `${dates.from} – ${dates.to}` : RANGES.find(option => option.value === range)?.label}</span>
               <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
             </summary>
@@ -133,7 +133,7 @@ export function AnalyticsClient({ statsPromise, initialSummaryPromise, initialDa
                 {RANGES.map(option => (
                   <button key={option.value} type="button" aria-pressed={range === option.value} onClick={() => {
                     applyDates(analyticsDates(option.value), option.value);
-                  }} className={cn("rounded-md px-2.5 py-2 max-sm:min-h-11 text-left text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", range === option.value && "bg-muted font-semibold")}>
+                  }} className={cn("rounded-md px-2.5 py-2 touch:min-h-11 text-left text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", range === option.value && "bg-muted font-semibold")}>
                     {option.label}
                   </button>
                 ))}
@@ -146,7 +146,7 @@ export function AnalyticsClient({ statsPromise, initialSummaryPromise, initialDa
                 applyDates(chosen, 'custom');
               }}>
                 <p className="text-sm font-medium">Custom range</p>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="date-pair">
                   <label className="min-w-0 text-xs">From<Input type="date" name="from" required max={draft.to || undefined} value={draft.from} onChange={event => setDraft({ ...draft, from: event.target.value })} className="mt-1 h-9 px-1.5" /></label>
                   <label className="min-w-0 text-xs">To<Input type="date" name="to" required min={draft.from || undefined} value={draft.to} onChange={event => setDraft({ ...draft, to: event.target.value })} className="mt-1 h-9 px-1.5" /></label>
                 </div>
@@ -198,12 +198,12 @@ export function AnalyticsClient({ statsPromise, initialSummaryPromise, initialDa
           <Link 
             key={i} 
             href={stat.href}
-            className="relative group bg-muted/5 border border-border/40 p-6 rounded-2xl hover:bg-muted/10 hover:border-primary/20 transition-all duration-300 block cursor-pointer active:scale-[0.98]"
+            className="relative group bg-muted/5 border border-border/40 p-4 sm:p-6 rounded-2xl hover:bg-muted/10 hover:border-primary/20 transition-all duration-300 block cursor-pointer active:scale-[0.98]"
           >
             <div className="absolute top-4 right-4 text-muted-foreground group-hover:text-primary/60 transition-colors">
-              <stat.icon size={24} strokeWidth={2.5} />
+              <stat.icon aria-hidden="true" className="size-5 sm:size-6" strokeWidth={2.5} />
             </div>
-            <p className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground mb-4">{stat.label}</p>
+            <p className="mb-4 pr-7 text-[11px] font-black uppercase tracking-wider text-muted-foreground sm:tracking-[0.2em]">{stat.label}</p>
             <div className="flex flex-col gap-0.5">
               <p className="text-3xl font-black text-foreground tracking-tighter">{stat.value}</p>
               <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-tight">{stat.desc}</p>
@@ -220,7 +220,7 @@ export function AnalyticsClient({ statsPromise, initialSummaryPromise, initialDa
             type="button"
             onClick={() => void loadSummary()}
             disabled={isLoadingSummary}
-            className="mt-2 h-9 rounded-lg border border-border px-4 text-xs font-bold hover:bg-muted/40 disabled:opacity-50"
+            className="mt-2 h-9 touch:min-h-11 rounded-lg border border-border px-4 text-xs font-bold hover:bg-muted/40 disabled:opacity-50"
           >
             {isLoadingSummary ? "Retrying..." : "Retry"}
           </button>
@@ -285,8 +285,8 @@ export function AnalyticsClient({ statsPromise, initialSummaryPromise, initialDa
 
         {/* Popular List */}
         <div className="lg:col-span-7 bg-muted/5 border border-border/40 rounded-2xl overflow-hidden flex flex-col">
-          <div className="p-6 flex items-center justify-between border-b border-border/5">
-            <p className="text-[11px] font-black uppercase tracking-[0.3em] text-muted-foreground">High Demand Catalog</p>
+          <div className="p-6 flex items-center justify-between gap-3 border-b border-border/5">
+            <p className="text-[11px] font-black uppercase tracking-wider text-muted-foreground sm:tracking-[0.3em]">High Demand Catalog</p>
             <span className="text-[11px] font-black text-muted-foreground uppercase tracking-widest">Top Performance</span>
           </div>
           
@@ -306,11 +306,11 @@ export function AnalyticsClient({ statsPromise, initialSummaryPromise, initialDa
                     <div className="flex items-center gap-4 flex-1 min-w-0">
                       <span className="text-[11px] font-black text-muted-foreground w-4 shrink-0 group-hover:text-primary/40 transition-colors">0{i + 1}</span>
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-bold text-foreground truncate group-hover:text-primary transition-colors">{book.title}</p>
+                        <p className="text-sm font-bold text-foreground break-words group-hover:text-primary transition-colors">{book.title}</p>
                         {/* Author (and ISBN) tell apart books that share a title. */}
-                        <p className="text-xs text-muted-foreground truncate">
+                        <p className="text-xs text-muted-foreground break-words">
                           {book.author ? `by ${book.author}` : 'Unknown author'}
-                          {book.isbn && <span className="font-mono block sm:inline truncate"> · ISBN {book.isbn}</span>}
+                          {book.isbn && <span className="font-mono block sm:inline"><span className="max-sm:hidden"> · </span>ISBN {book.isbn}</span>}
                         </p>
                       </div>
                     </div>

@@ -22,7 +22,7 @@ export function SortableTableHeader({
     <button
       type="button"
       aria-label={typeof children === "string" ? `Sort by ${children}${state}` : undefined}
-      className="inline-flex min-h-6 items-center gap-1 rounded-sm uppercase hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+      className="tap-area inline-flex min-h-6 items-center gap-1 rounded-sm uppercase hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
       onClick={onToggle}
     >
       {children}

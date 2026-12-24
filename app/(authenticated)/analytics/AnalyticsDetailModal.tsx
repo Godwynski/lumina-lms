@@ -23,20 +23,21 @@ export function AnalyticsDetailModal({ selection, onClose }: { selection: Analyt
   const changePage = (next: number) => { setData(null); setError(false); setPage(next); if (recordsRef.current) recordsRef.current.scrollTop = 0; };
   return <>
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className="flex max-h-[85dvh] flex-col overflow-hidden sm:max-w-2xl">
+      {/* A landscape phone has no room for a fixed header and footer, so the whole dialog scrolls there. */}
+      <DialogContent className="flex max-h-[85dvh] flex-col overflow-hidden sm:max-w-2xl [@media(max-height:500px)]:block [@media(max-height:500px)]:max-h-[95dvh] [@media(max-height:500px)]:space-y-3 [@media(max-height:500px)]:overflow-y-auto">
         <DialogHeader className="shrink-0 pr-8"><DialogTitle>{selection.title}</DialogTitle>
           <DialogDescription>{selection.from} – {selection.to} · Manila time</DialogDescription></DialogHeader>
-        <div ref={recordsRef} role="region" aria-label="Analytics records" tabIndex={0} className="min-h-0 overflow-y-auto overscroll-contain pr-1">
-        {error ? <div role="alert" className="space-y-2 text-sm"><p>Records could not be loaded.</p><button type="button" className="underline" onClick={() => { setError(false); setAttempt(n => n + 1); }}>Retry</button></div>
+        <div ref={recordsRef} role="region" aria-label="Analytics records" tabIndex={0} className="min-h-0 overflow-y-auto overscroll-contain pr-1 [@media(max-height:500px)]:overflow-visible">
+        {error ? <div role="alert" className="space-y-2 text-sm"><p>Records could not be loaded.</p><button type="button" className="underline touch:min-h-11" onClick={() => { setError(false); setAttempt(n => n + 1); }}>Retry</button></div>
           : !data ? <p role="status" className="text-sm text-muted-foreground">Loading records…</p>
           : <><p className="text-sm text-muted-foreground">{data.total} records</p>
             {!data.rows.length ? <p className="py-8 text-center text-sm">No records for this selection.</p> :
               <ul className="divide-y divide-border">{data.rows.map(row => <li key={row.id} className="space-y-1 py-3 text-sm">
                 <div className="flex flex-wrap justify-between gap-2">
-                  {row.book_id ? <button type="button" className="text-left font-medium hover:underline" onClick={() => setBook(row.book_id)}>{row.book_title || 'Book details'}</button> : <span>Library visit</span>}
+                  {row.book_id ? <button type="button" className="min-w-0 break-words text-left font-medium hover:underline touch:min-h-11" onClick={() => setBook(row.book_id)}>{row.book_title || 'Book details'}</button> : <span>Library visit</span>}
                   <time className="text-xs text-muted-foreground">{new Date(row.occurred_at).toLocaleString('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' })}</time>
                 </div>
-                {row.borrower_id ? <button type="button" className="text-left text-muted-foreground hover:underline" onClick={() => setBorrower({ id: row.borrower_id!, full_name: row.borrower_name, email: row.email, student_id: row.student_id })}>{row.borrower_name || 'Borrower details'}</button> : <span>Unavailable borrower</span>}
+                {row.borrower_id ? <button type="button" className="min-w-0 break-words text-left text-muted-foreground hover:underline touch:min-h-11" onClick={() => setBorrower({ id: row.borrower_id!, full_name: row.borrower_name, email: row.email, student_id: row.student_id })}>{row.borrower_name || 'Borrower details'}</button> : <span>Unavailable borrower</span>}
                 <span className="ml-3 text-xs text-muted-foreground">{row.status.replaceAll('_', ' ')}</span>
               </li>)}</ul>}
           </>}

@@ -9,11 +9,10 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { FieldGroup } from "@/components/common/FieldGroup";
-import { OverflowActionsMenu } from "@/components/common/OverflowActionsMenu";
+import { EmailText } from "@/components/common/EmailText";
 import { ROLE_LABELS, getRoleLabel } from "@/components/common/RoleBadge";
 import { NavigationGuard } from "@/components/layout/NavigationGuard";
 import { rowsHave, useLiveRefresh } from "@/components/providers/RealtimeProvider";
-import { Section } from "@/components/common/Section";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -156,7 +155,7 @@ export function UserDetailClient({
   const dialogProps = (name: typeof dialog) => ({ open: dialog === name, onOpenChange: (open: boolean) => setDialog(open ? name : null) });
 
   return (
-    <div className="flex min-w-0 flex-col gap-6 pt-2">
+    <div className="flex min-w-0 flex-col gap-6">
       <NavigationGuard isDirty={isDirty} />
       {!isReadOnly && user.status.toUpperCase() === "PENDING" && (
         <div
@@ -183,7 +182,7 @@ export function UserDetailClient({
         </div>
       )}
 
-      <Section title="User Profile" icon={UserIcon} hideHeaderOnMobile>
+      <section aria-label="User Profile" className="min-w-0">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
           <div className="flex shrink-0 flex-col items-center gap-4 rounded-xl border border-border/40 bg-muted/20 p-5 lg:w-56">
             <Avatar className="h-24 w-24 rounded-2xl border-2 border-background shadow-lg">
@@ -196,7 +195,7 @@ export function UserDetailClient({
             <div className="w-full space-y-3">
               <div className="px-1 text-center">
                 <p className="text-sm font-bold leading-tight text-foreground">{form.name}</p>
-                <p className="mt-1 break-all text-[11px] text-muted-foreground">{user.email}</p>
+                <p className="mt-1 break-words text-[11px] text-muted-foreground"><EmailText email={user.email} /></p>
               </div>
               <div className="space-y-1.5 pt-1">
                 <p className="text-center text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Institutional ID</p>
@@ -239,15 +238,7 @@ export function UserDetailClient({
                   Manage Assistant Permissions
                 </Button>
               )}
-              <OverflowActionsMenu
-                label="More user actions"
-                className="ml-auto lg:hidden"
-                actions={[
-                  { id: "other-info", label: "Other Information", icon: AlertCircle, onSelect: () => setDialog("other") },
-                  ...(isAdmin ? [{ id: "archive-user", label: "Archive", icon: Trash2, destructive: true, onSelect: () => setDialog("archive") }] : []),
-                ]}
-              />
-              <Button variant="outline" size="sm" className="hidden gap-1.5 font-medium lg:inline-flex" onClick={() => setDialog("other")}>
+              <Button variant="outline" size="sm" className="gap-1.5 font-medium" onClick={() => setDialog("other")}>
                 <AlertCircle aria-hidden="true" />
                 Other Information
               </Button>
@@ -255,7 +246,7 @@ export function UserDetailClient({
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="ml-auto hidden gap-1.5 font-medium text-destructive hover:bg-destructive/10 hover:text-destructive lg:inline-flex"
+                  className="ml-auto gap-1.5 font-medium text-destructive hover:bg-destructive/10 hover:text-destructive"
                   onClick={() => setDialog("archive")}
                 >
                   <Trash2 aria-hidden="true" />
@@ -265,7 +256,7 @@ export function UserDetailClient({
             </div>
           </div>
         </div>
-      </Section>
+      </section>
 
       <div className="mt-2 flex flex-col justify-between gap-3 rounded-xl border border-primary/10 bg-primary/5 p-4 shadow-sm sm:flex-row sm:items-center">
         <div className="flex min-w-0 items-center gap-3">

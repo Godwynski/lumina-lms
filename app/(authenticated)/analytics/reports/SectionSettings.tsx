@@ -10,7 +10,7 @@ import {
 export type ReportDates = Pick<ReportConfig, "from" | "to">;
 
 export const summaryClass = "flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm font-medium hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden";
-export const selectClass = "min-h-10 w-full min-w-0 rounded-lg border border-input bg-background px-2.5 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+export const selectClass = "min-h-10 touch:min-h-11 w-full min-w-0 rounded-lg border border-input bg-background px-2.5 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export function sectionName(section: ReportSection) {
   if (section.name?.trim()) return section.name.trim();
@@ -29,7 +29,7 @@ export function Dates({ dates, change }: {
   const errorId = useId();
   const error = reportRangeError(dates);
   return <>
-    <div className="grid grid-cols-2 gap-2 max-[359px]:grid-cols-1">
+    <div className="date-pair">
       <Field label="Start date"><Input type="date" max={dates.to || undefined} className="min-w-0 px-2" value={dates.from} aria-invalid={!!error} aria-describedby={error ? errorId : undefined} onChange={event => change({ ...dates, from: event.target.value })} /></Field>
       <Field label="End date"><Input type="date" min={dates.from || undefined} className="min-w-0 px-2" value={dates.to} aria-invalid={!!error} aria-describedby={error ? errorId : undefined} onChange={event => change({ ...dates, to: event.target.value })} /></Field>
     </div>
@@ -83,7 +83,7 @@ export function SectionSettings({ section, datasets, dates, change }: {
     !overdue || OVERDUE_BOOK_COLUMNS.some(column => column === key));
   const orderedColumns = [...section.columns, ...availableColumns.map(([key]) => key).filter(key => !section.columns.includes(key))];
   return (
-    <div className="grid gap-3">
+    <div className="grid grid-cols-1 gap-3">
       <Field label="Section name (optional)">
         <Input maxLength={80} placeholder={sectionName({ ...section, name: undefined })} value={section.name ?? ""} onChange={event => change({ ...section, name: event.target.value })} />
       </Field>
@@ -107,7 +107,7 @@ export function SectionSettings({ section, datasets, dates, change }: {
           <span>Filters {section.search.trim() || section.filter !== Object.keys(definition.filters)[0] || section.dates ? "· Applied" : ""}</span>
           <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
         </summary>
-        <div className="grid gap-3 border-t p-3">
+        <div className="grid grid-cols-1 gap-3 border-t p-3">
           <Field label="Status">
             <select className={selectClass} value={section.filter} onChange={event => change({ ...section, filter: event.target.value })}>
               {Object.entries(definition.filters).map(([key, text]) => <option key={key} value={key}>{text}</option>)}
@@ -123,7 +123,7 @@ export function SectionSettings({ section, datasets, dates, change }: {
             onClick={() => change({ ...section, search: "" })}>Clear section search</Button>}
           {snapshot ? <p className="text-xs text-muted-foreground">This section shows current stock.</p> : (
             <>
-              <label className="flex min-h-10 flex-1 items-center gap-2 text-sm">
+              <label className="flex min-h-10 flex-1 items-center gap-2 text-sm touch:min-h-11">
                 <input type="checkbox" className="size-4 accent-primary" checked={!!section.dates} onChange={event => change({ ...section, dates: event.target.checked ? dates : null })} />
                 Use different dates
               </label>
@@ -156,7 +156,7 @@ export function SectionSettings({ section, datasets, dates, change }: {
                 change({ ...section, columns });
               }
               return <div key={key} className="flex min-h-10 items-center justify-between gap-1">
-                <label className="flex min-h-10 flex-1 items-center gap-2 text-sm">
+                <label className="flex min-h-10 min-w-0 flex-1 items-center gap-2 text-sm touch:min-h-11">
                   <input type="checkbox" className="size-4 shrink-0 accent-primary" checked={selected} disabled={selected && section.columns.length === 1}
                     onChange={() => change({ ...section, columns: selected ? section.columns.filter(column => column !== key) : [...section.columns, key] })} />
                   {label}

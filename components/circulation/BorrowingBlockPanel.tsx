@@ -65,7 +65,7 @@ export function BorrowingBlockPanel({ canOverride, onOverride, onReset }: {
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+      <div className="flex flex-wrap items-center justify-end gap-2 pt-2 max-sm:[&>*]:flex-auto max-sm:[&>*]:px-3">
         <Button type="button" variant="outline" onClick={onReset} className="rounded-lg px-5">Start over</Button>
         {isWriting ? (
           <Button type="button" onClick={submit} className="rounded-lg px-6">Continue</Button>

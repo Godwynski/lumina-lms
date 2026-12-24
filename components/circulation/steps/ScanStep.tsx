@@ -140,7 +140,7 @@ export function ScanStep({
               type="button"
               variant="outline"
               size="sm"
-              className="rounded-lg px-3.5 text-xs font-semibold shrink-0"
+              className="rounded-lg px-3.5 text-xs font-semibold shrink-0 max-sm:w-full"
               onClick={() => startScanner()}
               disabled={isInitializing}
             >
@@ -193,7 +193,7 @@ export function ScanStep({
                 type="button"
                 variant="secondary"
                 size="icon"
-                className={`h-11 w-11 sm:h-9 sm:w-9 rounded-lg backdrop-blur-md bg-background/80 border border-border ${!hasMultipleCameras ? 'invisible' : ''}`}
+                className={`h-9 w-9 touch:h-11 touch:w-11 rounded-lg backdrop-blur-md bg-background/80 border border-border ${!hasMultipleCameras ? 'invisible' : ''}`}
                 onClick={switchCamera}
                 aria-label="Switch camera"
                 title="Switch Camera"

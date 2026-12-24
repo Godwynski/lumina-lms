@@ -1,8 +1,9 @@
 "use client";
 
 import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { Calendar as CalendarIcon, ListFilter, Search } from "lucide-react";
+import { Calendar as CalendarIcon, ListFilter } from "lucide-react";
 import { TableSortSelect } from "@/components/common/TableSort";
+import { ToolbarSearchField } from "@/components/common/ToolbarSearchField";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { AttendanceSort } from "@/lib/actions/attendance";
@@ -68,15 +69,12 @@ export function AttendanceHistoryFilters({ isOpen, onOpenChange, search, from, t
   return (
     <>
       <div className={cn("relative min-w-0", toolbarStyles.searchControl)}>
-        <Search className="pointer-events-none absolute left-2 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-        <Input
-          type="search"
-          maxLength={120}
-          aria-label="Search attendance by patron name or ID"
-          value={search}
-          onChange={(event) => onSearchChange(event.target.value)}
+        <ToolbarSearchField
+          label="Search attendance by patron name or ID"
           placeholder="Search logs"
-          className="app-toolbar-control pl-7 pr-1"
+          value={search}
+          onChange={onSearchChange}
+          onClear={() => onSearchChange('')}
         />
       </div>
       <Button
@@ -103,7 +101,7 @@ export function AttendanceHistoryFilters({ isOpen, onOpenChange, search, from, t
         <span className={toolbarStyles.wideLabel}>Date range</span>
         {hasRange && <span aria-hidden="true" className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-primary" />}
       </Button>
-      <div id="attendance-history-dates" hidden={!isOpen} className="col-span-full space-y-3 rounded-lg border border-border bg-card p-3"
+      <div id="attendance-history-dates" hidden={!isOpen} className="col-span-full w-full space-y-3 rounded-lg border border-border bg-card p-3"
         onKeyDown={closeOnEscape}>
         <div className={toolbarStyles.logSort}>
           <span className="mb-1 block text-xs font-medium text-muted-foreground">Sort by</span>
@@ -116,12 +114,12 @@ export function AttendanceHistoryFilters({ isOpen, onOpenChange, search, from, t
           className="flex min-w-0 flex-wrap items-end gap-2"
         >
           {hasRange && <p className="basis-full text-xs font-medium text-muted-foreground">{label}</p>}
-          <label className="grid min-w-0 flex-1 basis-36 gap-1 text-xs font-medium text-muted-foreground sm:max-w-40">
+          <label className="grid min-w-0 flex-1 basis-40 gap-1 text-xs font-medium text-muted-foreground sm:max-w-40">
             From
             <Input type="date" value={draftFrom} max={draftTo || "9999-12-31"} className="h-11 w-full min-w-0 px-2"
               onChange={(event) => { setDraftFrom(event.target.value); setDateError(''); }} />
           </label>
-          <label className="grid min-w-0 flex-1 basis-36 gap-1 text-xs font-medium text-muted-foreground sm:max-w-40">
+          <label className="grid min-w-0 flex-1 basis-40 gap-1 text-xs font-medium text-muted-foreground sm:max-w-40">
             To
             <Input ref={toInput} type="date" value={draftTo} min={draftFrom || undefined} max="9999-12-31" className="h-11 w-full min-w-0 px-2"
               aria-invalid={Boolean(dateError)} aria-describedby={dateError ? 'attendance-history-date-error' : undefined}

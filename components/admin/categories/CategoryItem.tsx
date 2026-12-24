@@ -29,7 +29,7 @@ export function CategoryItem({ category, onEdit, onArchive, onRestore }: {
         </div>
         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
           <span className="rounded-md border border-primary/10 bg-primary/5 px-2 py-0.5 font-mono text-[11px] text-primary">{category.slug}</span>
-          {category.description && <p className="line-clamp-2 min-w-0">{category.description}</p>}
+          {category.description && <p className="min-w-0 break-words">{category.description}</p>}
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-1">

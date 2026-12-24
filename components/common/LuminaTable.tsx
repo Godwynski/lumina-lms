@@ -100,7 +100,7 @@ export function LuminaTable<T extends { id: string | number }>({
     return (
       <div className="flex flex-col gap-1">
         <div className="font-semibold">{renderCell(item, mainCol)}</div>
-        <div className="grid grid-cols-2 gap-2 mt-2">
+        <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-[repeat(auto-fit,minmax(7rem,1fr))]">
           {columns.filter(c => c !== mainCol).map((c, i) => (
             <div key={i} className="text-xs">
               <span className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground block mb-0.5">{c.header}</span>
@@ -159,7 +159,8 @@ export function LuminaTable<T extends { id: string | number }>({
               )}
             </div>
 
-            {/* ── Desktop table ── */}
+            {/* ── Desktop table ── A table wider than its card scrolls; the card would cut its last columns off. */}
+            <div className="overflow-x-auto print:overflow-visible">
             <table className={cn("print:table w-full text-left text-sm border-collapse", layoutClasses?.table ?? "hidden md:table")}>
               <thead>
                 <tr className="border-b border-border/20 bg-muted/30">
@@ -213,6 +214,7 @@ export function LuminaTable<T extends { id: string | number }>({
                 )}
               </tbody>
             </table>
+            </div>
           </>
         )}
       </div>

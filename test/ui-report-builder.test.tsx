@@ -452,6 +452,9 @@ describe("Report workspace layout", () => {
     const preview = container.querySelector('[data-pane="preview"]');
     expect(setup).toHaveClass("max-xl:hidden");
     expect(preview).not.toHaveClass("max-xl:hidden");
+    // A long title wraps beside "Change report"; the export bar is pinned only where the report still shows above it.
+    expect(findButtonByText(container, "Change report")).toHaveClass("shrink-0");
+    expect(container.querySelector('[aria-label="Report export"]')).toHaveClass("[@media(min-height:600px)]:max-xl:sticky");
     await clickElement(container.querySelector('[data-report-pane="setup"]'));
     expect(setup).not.toHaveClass("max-xl:hidden");
     expect(preview).toHaveClass("max-xl:hidden");

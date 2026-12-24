@@ -99,10 +99,14 @@ async function ErrorBody({
                     key={format}
                     className="flex items-center gap-3 p-3 rounded-xl bg-muted/40 border border-border/60"
                   >
-                    <div className="shrink-0 w-8 h-8 rounded-lg bg-background flex items-center justify-center border border-border/60">
+                    <div className="hidden min-[360px]:flex shrink-0 w-8 h-8 rounded-lg bg-background items-center justify-center border border-border/60">
                       <LogIn className="w-4 h-4 text-muted-foreground" />
                     </div>
-                    <code className="text-xs font-medium text-foreground truncate">{format}</code>
+                    {/* The whole address must stay readable: it may wrap, preferably before the "@". */}
+                    <code className="min-w-0 text-xs font-medium text-foreground [overflow-wrap:anywhere]">
+                      {format.split("@")[0]}
+                      <wbr />@{format.split("@")[1]}
+                    </code>
                   </div>
                 ))}
               </div>
@@ -135,7 +139,7 @@ async function ErrorBody({
             <div className="p-3.5 rounded-xl bg-muted/50 border border-border/60">
               <AlertCircle className="h-7 w-7 text-muted-foreground" />
             </div>
-            <div className="space-y-1">
+            <div className="w-full min-w-0 space-y-1 [overflow-wrap:anywhere]">
               <p className="text-sm font-semibold text-foreground">
                 {params?.error ? `Error: ${params.error}` : "An unspecified error occurred"}
               </p>

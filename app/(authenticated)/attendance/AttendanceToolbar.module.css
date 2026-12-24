@@ -2,24 +2,28 @@
   container: attendance-logs / inline-size;
 }
 
+/* Narrow: scan and typed ID share the first row, search and filter the next one. */
 .toolbar {
-  display: grid;
-  grid-template-columns: max-content max-content minmax(0, 1fr) max-content;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.375rem;
+  gap: 0.5rem;
 }
 
 .scanButton,
+.manualToggle {
+  flex: 1 1 40%;
+}
+
+.searchControl {
+  flex: 1 1 8rem;
+}
+
 .filterButton {
+  flex: none;
   width: 2.75rem;
   padding-inline: 0;
 }
-
-.scanButton { grid-area: 1 / 1; }
-.manualToggle { grid-area: 1 / 2; }
-.searchControl { grid-area: 1 / 3; }
-.filterButton { grid-area: 1 / 4; }
-.manualForm { grid-column: 1 / -1; }
 
 .toolbar .wideLabel {
   display: none;
@@ -30,14 +34,18 @@
     display: none;
   }
 
-  @container attendance-logs (min-width: 42rem) {
+  /* From here one row fits a whole card ID ("LIB-2026-DD30060F") and the search hint. */
+  @container attendance-logs (min-width: 44rem) {
     .toolbar {
-      grid-template-columns: max-content minmax(17.5rem, 1.25fr) minmax(7rem, 1fr) max-content;
-      gap: 0.5rem;
+      display: grid;
+      grid-template-columns: max-content minmax(20rem, 1.25fr) minmax(6.5rem, 1fr) max-content;
     }
 
-    .scanButton,
+    .scanButton { grid-area: 1 / 1; }
+    .searchControl { grid-area: 1 / 3; }
+
     .filterButton {
+      grid-area: 1 / 4;
       width: auto;
       padding-inline: 0.75rem;
     }

@@ -39,14 +39,14 @@ export function ReportScope({ config, usesDates, overdue, today, overdueDateErro
             const dates = analyticsDates(range);
             const selected = dates.from === config.from && dates.to === config.to;
             return <button key={range} type="button" aria-pressed={selected} onClick={() => onChange({ ...config, ...dates })}
-              className={cn("min-h-9 rounded-full border px-3 text-xs font-medium focus-visible:outline-2 focus-visible:outline-ring",
+              className={cn("min-h-9 touch:min-h-11 rounded-full border px-3 text-xs font-medium focus-visible:outline-2 focus-visible:outline-ring",
                 selected ? "border-primary bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>{label}</button>;
           })}
         </div>
         <Dates dates={config} change={dates => onChange({ ...config, ...dates })} />
       </div>}
       {overdue && <div className={cn("space-y-3", usesDates && "border-t pt-3")}>
-        <div className="grid grid-cols-2 gap-2 max-[359px]:grid-cols-1">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
           <Field label="Overdue as of">
             <Input type="date" max={today} value={overdue.overdueAsOf ?? today} aria-invalid={!!overdueDateError} className="min-w-0 px-2"
               aria-describedby={overdueDateError ? "overdue-date-error" : undefined}
@@ -67,7 +67,7 @@ export function ReportScope({ config, usesDates, overdue, today, overdueDateErro
             onChange={event => onOverdueChange({ search: event.target.value })} />
         </Field>
         {overdue.search && <Button type="button" variant="ghost" size="sm" onClick={() => onOverdueChange({ search: "" })}>Clear overdue search</Button>}
-        <label className="flex min-h-10 items-center gap-2 text-sm font-medium">
+        <label className="flex min-h-10 touch:min-h-11 items-center gap-2 text-sm font-medium">
           <input type="checkbox" className="size-4 shrink-0 accent-primary" checked={overdue.overdueStudentsOnly === true}
             onChange={event => onOverdueChange({ overdueStudentsOnly: event.target.checked })} />
           Students only

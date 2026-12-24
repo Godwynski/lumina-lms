@@ -134,10 +134,10 @@ export function ModernInventoryClient({
   return (
     <div className="relative space-y-6 overflow-x-clip">
       <div className={cn("space-y-4", isReportPreviewOpen && "print:hidden")}>
-      <div className="app-toolbar sticky top-14 z-30 bg-background/95 backdrop-blur-xl md:top-16">
+      <div className="app-toolbar z-30 bg-background/95 backdrop-blur-xl [@media(min-height:600px)]:sticky [@media(min-height:600px)]:top-14 md:[@media(min-height:600px)]:top-16">
         <div className="app-toolbar-row w-full">
-          {/* Row 1 on mobile: Search + Primary Add CTA */}
-          <div className="flex min-w-0 basis-full items-center gap-2 lg:flex-1 lg:basis-52">
+          {/* One row from 768px up; on phones search and Add come first. */}
+          <div className="flex min-w-0 basis-full items-center gap-2 md:flex-1 md:basis-80">
             <form onSubmit={(event) => { event.preventDefault(); update({ q: search.flush() }); }} className="app-toolbar-search">
               <ToolbarSearchField
                 label="Search inventory"
@@ -149,7 +149,7 @@ export function ModernInventoryClient({
             </form>
 
             {canManage && (
-              <Button asChild className="app-toolbar-control shrink-0 px-3.5">
+              <Button asChild className="app-toolbar-control shrink-0 px-3.5 max-[359px]:px-2.5">
                 <Link href="/inventory/add" aria-label="Add Book">
                   <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
                   <span>Add<span className="hidden sm:inline"> Book</span></span>
@@ -158,15 +158,14 @@ export function ModernInventoryClient({
             )}
           </div>
 
-          {/* Row 2 on mobile: Filters + View Toggle + Secondary Overflow */}
-          <div className="app-toolbar-row flex-1 lg:flex-none">
+          <div className="app-toolbar-row flex-1 md:flex-none">
           <Sheet>
             <SheetTrigger asChild>
               <Button
                 variant="outline"
                 aria-label={activeFilterCount > 0 ? `Filters (${activeFilterCount} active)` : "Filters"}
                 className={cn(
-                  "app-toolbar-control flex-1 justify-center gap-2 border-border/50 bg-background px-3.5 lg:flex-none",
+                  "app-toolbar-control flex-1 justify-center gap-2 border-border/50 bg-background px-3.5 md:flex-none",
                   activeFilterCount > 0 && "border-primary/30 bg-primary/5 text-primary"
                 )}
               >
@@ -181,12 +180,12 @@ export function ModernInventoryClient({
             </SheetTrigger>
             <SheetContent showCloseButton={false} side="right" responsiveBottom className="w-full sm:max-w-md sm:rounded-l-2xl border-l-border/40 bg-background p-0 overflow-hidden flex flex-col">
               <div className="absolute top-0 right-0 p-3 sm:p-4 z-10">
-                <SheetClose aria-label="Close filters" className="rounded-lg h-11 w-11 sm:h-8 sm:w-8 flex items-center justify-center bg-muted/40 text-muted-foreground hover:bg-muted transition-colors">
+                <SheetClose aria-label="Close filters" className="rounded-lg h-8 w-8 touch:h-11 touch:w-11 flex items-center justify-center bg-muted/40 text-muted-foreground hover:bg-muted transition-colors">
                    <X className="h-4 w-4" />
                 </SheetClose>
               </div>
 
-              <div className="p-5 sm:p-8 space-y-6 sm:space-y-8 flex-1 overflow-y-auto">
+              <div className="p-5 sm:p-8 space-y-6 sm:space-y-8 flex-1 overflow-y-auto [@media(max-height:500px)]:!space-y-4 [@media(max-height:500px)]:!p-4">
                 <div className="space-y-1 pr-10">
                   <SheetTitle className="text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
                     Filters
@@ -269,7 +268,7 @@ export function ModernInventoryClient({
                         aria-pressed={categoryIds.length === 0}
                         onClick={() => update({ categoryId: "" })}
                         className={cn(
-                          "rounded-lg px-3.5 text-xs font-medium transition-all",
+                          "h-auto min-h-9 max-w-full whitespace-normal rounded-lg px-3.5 py-1.5 text-left text-xs font-medium transition-all",
                           categoryIds.length === 0 ? "bg-primary text-primary-foreground" : "bg-background border-border/50"
                         )}
                       >
@@ -285,7 +284,7 @@ export function ModernInventoryClient({
                             aria-pressed={isSelected}
                             onClick={() => update({ categoryId: toggleId(categoryIds, cat.id) })}
                             className={cn(
-                              "rounded-lg px-3.5 text-xs font-medium transition-all",
+                              "h-auto min-h-9 max-w-full whitespace-normal rounded-lg px-3.5 py-1.5 text-left text-xs font-medium transition-all",
                               isSelected ? "bg-primary text-primary-foreground" : "bg-background border-border/50"
                             )}
                           >
@@ -298,7 +297,7 @@ export function ModernInventoryClient({
                 </div>
               </div>
 
-              <div className="p-4 sm:p-6 bg-muted/20 border-t border-border/20 flex gap-3">
+              <div className="p-4 sm:p-6 bg-muted/20 border-t border-border/20 flex gap-3 [@media(max-height:500px)]:!py-2">
                 <Button 
                   variant="outline" 
                   className="flex-1 rounded-lg text-sm font-semibold border-border/50"
@@ -323,7 +322,7 @@ export function ModernInventoryClient({
             <div className="flex items-center gap-2 shrink-0">
               <OverflowActionsMenu
                 label="Inventory actions"
-                className="app-toolbar-control lg:hidden"
+                className="app-toolbar-control xl:hidden"
                 actions={[
                   {
                     id: "batch-operations",

@@ -360,7 +360,7 @@ describe('Accessibility A1 fixes (admin, policies, catalog, inventory)', () => {
     await clickElement(findButtonByText(container, 'Discard'));
     await clickElement(findButtonByText(container, 'Add Program'));
 
-    const dialogInput = document.body.querySelector('input[placeholder="e.g. BS Information Technology"]') as HTMLInputElement;
+    const dialogInput = document.body.querySelector('input[placeholder="e.g. BS Computer Science"]') as HTMLInputElement;
     expect(dialogInput).toBeInTheDocument();
     expect(dialogInput.id).toBeTruthy();
     expect(dialogInput.labels?.[0]).toHaveTextContent('Program Name');

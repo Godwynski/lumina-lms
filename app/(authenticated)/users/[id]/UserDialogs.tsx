@@ -18,7 +18,7 @@ const PERMISSIONS = [
   { key: "view_admin_dashboard", label: "Staff Dashboard View", desc: "Allows viewing staff operational summary on the dashboard." },
 ];
 
-const buttonClass = "h-11 font-bold sm:h-9";
+const buttonClass = "h-9 font-bold touch:h-11";
 
 interface DialogProps {
   open: boolean;
@@ -34,7 +34,7 @@ export function PermissionsDialog({ permissions, disabled, onChange, ...dialog }
     <Dialog {...dialog}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-base font-extrabold text-foreground">
+          <DialogTitle className="flex items-center justify-center gap-2 text-base sm:justify-start font-extrabold text-foreground">
             <Key className="h-4 w-4" />
             Library Staff Access Control
           </DialogTitle>
@@ -92,7 +92,7 @@ export function VerifyDialog({ form, isSaving, onConfirm, ...dialog }: DialogPro
     <Dialog {...dialog}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-base">
+          <DialogTitle className="flex items-center justify-center gap-2 text-base sm:justify-start">
             <CheckCircle2 className="h-4 w-4 text-primary" />
             ID Verification
           </DialogTitle>
@@ -100,11 +100,11 @@ export function VerifyDialog({ form, isSaving, onConfirm, ...dialog }: DialogPro
         </DialogHeader>
         <div className="space-y-2">
           <h4 className="px-1 text-[11px] font-bold uppercase tracking-widest text-muted-foreground">Identity Preview</h4>
-          <div className="grid grid-cols-2 gap-4 rounded-xl border border-border bg-muted/20 p-4">
+          <div className="grid grid-cols-2 gap-4 rounded-xl border border-border bg-muted/20 p-4 max-[359px]:grid-cols-1">
             <Detail label="Full Name">{form.name}</Detail>
             <Detail label="Patron ID"><span className="font-mono">{form.student_id || "—"}</span></Detail>
-            <div className="col-span-2 border-t border-border/40 pt-3"><Detail label="Program / Department">{form.department || "General"}</Detail></div>
-            <div className="col-span-2 grid grid-cols-2 gap-4 border-t border-border/40 pt-3">
+            <div className="col-span-full border-t border-border/40 pt-3"><Detail label="Program / Department">{form.department || "General"}</Detail></div>
+            <div className="col-span-full grid grid-cols-2 gap-4 border-t border-border/40 pt-3 max-[359px]:grid-cols-1">
               <Detail label="Phone">{form.phone || "—"}</Detail>
               <Detail label="Address">{form.address || "—"}</Detail>
             </div>
@@ -144,7 +144,7 @@ export function OtherInformationDialog({ user, ...dialog }: DialogProps & { user
     <Dialog {...dialog}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-base">
+          <DialogTitle className="flex items-center justify-center gap-2 text-base sm:justify-start">
             <AlertCircle className="h-4 w-4" />
             Other Information
           </DialogTitle>
@@ -180,7 +180,7 @@ export function ArchiveDialog({ name, isSaving, onConfirm, ...dialog }: DialogPr
     <Dialog {...dialog}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-base font-bold text-destructive">
+          <DialogTitle className="flex items-center justify-center gap-2 text-base sm:justify-start font-bold text-destructive">
             <Trash2 className="h-4 w-4" />
             Archive Identity
           </DialogTitle>

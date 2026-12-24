@@ -195,7 +195,7 @@ describe('Admin & Policies UI Components', () => {
       expect(document.body).toHaveTextContent('Add Academic Program');
 
       const dialogInput = document.body.querySelector(
-        'input[placeholder="e.g. BS Information Technology"]'
+        'input[placeholder="e.g. BS Computer Science"]'
       ) as HTMLInputElement;
       const submitAddBtn = Array.from(document.body.querySelectorAll('button')).find(
         (b) => b.textContent?.trim() === 'Add Program' && b.closest('[role="dialog"]')
@@ -230,7 +230,7 @@ describe('Admin & Policies UI Components', () => {
       expect(document.body).toHaveTextContent('Edit Program');
 
       const editInput = document.body.querySelector(
-        'input[placeholder="e.g. BS Information Technology"]'
+        'input[placeholder="e.g. BS Computer Science"]'
       ) as HTMLInputElement;
       const saveChangesBtn = findButtonByText(document.body, 'Save Changes')!;
       // Unchanged name keeps Save Changes disabled
@@ -291,7 +291,7 @@ describe('Admin & Policies UI Components', () => {
       const handle = await renderClient(
         <IdentityListManager value={initial} initialValue={initial} onChange={onChange} disabled={false} />
       );
-      const input = () => document.body.querySelector('input[placeholder="e.g. BS Information Technology"]') as HTMLInputElement;
+      const input = () => document.body.querySelector('input[placeholder="e.g. BS Computer Science"]') as HTMLInputElement;
       const dialogBtn = (text: string) => Array.from(document.body.querySelectorAll('[role="dialog"] button'))
         .find((b) => b.textContent?.trim() === text) as HTMLButtonElement;
 

@@ -75,7 +75,7 @@ export function AuditLogExportModal({ filters, sort, totalCount, onClose }: {
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="flex max-h-[88dvh] max-w-xl flex-col overflow-hidden rounded-2xl border border-border/40 bg-background/95 p-0 shadow-2xl backdrop-blur-md md:max-w-2xl">
+      <DialogContent className="flex max-h-[88dvh] max-w-xl flex-col overflow-hidden rounded-2xl border border-border/40 bg-background/95 p-0 shadow-2xl backdrop-blur-md md:max-w-2xl [@media(max-height:500px)]:block [@media(max-height:500px)]:overflow-y-auto">
         <div className="shrink-0 border-b border-border/20 bg-muted/15 p-5 pb-4 sm:p-6">
           <DialogTitle className="flex items-center gap-2 text-lg font-black tracking-tight text-foreground">
             <Layers className="size-5 text-primary" aria-hidden="true" />
@@ -86,7 +86,7 @@ export function AuditLogExportModal({ filters, sort, totalCount, onClose }: {
           </DialogDescription>
         </div>
 
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5 sm:p-6">
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5 sm:p-6 [@media(max-height:500px)]:overflow-visible">
           <div role="group" aria-labelledby="export-format-heading" className="space-y-2">
             <span id="export-format-heading" className={heading}>File Output Format</span>
             <div className="grid grid-cols-1 items-stretch gap-3 sm:grid-cols-3">
@@ -121,7 +121,7 @@ export function AuditLogExportModal({ filters, sort, totalCount, onClose }: {
                       key={label}
                       type="button"
                       onClick={() => setDates(range)}
-                      className="rounded-lg border border-border/40 bg-background/70 px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground max-sm:min-h-11"
+                      className="rounded-lg border border-border/40 bg-background/70 px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground touch:min-h-11"
                     >
                       {label}
                     </button>
@@ -167,7 +167,7 @@ export function AuditLogExportModal({ filters, sort, totalCount, onClose }: {
                     type="button"
                     aria-pressed={exportSort === value}
                     onClick={() => setExportSort(value)}
-                    className={cn("h-11 rounded-xl border px-3 text-left text-xs font-semibold transition-colors sm:h-9", exportSort === value ? picked : "border-border/30 bg-background/70 text-muted-foreground hover:bg-muted/25 hover:text-foreground")}
+                    className={cn("h-9 rounded-xl border px-3 text-left text-xs font-semibold transition-colors touch:h-11", exportSort === value ? picked : "border-border/30 bg-background/70 text-muted-foreground hover:bg-muted/25 hover:text-foreground")}
                   >
                     {value === "newest" ? "Newest first" : "Oldest first"}
                   </button>
@@ -183,8 +183,8 @@ export function AuditLogExportModal({ filters, sort, totalCount, onClose }: {
                 Customize Columns ({columns.length} / {COLUMNS.length})
               </span>
               <div className="flex items-center gap-3 text-xs font-semibold">
-                <button type="button" onClick={() => setColumns(ALL_COLUMNS)} className="text-primary hover:underline max-sm:min-h-11">Select All</button>
-                <button type="button" onClick={() => setColumns([])} className="text-muted-foreground hover:text-foreground hover:underline max-sm:min-h-11">Clear</button>
+                <button type="button" onClick={() => setColumns(ALL_COLUMNS)} className="text-primary hover:underline touch:min-h-11">Select All</button>
+                <button type="button" onClick={() => setColumns([])} className="text-muted-foreground hover:text-foreground hover:underline touch:min-h-11 touch:min-w-11">Clear</button>
               </div>
             </div>
             <div className="grid grid-cols-1 gap-2.5 rounded-2xl border border-border/20 bg-muted/10 p-4 sm:grid-cols-2">
@@ -199,7 +199,7 @@ export function AuditLogExportModal({ filters, sort, totalCount, onClose }: {
                   />
                   <span className="min-w-0">
                     <span className="block text-xs font-bold">{label}</span>
-                    <span className="block truncate text-[11px] leading-tight text-muted-foreground">{description}</span>
+                    <span className="block text-[11px] leading-tight text-muted-foreground">{description}</span>
                   </span>
                 </label>
               ))}
@@ -221,7 +221,7 @@ export function AuditLogExportModal({ filters, sort, totalCount, onClose }: {
               ? "Custom date range selected"
               : totalCount !== undefined && `${totalCount.toLocaleString()} matching records`}
           </p>
-          <div className="flex items-center justify-end gap-3">
+          <div className="flex flex-wrap items-center justify-end gap-3 max-sm:[&>*]:flex-auto">
             <Button variant="outline" onClick={onClose} className="rounded-xl border border-border/20 text-xs">Cancel</Button>
             <Button onClick={download} disabled={!columns.length} className="rounded-xl text-xs font-bold">
               <Download className="mr-2 size-3.5" aria-hidden="true" />

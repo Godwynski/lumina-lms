@@ -38,8 +38,8 @@ function Change({ policyKey, before, after }: { policyKey: string; before: strin
   if (added.length + removed.length === 0) return <p className="text-xs text-muted-foreground">Reordered collection items</p>;
   return (
     <ul className="space-y-1 text-xs">
-      {added.map((item) => <li key={item} className="line-clamp-2 text-emerald-700">Added: {item}</li>)}
-      {removed.map((item) => <li key={item} className="line-clamp-2 text-rose-700 line-through">Removed: {item}</li>)}
+      {added.map((item) => <li key={item} className="break-words text-emerald-700">Added: {item}</li>)}
+      {removed.map((item) => <li key={item} className="break-words text-rose-700 line-through">Removed: {item}</li>)}
     </ul>
   );
 }
