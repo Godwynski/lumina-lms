@@ -14,7 +14,8 @@ import { CoverUploader } from '@/components/catalog/add/CoverUploader';
 import { toast } from 'sonner';
 import { NavigationGuard } from '@/components/layout/NavigationGuard';
 import { EMPTY_ACQUISITION } from '@/components/catalog/CopyAcquisitionFields';
-import { copyAcquisitionSchema, hasCopyAcquisition } from '@/lib/copy-acquisition';
+import { hasCopyAcquisition } from '@/lib/copy-acquisition';
+import { copyAcquisitionSchema } from '@/lib/validations/copies';
 import { actionErrorMessage } from '@/lib/action-error';
 
 const EMPTY_FORM = {
@@ -201,14 +202,14 @@ export function AddBookClient() {
                 type="button" 
                 variant="outline"
                 asChild
-                className="h-11 sm:h-10 w-full sm:w-auto rounded-lg px-6 text-sm font-semibold border-border/50 hover:bg-muted transition-colors sm:order-2"
+                className="w-full sm:w-auto rounded-lg px-6 text-sm font-semibold border-border/50 hover:bg-muted transition-colors sm:order-2"
               >
                 <Link href="/inventory">Cancel</Link>
               </Button>
               <Button 
                 type="submit" 
                 disabled={loading || isbnLoading}
-                className="h-11 sm:h-10 w-full sm:flex-1 rounded-lg bg-primary text-sm font-semibold text-primary-foreground transition-all hover:bg-primary/90 sm:order-1"
+                className="w-full sm:flex-1 rounded-lg bg-primary text-sm font-semibold text-primary-foreground transition-all hover:bg-primary/90 sm:order-1"
               >
                 {loading ? 'Processing...' : (
                   <div className="flex items-center gap-2">

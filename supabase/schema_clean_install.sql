@@ -836,6 +836,19 @@ BEGIN
     RAISE EXCEPTION 'Cannot modify student_id: it is assigned by the system or staff';
   END IF;
 
+  -- Name and email come from the school account
+  IF NEW.full_name IS DISTINCT FROM OLD.full_name OR NEW.email IS DISTINCT FROM OLD.email THEN
+    RAISE EXCEPTION 'Cannot modify name or email: ask the library to correct them';
+  END IF;
+
+  -- Patron type decides who the semestral reset covers, so it is only chosen on the sign-up form
+  IF OLD.onboarding_completed IS TRUE AND OLD.status IS DISTINCT FROM 'PENDING'
+     AND (NEW.patron_type IS DISTINCT FROM OLD.patron_type
+       OR NEW.department IS DISTINCT FROM OLD.department
+       OR NEW.onboarding_completed IS DISTINCT FROM OLD.onboarding_completed) THEN
+    RAISE EXCEPTION 'Cannot modify patron type or program: ask the library to correct them';
+  END IF;
+
   RETURN NEW;
 END;
 $$;
@@ -2153,7 +2166,7 @@ CREATE POLICY "Managers can view permitted audit logs" ON public.audit_logs
 -- book_copies Policies
 CREATE POLICY "Librarians can delete book_copies" ON public.book_copies
   FOR DELETE TO authenticated
-  USING (EXISTS (SELECT 1 FROM public.profiles WHERE profiles.id = (SELECT auth.uid()) AND profiles.role IN ('super_admin'::public.user_role, 'librarian'::public.user_role)));
+  USING ((SELECT public.is_manager()));
 
 -- Writes are librarian/super_admin only; student assistants go through the circulation RPCs
 CREATE POLICY "Librarians can insert book_copies" ON public.book_copies
@@ -2173,7 +2186,7 @@ CREATE POLICY "Librarians can update book_copies" ON public.book_copies
 -- books Policies
 CREATE POLICY "Librarians can delete books" ON public.books
   FOR DELETE TO authenticated
-  USING (EXISTS (SELECT 1 FROM public.profiles WHERE profiles.id = (SELECT auth.uid()) AND profiles.role IN ('super_admin'::public.user_role, 'librarian'::public.user_role)));
+  USING ((SELECT public.is_manager()));
 
 CREATE POLICY "Librarians can insert books" ON public.books
   FOR INSERT TO authenticated
@@ -2243,7 +2256,7 @@ CREATE POLICY "Librarians can update borrowing records" ON public.borrowing_reco
 -- categories Policies
 CREATE POLICY "Librarians can delete categories" ON public.categories
   FOR DELETE TO authenticated
-  USING (EXISTS (SELECT 1 FROM public.profiles WHERE profiles.id = (SELECT auth.uid()) AND profiles.role IN ('super_admin'::public.user_role, 'librarian'::public.user_role)));
+  USING ((SELECT public.is_manager()));
 
 CREATE POLICY "Librarians can insert categories" ON public.categories
   FOR INSERT TO authenticated
@@ -2325,40 +2338,16 @@ CREATE POLICY "System settings are viewable by signed-in users" ON public.system
 
 CREATE POLICY "Admins can insert system settings" ON public.system_settings
   FOR INSERT TO authenticated
-  WITH CHECK (
-    EXISTS (
-      SELECT 1 FROM public.profiles
-      WHERE id = (SELECT auth.uid())
-      AND role IN ('super_admin'::public.user_role, 'librarian'::public.user_role)
-    )
-  );
+  WITH CHECK ((SELECT public.is_manager()));
 
 CREATE POLICY "Admins can update system settings" ON public.system_settings
   FOR UPDATE TO authenticated
-  USING (
-    EXISTS (
-      SELECT 1 FROM public.profiles
-      WHERE id = (SELECT auth.uid())
-      AND role IN ('super_admin'::public.user_role, 'librarian'::public.user_role)
-    )
-  )
-  WITH CHECK (
-    EXISTS (
-      SELECT 1 FROM public.profiles
-      WHERE id = (SELECT auth.uid())
-      AND role IN ('super_admin'::public.user_role, 'librarian'::public.user_role)
-    )
-  );
+  USING ((SELECT public.is_manager()))
+  WITH CHECK ((SELECT public.is_manager()));
 
 CREATE POLICY "Admins can delete system settings" ON public.system_settings
   FOR DELETE TO authenticated
-  USING (
-    EXISTS (
-      SELECT 1 FROM public.profiles
-      WHERE id = (SELECT auth.uid())
-      AND role IN ('super_admin'::public.user_role, 'librarian'::public.user_role)
-    )
-  );
+  USING ((SELECT public.is_manager()));
 
 -- ui_preferences Policies
 CREATE POLICY "Users can insert own preferences" ON public.ui_preferences

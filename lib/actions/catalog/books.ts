@@ -2,14 +2,16 @@
 
 import { z } from 'zod';
 import { createSafeAction } from '@/lib/actions/action-utils';
-import { revalidateTag } from 'next/cache';
+import { refreshCatalog } from '@/lib/catalog-cache';
 import { BookSchema, BookUpdateSchema } from '@/lib/validations/catalog';
 import { cleanIsbn, isIsbnShaped } from '@/lib/isbn';
 import { logger } from '@/lib/logger';
+import { publicErrorMessage } from '@/lib/error-utils';
 import { assertStaffCatalogAccess } from './auth';
 import { fetchBooksCore } from '@/lib/actions/books-core';
 import { getBookOrdering } from '@/lib/catalog-sort';
-import { copyAcquisitionSchema, hasCopyAcquisition } from '@/lib/copy-acquisition';
+import { hasCopyAcquisition } from '@/lib/copy-acquisition';
+import { copyAcquisitionSchema } from '@/lib/validations/copies';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 /**
@@ -56,7 +58,7 @@ export const createBook = createSafeAction(
       
     if (error) {
       logger.error('catalog', 'Failed to insert book record', { error });
-      throw new Error(`Failed to create book record: ${error.message}`);
+      throw new Error(`Failed to create book record: ${publicErrorMessage(error)}`);
     }
 
     const bookId = data.id as string;
@@ -94,10 +96,7 @@ export const createBook = createSafeAction(
     const finalData = updatedData || (withAcquisition ? { ...bookData, id: bookId, total_copies: copiesCount, available_copies: copiesCount } : data);
 
     logger.info('catalog', `Book created: ${bookData.title}`, { bookId: finalData.id, isbn: bookData.isbn });
-    revalidateTag('catalog', 'max');
-    revalidateTag('books', 'max');
-    revalidateTag('public-books', 'max');
-    
+    refreshCatalog();
     return [finalData, {
       recorded: !withAcquisition,
       reason: `Created new book: ${bookData.title}`,
@@ -118,7 +117,7 @@ export const updateBook = createSafeAction(
     // Only a changed ISBN is checked, so a title saved with an older ISBN can still be edited.
     if (typeof bookData.isbn === 'string' && bookData.isbn.trim() && !isIsbnShaped(bookData.isbn)) {
       const { data: saved, error: readError } = await supabase.from('books').select('isbn').eq('id', id).single();
-      if (readError) throw new Error(readError.message);
+      if (readError) throw readError;
       if (cleanIsbn(saved?.isbn ?? '') !== cleanIsbn(bookData.isbn)) throw new Error(ISBN_SHAPE_MESSAGE);
     }
 
@@ -130,18 +129,13 @@ export const updateBook = createSafeAction(
       .select()
       .single();
       
-    if (error) throw new Error(error.message);
+    if (error) throw error;
     
     logger.info('catalog', `Book updated: ${id}`, { updates: bookData });
-    revalidateTag('catalog', 'max');
-    revalidateTag('public-books', 'max');
-    revalidateTag(`book-${id}`, 'max');
-    
+    refreshCatalog();
     return data;
   },
-  { 
-    allowedRoles: ['super_admin', 'librarian']
-  }
+  { allowedRoles: ['super_admin', 'librarian'] },
 );
 
 export const softDeleteBook = createSafeAction(
@@ -154,7 +148,7 @@ export const softDeleteBook = createSafeAction(
       .eq('book_id', id)
       .eq('status', 'BORROWED');
       
-    if (countError) throw new Error(countError.message);
+    if (countError) throw countError;
     
     if (count && count > 0) {
       throw new Error('Cannot archive this title: some of its copies are still borrowed.');
@@ -167,7 +161,7 @@ export const softDeleteBook = createSafeAction(
       .eq('book_id', id)
       .in('status', ['ACTIVE', 'READY']);
 
-    if (resError) throw new Error(resError.message);
+    if (resError) throw resError;
 
     if (resCount && resCount > 0) {
       throw new Error('Cannot archive this title: it has active or ready holds.');
@@ -180,18 +174,13 @@ export const softDeleteBook = createSafeAction(
       .select()
       .single();
       
-    if (error) throw new Error(error.message);
+    if (error) throw error;
     
     logger.warn('catalog', `Book soft-deleted: ${id}`);
-    revalidateTag('catalog', 'max');
-    revalidateTag('books', 'max');
-    revalidateTag('public-books', 'max');
-    
+    refreshCatalog();
     return data;
   },
-  { 
-    allowedRoles: ['super_admin', 'librarian']
-  }
+  { allowedRoles: ['super_admin', 'librarian'] },
 );
 
 export const restoreBook = createSafeAction(
@@ -204,16 +193,11 @@ export const restoreBook = createSafeAction(
       .select()
       .single();
       
-    if (error) throw new Error(error.message);
+    if (error) throw error;
     
     logger.info('catalog', `Book restored: ${id}`);
-    revalidateTag('catalog', 'max');
-    revalidateTag('books', 'max');
-    revalidateTag('public-books', 'max');
-    
+    refreshCatalog();
     return data;
   },
-  { 
-    allowedRoles: ['super_admin', 'librarian']
-  }
+  { allowedRoles: ['super_admin', 'librarian'] },
 );

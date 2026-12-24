@@ -22,23 +22,14 @@ import { getAnalyticsSummary, type AnalyticsSummary, type AnalyticsRange, type A
 import { BookDetailModal } from '@/components/catalog/BookDetailModal';
 import { analyticsDates, validateDates, type AnalyticsDates } from '@/lib/analytics-dates';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { AnalyticsDetailModal } from './AnalyticsDetailModal';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { useLiveChanges, useRealtime } from '@/components/providers/RealtimeProvider';
 
-type DashboardStats = {
-  activeBorrows: number;
-  pendingApprovals: number;
-  myActiveBorrows: number;
-  recentBooks: { id: string; title: string; author: string; cover_url: string | null; created_at: string }[];
-  attendanceToday: number;
-  totalBooks: number;
-  totalUsers: number;
-};
-
 interface AnalyticsProps {
-  statsPromise: Promise<DashboardStats>;
+  statsPromise: Promise<{ activeBorrows: number; totalBooks: number }>;
   initialSummaryPromise?: Promise<AnalyticsSummary | null>;
   initialDates?: AnalyticsDates;
   role: 'super_admin' | 'librarian';
@@ -133,7 +124,7 @@ export function AnalyticsClient({ statsPromise, initialSummaryPromise, initialDa
         <div className="min-w-0">
           <h2 className="text-lg font-semibold tracking-tight">Library activity</h2>
           <details ref={customRef} aria-label="Analytics period" className="relative mt-1 w-fit max-w-full">
-            <summary className="flex min-h-9 cursor-pointer list-none items-center gap-2 rounded-md px-2 text-sm text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+            <summary className="flex min-h-9 max-sm:min-h-11 cursor-pointer list-none items-center gap-2 rounded-md px-2 text-sm text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
               <span>{range === 'custom' ? `${dates.from} – ${dates.to}` : RANGES.find(option => option.value === range)?.label}</span>
               <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
             </summary>
@@ -142,7 +133,7 @@ export function AnalyticsClient({ statsPromise, initialSummaryPromise, initialDa
                 {RANGES.map(option => (
                   <button key={option.value} type="button" aria-pressed={range === option.value} onClick={() => {
                     applyDates(analyticsDates(option.value), option.value);
-                  }} className={cn("rounded-md px-2.5 py-2 text-left text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", range === option.value && "bg-muted font-semibold")}>
+                  }} className={cn("rounded-md px-2.5 py-2 max-sm:min-h-11 text-left text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", range === option.value && "bg-muted font-semibold")}>
                     {option.label}
                   </button>
                 ))}
@@ -156,8 +147,8 @@ export function AnalyticsClient({ statsPromise, initialSummaryPromise, initialDa
               }}>
                 <p className="text-sm font-medium">Custom range</p>
                 <div className="grid grid-cols-2 gap-2">
-                  <label className="min-w-0 text-xs">From<input type="date" name="from" required max={draft.to || undefined} value={draft.from} onChange={event => setDraft({ ...draft, from: event.target.value })} className="mt-1 block w-full rounded-md border bg-background p-1.5 text-sm" /></label>
-                  <label className="min-w-0 text-xs">To<input type="date" name="to" required min={draft.from || undefined} value={draft.to} onChange={event => setDraft({ ...draft, to: event.target.value })} className="mt-1 block w-full rounded-md border bg-background p-1.5 text-sm" /></label>
+                  <label className="min-w-0 text-xs">From<Input type="date" name="from" required max={draft.to || undefined} value={draft.from} onChange={event => setDraft({ ...draft, from: event.target.value })} className="mt-1 h-9 px-1.5" /></label>
+                  <label className="min-w-0 text-xs">To<Input type="date" name="to" required min={draft.from || undefined} value={draft.to} onChange={event => setDraft({ ...draft, to: event.target.value })} className="mt-1 h-9 px-1.5" /></label>
                 </div>
                 {dateError && <p role="alert" className="text-xs text-destructive">{dateError}</p>}
                 <Button type="submit" size="sm" variant="outline" className="w-full">Apply dates</Button>

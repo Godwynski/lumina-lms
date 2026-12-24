@@ -104,7 +104,6 @@ import { SidebarProvider } from '@/components/ui/sidebar';
 import { BatchTaskProvider } from '@/components/providers/BatchTaskProvider';
 import { ModernInventoryClient } from '@/components/inventory/ModernInventoryClient';
 import { AuditLogClient } from '@/components/admin/AuditLogClient';
-import { AnimationProvider } from '@/components/providers/animation-provider';
 import RootLayout from '@/app/layout';
 
 describe('P2 client performance and duplicate work', () => {
@@ -153,7 +152,7 @@ describe('P2 client performance and duplicate work', () => {
 
     const { container, unmount } = await renderClient(withLive(
       <NotificationsProvider>
-        <SidebarProvider open={true}>
+        <SidebarProvider defaultOpen={true}>
           <div data-testid="mobile-bell">
             <NotificationBell />
           </div>
@@ -166,6 +165,7 @@ describe('P2 client performance and duplicate work', () => {
     await vi.waitFor(() => {
       const bells = container.querySelectorAll('button[aria-label="Notifications, 1 unread"]');
       expect(bells).toHaveLength(2);
+      expect(liveSocket.channels.size).toBe(2);
     });
 
     // One realtime join per topic for the whole tab (the bells open none), and one initial fetch
@@ -255,9 +255,12 @@ describe('P2 client performance and duplicate work', () => {
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     });
 
-    const fileInput = document.body.querySelector(
-      'input[aria-label="Choose JSON, CSV or Excel file"]'
-    ) as HTMLInputElement;
+    // The import form loads when the dialog opens.
+    const fileInput = await vi.waitFor(() => {
+      const input = document.body.querySelector<HTMLInputElement>('input[aria-label="Choose JSON, CSV or Excel file"]');
+      expect(input).not.toBeNull();
+      return input!;
+    });
     await act(async () => {
       Object.defineProperty(fileInput, 'files', { value: [xlsxFile], configurable: true });
       fileInput.dispatchEvent(new Event('change', { bubbles: true }));
@@ -314,7 +317,7 @@ describe('P2 client performance and duplicate work', () => {
     });
   });
 
-  it('Item 3: RootLayout applies Manrope CSS variable on <html> and keeps AnimationProvider mounted for root error boundary', () => {
+  it('Item 3: RootLayout applies Manrope CSS variable on <html> and renders the page inside <body>', () => {
     const tree = RootLayout({ children: <div data-testid="child">Content</div> });
     expect(tree.type).toBe('html');
     expect(tree.props.className).toContain('--font-app-sans-var');
@@ -326,10 +329,8 @@ describe('P2 client performance and duplicate work', () => {
     expect(bodyEl).toBeDefined();
     expect(bodyEl?.props.className).toContain('font-manrope-class');
 
-    const providerEl = React.Children.toArray(bodyEl?.props.children).find(
-      (child): child is React.ReactElement =>
-        React.isValidElement(child) && child.type === AnimationProvider
+    expect(React.Children.toArray(bodyEl?.props.children)).toContainEqual(
+      expect.objectContaining({ props: { 'data-testid': 'child', children: 'Content' } })
     );
-    expect(providerEl).toBeDefined();
   });
 });

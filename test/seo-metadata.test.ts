@@ -12,10 +12,6 @@ vi.mock('sonner', () => ({
   Toaster: () => null,
 }));
 
-vi.mock('@/components/providers/animation-provider', () => ({
-  AnimationProvider: ({ children }: { children: unknown }) => children,
-}));
-
 vi.mock('@/app/(authenticated)/_components/StreamedNav', () => ({
   StreamedNav: () => null,
 }));

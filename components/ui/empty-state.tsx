@@ -56,7 +56,7 @@ export function EmptyState({
           <Icon size={isNoResults ? 26 : 32} aria-hidden="true" />
         </div>
       ) : null}
-      <h3 className="mb-1.5 text-lg font-semibold tracking-tight text-foreground">{title}</h3>
+      <h2 className="mb-1.5 text-lg font-semibold tracking-tight text-foreground">{title}</h2>
       <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">{description}</p>
 
       {action ? (
@@ -64,7 +64,7 @@ export function EmptyState({
           <Button
             asChild
             variant={isNoResults ? "outline" : "default"}
-            className="mt-6 h-10 rounded-lg px-5 text-sm font-semibold"
+            className="mt-6 rounded-lg px-5 text-sm font-semibold"
           >
             <Link href={action.href}>
               {action.icon ? <action.icon size={16} aria-hidden="true" /> : null}
@@ -76,7 +76,7 @@ export function EmptyState({
             type="button"
             onClick={action.onClick}
             variant={isNoResults ? "outline" : "default"}
-            className="mt-6 h-10 rounded-lg px-5 text-sm font-semibold"
+            className="mt-6 rounded-lg px-5 text-sm font-semibold"
           >
             {action.icon ? <action.icon size={16} aria-hidden="true" /> : null}
             {action.label}

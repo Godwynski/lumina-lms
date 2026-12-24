@@ -23,7 +23,6 @@ import {
   isValidPolicyValue,
 } from '@/lib/actions/policy-constants';
 import {
-  UserCreateSchema,
   UserPatchSchema,
   CategoryCreateSchema,
   CategoryUpdateSchema,
@@ -37,13 +36,10 @@ function makeMe(
   opts: {
     status?: string;
     permissions?: Record<string, boolean> | null;
-    isDeactivatedSA?: boolean;
   } = {}
 ) {
   const status = opts.status ?? 'ACTIVE';
   const permissions = opts.permissions ?? null;
-  const isDeactivatedSA =
-    opts.isDeactivatedSA ?? (role === 'library_staff' && status.toUpperCase() !== 'ACTIVE');
 
   return {
     user: { id: `uid-${role}`, email: `${role}@sti.edu.ph` } as unknown as User,
@@ -61,9 +57,8 @@ function makeMe(
       permissions,
     },
     role,
-    isStaff: ['super_admin', 'librarian', 'library_staff'].includes(role),
+    isStaff: role !== 'patron' && status.toUpperCase() === 'ACTIVE',
     isAdmin: role === 'super_admin',
-    isDeactivatedSA,
     hasPermission: (p: string) => {
       if (role === 'super_admin' || role === 'librarian') return true;
       return Boolean(permissions?.[p]);
@@ -119,11 +114,11 @@ describe('lib/api-utils', () => {
 
       const res = await wrapped(new Request('https://lumina.test/api/test'));
       expect(res.status).toBe(403);
-      expect(await res.json()).toMatchObject({ message: 'Account archived. Please contact administration.' });
+      expect(await res.json()).toMatchObject({ message: 'This account is not active. Please contact the library.' });
     });
 
-    it('enforces requireStaff for students and deactivated student assistants', async () => {
-      const wrapped = withAuthApi(async () => apiSuccess({ ok: true }), { requireStaff: true });
+    it('enforces staff roles for students and deactivated student assistants', async () => {
+      const wrapped = withAuthApi(async () => apiSuccess({ ok: true }), { allowedRoles: ['super_admin', 'librarian', 'library_staff'] });
 
       mockGetMe.mockResolvedValueOnce(makeMe('patron'));
       expect((await wrapped(new Request('https://lumina.test/api/x'))).status).toBe(403);
@@ -141,7 +136,7 @@ describe('lib/api-utils', () => {
       expect((await wrapped(new Request('https://lumina.test/api/x'))).status).toBe(200);
     });
 
-    it('enforces allowedRoles including deactivated SA fallback to student only', async () => {
+    it('enforces allowedRoles and blocks every account that is not active, whatever roles are allowed', async () => {
       const staffOnly = withAuthApi(async () => apiSuccess({ pass: true }), {
         allowedRoles: ['librarian', 'library_staff'],
       });
@@ -152,7 +147,13 @@ describe('lib/api-utils', () => {
       const includesStudent = withAuthApi(async () => apiSuccess({ pass: true }), {
         allowedRoles: ['patron', 'library_staff'],
       });
-      mockGetMe.mockResolvedValueOnce(makeMe('library_staff', { status: 'SUSPENDED' }));
+      for (const status of ['PENDING', 'INACTIVE', 'SUSPENDED', 'ARCHIVED']) {
+        for (const role of ['patron', 'library_staff'] as const) {
+          mockGetMe.mockResolvedValueOnce(makeMe(role, { status }));
+          expect((await includesStudent(new Request('https://lumina.test/api/x'))).status).toBe(403);
+        }
+      }
+      mockGetMe.mockResolvedValueOnce(makeMe('patron'));
       expect((await includesStudent(new Request('https://lumina.test/api/x'))).status).toBe(200);
 
       mockGetMe.mockResolvedValueOnce(makeMe('patron'));
@@ -297,10 +298,10 @@ describe('lib/actions/action-utils', () => {
     mockGetMe.mockResolvedValueOnce(makeMe('patron'));
     expect(await action({ title: 'Book' })).toEqual({ success: false, error: 'Unauthorized access' });
 
-    mockGetMe.mockResolvedValueOnce(makeMe('library_staff', { status: 'INACTIVE', isDeactivatedSA: true }));
+    mockGetMe.mockResolvedValueOnce(makeMe('library_staff', { status: 'INACTIVE' }));
     expect(await action({ title: 'Book' })).toEqual({
       success: false,
-      error: 'Access denied: Staff account is currently deactivated.',
+      error: 'This account is not active. Please contact the library.',
     });
 
     mockGetMe.mockResolvedValueOnce(
@@ -312,14 +313,28 @@ describe('lib/actions/action-utils', () => {
     });
   });
 
-  it('allows deactivated SA when student role is also permitted', async () => {
-    mockGetMe.mockResolvedValueOnce(
-      makeMe('library_staff', { status: 'INACTIVE', isDeactivatedSA: true })
-    );
-    const action = createSafeAction(null, async (input: { ok: boolean }) => input, {
-      allowedRoles: ['patron', 'library_staff'],
-    });
-    expect(await action({ ok: true })).toEqual({ success: true, data: { ok: true } });
+  it.each([
+    ['library_staff', 'INACTIVE'], ['patron', 'PENDING'], ['patron', 'SUSPENDED'],
+  ] as const)('blocks a %s whose account is %s unless the action opts in', async (role, status) => {
+    const handler = vi.fn(async (input: { ok: boolean }) => input);
+    mockGetMe.mockResolvedValue(makeMe(role, { status }));
+    expect(await createSafeAction(null, handler, { allowedRoles: ['patron', 'library_staff'] })({ ok: true }))
+      .toEqual({ success: false, error: 'This account is not active. Please contact the library.' });
+    expect(handler).not.toHaveBeenCalled();
+    expect(await createSafeAction(null, handler, { allowInactive: true })({ ok: true }))
+      .toEqual({ success: true, data: { ok: true } });
+  });
+
+  it.each([
+    ['42501', 'permission denied for table profiles', 'An unexpected error occurred. Please try again.'],
+    ['', 'TypeError: fetch failed', 'An unexpected error occurred. Please try again.'],
+    ['23505', 'duplicate key value violates unique constraint "books_isbn_key"', 'That value is already used by another record.'],
+    ['PGRST116', 'JSON object requested, multiple (or no) rows returned', 'That record could not be found. Refresh the page and try again.'],
+    ['P0001', 'This copy is on hold for a student.', 'This copy is on hold for a student.'],
+  ])('maps database error %j to a message a person may see', async (code, message, shown) => {
+    mockGetMe.mockResolvedValueOnce(makeMe('librarian'));
+    const action = createSafeAction(null, async () => { throw { code, message, details: null, hint: null }; });
+    expect(await action({})).toEqual({ success: false, error: shown });
   });
 
   it('explains a malformed record ID instead of showing the database message', async () => {
@@ -478,10 +493,7 @@ describe('lib/actions/policy-constants', () => {
 describe('lib/validations/api and lib/validations/catalog', () => {
   const validUuid = '550e8400-e29b-41d4-a716-446655440000';
 
-  it('validates UserCreateSchema and UserPatchSchema', () => {
-    expect(UserCreateSchema.safeParse({ email: '  alice@sti.edu.ph ' }).success).toBe(true);
-    expect(UserCreateSchema.safeParse({ email: 'invalid-email' }).success).toBe(false);
-
+  it('validates UserPatchSchema', () => {
     expect(
       UserPatchSchema.safeParse({ id: 'u1', permissions: { manage_circulation: true } }).success
     ).toBe(true);

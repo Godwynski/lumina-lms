@@ -912,6 +912,62 @@ describe('Helper Functions, Privilege Revocations & Row-Level Security (RLS)', (
     expect(srvRows.rows).toHaveLength(6);
   });
 
+  it('20261223090000 stops a librarian who is not active from deleting catalog rows or changing settings, and rolls back', async () => {
+    const unusedCopy = await db.query<{ id: string }>(`INSERT INTO public.book_copies (book_id, status) VALUES ($1, 'MAINTENANCE') RETURNING id`, [activeBookId]);
+    const attempts: [string, unknown[]][] = [
+      [`DELETE FROM public.book_copies WHERE id = $1 RETURNING id`, [unusedCopy.rows[0].id]],
+      [`DELETE FROM public.books WHERE id = $1 RETURNING id`, [inactiveBookId]],
+      [`UPDATE public.system_settings SET value = '99' WHERE key = $1 RETURNING key`, ['max_borrow_limit']],
+      [`DELETE FROM public.system_settings WHERE key = $1 RETURNING key`, ['max_borrow_limit']],
+    ];
+    // Runs each statement, then undoes it, and returns how many rows it reached.
+    const reach = async (userId: string, statement: string, params: unknown[]) => {
+      let rows = -1;
+      await withRole(db, 'authenticated', userId, async (tx) => {
+        rows = (await tx.query(statement, params)).rows.length;
+        await tx.rollback();
+      });
+      return rows;
+    };
+    const insertSetting = `INSERT INTO public.system_settings (key, value) VALUES ('made_up', '1')`;
+
+    for (const [statement, params] of attempts) {
+      expect(await reach(pendingLibrarianId, statement, params)).toBe(0);
+      expect(await reach(librarianId, statement, params)).toBe(1);
+    }
+    expect(await reach(pendingLibrarianId, `DELETE FROM public.categories WHERE id = $1 RETURNING id`, [activeCategoryId])).toBe(0);
+    expect(await expectRoleFailure(db, 'authenticated', pendingLibrarianId, insertSetting)).toMatch(/row-level security/);
+
+    const undo = fs.readFileSync(path.resolve(process.cwd(), 'supabase/rollback/20261223_undo_active_manager_writes_and_identity_guard.sql'), 'utf8');
+    const migration = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261223090000_active_manager_writes_and_identity_guard.sql'), 'utf8');
+    await db.exec(undo);
+    expect(await reach(pendingLibrarianId, ...attempts[2])).toBe(1);
+    await db.exec(migration);
+    expect(await reach(pendingLibrarianId, ...attempts[2])).toBe(0);
+    await db.query(`DELETE FROM public.book_copies WHERE id = $1`, [unusedCopy.rows[0].id]);
+  });
+
+  it('lets a patron change contact details but not their name, email, patron type or program after sign-up', async () => {
+    const own = (change: string) => `UPDATE public.profiles SET ${change} WHERE id = $1`;
+    await db.query(own("onboarding_completed = true, status = 'ACTIVE', patron_type = 'student', department = 'BSIT'"), [student1Id]);
+
+    for (const change of ["full_name = 'Someone Else'", "email = 'other@alabang.sti.edu.ph'"]) {
+      expect(await expectRoleFailure(db, 'authenticated', student1Id, own(change), [student1Id])).toMatch(/Cannot modify name or email/);
+    }
+    for (const change of ["patron_type = 'faculty'", "department = 'BSCS'", 'onboarding_completed = false']) {
+      expect(await expectRoleFailure(db, 'authenticated', student1Id, own(change), [student1Id])).toMatch(/Cannot modify patron type or program/);
+    }
+    await withRole(db, 'authenticated', student1Id, (tx) => tx.query(own("phone = '09171234567', address = 'Alabang', avatar_url = NULL"), [student1Id]));
+
+    // The sign-up form stays open while the account is PENDING, for example after the semestral reset.
+    await db.query(own("status = 'PENDING'"), [student1Id]);
+    await withRole(db, 'authenticated', student1Id, (tx) => tx.query(own("patron_type = 'faculty', department = NULL, onboarding_completed = true"), [student1Id]));
+    // Staff can still correct any of these.
+    await withRole(db, 'authenticated', librarianId, (tx) => tx.query(own("patron_type = 'student', department = 'BSIT', full_name = 'Student One', status = 'ACTIVE'"), [student1Id]));
+    const saved = await db.query(`SELECT patron_type, department, full_name FROM public.profiles WHERE id = $1`, [student1Id]);
+    expect(saved.rows[0]).toEqual({ patron_type: 'student', department: 'BSIT', full_name: 'Student One' });
+  });
+
   it('enforces books, book_copies, and categories RLS across all roles', async () => {
     const bookSelectPolicies = await db.query<{ policyname: string }>(
       `SELECT policyname FROM pg_policies

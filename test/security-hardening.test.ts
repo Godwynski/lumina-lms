@@ -57,7 +57,7 @@ vi.mock("next/server", async () => {
 
 import { PATCH as usersPatch } from "@/app/api/users/route";
 import { POST as uploadPost } from "@/app/api/upload/route";
-import { PATCH as uiPreferencesPatch, GET as uiPreferencesGet } from "@/app/api/ui-preferences/route";
+import { PATCH as uiPreferencesPatch } from "@/app/api/ui-preferences/route";
 import { POST as bulkNotificationsPost } from "@/app/api/notifications/bulk/route";
 import { POST as maintenancePost } from "@/app/api/notifications/maintenance/route";
 import { POST as testEmailPost } from "@/app/api/test-email/route";
@@ -248,12 +248,8 @@ describe("Security Hardening Verification", () => {
       ["super_admin", "INACTIVE"],
       ["library_staff", "SUSPENDED"],
     ] as const)(
-      "blocks %s with status %s on requireStaff and staff-only allowedRoles in withAuthApi",
+      "blocks %s with status %s on staff-only allowedRoles in withAuthApi",
       async (role, status) => {
-        const staffReqHandler = withAuthApi(async () => apiSuccess({ ok: true }), { requireStaff: true });
-        setupAuth(supabase, role, status);
-        expect((await staffReqHandler(new Request("http://localhost/api/test"))).status).toBe(403);
-
         const staffRolesHandler = withAuthApi(async () => apiSuccess({ ok: true }), {
           allowedRoles: ["super_admin", "librarian", "library_staff"],
         });
@@ -262,7 +258,7 @@ describe("Security Hardening Verification", () => {
       }
     );
 
-    it("allows lowercase 'active' staff and preserves non-archived student access", async () => {
+    it("allows lowercase 'active' accounts and blocks students who are not active", async () => {
       const staffHandler = withAuthApi(async () => apiSuccess({ ok: true }), {
         allowedRoles: ["librarian"],
       });
@@ -272,11 +268,13 @@ describe("Security Hardening Verification", () => {
       const studentHandler = withAuthApi(async () => apiSuccess({ ok: true }), {
         allowedRoles: ["patron"],
       });
-      setupAuth(supabase, "patron", "PENDING");
+      setupAuth(supabase, "patron", "active");
       expect((await studentHandler(new Request("http://localhost/api/test"))).status).toBe(200);
 
-      setupAuth(supabase, "patron", "ARCHIVED");
-      expect((await studentHandler(new Request("http://localhost/api/test"))).status).toBe(403);
+      for (const status of ["PENDING", "SUSPENDED", "INACTIVE", "ARCHIVED"]) {
+        setupAuth(supabase, "patron", status);
+        expect((await studentHandler(new Request("http://localhost/api/test"))).status).toBe(403);
+      }
     });
 
     it.each([
@@ -295,7 +293,7 @@ describe("Security Hardening Verification", () => {
         setupAuth(supabase, role, status);
         expect(await staffAction({ x: 1 })).toEqual({
           success: false,
-          error: "Access denied: Staff account is currently deactivated.",
+          error: "This account is not active. Please contact the library.",
         });
 
         setupAuth(supabase, role, status);
@@ -303,7 +301,7 @@ describe("Security Hardening Verification", () => {
       }
     );
 
-    it("allows lowercase 'active' staff and non-active students when student role is permitted in createSafeAction", async () => {
+    it("allows lowercase 'active' staff and blocks students who are not active in createSafeAction", async () => {
       const staffAction = createSafeAction(z.object({ x: z.number() }), async (v) => v, {
         allowedRoles: ["super_admin", "librarian"],
       });
@@ -313,8 +311,10 @@ describe("Security Hardening Verification", () => {
       const studentAction = createSafeAction(z.object({ x: z.number() }), async (v) => v, {
         allowedRoles: ["patron", "library_staff"],
       });
-      setupAuth(supabase, "patron", "PENDING");
+      setupAuth(supabase, "patron", "ACTIVE");
       expect(await studentAction({ x: 2 })).toEqual({ success: true, data: { x: 2 } });
+      setupAuth(supabase, "patron", "PENDING");
+      expect(await studentAction({ x: 2 })).toMatchObject({ success: false, error: "This account is not active. Please contact the library." });
     });
   });
 
@@ -342,7 +342,7 @@ describe("Security Hardening Verification", () => {
   });
 
   describe("4. Zod validation and size caps for ui-preferences", () => {
-    it("rejects unknown keys, invalid values, oversized payloads, and >200 readProgress entries in ui-preferences", async () => {
+    it("rejects unknown keys, invalid values, and oversized payloads in ui-preferences", async () => {
       setupAuth(supabase, "patron", "ACTIVE");
 
       const unknownKeyRes = await uiPreferencesPatch(
@@ -353,14 +353,6 @@ describe("Security Hardening Verification", () => {
       );
       expect(unknownKeyRes.status).toBe(400);
 
-      const badThemeRes = await uiPreferencesPatch(
-        new Request("http://localhost/api/ui-preferences", {
-          method: "PATCH",
-          body: JSON.stringify({ theme: "neon-rainbow" }),
-        })
-      );
-      expect(badThemeRes.status).toBe(400);
-
       const badViewRes = await uiPreferencesPatch(
         new Request("http://localhost/api/ui-preferences", {
           method: "PATCH",
@@ -369,31 +361,14 @@ describe("Security Hardening Verification", () => {
       );
       expect(badViewRes.status).toBe(400);
 
-      const badProgressRes = await uiPreferencesPatch(
-        new Request("http://localhost/api/ui-preferences", {
-          method: "PATCH",
-          body: JSON.stringify({ readProgress: { book1: 999 } }),
-        })
-      );
-      expect(badProgressRes.status).toBe(400);
-
-      const tooManyEntries: Record<string, number> = {};
-      for (let i = 0; i < 201; i++) tooManyEntries[`book-${i}`] = 10;
-      const tooManyRes = await uiPreferencesPatch(
-        new Request("http://localhost/api/ui-preferences", {
-          method: "PATCH",
-          body: JSON.stringify({ readProgress: tooManyEntries }),
-        })
-      );
-      expect(tooManyRes.status).toBe(400);
-
       const oversizedBodyRes = await uiPreferencesPatch(
         new Request("http://localhost/api/ui-preferences", {
           method: "PATCH",
-          body: JSON.stringify({ readProgress: { ["a".repeat(120)]: 50 }, padding: "x".repeat(20_000) }),
+          body: `{"catalogView":"cards"${" ".repeat(20_000)}}`,
         })
       );
       expect(oversizedBodyRes.status).toBe(400);
+      expect(supabase.getTableBuilder("ui_preferences").upsert).not.toHaveBeenCalled();
     });
   });
 
@@ -459,9 +434,9 @@ describe("Security Hardening Verification", () => {
       expect(resetRes.status).toBe(500);
       expect(JSON.stringify(await resetRes.json())).not.toContain("postgres");
 
-      // ui-preferences GET
+      // ui-preferences
       supabase.setTableResponse("ui_preferences", null, { message: secretMsg });
-      const prefsRes = await uiPreferencesGet(new Request("http://localhost/api/ui-preferences"));
+      const prefsRes = await uiPreferencesPatch(new Request("http://localhost/api/ui-preferences", { method: "PATCH", body: '{"catalogView":"cards"}' }));
       expect(prefsRes.status).toBe(500);
       expect(JSON.stringify(await prefsRes.json())).not.toContain("postgres");
 

@@ -76,12 +76,13 @@ import { PolicyField } from '@/components/admin/policies/PolicyField';
 import { PolicyLayout } from '@/components/admin/policies/PolicyLayout';
 import { PolicyCommitModal } from '@/components/admin/PolicyCommitModal';
 import { AuditLogClient } from '@/components/admin/AuditLogClient';
+import { readAuditFilters } from '@/components/admin/audit-filters';
 import { AuditLogExportModal } from '@/components/admin/AuditLogExportModal';
 import { AuditSubjectFilter, AuditSubjectChip } from '@/components/admin/AuditSubjectFilter';
 import { CategoryManagement } from '@/components/admin/CategoryManagement';
 import { CategoryDialog } from '@/components/admin/categories/CategoryDialog';
-import { CategoryItem } from '@/components/admin/categories/CategoryItem';
-import { SystemAnnouncement } from '@/components/admin/system-announcement';
+import { CategoryItem, CategoryRowEditor } from '@/components/admin/categories/CategoryItem';
+import { EMPTY_ANNOUNCEMENT, SystemAnnouncement } from '@/components/admin/system-announcement';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import type { Category, PolicySetting } from '@/types/admin';
 
@@ -113,6 +114,8 @@ function findButtonByText(root: ParentNode, text: string): HTMLButtonElement | u
     btn.textContent?.toLowerCase().includes(text.toLowerCase())
   ) as HTMLButtonElement | undefined;
 }
+
+const auditFilters = (set: Record<string, string> = {}) => readAuditFilters(new URLSearchParams(set));
 
 describe('Admin & Policies UI Components', () => {
   beforeEach(() => {
@@ -213,9 +216,9 @@ describe('Admin & Policies UI Components', () => {
       expect(mockToastError).toHaveBeenCalledWith('"BS Computer Science" is already in the list');
       expect(onChange).not.toHaveBeenCalled();
 
-      // Valid new entry via Enter key
+      // Valid new entry; Enter submits the form
       await typeIntoInput(dialogInput, 'BS Information Systems');
-      await pressKey(dialogInput, 'Enter');
+      await act(async () => dialogInput.form!.requestSubmit());
       expect(onChange).toHaveBeenCalledWith(
         JSON.stringify(['BS Computer Science', 'BS Information Systems'])
       );
@@ -489,15 +492,15 @@ describe('Admin & Policies UI Components', () => {
       const confirmBtn = findButtonByText(document.body, 'Confirm & Commit')!;
       const textarea = document.body.querySelector('textarea') as HTMLTextAreaElement;
 
-      expect(document.body).toHaveTextContent('10 chars min');
+      expect(document.body).toHaveTextContent('10 more characters needed.');
       expect(confirmBtn).toBeDisabled();
 
       await typeIntoInput(textarea, 'Too short');
-      expect(document.body).toHaveTextContent('1 chars min');
+      expect(document.body).toHaveTextContent('1 more character needed.');
       expect(confirmBtn).toBeDisabled();
 
       await typeIntoInput(textarea, 'Extending borrow period for midterms');
-      expect(document.body).toHaveTextContent('Validated');
+      expect(document.body).toHaveTextContent('This reason is kept in the audit log.');
       expect(confirmBtn).not.toBeDisabled();
 
       await clickElement(confirmBtn);
@@ -549,9 +552,8 @@ describe('Admin & Policies UI Components', () => {
       const handle = await renderClient(withLive(
         <PolicyLayout
           settings={baseSettings}
-          canEdit={true}
           role="admin"
-          categoriesPromise={Promise.resolve(sampleCategories)}
+          categories={sampleCategories}
         />
       ));
 
@@ -590,9 +592,8 @@ describe('Admin & Policies UI Components', () => {
       await handle.rerender(withLive(
         <PolicyLayout
           settings={baseSettings}
-          canEdit={true}
           role="super_admin"
-          categoriesPromise={Promise.resolve(sampleCategories)}
+          categories={sampleCategories}
         />
       ));
       await clickElement(findButtonByText(handle.container, 'Lifecycle'));
@@ -624,9 +625,8 @@ describe('Admin & Policies UI Components', () => {
       const handle = await renderClient(
         <PolicyLayout
           settings={baseSettings}
-          canEdit={true}
           role="admin"
-          categoriesPromise={Promise.resolve(sampleCategories)}
+          categories={sampleCategories}
         />
       );
 
@@ -637,7 +637,7 @@ describe('Admin & Policies UI Components', () => {
       ) as HTMLInputElement;
       await typeIntoInput(closingInput, '18:00');
 
-      expect(handle.container).toHaveTextContent('1 unsaved changes');
+      expect(handle.container).toHaveTextContent('1 unsaved change');
 
       // Trying to switch section prompts Unsaved Policy Changes dialog
       await clickElement(findButtonByText(handle.container, 'Broadcasts'));
@@ -670,13 +670,39 @@ describe('Admin & Policies UI Components', () => {
       expect(mockToastSuccess).toHaveBeenCalledWith('Changes synchronized');
     });
 
+    it('asks before a link leaves unsaved edits, and does not call its own saved value a conflict', async () => {
+      const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+      const screen = (settings: Pick<PolicySetting, 'key' | 'value'>[]) => (
+        <div>
+          <a href="/dashboard">Dashboard</a>
+          <PolicyLayout settings={settings} role="librarian" categories={sampleCategories} />
+        </div>
+      );
+      const handle = await renderClient(screen(baseSettings));
+      const follow = async () => {
+        const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+        await act(async () => { handle.container.querySelector('a')!.dispatchEvent(event); });
+        return !event.defaultPrevented;
+      };
+      expect(await follow()).toBe(true);
+      expect(confirmSpy).not.toHaveBeenCalled();
+
+      await typeIntoInput(handle.container.querySelector('input[aria-label="Library Closing Time"]') as HTMLInputElement, '18:00');
+      expect(await follow()).toBe(false);
+      expect(confirmSpy).toHaveBeenCalledTimes(1);
+
+      // The saved value arrives through the live refresh while the edit is still held.
+      await handle.rerender(screen([{ key: 'library_closing_time', value: '18:00' }]));
+      expect(handle.container.querySelector('[role="alert"]')).toBeNull();
+      expect(handle.container).not.toHaveTextContent('unsaved change');
+    });
+
     it('detects concurrent server updates as conflicts and lets user keep or discard', async () => {
       const handle = await renderClient(
         <PolicyLayout
           settings={baseSettings}
-          canEdit={true}
           role="admin"
-          categoriesPromise={Promise.resolve(sampleCategories)}
+          categories={sampleCategories}
         />
       );
 
@@ -691,11 +717,10 @@ describe('Admin & Policies UI Components', () => {
       await handle.rerender(
         <PolicyLayout
           settings={[
-            { id: 'set-3', key: 'library_closing_time', value: '19:00', description: 'Closing', updated_at: '2026-01-02T00:00:00Z' },
+            { key: 'library_closing_time', value: '19:00' },
           ]}
-          canEdit={true}
           role="admin"
-          categoriesPromise={Promise.resolve(sampleCategories)}
+          categories={sampleCategories}
         />
       );
 
@@ -872,10 +897,10 @@ describe('Admin & Policies UI Components', () => {
 
       await renderClient(
         <AuditLogExportModal
-          isOpen={true}
           onClose={onClose}
           totalCount={1068}
-          currentFilters={{ query: 'book', entityType: 'book', startDate: '2026-11-01' }}
+          sort="newest"
+          filters={auditFilters({ query: 'book', entityType: 'book', startDate: '2026-11-01' })}
         />
       );
 
@@ -924,7 +949,6 @@ describe('Admin & Policies UI Components', () => {
         }
         return el;
       });
-      vi.useFakeTimers();
 
       await clickElement(findButtonByText(document.body, 'Download Backup File'));
       expect(capturedHref).toContain('format=json');
@@ -935,16 +959,12 @@ describe('Admin & Policies UI Components', () => {
       expect(mockToastSuccess).toHaveBeenCalledWith('Exporting customized JSON logs...');
 
       anchorSpy.mockRestore();
-      await act(async () => {
-        vi.advanceTimersByTime(1000);
-      });
-      vi.useRealTimers();
       expect(onClose).toHaveBeenCalledTimes(1);
     });
 
     it('offers export only: no import tab, file picker, or restore action', async () => {
       await renderClient(
-        <AuditLogExportModal isOpen={true} onClose={vi.fn()} currentFilters={{}} />
+        <AuditLogExportModal onClose={vi.fn()} sort="newest" filters={auditFilters()} />
       );
       expect(document.body).toHaveTextContent('Download Backup File');
       expect(document.body).not.toHaveTextContent('Import');
@@ -972,16 +992,12 @@ describe('Admin & Policies UI Components', () => {
           <div>
             <CategoryItem
               category={initialCategories[0]}
-              isBulkEditing={false}
-              isChanged={false}
               onEdit={onEdit}
               onArchive={onArchive}
               onRestore={onRestore}
             />
             <CategoryItem
               category={initialCategories[1]}
-              isBulkEditing={false}
-              isChanged={false}
               onEdit={onEdit}
               onArchive={onArchive}
               onRestore={onRestore}
@@ -1095,12 +1111,39 @@ describe('Admin & Policies UI Components', () => {
       ) as HTMLInputElement;
       await typeIntoInput(firstRowNameInput, 'Modern Fiction');
 
-      expect(handle.container).toHaveTextContent('1 Pending Mods');
+      expect(handle.container).toHaveTextContent('1 changed');
       expect(handle.container).toHaveTextContent('Modified');
 
       await clickElement(findButtonByText(handle.container, 'Save Changes'));
       expect(handle.container).toHaveTextContent('Modern Fiction');
-      expect(mockToastSuccess).toHaveBeenCalledWith('Successfully updated 1 categories');
+      expect(mockToastSuccess).toHaveBeenCalledWith('Updated 1 category');
+    });
+
+    it('shows a refreshed list, and keeps unsaved bulk edits when one save fails', async () => {
+      const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => String(input).endsWith('/c1')
+        ? Response.json({ ...initialCategories[0], ...JSON.parse(String(init?.body)) })
+        : Response.json({ error: 'A category with this name or slug already exists.' }, { status: 409 }));
+      vi.stubGlobal('fetch', fetchMock);
+      const handle = await renderClient(<CategoryManagement initialCategories={[initialCategories[0]]} />);
+      await handle.rerender(<CategoryManagement initialCategories={initialCategories} />);
+      expect(handle.container).toHaveTextContent('2 Registered Categories');
+
+      await clickElement(findButtonByText(handle.container, 'Bulk Management'));
+      const names = () => Array.from(handle.container.querySelectorAll<HTMLInputElement>('input[placeholder="Category Name"]'));
+      await typeIntoInput(names()[0], 'Novels');
+      await typeIntoInput(names()[1], 'Fiction');
+      expect(handle.container).toHaveTextContent('2 changed');
+      await clickElement(findButtonByText(handle.container, 'Save Changes'));
+
+      // The first is saved; the refused one is still there to correct, with one message.
+      expect(mockToastError.mock.calls).toEqual([['A category with this name or slug already exists.']]);
+      expect(handle.container).toHaveTextContent('1 changed');
+      expect(names().map((input) => input.value)).toEqual(['Novels', 'Fiction']);
+      // Bulk editing never sends the archived state, so it cannot restore a category.
+      expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({ name: 'Fiction', slug: 'rare-books', description: 'Vault collection' });
+      await clickElement(findButtonByText(handle.container, 'Discard'));
+      expect(handle.container).toHaveTextContent('Novels');
+      expect(handle.container).toHaveTextContent('Rare Books');
     });
 
     it('shows the server reason when a category save is refused, else a generic message', async () => {
@@ -1141,7 +1184,11 @@ describe('Admin & Policies UI Components', () => {
       });
       vi.stubGlobal('fetch', fetchMock);
 
-      const handle = await renderClient(<SystemAnnouncement />);
+      function Announcement() {
+        const [draft, setDraft] = React.useState(EMPTY_ANNOUNCEMENT);
+        return <SystemAnnouncement draft={draft} onDraftChange={setDraft} />;
+      }
+      const handle = await renderClient(<Announcement />);
 
       const subjectInput = handle.container.querySelector(
         'input[placeholder="e.g. Scheduled Library Maintenance This Weekend"]'
@@ -1209,13 +1256,11 @@ describe('Admin & Policies UI Components', () => {
       vi.stubGlobal('fetch', fetchMock);
 
       const onDraftChange = vi.fn();
-      const onClearDraft = vi.fn();
 
       const handle = await renderClient(
         <SystemAnnouncement
           draft={{ title: 'System Alert', content: 'Maintenance tonight', target: 'all' }}
           onDraftChange={onDraftChange}
-          onClearDraft={onClearDraft}
         />
       );
 
@@ -1234,14 +1279,14 @@ describe('Admin & Policies UI Components', () => {
       await clickElement(findButtonByText(document.body, 'Confirm & Send'));
 
       expect(mockToastError).toHaveBeenCalledWith('Broadcast service unavailable');
-      expect(onClearDraft).not.toHaveBeenCalled();
+      expect(onDraftChange).not.toHaveBeenCalledWith(EMPTY_ANNOUNCEMENT);
 
       // Unconfirmed delivery keeps draft and surfaces error toast
       await clickElement(findButtonByText(document.body, 'Confirm & Send'));
       expect(mockToastError).toHaveBeenCalledWith(
         'Delivery was not confirmed. Your draft has been kept.'
       );
-      expect(onClearDraft).not.toHaveBeenCalled();
+      expect(onDraftChange).not.toHaveBeenCalledWith(EMPTY_ANNOUNCEMENT);
     });
   });
 
@@ -1255,21 +1300,21 @@ describe('Admin & Policies UI Components', () => {
 
       await renderClient(
         <AuditLogExportModal
-          isOpen={true}
           onClose={onClose}
-          currentFilters={{
+          sort="newest"
+          filters={auditFilters({
             actionType: 'update',
             endDate: '2026-11-14',
             bookId: 'b-1',
             studentId: 's-1',
             copyId: 'c-1',
             userId: 'u-1',
-          }}
+          })}
         />
       );
 
       // Export tab filter indicators and format switches + column checkbox toggle
-      expect(document.body).toHaveTextContent('Action: update');
+      expect(document.body).toHaveTextContent('Action: Update / Edit');
       expect(document.body).toHaveTextContent('... to 2026-11-14');
       expect(document.body).toHaveTextContent('Selected book, student, copy, and staff filters are included.');
 
@@ -1393,7 +1438,7 @@ describe('Admin & Policies UI Components', () => {
 
       // Click book title in table body opens BookDetailModal
       await clickElement(findButtonByText(handle.container.querySelector('tbody')!, 'Clean Architecture'));
-      expect(mockGetBookPublicDetails).toHaveBeenCalledWith('book-42');
+      await vi.waitFor(() => expect(mockGetBookPublicDetails).toHaveBeenCalledWith('book-42'));
 
       // Open Advanced Filters modal -> quick date buttons + start > end validation
       await clickElement(findButtonByText(handle.container, 'Filters'));
@@ -1542,7 +1587,6 @@ describe('Admin & Policies UI Components', () => {
               initialValue="1"
               onChange={onChange}
               disabled={false}
-              loading={false}
             />
             <PolicyField
               policyKey="max_reservations_per_student"
@@ -1551,7 +1595,6 @@ describe('Admin & Policies UI Components', () => {
               onChange={onChange}
               onInvalidChange={vi.fn()}
               disabled={false}
-              loading={false}
             />
           </div>
         </TooltipProvider>
@@ -1622,10 +1665,9 @@ describe('Admin & Policies UI Components', () => {
 
       const layoutHandle = await renderClient(
         <PolicyLayout
-          settings={[{ id: 's1', key: 'library_closing_time', value: '17:00', description: '', updated_at: '' }]}
-          canEdit={true}
+          settings={[{ key: 'library_closing_time', value: '17:00' }]}
           role="super_admin"
-          categoriesPromise={Promise.resolve([{ id: 'c1', name: 'Fiction', slug: 'fiction', is_active: true }])}
+          categories={[{ id: 'c1', name: 'Fiction', slug: 'fiction', is_active: true }]}
         />
       );
 
@@ -1651,33 +1693,31 @@ describe('Admin & Policies UI Components', () => {
 
       await layoutHandle.rerender(
         <PolicyLayout
-          settings={[{ id: 's1', key: 'library_closing_time', value: '19:00', description: '', updated_at: '' }]}
-          canEdit={true}
+          settings={[{ key: 'library_closing_time', value: '19:00' }]}
           role="super_admin"
-          categoriesPromise={Promise.resolve([{ id: 'c1', name: 'Fiction', slug: 'fiction', is_active: true }])}
+          categories={[{ id: 'c1', name: 'Fiction', slug: 'fiction', is_active: true }]}
         />
       );
       await clickElement(findButtonByText(layoutHandle.container, 'Use their value'));
       expect(layoutHandle.container.querySelector('[role="alert"]')).toBeNull();
-      expect(layoutHandle.container).not.toHaveTextContent('unsaved changes');
+      expect(layoutHandle.container).not.toHaveTextContent('unsaved change');
 
       // Make another edit and test failed commit toast
       await typeIntoInput(closingInput, '18:30');
       await clickElement(findButtonByText(layoutHandle.container, 'Review Changes'));
       await typeIntoInput(document.body.querySelector('textarea') as HTMLTextAreaElement, 'Test commit failure reason');
       await clickElement(findButtonByText(document.body, 'Confirm & Commit'));
-      expect(mockToastError).toHaveBeenCalledWith('Failed to save some settings');
+      expect(mockToastError).toHaveBeenCalledWith('Save failed');
     });
 
-    it('CategoryDialog and CategoryItem cover error toast, manual slug editing, validation limits, and bulk inputs', async () => {
+    it('CategoryDialog and CategoryRowEditor cover manual slug editing and bulk inputs', async () => {
       const onDraftChange = vi.fn();
       const itemHandle = await renderClient(
-        <CategoryItem
-          category={{ id: 'c1', name: 'Fiction', slug: 'fiction', description: 'Desc', is_active: true }}
-          draftCategory={{ id: 'c1', name: 'Fiction', slug: 'fiction', description: 'Desc', is_active: true }}
-          isBulkEditing={true}
+        <CategoryRowEditor
+          fields={{ name: 'Fiction', slug: 'fiction', description: 'Desc' }}
           isChanged={true}
-          onDraftChange={onDraftChange}
+          disabled={false}
+          onChange={onDraftChange}
         />
       );
 
@@ -1685,8 +1725,8 @@ describe('Admin & Policies UI Components', () => {
       const bulkDesc = itemHandle.container.querySelector('input[placeholder="Optional description"]') as HTMLInputElement;
       await typeIntoInput(bulkSlug, 'new-fiction');
       await typeIntoInput(bulkDesc, 'Updated desc');
-      expect(onDraftChange).toHaveBeenCalledWith('slug', 'new-fiction');
-      expect(onDraftChange).toHaveBeenCalledWith('description', 'Updated desc');
+      expect(onDraftChange).toHaveBeenCalledWith({ slug: 'new-fiction' });
+      expect(onDraftChange).toHaveBeenCalledWith({ description: 'Updated desc' });
       expect(itemHandle.container).toHaveTextContent('Modified');
       cleanupClients();
 
@@ -1701,11 +1741,8 @@ describe('Admin & Policies UI Components', () => {
           setFormData={setFormData}
           onSave={vi.fn()}
           loading={false}
-          error="Duplicate slug"
         />
       );
-      expect(mockToastError).toHaveBeenCalledWith('Duplicate slug');
-
       const slugInput = document.body.querySelector('#slug') as HTMLInputElement;
       await typeIntoInput(slugInput, 'Science Fiction!');
       expect(setFormData).toHaveBeenCalled();

@@ -2,8 +2,10 @@
 
 import type { Book, BookCopyStatus, BookCopyWithReservation } from '@/lib/types';
 import { createSafeAction } from '@/lib/actions/action-utils';
-import { revalidateTag, revalidatePath } from 'next/cache';
+import { revalidatePath } from 'next/cache';
+import { refreshCatalog } from '@/lib/catalog-cache';
 import { logger } from '@/lib/logger';
+import { publicErrorMessage } from '@/lib/error-utils';
 import { z } from 'zod';
 import { getPublicBookById } from '@/lib/actions/public-catalog';
 import { getBookAvailabilityStatus } from '@/lib/actions/reservations';
@@ -12,7 +14,9 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { getMe } from '@/lib/auth-helpers';
 import { accessionRun, copyDetailsSchema, newAccessionNumberSchema } from '@/lib/validations/catalog';
-import { copyAcquisitionSchema, copyDispositionSchema, hasCopyAcquisition, libraryDate, type CopyLifecycle } from '@/lib/copy-acquisition';
+import { hasCopyAcquisition, type CopyLifecycle } from '@/lib/copy-acquisition';
+import { libraryDate } from '@/lib/date-range';
+import { copyAcquisitionSchema, copyDispositionSchema } from '@/lib/validations/copies';
 
 export interface RawCopy {
   id: string;
@@ -54,10 +58,7 @@ export interface AdminReservationQueueEntry {
 }
 
 function refreshBookInventory(bookId: string) {
-  revalidateTag('catalog', 'max');
-  revalidateTag('books', 'max');
-  revalidateTag('public-books', 'max');
-  revalidateTag(`book-${bookId}`, 'max');
+  refreshCatalog();
   revalidatePath('/inventory');
   revalidatePath(`/student-catalog/${bookId}`);
 }
@@ -113,7 +114,7 @@ async function saveCopyChange(actorId: string, copyId: string, change: object) {
   const { data, error } = await createAdminClient().rpc('change_book_copy_lifecycle', {
     p_actor: actorId, p_copy_id: copyId, p_change: change,
   });
-  if (error || !data) throw new Error(error?.message ?? 'Could not save the copy details.');
+  if (error || !data) throw error ?? new Error('Could not save the copy details.');
   return data as CopyChangeResult;
 }
 
@@ -166,7 +167,7 @@ const updateRoutineCopyStatus = createSafeAction(
       .select('status')
       .eq('id', id)
       .single();
-    if (currentError || !current) throw new Error(currentError?.message || 'Copy not found');
+    if (currentError || !current) throw currentError ?? new Error('Copy not found');
 
     // Borrows and holds own these copies; changing them here would leave the borrow or hold wrong.
     if (current.status === 'RESERVED') {
@@ -188,7 +189,7 @@ const updateRoutineCopyStatus = createSafeAction(
         .eq('status', 'LOST')
         .is('returned_at', null)
         .limit(1);
-      if (borrowLookupError) throw new Error(borrowLookupError.message);
+      if (borrowLookupError) throw borrowLookupError;
       if (openBorrows?.length) {
         throw new Error('This copy is still marked lost on an open borrowing record. Scan it at the return desk to close the record.');
       }
@@ -200,7 +201,7 @@ const updateRoutineCopyStatus = createSafeAction(
       const { data: released, error: releaseError } = await createAdminClient().rpc('recover_book_copy', {
         p_copy_id: id, p_expected_status: current.status,
       });
-      if (releaseError) throw new Error(releaseError.message);
+      if (releaseError) throw releaseError;
       if (released?.ok === false) throw new Error('This copy changed. Refresh and try again.');
     } else {
       // Only if the status is still what we checked, so a checkout in between isn't overwritten.
@@ -210,7 +211,7 @@ const updateRoutineCopyStatus = createSafeAction(
         .eq('id', id)
         .eq('status', current.status)
         .select('id');
-      if (error) throw new Error(error.message);
+      if (error) throw error;
       if (!updated?.length) throw new Error('The copy changed while you were editing. Refresh and try again.');
     }
 
@@ -219,7 +220,7 @@ const updateRoutineCopyStatus = createSafeAction(
       .select()
       .eq('id', id)
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw error;
 
     refreshBookInventory(data.book_id);
     
@@ -246,7 +247,7 @@ export async function updateBookCopyStatus(input: unknown) {
   if (!result.success) return result;
   const supabase = await createClient();
   const { data, error } = await supabase.from('book_copies').select().eq('id', result.data.id).single();
-  return error ? { success: false as const, error: error.message } : { success: true as const, data };
+  return error ? { success: false as const, error: publicErrorMessage(error) } : { success: true as const, data };
 }
 
 /**
@@ -278,8 +279,7 @@ export async function getBookPublicDetails(bookId: string) {
 export async function getBookAdminDetails(bookId: string) {
   const staff = await getCatalogStaff(true);
   const { supabase } = staff;
-  const canReadLifecycle = staff.profile?.status?.toUpperCase() === 'ACTIVE' &&
-    (staff.role === 'librarian' || staff.role === 'super_admin');
+  const canReadLifecycle = staff.role === 'librarian' || staff.role === 'super_admin';
 
   const [bookResponse, copiesResponse, queueResponse, lifecycleResponse] = await Promise.all([
     supabase

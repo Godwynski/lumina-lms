@@ -1,9 +1,8 @@
 import { createRequire } from 'node:module';
 import * as React from 'react';
-import { Suspense, act } from 'react';
+import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { User } from '@supabase/supabase-js';
-import { m } from 'framer-motion';
 import { BookOpen, Plus } from 'lucide-react';
 import {
   renderClient,
@@ -13,6 +12,9 @@ import {
   pressKey,
 } from './helpers/render';
 import { withLive } from './helpers/realtime';
+import { createMockSupabaseClient } from './mocks/supabase';
+import { logger } from '@/lib/logger';
+import { DEFAULT_STUDENT_FAQS } from '@/lib/actions/policy-constants';
 
 // ---------------------------------------------------------------------------
 // DOM / Browser polyfills for jsdom
@@ -196,9 +198,11 @@ vi.mock('@/lib/logger', () => ({
 }));
 
 const mockGetDashboardStats = vi.fn();
+const mockGetMyCurrentBorrows = vi.fn();
 const mockGetBookCopyTitle = vi.fn();
 vi.mock('@/lib/actions/dashboard', () => ({
   getDashboardStats: (...args: unknown[]) => mockGetDashboardStats(...args),
+  getMyCurrentBorrows: (...args: unknown[]) => mockGetMyCurrentBorrows(...args),
   getBookCopyTitle: (...args: unknown[]) => mockGetBookCopyTitle(...args),
 }));
 
@@ -255,7 +259,8 @@ cjsHtmlToImage.toPng = (...args: unknown[]) => mockToPng(...args);
 // ---------------------------------------------------------------------------
 import { ActivitySection } from '@/components/dashboard/ActivitySection';
 import { AnnouncementBanner } from '@/components/dashboard/AnnouncementBanner';
-import { DashboardClient } from '@/components/dashboard/DashboardClient';
+import { StaffDashboard } from '@/components/dashboard/StaffDashboard';
+import { PersonalDashboard } from '@/components/dashboard/PersonalDashboard';
 import { DashboardContent } from '@/components/dashboard/DashboardContent';
 import { LiveActivityTicker } from '@/components/dashboard/LiveActivityTicker';
 import { SupportSection } from '@/components/dashboard/SupportSection';
@@ -272,7 +277,6 @@ import { NotificationDetailsDialog } from '@/components/notifications/Notificati
 import { NotificationList } from '@/components/notifications/NotificationList';
 import type { Notification } from '@/hooks/use-notifications';
 
-import { AnimationProvider } from '@/components/providers/animation-provider';
 import {
   BatchTaskProvider,
   useBatchTask,
@@ -290,9 +294,6 @@ import {
   Avatar,
   AvatarImage,
   AvatarFallback,
-  AvatarBadge,
-  AvatarGroup,
-  AvatarGroupCount,
 } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -303,7 +304,6 @@ import {
   SelectGroup,
   SelectLabel,
   SelectItem,
-  SelectSeparator,
 } from '@/components/ui/select';
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
@@ -320,14 +320,12 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
-  DropdownMenuShortcut,
 } from '@/components/ui/dropdown-menu';
 import {
   Sheet,
   SheetTrigger,
   SheetContent,
   SheetHeader,
-  SheetFooter,
   SheetTitle,
   SheetDescription,
   SheetClose,
@@ -338,24 +336,14 @@ import {
   SidebarTrigger,
   SidebarRail,
   SidebarInset,
-  SidebarInput,
   SidebarHeader,
   SidebarFooter,
-  SidebarSeparator,
   SidebarContent,
   SidebarGroup,
   SidebarGroupLabel,
-  SidebarGroupAction,
-  SidebarGroupContent,
   SidebarMenu,
   SidebarMenuItem,
   SidebarMenuButton,
-  SidebarMenuAction,
-  SidebarMenuBadge,
-  SidebarMenuSkeleton,
-  SidebarMenuSub,
-  SidebarMenuSubItem,
-  SidebarMenuSubButton,
   useSidebar,
 } from '@/components/ui/sidebar';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -377,7 +365,7 @@ import { BorrowerDetailsModal } from '@/components/common/BorrowerDetailsModal';
 import DigitalCard from '@/components/library/DigitalCard';
 import MyCardContainer from '@/components/library/MyCardContainer';
 import type { BorrowingRecord } from '@/lib/actions/history';
-import type { Category, ProfileData, Reservation } from '@/lib/types';
+import type { ProfileData, Reservation } from '@/lib/types';
 
 // ---------------------------------------------------------------------------
 // Test Helpers
@@ -538,12 +526,13 @@ function makeSupabaseMock(options?: {
 
 /** Delivers a Broadcast-from-Database message to the tab's shared realtime connection. */
 async function deliverLive(table: string, op: string, rows: Record<string, unknown>[] = [{}]) {
-  const handler = registeredChannels.flatMap((c) => c.handlers).filter((h) => h.event === 'broadcast').at(-1)?.callback as
-    | ((message: { event: string; payload: unknown }) => void)
-    | undefined;
-  expect(handler).toBeDefined();
+  const handler = await vi.waitFor(() => {
+    const found = registeredChannels.flatMap((c) => c.handlers).filter((h) => h.event === 'broadcast').at(-1)?.callback;
+    expect(found).toBeDefined();
+    return found as unknown as (message: { event: string; payload: unknown }) => void;
+  });
   await act(async () => {
-    handler?.({ event: table, payload: { op, rows } });
+    handler({ event: table, payload: { op, rows } });
     await Promise.resolve();
   });
 }
@@ -619,7 +608,6 @@ describe('Dashboard Components', () => {
         onOpenBook={vi.fn()}
         onCancelReservation={vi.fn()}
         isPending={false}
-        mounted={true}
       />
     );
 
@@ -676,7 +664,6 @@ describe('Dashboard Components', () => {
         onOpenBook={vi.fn()}
         onCancelReservation={vi.fn()}
         isPending={false}
-        mounted={true}
       />
     );
     const card = (title: string) => container.querySelector(`[aria-label="Open details for ${title}"]`)!;
@@ -760,24 +747,6 @@ describe('Dashboard Components', () => {
         onOpenBook={onOpenBook}
         onCancelReservation={onCancelReservation}
         isPending={false}
-        mounted={false}
-      />
-    );
-
-    // Unmounted placeholders
-    expect(container.textContent).toContain('Due ...');
-    expect(container.textContent).toContain('--:--');
-
-    // Rerender mounted
-    await rerender(
-      <ActivitySection
-        activeBorrows={borrows}
-        reservations={reservations}
-        attendanceLogs={logs}
-        onOpenBook={onOpenBook}
-        onCancelReservation={onCancelReservation}
-        isPending={false}
-        mounted={true}
       />
     );
 
@@ -796,7 +765,7 @@ describe('Dashboard Components', () => {
     await act(async () => {
       firstImg?.dispatchEvent(new Event('error'));
     });
-    expect(firstImg?.getAttribute('src')).toBe('/images/default-book-cover.png');
+    expect(container.querySelector('img')).toHaveAttribute('src', '/images/default-book-cover.webp');
 
     // Open borrow book
     const borrowBtn = container.querySelector(
@@ -828,7 +797,6 @@ describe('Dashboard Components', () => {
         onOpenBook={onOpenBook}
         onCancelReservation={onCancelReservation}
         isPending={true}
-        mounted={true}
       />
     );
     const disabledCancelBtn = container.querySelector(
@@ -873,7 +841,6 @@ describe('Dashboard Components', () => {
         onOpenBook={vi.fn()}
         onCancelReservation={vi.fn()}
         isPending={false}
-        mounted={true}
       />
     );
 
@@ -950,202 +917,104 @@ describe('Dashboard Components', () => {
     }
   });
 
-  it('DashboardClient renders staff dashboard for super_admin vs librarian, Action Center states, and BookDetailModal trigger', async () => {
-    mockGetBookPublicDetails.mockResolvedValue({
-      book: {
-        id: 'book-99',
-        title: 'Algorithms',
-        author: 'Sedgewick',
-        isbn: '9780321573513',
-        status: 'AVAILABLE',
-        total_copies: 2,
-        available_copies: 2,
-      },
-      availability: {
-        isAvailable: true,
-        totalCopies: 2,
-        availableCopies: 2,
-        hasReservation: false,
-        isReady: false,
-        queuePosition: null,
-        holdExpiresAt: null,
-        nextAvailableDate: null,
-      },
-    });
-
-    const stats = {
-      activeBorrows: 12,
-      pendingApprovals: 3,
-      myActiveBorrows: 0,
-      recentBooks: [
-        {
-          id: 'book-99',
-          title: 'Algorithms',
-          author: 'Sedgewick',
-          cover_url: null,
-          created_at: '2026-11-10T00:00:00Z',
-        },
-      ],
-      attendanceToday: 42,
-      totalBooks: 500,
-      totalUsers: 120,
-      overdueBorrows: 2,
-      readyHolds: 1,
-    };
-
-    const { container, rerender } = await renderClient(
-      <Suspense fallback={<div>Suspending</div>}>
-        <DashboardClient
-          user={makeUser()}
-          role="super_admin"
-          statsPromise={Promise.resolve(stats)}
-          profilePromise={Promise.resolve({ data: makeProfile({ role: 'super_admin' }) })}
-          cardPromise={Promise.resolve({ data: null })}
-          faqPromise={Promise.resolve({ data: null })}
-          reservationsPromise={Promise.resolve([])}
-          inventoryBooksPromise={Promise.resolve({ data: [], count: 0 })}
-          inventoryCategoriesPromise={Promise.resolve([] as Category[])}
-          attendanceLogs={[]}
-        />
-      </Suspense>    );
-    await act(async () => {
-      await Promise.resolve();
-    });
-
-    expect(container.textContent).toContain('Action Center');
-    expect(container.textContent).toContain('Card Applications');
-    expect(container.textContent).toContain('Overdue Borrows');
-    expect(container.textContent).toContain('Holds Ready');
-    const taskLink = (label: string) => [...container.querySelectorAll('a')].find((link) => link.textContent?.includes(label));
-    expect(taskLink('Card Applications')).toHaveAttribute('href', '/users?tab=review');
-    expect(taskLink('Overdue Borrows')).toHaveAttribute('href', '/history?view=logs&status=OVERDUE');
-    expect(taskLink('Holds Ready')).toHaveAttribute('href', '/circulation');
-    expect(container.textContent).toContain('42');
-    expect(container.textContent).toContain('500');
-    expect(container.textContent).toContain('Inventory');
-    expect(container.textContent).toContain('User Directory');
-    expect(container.textContent).not.toContain('Settings & Policies');
-    expect(container.textContent).toContain('My Library Card');
-    expect(container.textContent).toContain('Algorithms');
-
-    // Click recent book opens BookDetailModal
-    const bookBtn = findButtonByText(container, 'Algorithms');
-    await clickElement(bookBtn);
-    expect(mockGetBookPublicDetails).toHaveBeenCalledWith('book-99');
-
-    // Librarian with 0 actions shows All caught up
-    await rerender(
-      <Suspense fallback={<div>Suspending</div>}>
-        <DashboardClient
-          user={makeUser()}
-          role="librarian"
-          statsPromise={Promise.resolve({
-            ...stats,
-            pendingApprovals: 0,
-            overdueBorrows: 0,
-            readyHolds: 0,
-            recentBooks: [],
-          })}
-          profilePromise={Promise.resolve({ data: makeProfile({ role: 'librarian' }) })}
-          cardPromise={Promise.resolve({ data: null })}
-          faqPromise={Promise.resolve({ data: null })}
-          reservationsPromise={Promise.resolve([])}
-          inventoryBooksPromise={Promise.resolve({ data: [], count: 0 })}
-          inventoryCategoriesPromise={Promise.resolve([] as Category[])}
-          attendanceLogs={[]}
-        />
-      </Suspense>
-    );
-    await act(async () => {
-      await Promise.resolve();
-    });
-
-    expect(container.textContent).toContain('All caught up. No pending administrative actions.');
-    expect(container.textContent).toContain('No recent additions');
-    expect(container.textContent).toContain('My Library Card');
-    expect(container.textContent).not.toContain('Settings & Policies');
+  const staffStats = {
+    activeBorrows: 12,
+    pendingApprovals: 3,
+    recentBooks: [
+      { id: 'book-99', title: 'Algorithms', author: 'Sedgewick', cover_url: 'https://example.com/broken.jpg', created_at: '2026-11-10T00:00:00Z' },
+    ],
+    attendanceToday: 42,
+    totalBooks: 500,
+    totalUsers: 120,
+    overdueBorrows: 2,
+    readyHolds: 1,
+  };
+  const libraryCard = {
+    fullName: 'Ada Lovelace',
+    studentId: 'STU-20260001',
+    cardNumber: 'LUM-2026-001',
+    department: 'BS Computer Science',
+    status: 'active' as const,
+    roleLabel: 'Patron',
+  };
+  const personal = {
+    card: libraryCard,
+    borrows: [] as BorrowingRecord[],
+    reservations: [] as Reservation[],
+    attendanceLogs: [],
+    faqs: [{ question: 'Custom FAQ Q?', answer: 'Custom FAQ A.' }],
+  };
+  const reservation = (overrides: Partial<Reservation> = {}): Reservation => ({
+    id: 'res-9', status: 'READY', queue_position: 1, hold_expires_at: null,
+    books: { id: 'book-9', title: 'SICP', cover_url: null }, ...overrides,
+  });
+  const publicDetails = (id: string, title: string) => ({
+    book: { id, title, author: 'Author', isbn: '9780321573513', status: 'AVAILABLE', total_copies: 2, available_copies: 2, tags: [] },
+    availability: { nextAvailableDate: null, hasReservation: false, isReady: false, queuePosition: null, holdExpiresAt: null, reservationId: null },
   });
 
-  it('DashboardClient renders student/assistant dashboard, parses FAQs, handles cancelReservation, and shows missing card fallback', async () => {
+  it('StaffDashboard shows pending tasks, totals and new titles, and opens a title', async () => {
+    mockGetBookPublicDetails.mockResolvedValue(publicDetails('book-99', 'Algorithms'));
+    const { container, rerender } = await renderClient(<StaffDashboard stats={staffStats} card={libraryCard} />);
+
+    const taskLink = (label: string) => [...container.querySelectorAll('a')].find((link) => link.textContent?.includes(label));
+    expect(taskLink('Card Applications')).toHaveAttribute('href', '/users?tab=review');
+    expect(taskLink('Card Applications')).toHaveTextContent('3 pending review');
+    expect(taskLink('Overdue Borrows')).toHaveAttribute('href', '/history?view=logs&status=OVERDUE');
+    expect(taskLink('Holds Ready')).toHaveAttribute('href', '/circulation');
+    expect(taskLink("Today's Visitors")).toHaveTextContent('42');
+    expect(taskLink('Active Borrows')).toHaveTextContent('12');
+    expect(taskLink('Inventory')).toHaveTextContent('500');
+    expect(taskLink('User Directory')).toHaveTextContent('120');
+    expect(container).toHaveTextContent('My Library Card');
+    expect(container).not.toHaveTextContent('Settings & Policies');
+
+    const cover = container.querySelector('img[src="https://example.com/broken.jpg"]') as HTMLImageElement;
+    await act(async () => { cover.dispatchEvent(new Event('error')); });
+    expect(container.querySelector('img[src="/images/default-book-cover.webp"]')).not.toBeNull();
+
+    await clickElement(findButtonByText(container, 'Algorithms'));
+    expect(mockGetBookPublicDetails).toHaveBeenCalledWith('book-99');
+
+    // Only tasks with something to do are listed.
+    await rerender(<StaffDashboard card={libraryCard} stats={{ ...staffStats, pendingApprovals: 0, overdueBorrows: 0 }} />);
+    expect(taskLink('Card Applications')).toBeUndefined();
+    expect(taskLink('Holds Ready')).toBeDefined();
+
+    await rerender(<StaffDashboard card={libraryCard} stats={{ ...staffStats, pendingApprovals: 0, overdueBorrows: 0, readyHolds: 0, recentBooks: [] }} />);
+    expect(container).toHaveTextContent('All caught up. No pending administrative actions.');
+    expect(container).toHaveTextContent('No recent additions');
+  });
+
+  it('PersonalDashboard shows desk shortcuts only for granted permissions', async () => {
+    const { container, rerender } = await renderClient(<PersonalDashboard {...personal} />);
+    expect(container).not.toHaveTextContent('Assistant Desk Shortcuts');
+
+    await rerender(<PersonalDashboard {...personal} deskPermissions={{ manage_circulation: false, manage_attendance: false }} />);
+    expect(container).not.toHaveTextContent('Assistant Desk Shortcuts');
+
+    await rerender(<PersonalDashboard {...personal} deskPermissions={{ manage_circulation: true }} />);
+    const shortcuts = () => [...container.querySelectorAll('section[aria-label="Assistant Desk Shortcuts"] a')].map((a) => a.getAttribute('href'));
+    expect(shortcuts()).toEqual(['/circulation', '/student-catalog']);
+
+    await rerender(<PersonalDashboard {...personal} deskPermissions={{ manage_circulation: true, manage_attendance: true }} />);
+    expect(shortcuts()).toEqual(['/circulation', '/attendance?view=logs', '/student-catalog']);
+  });
+
+  it('PersonalDashboard shows the open visit and FAQs, and cancels a reservation only after confirmation', async () => {
     mockCancelReservation.mockResolvedValueOnce({ success: true });
-    const stats = {
-      activeBorrows: 0,
-      pendingApprovals: 0,
-      myActiveBorrows: 1,
-      recentBooks: [],
-      activeBorrowsList: [],
-      attendanceToday: 0,
-      totalBooks: 0,
-      totalUsers: 0,
-      overdueBorrows: 0,
-      readyHolds: 0,
-    };
-
-    const reservations: Reservation[] = [
-      {
-        id: 'res-9',
-        status: 'READY',
-        queue_position: 1,
-        hold_expires_at: null,
-        books: { id: 'book-9', title: 'SICP', cover_url: null },
-      },
-    ];
-
-    const { container, rerender } = await renderClient(
-      <Suspense fallback={<div>Suspending</div>}>
-        <DashboardClient
-          user={makeUser()}
-          role="library_staff"
-          statsPromise={Promise.resolve(stats)}
-          profilePromise={Promise.resolve({
-            data: makeProfile({
-              role: 'library_staff',
-              status: 'ACTIVE',
-              permissions: {
-                manage_circulation: true,
-                manage_attendance: true,
-                view_admin_dashboard: false,
-              },
-            }),
-          })}
-          cardPromise={Promise.resolve({
-            data: {
-              card_number: 'LUM-2026-001',
-              status: 'ACTIVE',
-              expires_at: '2027-06-01T00:00:00Z',
-            },
-          })}
-          faqPromise={Promise.resolve({
-            data: [
-              {
-                key: 'student_faq_list',
-                value: JSON.stringify([
-                  { question: 'Custom FAQ Q?', answer: 'Custom FAQ A.' },
-                ]),
-              },
-            ],
-          })}
-          reservationsPromise={Promise.resolve(reservations)}
-          inventoryBooksPromise={Promise.resolve({ data: [], count: 0 })}
-          inventoryCategoriesPromise={Promise.resolve([] as Category[])}
-          activeAttendance={{ id: 'att-live', check_in_at: '2026-11-14T08:00:00Z' }}
-          attendanceLogs={[]}
-        />
-      </Suspense>
+    const { container } = await renderClient(
+      <PersonalDashboard
+        {...personal}
+        reservations={[reservation()]}
+        attendanceLogs={[{ id: 'att-live', check_in_at: '2026-11-14T00:05:00Z', check_out_at: null }]}
+      />
     );
-    await act(async () => {
-      await Promise.resolve();
-    });
+    expect(container).toHaveTextContent('Currently Timed In');
+    expect(container).toHaveTextContent(/Since 08:05\sAM/i);
+    expect(container).toHaveTextContent('Custom FAQ Q?');
 
-    expect(container.textContent).toContain('Currently Timed In');
-    expect(container.textContent).toContain('Assistant Desk Shortcuts');
-    expect(container.textContent).toContain('Circulation Desk');
-    expect(container.textContent).toContain('Attendance Logs');
-    expect(container.textContent).toContain('Custom FAQ Q?');
-
-    const cancelBtn = container.querySelector(
-      'button[aria-label="Cancel reservation for SICP"]'
-    );
+    const cancelBtn = container.querySelector('button[aria-label="Cancel reservation for SICP"]');
     const dialogButton = (text: string) =>
       Array.from(document.body.querySelectorAll('[role="dialog"] button')).find((b) => b.textContent?.trim() === text);
 
@@ -1183,122 +1052,21 @@ describe('Dashboard Components', () => {
     await clickElement(dialogButton('Yes, Cancel'));
     expect(mockToastError).toHaveBeenCalledWith('Network down');
     await clickElement(dialogButton('Keep Reservation'));
-
-    // Missing profile -> "No Digital Card Available"
-    await rerender(
-      <Suspense fallback={<div>Suspending</div>}>
-        <DashboardClient
-          user={makeUser()}
-          role="patron"
-          statsPromise={Promise.resolve(stats)}
-          profilePromise={Promise.resolve({ data: null })}
-          cardPromise={Promise.resolve({ data: null })}
-          faqPromise={Promise.resolve({ data: null })}
-          reservationsPromise={Promise.resolve([])}
-          inventoryBooksPromise={Promise.resolve({ data: [], count: 0 })}
-          inventoryCategoriesPromise={Promise.resolve([] as Category[])}
-          attendanceLogs={[]}
-        />
-      </Suspense>
-    );
-    await act(async () => {
-      await Promise.resolve();
-    });
-    expect(container.textContent).toContain('No Digital Card Available');
   });
 
-  it('DashboardClient triggers debouncedRefresh on realtime events, falls back on malformed FAQ JSON & cover error, and opens ActivitySection book modal', async () => {
-    const consoleErrSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    mockGetBookPublicDetails.mockResolvedValue({
-      book: {
-        id: 'book-res-1',
-        title: 'Clean Code',
-        author: 'Robert Martin',
-        isbn: '9780132350884',
-        cover_url: 'https://example.com/bad-cover.jpg',
-        section: 'CS',
-        location: 'Shelf 1',
-        available_copies: 1,
-        total_copies: 1,
-        categories: { name: 'CS' },
-        tags: [],
-        dewey_decimal: '005.1',
-      },
-      availability: {
-        nextAvailableDate: null,
-        hasReservation: true,
-        isReady: false,
-        queuePosition: 1,
-        holdExpiresAt: null,
-        reservationId: 'res-1',
-      },
-    });
-
-    const stats = {
-      activeBorrows: 1,
-      pendingApprovals: 0,
-      myActiveBorrows: 1,
-      recentBooks: [
-        {
-          id: 'book-recent-1',
-          title: 'Broken Cover Book',
-          author: 'Author X',
-          cover_url: 'https://example.com/broken.jpg',
-          created_at: '2026-11-10T00:00:00Z',
-        },
-      ],
-      activeBorrowsList: [],
-      attendanceToday: 1,
-      totalBooks: 10,
-      totalUsers: 5,
-      overdueBorrows: 0,
-      readyHolds: 0,
-    };
-
-    const reservations: Reservation[] = [
-      {
-        id: 'res-open',
-        status: 'ACTIVE',
-        queue_position: 2,
-        hold_expires_at: null,
-        books: { id: 'book-res-1', title: 'Clean Code', cover_url: null },
-      },
-    ];
-
-    const { container, rerender } = await renderClient(withLive(
-      <Suspense fallback={<div>Suspending</div>}>
-        <DashboardClient
-          user={makeUser()}
-          role="patron"
-          statsPromise={Promise.resolve(stats)}
-          profilePromise={Promise.resolve({ data: makeProfile({ role: 'patron' }) })}
-          cardPromise={Promise.resolve({ data: null })}
-          faqPromise={Promise.resolve({
-            data: [{ key: 'student_faq_list', value: '{not-valid-json' }],
-          })}
-          reservationsPromise={Promise.resolve(reservations)}
-          inventoryBooksPromise={Promise.resolve({ data: [], count: 0 })}
-          inventoryCategoriesPromise={Promise.resolve([] as Category[])}
-          attendanceLogs={[]}
-        />
-      </Suspense>,
+  it('PersonalDashboard opens a reserved book and merges a burst of live changes into one refresh', async () => {
+    mockGetBookPublicDetails.mockResolvedValue(publicDetails('book-res-1', 'Clean Code'));
+    const { container } = await renderClient(withLive(
+      <PersonalDashboard
+        {...personal}
+        reservations={[reservation({ id: 'res-open', status: 'ACTIVE', queue_position: 2, books: { id: 'book-res-1', title: 'Clean Code', cover_url: null } })]}
+      />,
       { userId: 'user-1', isStaff: false },
     ));
-    await act(async () => {
-      await Promise.resolve();
-    });
 
-    // Malformed FAQ JSON falls back to DEFAULT_STUDENT_FAQS
-    expect(consoleErrSpy).toHaveBeenCalled();
-    expect(container.textContent).toContain('Support & FAQs');
-
-    // Clicking book in ActivitySection opens BookDetailModal (lines 667-668)
-    const openResBtn = container.querySelector('button[aria-label="Open details for Clean Code"]');
-    await clickElement(openResBtn);
+    await clickElement(container.querySelector('button[aria-label="Open details for Clean Code"]'));
     expect(mockGetBookPublicDetails).toHaveBeenCalledWith('book-res-1');
 
-    // Realtime callbacks trigger debouncedRefresh -> router.refresh()
-    // A burst across tables is merged into one refresh
     mockRouterRefresh.mockClear();
     await deliverLive('borrowing_records', 'UPDATE', [{ id: 'br-1' }]);
     await deliverLive('reservations', 'UPDATE', [{ id: 'res-1' }]);
@@ -1307,98 +1075,70 @@ describe('Dashboard Components', () => {
       await new Promise((r) => setTimeout(r, 800));
     });
     expect(mockRouterRefresh).toHaveBeenCalledTimes(1);
-
-    // Staff recent book image error fallback
-    await rerender(withLive(
-      <Suspense fallback={<div>Suspending</div>}>
-        <DashboardClient
-          user={makeUser()}
-          role="librarian"
-          statsPromise={Promise.resolve(stats)}
-          profilePromise={Promise.resolve({ data: makeProfile({ role: 'librarian' }) })}
-          cardPromise={Promise.resolve({ data: null })}
-          faqPromise={Promise.resolve({ data: null })}
-          reservationsPromise={Promise.resolve([])}
-          inventoryBooksPromise={Promise.resolve({ data: [], count: 0 })}
-          inventoryCategoriesPromise={Promise.resolve([] as Category[])}
-          attendanceLogs={[]}
-        />
-      </Suspense>,
-      { userId: 'user-1', isStaff: true },
-    ));
-    await act(async () => {
-      await Promise.resolve();
-    });
-    const recentImg = container.querySelector('img[src="https://example.com/broken.jpg"]') as HTMLImageElement;
-    await act(async () => {
-      recentImg.dispatchEvent(new Event('error'));
-    });
-    expect(recentImg.getAttribute('src')).toBe('/images/default-book-cover.png');
-    consoleErrSpy.mockRestore();
   });
 
-  it('DashboardContent returns null when unauthenticated and renders DashboardClient when authenticated', async () => {
-    mockGetMe.mockResolvedValueOnce(null);
-    const unauthEl = await DashboardContent({ searchParams: Promise.resolve({}) });
-    expect(unauthEl).toBeNull();
+  describe('DashboardContent', () => {
+    /** Signs someone in; `tables` gives the rows each table returns. */
+    function signIn(role: string, { isStaff = false, profile = {}, tables = {} }: {
+      isStaff?: boolean; profile?: Partial<ProfileData>; tables?: Record<string, unknown>;
+    } = {}) {
+      const sb = createMockSupabaseClient();
+      sb.setTableResponse('library_cards', { card_number: 'CARD-1', status: 'ACTIVE' });
+      sb.setTableResponse('system_settings', null);
+      sb.setTableResponse('attendance', []);
+      for (const [table, data] of Object.entries(tables)) sb.setTableResponse(table, data);
+      mockGetMe.mockResolvedValueOnce({
+        user: makeUser(), role, isStaff, supabase: sb.client, profile: makeProfile({ role: role as ProfileData['role'], ...profile }),
+      });
+      mockGetMyCurrentBorrows.mockResolvedValue([]);
+      mockGetMyReservations.mockResolvedValue([]);
+      mockGetDashboardStats.mockResolvedValue(staffStats);
+      return sb;
+    }
 
-    const sb = makeSupabaseMock();
-    sb.from = vi.fn((table: string) => {
-      const builder = {
-        select: vi.fn(() => builder),
-        eq: vi.fn(() => builder),
-        in: vi.fn(() => builder),
-        order: vi.fn(() => builder),
-        limit: vi.fn(async () => ({
-          data:
-            table === 'attendance'
-              ? [{ id: 'a1', check_in_at: '2026-11-14T08:00:00Z', check_out_at: null }]
-              : [],
-          error: null,
-        })),
-        maybeSingle: vi.fn(async () => ({
-          data:
-            table === 'library_cards'
-              ? { card_number: 'CARD-1', status: 'ACTIVE', expires_at: '2027-01-01' }
-              : null,
-          error: null,
-        })),
-        then: (resolve: (val: unknown) => void) =>
-          resolve({ data: [], error: null }),
+    it('renders nothing when signed out', async () => {
+      mockGetMe.mockResolvedValueOnce(null);
+      expect(await DashboardContent()).toBeNull();
+    });
+
+    it.each(['super_admin', 'librarian'])('gives an active %s the staff dashboard without loading personal data', async (role) => {
+      const sb = signIn(role, { isStaff: true });
+      const { container } = await renderClient((await DashboardContent())!);
+      expect(container).toHaveTextContent('Action Center');
+      expect(mockGetMyReservations).not.toHaveBeenCalled();
+      expect(sb.from).not.toHaveBeenCalledWith('attendance');
+    });
+
+    it.each([
+      ['patron', false], ['library_staff', true], ['librarian', false],
+    ])('gives a %s (active staff: %s) the personal dashboard, never the staff totals', async (role, isStaff) => {
+      signIn(role, { isStaff, profile: { permissions: { manage_circulation: true } }, tables: {
+        attendance: [{ id: 'a1', check_in_at: '2026-11-14T08:00:00Z', check_out_at: null }],
+      } });
+      const { container } = await renderClient((await DashboardContent())!);
+      expect(mockGetDashboardStats).not.toHaveBeenCalled();
+      expect(container).toHaveTextContent('Currently Timed In');
+      expect(container).toHaveTextContent('Current Borrows');
+      expect(container.textContent?.includes('Assistant Desk Shortcuts')).toBe(isStaff);
+    });
+
+    it('uses the saved FAQs, and the default ones when none or a broken list is saved', async () => {
+      const faqs = async (value: string | null) => {
+        signIn('patron', { tables: { system_settings: value === null ? null : { value } } });
+        return (await DashboardContent())!.props.faqs;
       };
-      return builder;
-    }) as unknown as typeof sb.from;
+      expect(await faqs(JSON.stringify([{ question: 'Q?', answer: 'A.' }]))).toEqual([{ question: 'Q?', answer: 'A.' }]);
+      expect(await faqs(null)).toEqual(DEFAULT_STUDENT_FAQS);
+      expect(await faqs('{not-valid-json')).toEqual(DEFAULT_STUDENT_FAQS);
+      expect(logger.error).toHaveBeenCalled();
+    });
 
-    mockGetMe.mockResolvedValueOnce({
-      user: makeUser(),
-      role: 'patron',
-      profile: makeProfile(),
-      supabase: sb,
+    it('fills the card from the profile when no library card exists yet', async () => {
+      signIn('patron', { profile: { full_name: null, department: null, status: 'PENDING', student_id: null }, tables: { library_cards: null } });
+      expect((await DashboardContent())!.props.card).toMatchObject({
+        fullName: 'Patron', cardNumber: 'Pending assignment', department: 'General', status: 'pending', roleLabel: 'Patron',
+      });
     });
-    mockGetDashboardStats.mockResolvedValueOnce({
-      activeBorrows: 0,
-      pendingApprovals: 0,
-      myActiveBorrows: 0,
-      recentBooks: [],
-      activeBorrowsList: [],
-      attendanceToday: 0,
-      totalBooks: 0,
-      totalUsers: 0,
-      overdueBorrows: 0,
-      readyHolds: 0,
-    });
-    mockGetMyReservations.mockResolvedValueOnce([]);
-
-    const authEl = await DashboardContent({ searchParams: Promise.resolve({}) });
-    const { container } = await renderClient(
-      <Suspense fallback={<div>Loading...</div>}>{authEl}</Suspense>
-    );
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    });
-    expect(mockGetDashboardStats).toHaveBeenCalledWith({ role: 'patron' });
-    expect(mockGetMyReservations).toHaveBeenCalled();
-    expect(container.textContent).toContain('Currently Timed In');
   });
 });
 
@@ -1484,27 +1224,21 @@ describe('Layout Components', () => {
     );
     expect(container.querySelector('h1')?.textContent).toBe('My Attendance');
 
-    // parentSegment === 'history' with view=logs as librarian -> back link Borrowing Logs
-    mockPathname = '/history/entry-1';
-    mockSearchParamsString = 'view=logs';
-    await rerender(
-      <PreferencesProvider initialPreferences={{ theme: 'light' }} initialRole="librarian">
-        <BreadcrumbNav />
-      </PreferencesProvider>
-    );
-    expect(container.querySelector('h1')?.textContent).toBe('Entry 1');
-    expect(container.querySelector('a[href="/history"]')?.textContent).toContain('Borrowing Logs');
-
-    // parentSegment === 'attendance' without view=logs as student -> back link My Attendance
-    mockPathname = '/attendance/123e4567-e89b-12d3-a456-426614174000';
+    // Managers see everyone's records here with or without ?view=logs, so the title says so either way.
+    mockPathname = '/history';
     mockSearchParamsString = '';
     await rerender(
-      <PreferencesProvider initialPreferences={{ theme: 'light' }} initialRole="patron">
+      <PreferencesProvider key="manager" initialPreferences={{ theme: 'light' }} initialRole="librarian">
         <BreadcrumbNav />
       </PreferencesProvider>
     );
-    expect(container.querySelector('h1')?.textContent).toBe('Details');
-    expect(container.querySelector('a[href="/attendance"]')?.textContent).toContain('My Attendance');
+    expect(container.querySelector('h1')?.textContent).toBe('Borrowing Logs');
+    await rerender(
+      <PreferencesProvider key="staff" initialPreferences={{ theme: 'light' }} initialRole="library_staff">
+        <BreadcrumbNav />
+      </PreferencesProvider>
+    );
+    expect(container.querySelector('h1')?.textContent).toBe('My Borrowing');
 
     // Root UUID segment -> Details
     mockPathname = '/123e4567-e89b-12d3-a456-426614174000';
@@ -1530,7 +1264,7 @@ describe('Layout Components', () => {
 
   it('MainHeader renders BreadcrumbNav and NotificationBell, and toggles collapsed brand visibility', async () => {
     const { container, rerender } = await renderClient(
-      <SidebarProvider open={true}>
+      <SidebarProvider defaultOpen={true}>
         <MainHeader />
       </SidebarProvider>
     );
@@ -1546,7 +1280,7 @@ describe('Layout Components', () => {
 
     // Collapsed state reveals brand
     await rerender(
-      <SidebarProvider open={false}>
+      <SidebarProvider key="collapsed" defaultOpen={false}>
         <MainHeader />
       </SidebarProvider>
     );
@@ -2131,7 +1865,7 @@ describe('Notification Components', () => {
     await clickElement(expandLink);
   });
 
-  it('NotificationBell displays error state, retries fetch on Retry click, and refreshes on focus/visibilitychange', async () => {
+  it('NotificationBell displays error state, retries fetch on Retry click, and refreshes once when the window regains focus', async () => {
     const errSb = makeSupabaseMock({ notifError: { message: 'DB unavailable' } });
     mockCreateClient.mockReturnValue(errSb);
 
@@ -2159,12 +1893,12 @@ describe('Notification Components', () => {
     // Window focus refreshes notifications when document is visible
     const callsBeforeFocus = (errSb.from as ReturnType<typeof vi.fn>).mock.calls.length;
     await act(async () => {
+      // Returning to a tab fires both events; only one reload (two queries: rows and unread count) follows.
+      document.dispatchEvent(new Event('visibilitychange'));
       window.dispatchEvent(new Event('focus'));
       await Promise.resolve();
     });
-    expect((errSb.from as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThan(
-      callsBeforeFocus
-    );
+    expect((errSb.from as ReturnType<typeof vi.fn>).mock.calls.length).toBe(callsBeforeFocus + 2);
 
     // Cleanup removes event listeners on unmount
     unmount();
@@ -2182,19 +1916,6 @@ describe('Notification Components', () => {
 // 4. Provider Components
 // ===========================================================================
 describe('Provider Components', () => {
-  it('AnimationProvider enables framer-motion m.div rendering under strict LazyMotion', async () => {
-    const { container } = await renderClient(
-      <AnimationProvider>
-        <m.div data-testid="animated-box" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-          Motion Ready
-        </m.div>
-      </AnimationProvider>
-    );
-    expect(container.querySelector('[data-testid="animated-box"]')?.textContent).toBe(
-      'Motion Ready'
-    );
-  });
-
   it('BatchTaskProvider throws outside provider and manages queued ISBN import polling, logs, and dismiss', async () => {
     function BadConsumer() {
       useBatchTask();
@@ -2399,14 +2120,12 @@ describe('Provider Components', () => {
     }
   });
 
-  it('PreferencesProvider loads from Promise/fetch, updates preferences optimistically, computes currentMode, and handles realtime profile updates', async () => {
+  it('PreferencesProvider uses the layout values without another request, saves optimistically, and follows live profile updates', async () => {
     function PrefConsumer() {
-      const { preferences, loading, role, currentMode, updatePreferences } =
-        usePreferences();
+      const { preferences, role, profile, updatePreferences } = usePreferences();
       return (
         <div>
-          <span data-testid="outside-mode">{currentMode}</span>
-          <span data-testid="pref-loading">{String(loading)}</span>
+          <span data-testid="pref-status">{String(profile?.status)}</span>
           <span data-testid="pref-role">{String(role)}</span>
           <span data-testid="pref-theme">{String(preferences.theme ?? 'none')}</span>
           <button
@@ -2415,22 +2134,25 @@ describe('Provider Components', () => {
           >
             Set Dark
           </button>
+          <button type="button" onClick={() => updatePreferences({ theme: 'light' })}>
+            Set Light
+          </button>
         </div>
       );
     }
 
-    // Outside provider uses fallbackContext
+    // Outside the provider there is no role and nothing saved.
     const { container, rerender } = await renderClient(<PrefConsumer />);
-    expect(container.querySelector('[data-testid="outside-mode"]')?.textContent).toBe('student');
+    expect(container.querySelector('[data-testid="pref-role"]')?.textContent).toBe('null');
+    expect(container.querySelector('[data-testid="pref-theme"]')?.textContent).toBe('none');
 
-    // Promise hydration + realtime update + updatePreferences
     const sb = makeSupabaseMock();
     mockCreateClient.mockReturnValue(sb);
 
-    const prefPromise = Promise.resolve({ theme: 'sepia' });
     await rerender(withLive(
       <PreferencesProvider
-        initialPreferences={prefPromise}
+        key="signed-in"
+        initialPreferences={{}}
         initialRole="library_staff"
         initialProfile={makeProfile({
           role: 'library_staff',
@@ -2451,11 +2173,11 @@ describe('Provider Components', () => {
       await Promise.resolve();
     });
 
-    expect(container.querySelector('[data-testid="pref-theme"]')?.textContent).toBe('sepia');
-    // Deactivated SA falls back to student mode
-    expect(container.querySelector('[data-testid="outside-mode"]')?.textContent).toBe('student');
+    // Nothing saved yet is a valid answer from the layout, not a reason to ask the server again.
+    expect(container.querySelector('[data-testid="pref-theme"]')?.textContent).toBe('none');
+    expect(container.querySelector('[data-testid="pref-status"]')?.textContent).toBe('SUSPENDED');
+    expect(fetchSpy).not.toHaveBeenCalled();
 
-    // Realtime profile UPDATE promotes to ACTIVE librarian -> staff mode
     // The staff topic's slim row (no role) is ignored; the user's own full row applies
     await deliverLive('profiles', 'UPDATE', [{ id: 'user-1', status: 'ACTIVE' }]);
     expect(container.querySelector('[data-testid="pref-role"]')?.textContent).toBe('library_staff');
@@ -2463,7 +2185,7 @@ describe('Provider Components', () => {
     expect(container.querySelector('[data-testid="pref-role"]')?.textContent).toBe('library_staff');
     await deliverLive('profiles', 'UPDATE', [{ ...makeProfile({ role: 'librarian', status: 'ACTIVE' }) }]);
     expect(container.querySelector('[data-testid="pref-role"]')?.textContent).toBe('librarian');
-    expect(container.querySelector('[data-testid="outside-mode"]')?.textContent).toBe('staff');
+    expect(container.querySelector('[data-testid="pref-status"]')?.textContent).toBe('ACTIVE');
 
     // PATCH updatePreferences succeeds
     fetchSpy.mockResolvedValueOnce({
@@ -2477,19 +2199,14 @@ describe('Provider Components', () => {
     );
     expect(container.querySelector('[data-testid="pref-theme"]')?.textContent).toBe('dark');
 
-    // PATCH failure triggers fallback refreshPreferences fetch
+    // A choice the server did not save goes back to the saved one.
     const consoleErr = vi.spyOn(console, 'error').mockImplementation(() => {});
-    fetchSpy
-      .mockResolvedValueOnce({ ok: false, json: async () => ({}) })
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ preferences: { theme: 'light' } }),
-      });
-    await clickElement(findButtonByText(container, 'Set Dark'));
+    fetchSpy.mockResolvedValueOnce({ ok: false, json: async () => ({}) });
+    await clickElement(findButtonByText(container, 'Set Light'));
     await act(async () => {
       await Promise.resolve();
     });
-    expect(container.querySelector('[data-testid="pref-theme"]')?.textContent).toBe('light');
+    expect(container.querySelector('[data-testid="pref-theme"]')?.textContent).toBe('dark');
     consoleErr.mockRestore();
   });
 });
@@ -2558,14 +2275,10 @@ describe('UI Primitives', () => {
     const onCardClick = vi.fn();
     const { container } = await renderClient(
       <div>
-        <AvatarGroup>
-          <Avatar size="lg">
-            <AvatarImage src="/a.png" alt="User A" />
-            <AvatarFallback>UA</AvatarFallback>
-            <AvatarBadge />
-          </Avatar>
-          <AvatarGroupCount>+3</AvatarGroupCount>
-        </AvatarGroup>
+        <Avatar size="lg">
+          <AvatarImage src="/a.png" alt="User A" />
+          <AvatarFallback>UA</AvatarFallback>
+        </Avatar>
 
         <Badge variant="destructive">Overdue</Badge>
         <Badge variant="outline">Draft</Badge>
@@ -2589,8 +2302,7 @@ describe('UI Primitives', () => {
     );
 
     expect(container.querySelector('[data-slot="avatar"]')?.getAttribute('data-size')).toBe('lg');
-    expect(container.querySelector('[data-slot="avatar-badge"]')).not.toBeNull();
-    expect(container.querySelector('[data-slot="avatar-group-count"]')?.textContent).toBe('+3');
+    expect(container.querySelector('[data-slot="avatar-fallback"]')?.textContent).toBe('UA');
     expect(container.textContent).toContain('Overdue');
     expect(container.textContent).toContain('Summary');
     expect(container.querySelector('a[href="/books"]')?.textContent).toBe('Book Link');
@@ -2609,14 +2321,13 @@ describe('UI Primitives', () => {
     const onValueChange = vi.fn();
     const { container } = await renderClient(
       <Select defaultValue="books" onValueChange={onValueChange}>
-        <SelectTrigger aria-label="Category filter" size="sm">
+        <SelectTrigger aria-label="Category filter" className="h-8">
           <SelectValue placeholder="Choose" />
         </SelectTrigger>
         <SelectContent>
           <SelectGroup>
             <SelectLabel>Types</SelectLabel>
             <SelectItem value="books">Books</SelectItem>
-            <SelectSeparator />
             <SelectItem value="journals">Journals</SelectItem>
           </SelectGroup>
         </SelectContent>
@@ -2624,7 +2335,9 @@ describe('UI Primitives', () => {
     );
 
     const trigger = container.querySelector('[data-slot="select-trigger"]') as HTMLElement;
-    expect(trigger.getAttribute('data-size')).toBe('sm');
+    // The caller's height wins on a computer; a phone never gets less than 44px.
+    expect(trigger).toHaveClass('h-8', 'max-sm:min-h-11');
+    expect(trigger).not.toHaveClass('h-10');
     await openRadixPopup(trigger);
 
     const journalsOpt = Array.from(document.body.querySelectorAll('[role="option"]')).find(
@@ -2717,7 +2430,7 @@ describe('UI Primitives', () => {
           <DropdownMenuSeparator />
           <DropdownMenuGroup>
             <DropdownMenuItem onSelect={onItemSelect}>
-              Export <DropdownMenuShortcut>Ctrl+E</DropdownMenuShortcut>
+              Export
             </DropdownMenuItem>
             <DropdownMenuCheckboxItem checked={false} onCheckedChange={onCheckedChange}>
               Include Archived
@@ -2732,7 +2445,7 @@ describe('UI Primitives', () => {
     );
 
     await openRadixPopup(findButtonByText(container, 'Menu')!);
-    expect(document.body.textContent).toContain('Ctrl+E');
+    expect(document.body.querySelectorAll('[role="menuitemradio"]')).toHaveLength(2);
 
     const checkboxItem = document.body.querySelector(
       '[role="menuitemcheckbox"]'
@@ -2755,7 +2468,7 @@ describe('UI Primitives', () => {
     expect(onItemSelect).toHaveBeenCalled();
   });
 
-  it('Sheet opens from trigger, renders Header/Footer/Title/Description, and closes via SheetClose', async () => {
+  it('Sheet opens from trigger, renders Header/Title/Description, and closes via SheetClose', async () => {
     const { container } = await renderClient(
       <Sheet>
         <SheetTrigger asChild>
@@ -2766,11 +2479,9 @@ describe('UI Primitives', () => {
             <SheetTitle>Filters</SheetTitle>
             <SheetDescription>Narrow catalog results</SheetDescription>
           </SheetHeader>
-          <SheetFooter>
-            <SheetClose asChild>
-              <button type="button">Done</button>
-            </SheetClose>
-          </SheetFooter>
+          <SheetClose asChild>
+            <button type="button">Done</button>
+          </SheetClose>
         </SheetContent>
       </Sheet>
     );
@@ -2794,36 +2505,20 @@ describe('UI Primitives', () => {
     );
     errSpy.mockRestore();
 
-    const { container, rerender } = await renderClient(
+    const { container } = await renderClient(
       <SidebarProvider defaultOpen={true}>
-        <Sidebar collapsible="icon">
-          <SidebarHeader>
-            <SidebarInput placeholder="Filter menu" />
-          </SidebarHeader>
-          <SidebarSeparator />
+        <Sidebar>
+          <SidebarHeader>Lumina</SidebarHeader>
           <SidebarContent>
             <SidebarGroup>
               <SidebarGroupLabel>Library</SidebarGroupLabel>
-              <SidebarGroupAction aria-label="Add group">+</SidebarGroupAction>
-              <SidebarGroupContent>
-                <SidebarMenu>
-                  <SidebarMenuItem>
-                    <SidebarMenuButton isActive tooltip="Catalog">
-                      <span>Catalog</span>
-                    </SidebarMenuButton>
-                    <SidebarMenuAction aria-label="Menu action">*</SidebarMenuAction>
-                    <SidebarMenuBadge>4</SidebarMenuBadge>
-                    <SidebarMenuSub>
-                      <SidebarMenuSubItem>
-                        <SidebarMenuSubButton href="/books" isActive>
-                          Books
-                        </SidebarMenuSubButton>
-                      </SidebarMenuSubItem>
-                    </SidebarMenuSub>
-                  </SidebarMenuItem>
-                  <SidebarMenuSkeleton showIcon />
-                </SidebarMenu>
-              </SidebarGroupContent>
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton isActive tooltip="Catalog">
+                    <span>Catalog</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
             </SidebarGroup>
           </SidebarContent>
           <SidebarFooter>Footer</SidebarFooter>
@@ -2837,11 +2532,12 @@ describe('UI Primitives', () => {
 
     const sidebar = container.querySelector('[data-slot="sidebar"]');
     expect(sidebar?.getAttribute('data-state')).toBe('expanded');
-    expect(container.querySelector('[data-slot="sidebar-menu-badge"]')?.textContent).toBe('4');
+    expect(container.querySelector('[data-slot="sidebar-menu-button"]')).toHaveAttribute('data-active', 'true');
 
     // Toggle via SidebarTrigger
     await clickElement(container.querySelector('[data-slot="sidebar-trigger"]'));
     expect(sidebar?.getAttribute('data-state')).toBe('collapsed');
+    expect(document.cookie).toContain('sidebar_state=false');
 
     // Toggle back via Ctrl+B
     await act(async () => {
@@ -2851,28 +2547,36 @@ describe('UI Primitives', () => {
     });
     expect(sidebar?.getAttribute('data-state')).toBe('expanded');
 
-    // Non-collapsible sidebar mode
-    await rerender(
-      <SidebarProvider>
-        <Sidebar collapsible="none">
-          <span>Static Sidebar</span>
-        </Sidebar>
-      </SidebarProvider>
-    );
-    expect(container.textContent).toContain('Static Sidebar');
+    expect(document.cookie).toContain('sidebar_state=true');
+
+    // The edge toggles it too
+    await clickElement(container.querySelector('[data-slot="sidebar-rail"]'));
+    expect(sidebar?.getAttribute('data-state')).toBe('collapsed');
 
     // Mobile viewport renders Sheet-backed sidebar when triggered
     mockMobileViewport = true;
+    vi.stubGlobal('innerWidth', 375);
+    const onPick = vi.fn();
     const { container: mobileContainer } = await renderClient(
       <SidebarProvider>
         <Sidebar>
           <span>Mobile Menu Content</span>
+          <SidebarMenuButton onClick={onPick}>Pick</SidebarMenuButton>
+          <SidebarMenuButton closeOnMobile={false}>Stay</SidebarMenuButton>
         </Sidebar>
         <SidebarTrigger />
       </SidebarProvider>
     );
+    expect(document.body.textContent).not.toContain('Mobile Menu Content');
     await clickElement(mobileContainer.querySelector('[data-slot="sidebar-trigger"]'));
     expect(document.body.textContent).toContain('Mobile Menu Content');
+
+    // A menu button closes the drawer unless it asks to keep it open, and still runs its own handler
+    await clickElement(findButtonByText(document.body, 'Stay'));
+    expect(document.body.textContent).toContain('Mobile Menu Content');
+    await clickElement(findButtonByText(document.body, 'Pick'));
+    expect(onPick).toHaveBeenCalledTimes(1);
+    expect(document.body.textContent).not.toContain('Mobile Menu Content');
   });
 
   it('EmptyState renders href action link and click action button', async () => {
@@ -2915,7 +2619,6 @@ describe('Library Card, Pagination & Borrower Modal Components', () => {
         cardNumber="LIB-0011"
         department="BS Information Technology"
         status="suspended"
-        expiryDate="2027-06-30"
         avatarUrl="/images/avatar.png"
         qrUrl="https://example.com/qr.png"
       />
@@ -2932,7 +2635,6 @@ describe('Library Card, Pagination & Borrower Modal Components', () => {
         cardNumber="LIB-0011"
         department="BS Information Technology"
         status="expired"
-        expiryDate="2027-06-30"
         exportMode={true}
       />
     );
@@ -2946,7 +2648,6 @@ describe('Library Card, Pagination & Borrower Modal Components', () => {
         cardNumber="LIB-0011"
         department="BS Information Technology"
         status="active"
-        expiryDate="2027-06-30"
         side="back"
         exportMode={true}
       />
@@ -2962,11 +2663,11 @@ describe('Library Card, Pagination & Borrower Modal Components', () => {
       vi.fn().mockResolvedValue({
         ok: true,
         json: async () => ({
-          qr_url: '',
+          qr_url: 'https://example.com/qr.png',
           profile_url: '',
-          qr_exists: false,
+          qr_exists: true,
           profile_exists: false,
-          ready: false,
+          ready: true,
         }),
       })
     );
@@ -2977,14 +2678,10 @@ describe('Library Card, Pagination & Borrower Modal Components', () => {
       cardNumber: 'LIB-2026-0042',
       department: 'BS Computer Science',
       status: 'active' as const,
-      expiryDate: '2027-06-30',
       avatarUrl: null,
-      qrUrl: 'https://example.com/qr.png',
     };
 
-    const { container, rerender } = await renderClient(
-      <MyCardContainer initialData={baseData} variant="dashboard" />
-    );
+    const { container } = await renderClient(<MyCardContainer card={baseData} />);
     await act(async () => { await Promise.resolve(); });
 
     // Flip Back -> Front on dashboard variant
@@ -2998,7 +2695,7 @@ describe('Library Card, Pagination & Borrower Modal Components', () => {
     expect(document.body.textContent).toContain('Library Card QR');
     expect(document.body.textContent).toContain('LIB-2026-0042');
 
-    // Page variant: canvas getContext null -> triggers export error toasts
+    // No canvas support: the export ends in an error toast
     mockToPng.mockResolvedValue('data:image/png;base64,CARD');
     class MockImage {
       onload: (() => void) | null = null;
@@ -3010,19 +2707,10 @@ describe('Library Card, Pagination & Borrower Modal Components', () => {
     vi.stubGlobal('Image', MockImage);
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
 
-    await rerender(<MyCardContainer initialData={baseData} variant="page" />);
-    await act(async () => { await Promise.resolve(); });
-
-    await clickElement(findButtonByText(container, 'Export front + back'));
+    await clickElement(findButtonByText(container, 'Export'));
     await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
     expect(mockToastError).toHaveBeenCalledWith(
       "Couldn't export your card. Check your connection and try again."
-    );
-
-    await clickElement(findButtonByText(container, 'Wallet preset'));
-    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
-    expect(mockToastError).toHaveBeenCalledWith(
-      "Couldn't export the wallet card. Check your connection and try again."
     );
   });
 

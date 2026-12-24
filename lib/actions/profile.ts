@@ -1,70 +1,45 @@
 'use server'
 
-import { createClient } from "@/lib/supabase/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { logger } from "@/lib/logger";
+import { createSafeAction } from "./action-utils";
 
-/**
- * Updates the current user's profile avatar URL.
- */
-export async function updateAvatarUrl(url: string) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-
-  if (!user) {
-    throw new Error("Unauthorized");
+async function saveAvatarUrl(supabase: SupabaseClient, userId: string, avatarUrl: string | null) {
+  const { error } = await supabase
+    .from('profiles')
+    .update({ avatar_url: avatarUrl, updated_at: new Date().toISOString() })
+    .eq('id', userId);
+  if (error) {
+    logger.error("profile", "Saving the avatar URL failed", { error: error.message });
+    throw new Error(`Failed to ${avatarUrl ? "update" : "remove"} profile picture.`);
   }
+}
 
+/** Updates the current user's profile avatar URL. */
+export const updateAvatarUrl = createSafeAction(z.string(), async (url, { userId, supabase, profile }) => {
   // Only the user's own folder in this project's avatars bucket (what AvatarManager uploads to);
   // the URL is later downloaded server-side for the library card.
-  const ownAvatarPrefix = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/avatars/${user.id}/`;
-  if (!url.startsWith(ownAvatarPrefix) || url.includes("..")) {
-    throw new Error("Invalid avatar URL.");
-  }
+  const ownAvatarPrefix = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/avatars/${userId}/`;
+  if (!url.startsWith(ownAvatarPrefix) || url.includes("..")) throw new Error("Invalid avatar URL.");
 
-  const { error } = await supabase
-    .from('profiles')
-    .update({ 
-      avatar_url: url,
-      updated_at: new Date().toISOString()
-    })
-    .eq('id', user.id);
+  await saveAvatarUrl(supabase, userId, url);
 
-  if (error) {
-    console.error("Error updating avatar URL:", error);
-    throw new Error("Failed to update profile picture.");
-  }
-
-  // Sync library card assets
   try {
     const { ensureStaticLibraryCardAssets } = await import("@/lib/library-card-assets.server");
-    await ensureStaticLibraryCardAssets({
-      userId: user.id,
-      fallbackEmail: user.email,
-      fallbackAvatarUrl: url,
-    });
-  } catch (err) {
-    console.error("Failed to sync static library card assets:", err);
+    await ensureStaticLibraryCardAssets({ userId, fallbackEmail: profile.email, fallbackAvatarUrl: url });
+  } catch (error) {
+    logger.error("profile", "Failed to sync library card assets", { error });
   }
 
   revalidatePath('/profile');
-  return { success: true };
-}
+  return null;
+});
 
 /** Clears the current user's profile photo (P2-PRF-006). */
-export async function removeAvatar() {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) throw new Error("Unauthorized");
-
-  const { error } = await supabase
-    .from('profiles')
-    .update({ avatar_url: null, updated_at: new Date().toISOString() })
-    .eq('id', user.id);
-  if (error) {
-    console.error("Error removing avatar:", error);
-    throw new Error("Failed to remove profile picture.");
-  }
-
+export const removeAvatar = createSafeAction(null, async (_input, { userId, supabase }) => {
+  await saveAvatarUrl(supabase, userId, null);
   revalidatePath('/profile');
-  return { success: true };
-}
+  return null;
+});

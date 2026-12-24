@@ -2,8 +2,8 @@ import { createClient } from './supabase/server';
 import { cache } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { ProfileData, UserRole, UserPermissions } from './types';
+import { isAccessBlocked } from './auth/permissions';
 export type { UserRole, UserPermissions };
-
 
 export const normalizeUserRole = (value: unknown): UserRole | null => {
   if (typeof value !== 'string') return null;
@@ -90,6 +90,9 @@ export const getMe = cache(async () => {
     if (!profile) return null;
 
     const role = normalizeUserRole(profile.role) || metadataRole || 'patron';
+    const isManager = role === 'super_admin' || role === 'librarian';
+    // A deactivated staff account keeps its role, but nothing the role allows.
+    const isStaff = (isManager || role === 'library_staff') && profile.status?.trim().toUpperCase() === 'ACTIVE';
 
     return {
       user,
@@ -101,14 +104,10 @@ export const getMe = cache(async () => {
         permissions: UserPermissions | null;
       },
       role: role as UserRole,
-      isStaff: ['super_admin', 'librarian', 'library_staff'].includes(role),
+      isStaff,
       isAdmin: role === 'super_admin',
-      isDeactivatedSA: role === 'library_staff' && profile.status?.toUpperCase() !== 'ACTIVE',
-      hasPermission: (permission: keyof UserPermissions) => {
-        if (role === 'super_admin' || role === 'librarian') return true;
-        const perms = (profile.permissions as UserPermissions | null);
-        return !!perms?.[permission];
-      },
+      hasPermission: (permission: keyof UserPermissions) =>
+        isStaff && (isManager || !!(profile.permissions as UserPermissions | null)?.[permission]),
       supabase
     };
   } catch {
@@ -172,15 +171,9 @@ export async function assertRole(allowedRoles: UserRole[]) {
     throw new Error('Unauthorized');
   }
 
-  if (!allowedRoles.includes(me.role)) {
-    throw new Error('Forbidden');
-  }
-
-  const isStaffOnly = !allowedRoles.includes('patron');
-  if (isStaffOnly && me.profile.status?.toUpperCase() !== 'ACTIVE') {
+  if (!allowedRoles.includes(me.role) || isAccessBlocked(me.profile)) {
     throw new Error('Forbidden');
   }
 
   return me;
 }
-

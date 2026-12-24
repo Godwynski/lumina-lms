@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { BookOpen } from "lucide-react";
-import { Section } from "@/components/settings/SettingsShared";
+import { Section } from "@/components/common/Section";
 import { LuminaTable, type LuminaColumn } from "@/components/common/LuminaTable";
 import { TableSortSelect, type TableSortDirection } from "@/components/common/TableSort";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { Badge } from "@/components/ui/badge";
 import { getUserBorrowingHistory, type BorrowingRecord } from "@/lib/actions/history";
+import { formatDisplayDate } from "@/lib/utils";
 
 export interface UserBorrowingHistoryData {
   records: BorrowingRecord[];
@@ -24,15 +25,6 @@ const SORT_OPTIONS = [
   { value: "title_desc", label: "Title · Z–A" },
 ] as const;
 type BorrowerSort = typeof SORT_OPTIONS[number]["value"];
-
-function formatHistoryDate(dateStr: string | null) {
-  if (!dateStr) return "—";
-  return new Date(dateStr).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-}
 
 function isRecordOverdue(record: BorrowingRecord): boolean {
   if (record.status === "OVERDUE") return true;
@@ -52,10 +44,10 @@ function FineResolutionCell({ record }: { record: BorrowingRecord }) {
     : "Receivable";
 
   const badgeTone = !record.fine_settled_at
-    ? "bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30"
+    ? "bg-amber-500/15 text-amber-800 border-amber-500/30"
     : record.fine_resolution === "CONDONED"
-      ? "bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/30"
-      : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30";
+      ? "bg-blue-500/10 text-blue-700 border-blue-500/30"
+      : "bg-emerald-500/10 text-emerald-700 border-emerald-500/30";
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
@@ -147,26 +139,26 @@ export function UserBorrowingHistorySection({
       header: "Borrowed",
       sort: columnSort("borrowed"),
       accessor: (record) => (
-        <span className="text-xs text-foreground whitespace-nowrap">{formatHistoryDate(record.borrowed_at)}</span>
+        <span className="text-xs text-foreground whitespace-nowrap">{formatDisplayDate(record.borrowed_at)}</span>
       ),
     },
     {
       header: "Due",
       sort: columnSort("due"),
       accessor: (record) => (
-        <span className="text-xs text-foreground whitespace-nowrap">{formatHistoryDate(record.due_date)}</span>
+        <span className="text-xs text-foreground whitespace-nowrap">{formatDisplayDate(record.due_date)}</span>
       ),
     },
     {
       header: "Returned",
       accessor: (record) => (
-        <span className="text-xs text-muted-foreground whitespace-nowrap">{formatHistoryDate(record.returned_at)}</span>
+        <span className="text-xs text-muted-foreground whitespace-nowrap">{formatDisplayDate(record.returned_at)}</span>
       ),
     },
     {
       header: "Status",
       accessor: (record) => (
-        <StatusBadge status={isRecordOverdue(record) ? "OVERDUE" : record.status} />
+        <StatusBadge borrow status={isRecordOverdue(record) ? "OVERDUE" : record.status} />
       ),
     },
     {

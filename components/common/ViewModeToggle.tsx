@@ -33,7 +33,7 @@ export function ViewModeToggle({ value, onChange, ariaLabel = "View mode" }: Vie
         size="sm"
         aria-pressed={value === "cards"}
         onClick={() => onChange("cards")}
-        className="h-11 min-w-11 sm:h-9 sm:min-w-0 rounded-lg px-3 gap-1.5 text-xs font-semibold"
+        className="rounded-lg px-3 gap-1.5 text-xs font-semibold"
       >
         <LayoutGrid className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
         <span className="sr-only sm:not-sr-only">Cards</span>
@@ -44,7 +44,7 @@ export function ViewModeToggle({ value, onChange, ariaLabel = "View mode" }: Vie
         size="sm"
         aria-pressed={value === "table"}
         onClick={() => onChange("table")}
-        className="h-11 min-w-11 sm:h-9 sm:min-w-0 rounded-lg px-3 gap-1.5 text-xs font-semibold"
+        className="rounded-lg px-3 gap-1.5 text-xs font-semibold"
       >
         <Table2 className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
         <span className="sr-only sm:not-sr-only">Table</span>

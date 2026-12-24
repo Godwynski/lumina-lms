@@ -1,7 +1,7 @@
 'use client'
 
 import { createContext, useContext, useEffect, useState, useCallback, useRef, useMemo } from 'react'
-import { createClient } from '@/lib/supabase/client'
+import { loadClient } from '@/lib/supabase/lazy-client'
 import { toast } from 'sonner'
 import { useLiveChanges } from '@/components/providers/RealtimeProvider'
 
@@ -20,7 +20,6 @@ export interface Notification {
 const PAGE_SIZE = 50
 
 export function useNotificationsState(enabled = true) {
-  const [supabase] = useState(() => (enabled ? createClient() : null))
   const [notifications, setNotifications] = useState<Notification[]>([])
   // Unread notifications older than the loaded ones (the badge must count them too)
   const [olderUnread, setOlderUnread] = useState(0)
@@ -32,7 +31,7 @@ export function useNotificationsState(enabled = true) {
   const userIdRef = useRef<string | null>(null)
 
   const fetchNotifications = useCallback(async (userId: string) => {
-    if (!supabase) return
+    const supabase = await loadClient()
     const [{ data, error }, { count }] = await Promise.all([
       supabase
         .from('notifications')
@@ -58,16 +57,16 @@ export function useNotificationsState(enabled = true) {
       setOlderUnread(Math.max(0, (count ?? 0) - loaded.filter(n => !n.is_read).length))
     }
     setLoading(false)
-  }, [supabase])
+  }, [])
 
   // Load the next page of older notifications.
   const loadMore = useCallback(async () => {
     const userId = userIdRef.current
     const oldest = notifications[notifications.length - 1]
-    if (!supabase || !userId || !oldest || loadingMore) return
+    if (!userId || !oldest || loadingMore) return
 
     setLoadingMore(true)
-    const { data, error } = await supabase
+    const { data, error } = await (await loadClient())
       .from('notifications')
       .select('*')
       .eq('user_id', userId)
@@ -87,15 +86,15 @@ export function useNotificationsState(enabled = true) {
     })
     setOlderUnread(prev => Math.max(0, prev - page.filter(n => !n.is_read).length))
     setHasMore(page.length === PAGE_SIZE)
-  }, [supabase, notifications, loadingMore])
+  }, [notifications, loadingMore])
 
   // Search every notification on the server, not just the loaded page.
   const searchNotifications = useCallback(async (term: string): Promise<Notification[] | null> => {
     const userId = userIdRef.current
     // Strip characters that have meaning in PostgREST filter syntax.
     const clean = term.replace(/[,()%*\\:]/g, ' ').trim()
-    if (!supabase || !userId || !clean) return []
-    const { data, error } = await supabase
+    if (!userId || !clean) return []
+    const { data, error } = await (await loadClient())
       .from('notifications')
       .select('*')
       .eq('user_id', userId)
@@ -104,18 +103,17 @@ export function useNotificationsState(enabled = true) {
       .limit(100)
     if (error) return null
     return (data || []) as Notification[]
-  }, [supabase])
+  }, [])
 
   useEffect(() => {
-    if (!enabled || !supabase) return
-    const client = supabase
+    if (!enabled) return
     let active = true
 
     async function setupNotifications() {
       // getSession() reads the session locally (no network round-trip). It is only used for
       // the user id; it is not a security check, since RLS verifies the token on every query.
       // proxy.ts and the browser client keep the token refreshed.
-      const { data: { session } } = await client.auth.getSession()
+      const { data: { session } } = await (await loadClient()).auth.getSession()
       if (!session?.user || !active) {
         if (active) setLoading(false)
         return
@@ -128,7 +126,11 @@ export function useNotificationsState(enabled = true) {
       await fetchNotifications(user.id)
     }
 
-    setupNotifications()
+    setupNotifications().catch(() => {
+      if (!active) return
+      setError("Notifications couldn't be loaded.")
+      setLoading(false)
+    })
     const refreshVisible = () => {
       if (active && document.visibilityState === 'visible' && userIdRef.current) {
         void fetchNotifications(userIdRef.current);
@@ -136,15 +138,13 @@ export function useNotificationsState(enabled = true) {
     };
     window.addEventListener('focus', refreshVisible);
     window.addEventListener('online', refreshVisible);
-    document.addEventListener('visibilitychange', refreshVisible);
 
     return () => {
       active = false
       window.removeEventListener('focus', refreshVisible);
       window.removeEventListener('online', refreshVisible);
-      document.removeEventListener('visibilitychange', refreshVisible);
     }
-  }, [enabled, supabase, fetchNotifications])
+  }, [enabled, fetchNotifications])
 
   // Live: this user's notifications arrive on their private topic (full rows). A (re)join reloads
   // the list, which also closes the gap between the first fetch and the channel going live.
@@ -176,8 +176,7 @@ export function useNotificationsState(enabled = true) {
   const unreadCount = olderUnread + notifications.filter(n => !n.is_read).length
 
   const markAsRead = useCallback(async (id: string) => {
-    if (!supabase) return
-    const { error } = await supabase
+    const { error } = await (await loadClient())
       .from('notifications')
       .update({ is_read: true })
       .eq('id', id)
@@ -191,14 +190,14 @@ export function useNotificationsState(enabled = true) {
         return prev.map(n => n.id === id ? { ...n, is_read: true } : n)
       })
     }
-  }, [supabase])
+  }, [])
 
   const markAllAsRead = useCallback(async () => {
     // Use cached userId instead of re-fetching from auth endpoint
     const userId = userIdRef.current
-    if (!supabase || !userId) return
+    if (!userId) return
 
-    const { error } = await supabase
+    const { error } = await (await loadClient())
       .from('notifications')
       .update({ is_read: true })
       .eq('user_id', userId)
@@ -210,13 +209,13 @@ export function useNotificationsState(enabled = true) {
       setNotifications(prev => prev.map(n => ({ ...n, is_read: true })))
       setOlderUnread(0)
     }
-  }, [supabase])
+  }, [])
 
   // Deletes the caller's read notifications (RLS limits the delete to their own rows).
   const clearRead = useCallback(async () => {
     const userId = userIdRef.current
-    if (!supabase || !userId) return
-    const { error } = await supabase
+    if (!userId) return
+    const { error } = await (await loadClient())
       .from('notifications')
       .delete()
       .eq('user_id', userId)
@@ -226,7 +225,7 @@ export function useNotificationsState(enabled = true) {
     } else {
       setNotifications(prev => prev.filter(n => !n.is_read))
     }
-  }, [supabase])
+  }, [])
 
   const refresh = useCallback(async () => {
     // Use cached userId instead of re-fetching from auth endpoint

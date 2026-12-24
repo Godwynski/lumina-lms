@@ -1,5 +1,7 @@
 import { logger } from "../logger";
 import { getMe, UserRole, UserPermissions } from "../auth-helpers";
+import { isAccessBlocked } from "../auth/permissions";
+import { ACCOUNT_BLOCKED_MESSAGE, publicErrorMessage } from "../error-utils";
 import { ProfileData } from "../types";
 import { logAuditActivity, AuditEntityType } from "../audit";
 import { ZodError, ZodSchema, ZodIssue } from "zod";
@@ -35,11 +37,10 @@ type SafeActionOptions = {
   auditEntity?: string;
   /** Whether this action requires a specific role. */
   allowedRoles?: UserRole[];
-  /** Optional: Required permissions for library_staffs. 
-   * If provided, an SA must have at least one of these permissions.
-   * Admins and Librarians bypass this check.
-   */
-  allowedPermissions?: string[];
+  /** Library staff need at least one of these. Librarians and super admins have them all. */
+  allowedPermissions?: (keyof UserPermissions)[];
+  /** Lets an account that is not ACTIVE use this action. Only the sign-up form needs it. */
+  allowInactive?: boolean;
 };
 
 /**
@@ -54,7 +55,7 @@ export function createSafeAction<TInput, TOutput>(
   ) => Promise<TOutput | [TOutput, AuditMetadata]>,
   options: SafeActionOptions = {}
 ) {
-  return async (input: unknown): Promise<ActionResult<TOutput>> => {
+  return async (input?: unknown): Promise<ActionResult<TOutput>> => {
     try {
       // 1. Auth Check
       const me = await getMe();
@@ -62,24 +63,16 @@ export function createSafeAction<TInput, TOutput>(
         return { success: false, error: "Authentication required" };
       }
 
+      if (!options.allowInactive && isAccessBlocked(me.profile)) {
+        return { success: false, error: ACCOUNT_BLOCKED_MESSAGE };
+      }
+
       if (options.allowedRoles && !options.allowedRoles.includes(me.role)) {
         return { success: false, error: "Unauthorized access" };
       }
 
-      // Permission check for staff roles (excluding student role if allowed)
-      const isStaffOnlyAction = options.allowedRoles && !options.allowedRoles.includes('patron');
-      const isStaffRole = me.role === 'super_admin' || me.role === 'librarian' || me.role === 'library_staff';
-      const isInactiveStaff = isStaffRole && me.profile?.status?.toUpperCase() !== 'ACTIVE';
-
-      if (isStaffOnlyAction && (me.isDeactivatedSA || isInactiveStaff)) {
-        return { success: false, error: "Access denied: Staff account is currently deactivated." };
-      }
-
-      if (options.allowedPermissions) {
-        const hasPermission = options.allowedPermissions.some(p => me.hasPermission(p as keyof UserPermissions));
-        if (!hasPermission) {
-          return { success: false, error: "Access denied: Missing required permission." };
-        }
+      if (options.allowedPermissions && !options.allowedPermissions.some(me.hasPermission)) {
+        return { success: false, error: "Access denied: Missing required permission." };
       }
 
       // 2. Validation
@@ -146,15 +139,7 @@ export function createSafeAction<TInput, TOutput>(
           return { success: false, error: "Input validation error" };
       }
 
-      // A malformed record ID reaches Postgres as text it cannot read as a uuid.
-      if (/invalid input syntax for type uuid/i.test(err?.message ?? "")) {
-        return { success: false, error: "That record could not be found. Refresh the page and try again." };
-      }
-
-      return { 
-        success: false, 
-        error: err?.message || "An unexpected error occurred. Please try again." 
-      };
+      return { success: false, error: publicErrorMessage(error) };
     }
   };
 }

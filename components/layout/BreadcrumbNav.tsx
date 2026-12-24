@@ -3,9 +3,9 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { usePreferences } from "@/components/providers/PreferencesProvider";
-import { useSearchParamsLite } from "@/hooks/use-search-params-lite";
+import { isUuid } from "@/lib/identifiers";
 
 // Explicit mapping for professional labels
 const ROUTE_LABELS: Record<string, string> = {
@@ -22,8 +22,6 @@ const ROUTE_LABELS: Record<string, string> = {
   "notifications": "Notifications",
   "reports": "Report Builder",
 };
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Context-aware labels for UUID segments based on their parent path
 const DYNAMIC_SEGMENT_LABELS: Record<string, string> = {
@@ -45,10 +43,7 @@ function formatSegment(segment: string, parentSegment?: string) {
   }
 
   // Detect UUID-like dynamic segments and show a contextual label
-  if (UUID_RE.test(segment) && parentSegment) {
-    return DYNAMIC_SEGMENT_LABELS[parentSegment] || "Details";
-  }
-  if (UUID_RE.test(segment)) return "Details";
+  if (isUuid(segment)) return DYNAMIC_SEGMENT_LABELS[parentSegment ?? ""] ?? "Details";
 
   return segment
     .split("-")
@@ -58,7 +53,7 @@ function formatSegment(segment: string, parentSegment?: string) {
 
 export function BreadcrumbNav() {
   const pathname = usePathname();
-  const searchParams = useSearchParamsLite();
+  const searchParams = useSearchParams();
   const { role } = usePreferences();
   const [mounted, setMounted] = useState(false);
 
@@ -82,29 +77,15 @@ export function BreadcrumbNav() {
   const parentSegment = pathSegments.length > 1 ? pathSegments[pathSegments.length - 2] : undefined;
 
   const viewParam = mounted ? searchParams.get("view") : null;
+  // Managers always see everyone's records here; library staff only with ?view=logs.
+  const showsAllRecords = role === "super_admin" || role === "librarian" || (role === "library_staff" && viewParam === "logs");
   let title = formatSegment(current, parentSegment);
-  if (current === "history") {
-    const isViewingLogs = viewParam === "logs" && 
-                          (role === "super_admin" || role === "librarian" || role === "library_staff");
-    title = isViewingLogs ? "Borrowing Logs" : "My Borrowing";
-  } else if (current === "attendance") {
-    const isStaffUser = (role === "super_admin" || role === "librarian") || 
-                        (role === "library_staff" && viewParam === "logs");
-    title = isStaffUser ? "Attendance Logs" : "My Attendance";
-  }
+  if (current === "history") title = showsAllRecords ? "Borrowing Logs" : "My Borrowing";
+  else if (current === "attendance") title = showsAllRecords ? "Attendance Logs" : "My Attendance";
 
   // For the back link, navigate to the parent path (e.g. /student-catalog) not the root segment
   let backHref = pathSegments.length > 1 ? `/${pathSegments.slice(0, -1).join("/")}` : null;
   let backLabel = parentSegment ? formatSegment(parentSegment) : null;
-  if (parentSegment === "history") {
-    const isViewingLogs = viewParam === "logs" && 
-                          (role === "super_admin" || role === "librarian" || role === "library_staff");
-    backLabel = isViewingLogs ? "Borrowing Logs" : "My Borrowing";
-  } else if (parentSegment === "attendance") {
-    const isStaffUser = (role === "super_admin" || role === "librarian") || 
-                        (role === "library_staff" && viewParam === "logs");
-    backLabel = isStaffUser ? "Attendance Logs" : "My Attendance";
-  }
 
   // Redirect "Inventory" (catalog) back links to inventory page
   // And update the label to reflect the destination

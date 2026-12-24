@@ -2,7 +2,6 @@
 
 import React from 'react'
 import Link from 'next/link'
-import { formatDistanceToNow } from 'date-fns'
 import { Notification } from '@/hooks/use-notifications'
 import { Button } from '@/components/ui/button'
 import {
@@ -13,7 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { cn } from '@/lib/utils'
+import { cn, timeAgo } from '@/lib/utils'
 import { getTargetUrl, typeConfig } from './NotificationItem'
 
 interface NotificationDetailsDialogProps {
@@ -47,7 +46,7 @@ export function NotificationDetailsDialog({ notification, onClose }: Notificatio
                   </span>
                 )}
                 <span className="text-xs text-muted-foreground">
-                  {formatDistanceToNow(new Date(shown.created_at), { addSuffix: true })}
+                  {timeAgo(shown.created_at)}
                 </span>
               </div>
               <DialogTitle className="break-words leading-snug pr-6">{shown.title}</DialogTitle>

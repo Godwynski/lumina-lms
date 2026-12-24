@@ -10,10 +10,9 @@ import {
   CalendarOff, 
   Info
 } from 'lucide-react'
-import { formatDistanceToNow } from 'date-fns'
 import { Notification } from '@/hooks/use-notifications'
 import { Button } from '@/components/ui/button'
-import { cn } from '@/lib/utils'
+import { cn, timeAgo } from '@/lib/utils'
 
 interface NotificationItemProps {
   notification: Notification
@@ -110,7 +109,7 @@ export const NotificationItem = memo(({
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <Icon className={cn("h-4 w-4 shrink-0", notification.is_read ? "text-muted-foreground/50" : config.color)} />
-            <h4 className={cn(
+            <h2 className={cn(
               "text-sm font-medium transition-colors",
               variant === 'compact' ? "truncate" : "break-words",
               !notification.is_read ? "text-foreground" : "text-muted-foreground"
@@ -119,10 +118,10 @@ export const NotificationItem = memo(({
                 {!notification.is_read && <span className="sr-only">Unread: </span>}
                 {notification.title}
               </button>
-            </h4>
+            </h2>
           </div>
           <span className="text-xs text-muted-foreground whitespace-nowrap">
-            {formatDistanceToNow(new Date(notification.created_at), { addSuffix: true })}
+            {timeAgo(notification.created_at)}
           </span>
         </div>
         
@@ -146,7 +145,7 @@ export const NotificationItem = memo(({
               e.stopPropagation()
               onMarkRead(notification.id)
             }}
-            className="h-11 w-11 sm:h-7 sm:w-7 rounded-lg text-muted-foreground hover:bg-primary/10 hover:text-primary transition-all opacity-80 group-hover:opacity-100"
+            className="h-7 w-7 rounded-lg text-muted-foreground hover:bg-primary/10 hover:text-primary transition-all opacity-80 group-hover:opacity-100"
             title="Mark as read"
             aria-label={`Mark "${notification.title}" as read`}
           >

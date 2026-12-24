@@ -84,7 +84,7 @@ export function AdminTableShell({
         <div className={cn("relative group/table", !isGhost && "overflow-hidden")}>
           <div className={cn(
             "px-0.5",
-            !isGhost && "overflow-x-auto scrollbar-none md:scrollbar-thin scrollbar-thumb-muted-foreground/10"
+            !isGhost && "overflow-x-auto"
           )}>
             {children}
           </div>

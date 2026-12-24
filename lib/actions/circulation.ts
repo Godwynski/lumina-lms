@@ -3,16 +3,20 @@
 import { z } from 'zod';
 import { createSafeAction } from './action-utils';
 import { accessionNumberSchema } from '@/lib/validations/catalog';
+import { isManager } from '@/lib/auth/permissions';
 import { toIdentifier } from '@/lib/identifiers';
+import { publicErrorMessage } from '@/lib/error-utils';
 import { logger } from '@/lib/logger';
-import { revalidateTag, revalidatePath } from 'next/cache';
+import { revalidatePath } from 'next/cache';
+import { refreshCatalog } from '@/lib/catalog-cache';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { sendNotification } from '@/lib/notifications';
-import { format } from 'date-fns';
+import { formatDisplayDate } from '@/lib/utils';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { computeOverdueFine } from '@/lib/fines';
+import { blockMessage, getBorrowingBlock, isBlocked, type BorrowingBlock } from '@/lib/borrowing-eligibility';
 import { SELF_BORROW_MESSAGE, toBorrowWording } from '@/lib/circulation-wording';
-import { bookConditionSchema, type BookConditionInput } from '@/lib/book-condition';
+import type { BookConditionInput } from '@/lib/book-condition';
+import { bookConditionSchema } from '@/lib/validations/api';
 
 const CONDITION_REQUIRED = 'Check the book condition before confirming.';
 
@@ -42,91 +46,6 @@ async function saveBookCondition(
 }
 
 
-export interface BorrowingBlock {
-  overdueCount: number;
-  receivableTotal: number;
-}
-
-/**
- * Computes borrowing eligibility metrics (overdue borrows & unsettled receivable fines)
- * without throwing for overdue/fine blocks. Still throws if profile is missing/inactive.
- */
-async function checkUserBorrowingEligibility(
-  supabase: SupabaseClient,
-  userId: string,
-  options: { skipProfileCheck?: boolean } = {}
-): Promise<BorrowingBlock> {
-  if (!options.skipProfileCheck) {
-    const { data: profile, error: profileError } = await supabase
-      .from('profiles')
-      .select('status, full_name')
-      .eq('id', userId)
-      .single();
-
-    if (profileError || !profile) {
-      throw new Error('User profile not found.');
-    }
-
-    if (profile.status?.toUpperCase() !== 'ACTIVE') {
-      throw new Error(`Account is ${profile.status?.toLowerCase() || 'inactive'}. Borrowing is restricted.`);
-    }
-  }
-
-  const [{ data: records, error: recordsError }, { data: setting }] = await Promise.all([
-    supabase
-      .from('borrowing_records')
-      .select('id, status, due_date, returned_at, fine_amount, fine_settled_at')
-      .eq('user_id', userId)
-      .or('status.in.(ACTIVE,OVERDUE,LOST),fine_settled_at.is.null'),
-    supabase
-      .from('system_settings')
-      .select('value')
-      .eq('key', 'overdue_fine_per_day')
-      .maybeSingle(),
-  ]);
-
-  if (recordsError) {
-    throw new Error('Failed to verify borrowing history.');
-  }
-
-  const parsedRate = setting?.value != null && setting.value !== '' ? Number(setting.value) : 5;
-  const fineRate = Number.isNaN(parsedRate) ? 5 : parsedRate;
-  const nowMs = Date.now();
-
-  let overdueCount = 0;
-  let receivableTotal = 0;
-
-  for (const row of records ?? []) {
-    const status = String(row.status ?? '').toUpperCase();
-    const dueMs = new Date(row.due_date).getTime();
-    // An unreturned lost book blocks borrowing like an overdue one.
-    const isOverdue =
-      status === 'OVERDUE' ||
-      (status === 'LOST' && row.returned_at == null) ||
-      (status === 'ACTIVE' && !Number.isNaN(dueMs) && dueMs < nowMs);
-    if (isOverdue) {
-      overdueCount += 1;
-    }
-
-    if (row.fine_settled_at == null && (row.fine_amount != null || status === 'ACTIVE' || status === 'OVERDUE' || status === 'LOST')) {
-      const fine = computeOverdueFine(
-        {
-          due_date: row.due_date,
-          returned_at: row.returned_at ?? null,
-          status: row.status,
-          fine_amount: row.fine_amount,
-        },
-        fineRate
-      );
-      if (fine > 0) {
-        receivableTotal = Number((receivableTotal + fine).toFixed(2));
-      }
-    }
-  }
-
-  return { overdueCount, receivableTotal };
-}
-
 /** Accession numbers are matched in either letter case; anything else could hold a search wildcard such as * or %. */
 const isAccessionNumber = (value: string) => accessionNumberSchema.safeParse(value).success;
 
@@ -144,15 +63,48 @@ async function toCopyQr(supabase: SupabaseClient, value: string): Promise<string
   return data?.qr_string ?? trimmed;
 }
 
-function formatBlockErrorMessage(block: BorrowingBlock): string {
-  if (block.overdueCount > 0 && block.receivableTotal > 0) {
-    return `User has ${block.overdueCount} overdue book(s) and ₱${block.receivableTotal.toFixed(2)} in unpaid fines. Please settle them before borrowing more.`;
-  }
-  if (block.overdueCount > 0) {
-    return `User has ${block.overdueCount} overdue book(s). Please return them before borrowing more.`;
-  }
-  return `User has ₱${block.receivableTotal.toFixed(2)} in unpaid fines. Please settle them before borrowing more.`;
+const CARD_COLUMNS = 'card_number, status, user_id, profiles:user_id(full_name, student_id, status)';
+const COPY_COLUMNS = 'id, qr_string, status, book_id, books:book_id(title)';
+
+/** The card with this number. A typed patron ID finds that patron's card: card numbers are random (LIB-…). */
+async function findCard(supabase: SupabaseClient, value: string) {
+  const { data: card, error } = await supabase.from('library_cards').select(CARD_COLUMNS).eq('card_number', value).maybeSingle();
+  if (error) throw error;
+  if (card) return card;
+
+  const { data: profile, error: profileError } = await supabase.from('profiles').select('id').eq('student_id', value).maybeSingle();
+  if (profileError) throw profileError;
+  if (!profile) return null;
+
+  const { data: ownCard, error: ownCardError } = await supabase.from('library_cards').select(CARD_COLUMNS).eq('user_id', profile.id).maybeSingle();
+  if (ownCardError) throw ownCardError;
+  return ownCard;
 }
+
+/** The copy with this QR code, or with this accession number: staff often key in the number on the label. */
+async function findCopy(supabase: SupabaseClient, value: string) {
+  const { data: copy, error } = await supabase.from('book_copies').select(COPY_COLUMNS).eq('qr_string', value).maybeSingle();
+  if (error) throw error;
+  if (copy || !isAccessionNumber(value)) return copy;
+
+  const { data: byAccession, error: accessionError } = await supabase
+    .from('book_copies').select(COPY_COLUMNS).ilike('accession_number', value).maybeSingle();
+  if (accessionError) throw accessionError;
+  return byAccession;
+}
+
+const one = <T>(related: T | T[]) => (Array.isArray(related) ? related[0] : related);
+
+const UNKNOWN_IDENTIFIER = 'The identifier is not recognized by the circulation system.';
+
+/** The database's reason, except that a typed code that matches nothing is called an identifier, not a scan. */
+const refusal = (reason: string, isManual: boolean) =>
+  isManual && reason.toLowerCase().includes('not found') ? UNKNOWN_IDENTIFIER : reason;
+
+const DESK = {
+  allowedRoles: ['super_admin', 'librarian', 'library_staff'],
+  allowedPermissions: ['manage_circulation'],
+} satisfies Parameters<typeof createSafeAction>[2];
 
 /**
  * Resolves a scanned value (Library Card or Book QR) to its entity.
@@ -167,67 +119,15 @@ export const resolveScan = createSafeAction(
     // Card numbers, patron IDs and QR codes are saved in capitals; a typed lowercase ID is the same ID.
     const value = toIdentifier(scanValue);
 
-    // 1. Try resolving as Library Card (Student)
     if (expectedType !== 'book') {
-      const cardSelect = `
-          card_number,
-          status,
-          user_id,
-          profiles:user_id (
-            full_name,
-            student_id,
-            status
-          )
-        `;
-      let { data: card, error: cardError } = await supabase
-        .from('library_cards')
-        .select(cardSelect)
-        .eq('card_number', value)
-        .maybeSingle();
-
-      if (cardError) throw new Error(cardError.message);
-
-      // Fallback: a typed student ID. Use that student's real card, since checkout looks up the
-      // card number and card numbers are random LIB-… values, not student IDs.
-      if (!card) {
-        const { data: profile, error: profileError } = await supabase
-          .from('profiles')
-          .select('id')
-          .eq('student_id', value)
-          .maybeSingle();
-
-        if (profileError) throw new Error(profileError.message);
-
-        if (profile) {
-          const { data: ownCard, error: ownCardError } = await supabase
-            .from('library_cards')
-            .select(cardSelect)
-            .eq('user_id', profile.id)
-            .maybeSingle();
-          if (ownCardError) throw new Error(ownCardError.message);
-          card = ownCard;
-        }
-      }
-
+      const card = await findCard(supabase, value);
       if (card) {
-        if (card.user_id === staffUserId) {
-          throw new Error(SELF_BORROW_MESSAGE);
-        }
-
-        // Validation logic
-        if (card.status?.toUpperCase() !== 'ACTIVE') {
-          throw new Error('Library card is not active.');
-        }
-
-        const profile = Array.isArray(card.profiles) ? card.profiles[0] : card.profiles;
+        if (card.user_id === staffUserId) throw new Error(SELF_BORROW_MESSAGE);
+        if (card.status?.toUpperCase() !== 'ACTIVE') throw new Error('Library card is not active.');
+        const profile = one(card.profiles);
         if (profile?.status?.toUpperCase() !== 'ACTIVE') {
           throw new Error(`Patron account is ${profile?.status?.toLowerCase() || 'inactive'}.`);
         }
-
-        const block = await checkUserBorrowingEligibility(supabase, card.user_id, {
-          skipProfileCheck: true,
-        });
-
         return {
           type: 'student',
           data: {
@@ -236,42 +136,15 @@ export const resolveScan = createSafeAction(
             userId: card.user_id,
             fullName: profile?.full_name ?? 'Patron',
             studentId: profile?.student_id ?? 'N/A',
-            block,
-          }
+            block: await getBorrowingBlock(supabase, card.user_id),
+          },
         };
       }
     }
 
-    // 2. Try resolving as Book Copy
     if (expectedType !== 'student') {
-      const copySelect = `
-          id,
-          qr_string,
-          status,
-          book_id,
-          books:book_id (
-            title
-          )
-        `;
-      let { data: copy, error: copyError } = await supabase
-        .from('book_copies')
-        .select(copySelect)
-        .eq('qr_string', value)
-        .maybeSingle();
-
-      // Typed entry: staff often key in the accession number printed on the label.
-      if (!copy && !copyError && isAccessionNumber(value)) {
-        ({ data: copy, error: copyError } = await supabase
-          .from('book_copies')
-          .select(copySelect)
-          .ilike('accession_number', value)
-          .maybeSingle());
-      }
-
-      if (copyError) throw new Error(copyError.message);
-
+      const copy = await findCopy(supabase, value);
       if (copy) {
-        const book = Array.isArray(copy.books) ? copy.books[0] : copy.books;
         return {
           type: 'book',
           data: {
@@ -279,19 +152,15 @@ export const resolveScan = createSafeAction(
             qrString: copy.qr_string,
             status: copy.status,
             bookId: copy.book_id,
-            bookTitle: book?.title ?? 'Unknown title',
-          }
+            bookTitle: one(copy.books)?.title ?? 'Unknown title',
+          },
         };
       }
     }
 
-    const errorMessage = isManual 
-      ? 'The identifier is not recognized by the circulation system.'
-      : 'Scanned QR is not recognized by the circulation system.';
-
-    throw new Error(errorMessage);
+    throw new Error(isManual ? UNKNOWN_IDENTIFIER : 'Scanned QR is not recognized by the circulation system.');
   },
-  { allowedRoles: ['super_admin', 'librarian', 'library_staff'], allowedPermissions: ['manage_circulation'] }
+  DESK,
 );
 
 /**
@@ -322,63 +191,51 @@ export const checkoutBook = createSafeAction(
     const cardNumber = toIdentifier(studentCardQr);
     const trimmedOverride = overrideReason?.trim() || null;
 
-    // 1. Pre-validation: Eligibility & Override Check (only if not preview)
+    // Who is borrowing, and whether late books or fines block them (a preview only shows the book).
     let studentUserId: string | null = null;
-    let eligibility: BorrowingBlock = { overdueCount: 0, receivableTotal: 0 };
-    let isBlocked = false;
-
+    let block: BorrowingBlock | null = null;
     if (!previewOnly) {
-       if (trimmedOverride && staffRole !== 'librarian' && staffRole !== 'super_admin') {
-         throw new Error('Only librarians and super admins can override borrowing blocks.');
-       }
-
-       // First resolve the student to get user_id
-       const { data: card } = await supabase
-         .from('library_cards')
-         .select('user_id')
-         .eq('card_number', cardNumber)
-         .single();
-       
-       if (card) {
-         if (card.user_id === String(staff.id)) {
-           throw new Error(SELF_BORROW_MESSAGE);
-         }
-         studentUserId = card.user_id;
-         eligibility = await checkUserBorrowingEligibility(supabase, card.user_id);
-         isBlocked = eligibility.overdueCount > 0 || eligibility.receivableTotal > 0;
-         if (isBlocked && !trimmedOverride) {
-           throw new Error(formatBlockErrorMessage(eligibility));
-         }
-       }
+      if (trimmedOverride && !isManager(staffRole)) {
+        throw new Error('Only librarians and super admins can override borrowing blocks.');
+      }
+      const { data: card, error: cardError } = await supabase
+        .from('library_cards')
+        .select('user_id, profiles:user_id(status)')
+        .eq('card_number', cardNumber)
+        .maybeSingle();
+      if (cardError) throw cardError;
+      if (card) {
+        if (card.user_id === String(staff.id)) throw new Error(SELF_BORROW_MESSAGE);
+        const status = one(card.profiles)?.status;
+        if (status?.toUpperCase() !== 'ACTIVE') {
+          throw new Error(`Account is ${status?.toLowerCase() || 'inactive'}. Borrowing is restricted.`);
+        }
+        studentUserId = card.user_id;
+        const found = await getBorrowingBlock(supabase, card.user_id);
+        if (isBlocked(found)) block = found;
+        if (block && !trimmedOverride) throw new Error(blockMessage(block));
+      }
     }
 
-    // 2. Execute RPC using Admin Client to bypass client execution restrictions
+    // Only the service role may run this function.
     const admin = createAdminClient();
-    const hasOverride = !previewOnly && isBlocked && Boolean(trimmedOverride);
     const { data, error } = await admin.rpc('process_qr_checkout', {
       p_librarian_id: String(staff.id),
       p_card_qr: cardNumber,
       p_book_qr: bookQr.trim(),
       p_idempotency_key: idempotencyKey ?? null,
       p_preview_only: previewOnly,
-      ...(hasOverride
-        ? {
-            p_override_reason: trimmedOverride,
-            p_override_meta: {
-              overdueCount: eligibility.overdueCount,
-              receivableTotal: eligibility.receivableTotal,
-            },
-          }
-        : {}),
+      ...(block ? { p_override_reason: trimmedOverride, p_override_meta: block } : {}),
     });
 
     if (error) {
       logger.error('circulation', 'Checkout RPC error', { error: error.message, bookQr });
-      throw new Error(toBorrowWording(error.message) || 'Borrowing failed.');
+      throw new Error(toBorrowWording(publicErrorMessage(error)) || 'Borrowing failed.');
     }
 
     const result = (data ?? {}) as { 
       ok?: boolean; 
+      idempotent?: boolean;
       code?: string; 
       message?: string;
       borrowing_id?: string;
@@ -389,25 +246,19 @@ export const checkoutBook = createSafeAction(
 
     if (!result.ok) {
       logger.warn('circulation', `Checkout failed: ${result.message}`, { bookQr, code: result.code });
-      
-      let message = toBorrowWording(result.message) || 'Borrowing failed.';
-      if (isManual && message.toLowerCase().includes('not found')) {
-        message = 'The identifier is not recognized by the circulation system.';
-      }
-      
-      throw new Error(message);
+      throw new Error(refusal(toBorrowWording(result.message) || 'Borrowing failed.', isManual));
     }
 
     if (!previewOnly) {
       await saveBookCondition(result.borrowing_id, 'borrow', condition!);
       logger.info('circulation', 'Checkout successful', { bookQr, librarianId: staff.id });
 
-      // Notify the student
-      if (studentUserId) {
+      // A replayed request already sent this notice.
+      if (studentUserId && !result.idempotent) {
         await sendNotification({
           userId: studentUserId,
           title: "Book Borrowed",
-          content: `You have successfully borrowed "${result.book_title}". Due date: ${result.due_date ? format(new Date(result.due_date), "MMM dd, yyyy") : 'N/A'}.`,
+          content: `You have successfully borrowed "${result.book_title}". Due date: ${result.due_date ? formatDisplayDate(result.due_date) : 'N/A'}.`,
           type: "CIRCULATION",
           priority: "medium",
           metadata: {
@@ -419,16 +270,12 @@ export const checkoutBook = createSafeAction(
       }
       
       revalidatePath('/circulation', 'page');
-      revalidateTag('catalog', 'max');
-      revalidateTag('public-books', 'max');
+      refreshCatalog();
     }
 
     return result;
   },
-  { 
-    allowedRoles: ['super_admin', 'librarian', 'library_staff'],
-    allowedPermissions: ['manage_circulation']
-  }
+  DESK,
 );
 
 /**
@@ -462,7 +309,7 @@ export const returnBook = createSafeAction(
       }
     }),
   async ({ bookQr: rawBookQr, idempotencyKey, previewOnly, isManual, settleFine, resolution, remarks, condition }, { supabase, profile: staff, role: staffRole }) => {
-    if (!previewOnly && settleFine && resolution === 'CONDONED' && staffRole !== 'librarian' && staffRole !== 'super_admin') {
+    if (!previewOnly && settleFine && resolution === 'CONDONED' && !isManager(staffRole)) {
       throw new Error('Only librarians and super admins can condone a fine.');
     }
     const bookQr = await toCopyQr(supabase, rawBookQr);
@@ -507,7 +354,7 @@ export const returnBook = createSafeAction(
 
     if (error) {
       logger.error('circulation', 'Return RPC error', { error: error.message, bookQr });
-      throw new Error(error.message || 'Return failed.');
+      throw error;
     }
 
     const result = (data ?? {}) as {
@@ -530,13 +377,7 @@ export const returnBook = createSafeAction(
 
     if (!result.ok) {
       logger.warn('circulation', `Return failed: ${result.message}`, { bookQr, code: result.code });
-      
-      let message = result.message || 'Return failed.';
-      if (isManual && message.toLowerCase().includes('not found')) {
-        message = 'The identifier is not recognized by the circulation system.';
-      }
-      
-      throw new Error(message);
+      throw new Error(refusal(result.message || 'Return failed.', isManual));
     }
 
     if (previewOnly && result.borrowing_id) {
@@ -576,14 +417,10 @@ export const returnBook = createSafeAction(
       revalidatePath('/circulation', 'page');
       revalidatePath('/history');
       revalidatePath('/dashboard');
-      revalidateTag('catalog', 'max');
-      revalidateTag('public-books', 'max');
+      refreshCatalog();
     }
 
     return result;
   },
-  { 
-    allowedRoles: ['super_admin', 'librarian', 'library_staff'],
-    allowedPermissions: ['manage_circulation']
-  }
+  DESK,
 );

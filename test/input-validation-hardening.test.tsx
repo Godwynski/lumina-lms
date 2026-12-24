@@ -21,8 +21,8 @@ import { BookDetailsForm } from '@/components/catalog/add/BookDetailsForm';
 import { ISBNLookupBar } from '@/components/catalog/add/ISBNLookupBar';
 import { CopyAcquisitionFields } from '@/components/catalog/CopyAcquisitionFields';
 import { PolicyCommitModal } from '@/components/admin/PolicyCommitModal';
-import { CategoryItem } from '@/components/admin/categories/CategoryItem';
-import { TestEmailTool } from '@/components/settings/SettingsShared';
+import { CategoryRowEditor } from '@/components/admin/categories/CategoryItem';
+import { TestEmailTool } from '@/components/admin/policies/LifecycleTools';
 import { OnboardingForm } from '@/components/auth/OnboardingForm';
 import { act } from 'react';
 import { clickElement, renderClient, submitForm, typeIntoInput } from './helpers/render';
@@ -172,7 +172,6 @@ describe('Hardened UI input behaviors', () => {
           initialValue="1"
           onChange={vi.fn()}
           disabled={false}
-          loading={false}
         />
       </TooltipProvider>
     );
@@ -315,17 +314,11 @@ describe('Hardened UI input behaviors', () => {
     await handle.unmount();
   });
 
-  it('sanitizes slug and enforces maxLength in CategoryItem bulk edit and PolicyCommitModal', async () => {
+  it('sanitizes slug and enforces maxLength in the category bulk editor and PolicyCommitModal', async () => {
     const onDraftChange = vi.fn();
-    const cat = { id: 'c1', name: 'Science', slug: 'science', description: '', is_active: true };
+    const cat = { name: 'Science', slug: 'science', description: '' };
     const handle = await renderClient(
-      <CategoryItem
-        category={cat}
-        draftCategory={cat}
-        isBulkEditing={true}
-        isChanged={false}
-        onDraftChange={onDraftChange}
-      />
+      <CategoryRowEditor fields={cat} isChanged={false} disabled={false} onChange={onDraftChange} />
     );
     const inputs = handle.container.querySelectorAll('input');
     // Same limits as the category API (name 100, slug 100, description 500).
@@ -333,7 +326,7 @@ describe('Hardened UI input behaviors', () => {
     expect(inputs[1].maxLength).toBe(100);
     expect(inputs[2].maxLength).toBe(500);
     await typeIntoInput(inputs[1], 'Computer Science!!');
-    expect(onDraftChange).toHaveBeenLastCalledWith('slug', 'computer-science');
+    expect(onDraftChange).toHaveBeenLastCalledWith({ slug: 'computer-science' });
     await handle.unmount();
 
     const commitHandle = await renderClient(
@@ -350,7 +343,7 @@ describe('Hardened UI input behaviors', () => {
     const textarea = document.body.querySelector('textarea') as HTMLTextAreaElement;
     expect(textarea.maxLength).toBe(500);
     await typeIntoInput(textarea, '          ');
-    expect(document.body.textContent).toContain('10 chars min');
+    expect(document.body.textContent).toContain('10 more characters needed.');
     await commitHandle.unmount();
   });
 });

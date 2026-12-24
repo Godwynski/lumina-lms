@@ -1,13 +1,12 @@
-import { act, Suspense } from 'react';
+import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
-import { recordAttendanceByCard, getAttendanceHistory } from '@/lib/actions/attendance';
-import { AttendanceClient } from '@/app/(authenticated)/attendance/AttendanceClient';
+import { recordAttendanceByCard } from '@/lib/actions/attendance';
+import { StaffAttendance } from '@/app/(authenticated)/attendance/StaffAttendance';
 import { attendancePage } from './helpers/attendance';
 
 vi.mock('@/lib/actions/attendance', () => ({
   recordAttendanceByCard: vi.fn(),
-  getAttendanceHistory: vi.fn(),
   getAttendanceHistoryPage: vi.fn(async () => attendancePage()),
 }));
 vi.mock('@/lib/supabase/client', () => ({
@@ -27,7 +26,6 @@ vi.mock('@/hooks/use-scanner', () => ({
 
 it('does not register a camera read until the librarian confirms it and passes explicit mode', async () => {
  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
- vi.mocked(getAttendanceHistory).mockResolvedValue([]);
  vi.mocked(recordAttendanceByCard).mockResolvedValue({
    success: true,
    data: {
@@ -40,10 +38,9 @@ it('does not register a camera read until the librarian confirms it and passes e
      description: 'Timed in successfully.',
    },
  });
- const el = document.body.appendChild(document.createElement('div')); const root = createRoot(el); const records = Promise.resolve([]);
+ const el = document.body.appendChild(document.createElement('div')); const root = createRoot(el);
  try {
-  const history = Promise.resolve(attendancePage());
-  await act(async () => root.render(<Suspense><AttendanceClient personalHistoryPromise={records} systemTodayPromise={records} systemHistoryPromise={history} isStaff userId="staff" /></Suspense>));
+  await act(async () => root.render(<StaffAttendance initialHistory={attendancePage()} />));
   await act(async () => el.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!.click());
   await act(async () => scan.onScan('CARD-123'));
   await act(async () => scan.onScan('DIFFERENT-CARD'));

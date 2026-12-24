@@ -8,72 +8,35 @@ import {
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 
-interface DigitalCardProps {
+export interface LibraryCard {
   fullName: string;
   studentId: string;
   cardNumber: string;
   department: string;
   status: "active" | "pending" | "suspended" | "expired";
-  expiryDate: string;
   avatarUrl?: string | null;
-  qrUrl?: string | null;
   address?: string;
   phone?: string;
+  roleLabel?: string;
+}
+
+interface DigitalCardProps extends LibraryCard {
+  qrUrl?: string | null;
   side?: "front" | "back";
+  /** Fixed 560x353 layout for the image export. */
   exportMode?: boolean;
   cardId?: string;
-  academicYear?: string;
-  roleLabel?: string;
   onQrClick?: () => void;
 }
 
+export default function DigitalCard({ side = "front", ...card }: DigitalCardProps) {
+  return side === "back" ? <CardBack {...card} /> : <CardFront {...card} />;
+}
 
-export default function DigitalCard({
-  fullName,
-  studentId,
-  cardNumber,
-  department,
-  status,
-  expiryDate,
-  avatarUrl,
-  qrUrl,
-  address,
-  phone,
-  side = "front",
-  exportMode = false,
-  cardId,
-  academicYear,
-  roleLabel,
-  onQrClick,
-}: DigitalCardProps) {
-  if (side === "back") {
-    return (
-      <CardBack
-        address={address}
-        phone={phone}
-        exportMode={exportMode}
-        cardId={cardId}
-        roleLabel={roleLabel}
-      />
-    );
-  }
-
-  return (
-    <CardFront
-      fullName={fullName}
-      studentId={studentId}
-      cardNumber={cardNumber}
-      department={department}
-      status={status}
-      expiryDate={expiryDate}
-      avatarUrl={avatarUrl}
-      qrUrl={qrUrl}
-      exportMode={exportMode}
-      cardId={cardId}
-      academicYear={academicYear}
-      onQrClick={onQrClick}
-    />
-  );
+/** The academic year starts in June. */
+function currentAcademicYear(now = new Date()) {
+  const startYear = now.getUTCMonth() >= 5 ? now.getUTCFullYear() : now.getUTCFullYear() - 1;
+  return `${startYear} - ${startYear + 1}`;
 }
 
 const STI_LOGO_SRC = "/images/sti-alabang-logo.png";
@@ -99,8 +62,8 @@ function CardBrandLogo({
       <Image
         src={STI_LOGO_SRC}
         alt="STI Alabang"
-        width={1819}
-        height={1453}
+        width={290}
+        height={232}
         className={cn(
           "w-auto object-contain",
           exportMode
@@ -132,7 +95,6 @@ function CardFront({
   qrUrl,
   exportMode,
   cardId,
-  academicYear,
   onQrClick,
 }: Omit<DigitalCardProps, "side">) {
   const [avatarFailed, setAvatarFailed] = useState(false);
@@ -211,14 +173,7 @@ function CardFront({
           <div className={cn("flex min-w-0 flex-col justify-center", exportMode ? "gap-5" : "gap-2.5 sm:gap-3 lg:gap-5")}>
             <FieldLine label="Name" value={fullName} exportMode={exportMode} />
             <FieldLine label="Program" value={department} exportMode={exportMode} />
-            <FieldLine label="Academic Year" exportMode={exportMode} value={academicYear || (() => {
-              const now = new Date();
-              const currentYear = now.getUTCFullYear();
-              // Standard AY: Usually starts around May/June.
-              // If we are in May (4) or later, we likely mean the upcoming/new AY.
-              const startYear = now.getUTCMonth() >= 4 ? currentYear : currentYear - 1;
-              return `${startYear} - ${startYear + 1}`;
-            })()} />
+            <FieldLine label="Academic Year" exportMode={exportMode} value={currentAcademicYear()} />
           </div>
 
           <div className={cn("flex flex-col items-center justify-start", exportMode ? "gap-2" : "gap-1.5 lg:gap-2")}>
@@ -281,10 +236,7 @@ function CardBack({
   exportMode,
   cardId,
   roleLabel,
-}: Pick<
-  DigitalCardProps,
-  "address" | "phone" | "exportMode" | "cardId" | "roleLabel"
->) {
+}: Omit<DigitalCardProps, "side">) {
   return (
     <div className={cn("flex w-full items-center justify-center", exportMode ? "p-0" : "p-1 sm:p-3")}>
       <div

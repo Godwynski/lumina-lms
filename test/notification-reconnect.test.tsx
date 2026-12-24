@@ -17,6 +17,7 @@ it('reloads notifications on subscription and deduplicates realtime inserts', as
  const el = document.body.appendChild(document.createElement('div')); const root = createRoot(el);
  try {
    await act(async () => root.render(withLive(<Probe />, { userId: 'student', isStaff: false })));
+   await vi.waitFor(() => expect(liveSocket.channels.size).toBe(2));
    const row = { id: 'n1', user_id: 'student', title: 'Notice', content: 'Message', is_read: false };
    helper.setTableResponse('notifications', [row], null, 1);
    await liveSocket.join();

@@ -166,3 +166,38 @@ it('lets staff save other edits while an older saved number stays, but checks a 
   await act(async () => save().click());
   expect(mocks.fetch.mock.calls.filter(([url]) => url === '/api/users')).toHaveLength(1);
 });
+
+it('approves or archives without losing edits, stays open when the server refuses, and checks a changed number first', async () => {
+  const button = (text: string) => Array.from(document.body.querySelectorAll('button')).filter(item => item.textContent?.trim() === text).pop()!;
+  const patches = () => mocks.fetch.mock.calls.filter(([url]) => url === '/api/users').map(([, request]) => JSON.parse(request.body));
+  const pending = { ...initial, status: 'PENDING' };
+  await act(async () => root.render(<UserDetailClient initialUser={pending} currentRole="super_admin" />));
+
+  // A changed number that is too short is stopped here too, not only by Save Changes.
+  await edit('input[placeholder="Contact number"]', '0917123');
+  await act(async () => button('Verify & Approve').click());
+  await act(async () => button('Confirm & Activate').click());
+  expect(patches()).toHaveLength(0);
+  await act(async () => button('Cancel').click());
+  await edit('input[placeholder="Contact number"]', '');
+
+  await act(async () => button('Verify & Approve').click());
+  mocks.fetch.mockResolvedValueOnce({ ok: false, json: async () => ({ ok: false, message: 'Patron ID is already used' }) });
+  await act(async () => button('Confirm & Activate').click());
+  expect(document.body).toHaveTextContent('ID Verification');
+  mocks.fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true, user: { ...pending, status: 'ACTIVE' } }) });
+  await act(async () => button('Confirm & Activate').click());
+  expect(patches().at(-1)).toMatchObject({ id: 'u1', status: 'ACTIVE' });
+  expect(document.body).not.toHaveTextContent('ID Verification');
+  expect(document.body).not.toHaveTextContent('Pending identity verification');
+
+  // Archiving sends the saved values, and keeps what was typed but not saved.
+  await edit('input[placeholder="Full name"]', 'Half-typed name');
+  await act(async () => button('Archive').click());
+  mocks.fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true, user: { ...pending, status: 'ARCHIVED' } }) });
+  await act(async () => button('Archive').click());
+  expect(patches().at(-1)).toMatchObject({ name: 'Assistant', status: 'ARCHIVED' });
+  expect(host).toHaveTextContent('Status ARCHIVED');
+  expect(host.querySelector('input[placeholder="Full name"]')).toHaveValue('Half-typed name');
+  expect(save()).toBeEnabled();
+});

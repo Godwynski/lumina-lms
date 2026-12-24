@@ -1,8 +1,8 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { HelpCircle, Info } from "lucide-react";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Info } from "lucide-react";
+import { InfoHint } from "@/components/common/Hint";
 
 interface PersonalInfoFormProps {
   role: string;
@@ -22,22 +22,7 @@ function SummaryTerm({ children, tooltip }: { children: React.ReactNode; tooltip
   return (
     <dt className="flex min-h-6 items-center gap-1.5 text-xs font-medium text-muted-foreground">
       <span>{children}</span>
-      {tooltip && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button
-              type="button"
-              className="grid size-6 place-items-center text-muted-foreground hover:text-foreground transition-colors rounded"
-              aria-label={`${children} info`}
-            >
-              <HelpCircle className="h-3.5 w-3.5" />
-            </button>
-          </TooltipTrigger>
-          <TooltipContent side="top" className="text-xs max-w-xs">
-            {tooltip}
-          </TooltipContent>
-        </Tooltip>
-      )}
+      {tooltip && <InfoHint label={`${children} info`}>{tooltip}</InfoHint>}
     </dt>
   );
 }
@@ -52,7 +37,6 @@ export function PersonalInfoForm({
   const isActive = initialProfile.status?.toUpperCase() === "ACTIVE";
 
   return (
-    <TooltipProvider>
       <div className="flex flex-1 min-w-0 flex-col gap-6">
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-6">
           <div className="space-y-1 min-w-0 sm:col-span-2 pb-5 border-b border-border/50">
@@ -80,8 +64,8 @@ export function PersonalInfoForm({
                 className={cn(
                   "inline-flex items-center rounded-lg border px-2.5 py-0.5 text-xs font-semibold",
                   isActive
-                    ? "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border-emerald-500/20"
-                    : "bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/20"
+                    ? "bg-emerald-500/10 text-emerald-800 border-emerald-500/20"
+                    : "bg-amber-500/10 text-amber-800 border-amber-500/20"
                 )}
               >
                 {initialProfile.status}
@@ -131,6 +115,5 @@ export function PersonalInfoForm({
           </p>
         </div>
       </div>
-    </TooltipProvider>
   );
 }

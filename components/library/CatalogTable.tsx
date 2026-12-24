@@ -4,28 +4,17 @@ import { useState } from "react";
 import { ChevronRight, Ticket } from "lucide-react";
 import { LuminaTable, type LuminaColumn } from "@/components/common/LuminaTable";
 import { Badge } from "@/components/ui/badge";
-import { ReserveTitleButton } from "@/components/common/ReserveTitleButton";
+import { ReserveTitleButton, type ReservationInfo } from "@/components/common/ReserveTitleButton";
 import { BookDetailModal } from "@/components/catalog/BookDetailModal";
 import { cn, getCategoryName } from "@/lib/utils";
 import type { Book } from "@/lib/types";
 import type { BookSortColumn } from "@/lib/catalog-sort";
 import styles from "./CatalogTable.module.css";
 
-export interface CatalogReservationInfo {
-  status: string;
-  queuePosition: number;
-  holdExpiresAt?: string | null;
-}
-
 interface CatalogTableProps {
   books: Book[];
-  reservedBooksMap: Map<string, CatalogReservationInfo>;
-  onReserveSuccess: (
-    bookId: string,
-    queuePosition: number,
-    status: "READY" | "ACTIVE",
-    holdExpiresAt?: string | null
-  ) => void;
+  reservedBooksMap: Map<string, ReservationInfo>;
+  onReserveSuccess: (bookId: string, reservation: ReservationInfo) => void;
   onCancelSuccess: (bookId: string) => void;
   columnSort?: (column: BookSortColumn) => LuminaColumn<Book>["sort"];
 }
@@ -50,14 +39,11 @@ export function CatalogTable({
         <ReserveTitleButton
           bookId={book.id}
           isAvailable={book.available_copies > 0}
-          hasExistingReservation={!!reserved}
-          isReady={reserved?.status === "READY"}
-          queuePosition={reserved?.queuePosition}
-          holdExpiresAt={reserved?.holdExpiresAt}
+          reservation={reserved}
           variant="outline"
           size="sm"
           className="h-8 gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold shadow-none hover:scale-100 [&_svg]:size-3.5"
-          onReserveSuccess={(pos, status, expires) => onReserveSuccess(book.id, pos, status, expires)}
+          onReserveSuccess={(reservation) => onReserveSuccess(book.id, reservation)}
         />
       </div>
     );

@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { Sparkles, Ticket, CheckCircle2, Clock } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, formatDisplayDate } from '@/lib/utils';
 import { isOutOfService, type BookDetail, type AvailabilityStatus } from './types';
 
 export interface StatusBannerProps {
@@ -28,12 +28,7 @@ export function StatusBanner({
   // State 1: Ready for pickup (held copy)
   if (availability.isReady) {
     const deadline = availability.holdExpiresAt
-      ? new Date(availability.holdExpiresAt).toLocaleDateString('en-US', {
-          weekday: 'short',
-          month: 'short',
-          day: 'numeric',
-          timeZone: 'Asia/Manila',
-        })
+      ? formatDisplayDate(availability.holdExpiresAt, { weekday: 'short', month: 'short', day: 'numeric' })
       : null;
 
     if (isCompact) {
@@ -152,11 +147,7 @@ export function StatusBanner({
 
   // State 5: Currently unavailable
   const returnDate = availability.nextAvailableDate
-    ? new Date(availability.nextAvailableDate).toLocaleDateString(undefined, {
-        month: 'short',
-        day: 'numeric',
-        timeZone: 'Asia/Manila',
-      })
+    ? formatDisplayDate(availability.nextAvailableDate, { month: 'short', day: 'numeric' })
     : null;
 
   if (isCompact) {

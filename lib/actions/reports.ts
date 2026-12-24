@@ -3,7 +3,8 @@
 import { getMe } from "@/lib/auth-helpers";
 import { getReportDatasets } from "@/lib/auth/report-access";
 import { logAuditActivity } from "@/lib/audit";
-import { computeOverdueFine } from "@/lib/fines";
+import { libraryDate, shiftDay } from "@/lib/date-range";
+import { computeOverdueFine, parseFineRate } from "@/lib/fines";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   isOverdueReport, REPORT_DATASETS, REPORT_PREVIEW_ROWS, reportConfigSchema, withSharedOverdueScope,
@@ -20,16 +21,9 @@ type Intent = "preview" | ReportOutput;
 
 class ReportError extends Error {}
 
-const dayFormatter = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit" });
 const timeFormatter = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Manila", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const dateColumns = new Set(["check_in_at", "check_out_at", "borrowed_at", "due_date", "returned_at", "fine_settled_at", "created_at"]);
 const profileColumns = ["full_name", "student_id", "email", "department"];
-
-function shiftDay(day: string, count: number) {
-  const date = new Date(day + "T00:00:00Z");
-  date.setUTCDate(date.getUTCDate() + count);
-  return date.toISOString().slice(0, 10);
-}
 
 function timeBucket(day: string, group: ReportSection["group"]) {
   if (group === "year") return day.slice(0, 4);
@@ -177,7 +171,7 @@ function tableCell(row: Record<string, unknown>, key: string): ReportCell {
   if (typeof raw !== "string" && typeof raw !== "number") return null;
   if (!dateColumns.has(key)) return raw;
   const date = new Date(raw);
-  return Number.isNaN(date.getTime()) ? null : `${dayFormatter.format(date)} ${timeFormatter.format(date)}`;
+  return Number.isNaN(date.getTime()) ? null : `${libraryDate(date)} ${timeFormatter.format(date)}`;
 }
 
 function summarize(
@@ -192,7 +186,7 @@ function summarize(
   }
   for (const row of rows) {
     const bucket = dateColumn
-      ? timeBucket(dayFormatter.format(new Date(String(row[dateColumn]))), section.group)
+      ? timeBucket(libraryDate(new Date(String(row[dateColumn]))), section.group)
       : String(row[section.group] || (section.group === "category" ? "Uncategorized" : section.group === "section" ? "No section" : section.group === "status" ? "No status" : "No location"));
     if (section.metric === "visitors") {
       const distinct = visitors.get(bucket) ?? new Set();
@@ -280,7 +274,7 @@ async function getSection(
     source.date === "fine_settled_at" ? "Settlement date" :
     section.dataset === "attendance" ? "Check-in date" : section.dataset === "users" ? "Registration date" : "Borrow date";
   const range = source.date ? `${dateLabel} · ${period.from} to ${period.to} · Manila time`
-    : `Stock as of ${dayFormatter.format(now)} ${timeFormatter.format(now)} Manila time`;
+    : `Stock as of ${libraryDate(now)} ${timeFormatter.format(now)} Manila time`;
   const status = (definition.filters as Record<string, string>)[section.filter];
   const search = section.search.trim().toLowerCase();
   const entries = (await fetchRows(session, section, source, period))
@@ -320,8 +314,7 @@ function includesFines(section: ReportSection) {
 async function getFineRate(session: Session) {
   const { data, error } = await session.supabase.from("system_settings").select("value").eq("key", "overdue_fine_per_day").maybeSingle();
   if (error) throw new ReportError("Could not load the fine policy. Try again.");
-  const rate = data?.value != null && data.value !== "" ? Number(data.value) : 5;
-  return Number.isFinite(rate) ? rate : 5;
+  return parseFineRate(data?.value);
 }
 
 export async function buildReport(input: unknown, intent: Intent = "preview", page = 1): Promise<ReportResult> {
@@ -337,7 +330,7 @@ export async function buildReport(input: unknown, intent: Intent = "preview", pa
   if (intent === "csv" && config.sections.length !== 1) throw new ReportError("Choose one section for CSV.");
   if (intent === "preview" && (!Number.isSafeInteger(page) || page < 1)) throw new ReportError("Choose a valid preview page.");
   const now = new Date();
-  const today = dayFormatter.format(now);
+  const today = libraryDate(now);
   if (config.sections.some(section => isOverdueReport(section) && section.overdueAsOf && section.overdueAsOf > today)) {
     throw new ReportError("The overdue cutoff cannot be in the future.");
   }

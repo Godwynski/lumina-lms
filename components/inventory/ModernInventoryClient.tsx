@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useTransition, useState, useEffect, useCallback, useRef } from "react";
+import { useTransition, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   Plus, 
@@ -18,6 +18,8 @@ import { ToolbarSearchField } from "@/components/common/ToolbarSearchField";
 import { BatchOperationsDialog } from "./BatchOperationsDialog";
 import { saveRowsAsExcel, type ExportRow } from "@/lib/catalog-export";
 import { useLiveRefresh } from "@/components/providers/RealtimeProvider";
+import { useSearchText } from "@/hooks/use-search-text";
+import { splitIds, toggleId, useUrlFilters } from "@/hooks/use-url-filters";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -26,8 +28,8 @@ import { InventoryGrid } from "./InventoryGrid";
 import { InventoryTable } from "./InventoryTable";
 import { BOOK_SORT_OPTIONS, bookColumnSort, normalizeBookSort, parseBookSort } from "@/lib/catalog-sort";
 import { InventoryReportPreview } from "./InventoryReportPreview";
-import { Book, Category, Reservation } from "@/lib/types";
-import { cn } from "@/lib/utils";
+import { Book, Category } from "@/lib/types";
+import { cn, parsePage } from "@/lib/utils";
 import {
   Sheet,
   SheetContent,
@@ -46,8 +48,6 @@ interface ModernInventoryClientProps {
   categories: Category[];
   sections?: string[];
   canManage?: boolean;
-  isStudentView?: boolean;
-  reservations?: Reservation[];
 }
 
 export function ModernInventoryClient({ 
@@ -55,33 +55,26 @@ export function ModernInventoryClient({
   totalItems, 
   categories, 
   sections = [],
-  canManage = true,
-  isStudentView = false,
-  reservations = []
+  canManage = true
 }: ModernInventoryClientProps) {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const [isPending, startTransition] = useTransition();
+  const { filters, update, isPending } = useUrlFilters();
+  const [, startRefresh] = useTransition();
   const { preferences, updatePreferences } = usePreferences();
 
-  // Derived values from URL
-  const urlQuery = searchParams.get("q") || "";
+  const urlQuery = filters.get("q") || "";
+  const search = useSearchText(useSearchParams().get("q") ?? "", (q) => update({ q }));
   // An explicit Sort choice wins; otherwise searches show "Best match" first.
   const hasQuery = urlQuery.trim().length > 0;
-  const explicitSort = parseBookSort(searchParams.get("sort"), hasQuery);
+  const explicitSort = parseBookSort(filters.get("sort"), hasQuery);
   const sortBy = normalizeBookSort(explicitSort ?? (hasQuery ? "relevance" : "newest"));
   const sortOptions = BOOK_SORT_OPTIONS.filter(({ value }) => value !== "relevance" || hasQuery);
-  const status = (searchParams.get("status")?.toUpperCase() as "ACTIVE" | "ARCHIVED" | "ALL") || "ACTIVE";
-  const page = parseInt(searchParams.get("page") || "1", 10);
-  const categoryId = searchParams.get("categoryId") || "all";
-  const section = searchParams.get("section") || "";
-  const shelf = searchParams.get("shelf") || "";
-  const viewMode = resolveViewMode(searchParams.get("view"), preferences.inventoryView);
-
-  const [searchQuery, setSearchQuery] = useState(urlQuery);
-  // Queries this component pushed that the URL hasn't caught up with yet.
-  const pendingQueries = useRef<string[]>([]);
-  const searchDebounce = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const status = (filters.get("status")?.toUpperCase() as "ACTIVE" | "ARCHIVED" | "ALL") || "ACTIVE";
+  const page = parsePage(filters.get("page"));
+  const categoryIds = splitIds(filters.get("categoryId"));
+  const section = filters.get("section") || "";
+  const shelf = filters.get("shelf") || "";
+  const viewMode = resolveViewMode(filters.get("view"), preferences.inventoryView);
   const pageSize = 12;
 
   const [isBatchOpen, setIsBatchOpen] = useState(false);
@@ -91,7 +84,7 @@ export function ModernInventoryClient({
 
   const exportFilters = {
     query: urlQuery,
-    categoryId,
+    categoryId: categoryIds.join(",") || "all",
     status,
     ...(section ? { section } : {}),
     ...(shelf ? { location: shelf } : {}),
@@ -100,12 +93,7 @@ export function ModernInventoryClient({
 
   const exportFilterSummary = [
     `Status: ${status === "ACTIVE" ? "Visible" : status === "ARCHIVED" ? "Archived" : "All"}`,
-    categoryId !== "all"
-      ? `Category: ${categoryId
-          .split(",")
-          .map((id) => categories.find((c) => c.id === id)?.name || id)
-          .join(", ")}`
-      : "Category: All",
+    `Category: ${categoryIds.map((id) => categories.find((c) => c.id === id)?.name || id).join(", ") || "All"}`,
     section ? `Section: ${section}` : null,
     shelf ? `Shelf: ${shelf}` : null,
     urlQuery.trim() ? `Search: "${urlQuery.trim()}"` : null,
@@ -125,105 +113,23 @@ export function ModernInventoryClient({
     }
   };
 
-  // The input owns its value. Only adopt the URL's query when it changed from
-  // outside (back button, link); our own debounced pushes are ignored so a
-  // late-landing URL never overwrites what the user is still typing.
-  useEffect(() => {
-    const i = pendingQueries.current.lastIndexOf(urlQuery);
-    if (i !== -1) {
-      pendingQueries.current = pendingQueries.current.slice(i + 1);
-      return;
-    }
-    pendingQueries.current = [];
-    setSearchQuery(urlQuery);
-  }, [urlQuery]);
-
   // Live: one merged refresh for title, copy, borrow, hold and category changes.
   useLiveRefresh(['books', 'book_copies', 'borrowing_records', 'reservations', 'categories']);
 
-  // Centralized navigation helper
-  const updateParams = useCallback((updates: Record<string, string | number | null>) => {
-    const params = new URLSearchParams(searchParams.toString());
-    
-    Object.entries(updates).forEach(([key, value]) => {
-      if (
-        value === null ||
-        value === "all" ||
-        (key === "page" && value === 1) ||
-        (key === "status" && value === "ACTIVE") ||
-        (key === "view" && value === "cards")
-      ) {
-        params.delete(key);
-      } else {
-        params.set(key, value.toString());
-      }
-    });
-
-    // Reset page on filter change unless explicitly setting page or toggling view
-    if (!updates.page && Object.keys(updates).some((k) => k !== "view")) {
-      params.delete("page");
-    }
-
-    startTransition(() => {
-      router.replace(`?${params.toString()}`, { scroll: false });
-    });
-  }, [router, searchParams, startTransition]);
-
-  const selectedCategoryIds = categoryId === "all" ? [] : categoryId.split(",").filter(Boolean);
-  const handleCategoryToggle = (id: string) => {
-    let newSelected: string[];
-    if (selectedCategoryIds.includes(id)) {
-      newSelected = selectedCategoryIds.filter((cid) => cid !== id);
-    } else {
-      newSelected = [...selectedCategoryIds, id];
-    }
-    const val = newSelected.join(",");
-    updateParams({ categoryId: val || "all" });
-  };
-  const setCategoryId = (id: string) => updateParams({ categoryId: id });
-  const setStatus = (s: typeof status) => updateParams({ status: s });
-  const setPage = (p: number) => updateParams({ page: p });
   const setViewMode = (nextView: "cards" | "table") => {
     if (nextView === viewMode) return;
     replaceViewModeInUrl(nextView);
     void updatePreferences({ inventoryView: nextView });
   };
-  const pushQuery = useCallback((raw: string, sort?: string) => {
-    clearTimeout(searchDebounce.current);
-    const q = raw.trim();
-    if (q !== urlQuery) pendingQueries.current.push(q);
-    updateParams({ q: q || null, ...(sort ? { sort } : {}) });
-  }, [urlQuery, updateParams]);
-  const setSortBy = (sort: string) => pushQuery(searchQuery, sort);
-  const handleSearch = (e?: React.FormEvent) => {
-    e?.preventDefault();
-    pushQuery(searchQuery);
-  };
-  const clearSearch = () => {
-    setSearchQuery("");
-    pushQuery("");
-  };
+  const setSortBy = (sort: string) => update({ q: search.flush(), sort });
 
-  // Debounce search input for realtime as-you-type search
-  useEffect(() => {
-    const q = searchQuery.trim();
-    if (q === urlQuery.trim() || q === pendingQueries.current.at(-1)) return;
-    const timer = setTimeout(() => pushQuery(searchQuery), 300);
-    searchDebounce.current = timer;
-    return () => clearTimeout(timer);
-  }, [searchQuery, urlQuery, pushQuery]);
+  // Results belong to the typed query only once the pause and the navigation are over.
+  const isSearchSettled = !isPending && search.isApplied;
 
-  // Results belong to the typed query only once the debounce and navigation finish.
-  const isSearchSettled = !isPending && searchQuery.trim() === urlQuery.trim();
-
-
-  const activeFilterCount = (status !== "ACTIVE" ? 1 : 0) + (categoryId !== "all" ? 1 : 0) + (section ? 1 : 0) + (shelf ? 1 : 0) + (explicitSort ? 1 : 0);
+  const activeFilterCount = [status !== "ACTIVE", categoryIds.length, section, shelf, explicitSort].filter(Boolean).length;
   const hasActiveFilters = Boolean(urlQuery.trim() || activeFilterCount > 0);
-  const clearAllFilters = useCallback(() => {
-    setSearchQuery("");
-    pendingQueries.current = [];
-    updateParams({ q: null, categoryId: null, section: null, shelf: null, status: null, sort: null });
-  }, [updateParams]);
+  const noFilters = { categoryId: "", section: "", shelf: "", status: "", sort: "" };
+  const clearAllFilters = () => update({ ...noFilters, q: search.clear() });
 
   return (
     <div className="relative space-y-6 overflow-x-clip">
@@ -232,13 +138,13 @@ export function ModernInventoryClient({
         <div className="app-toolbar-row w-full">
           {/* Row 1 on mobile: Search + Primary Add CTA */}
           <div className="flex min-w-0 basis-full items-center gap-2 lg:flex-1 lg:basis-52">
-            <form onSubmit={handleSearch} className="app-toolbar-search">
+            <form onSubmit={(event) => { event.preventDefault(); update({ q: search.flush() }); }} className="app-toolbar-search">
               <ToolbarSearchField
                 label="Search inventory"
                 placeholder="Search books"
-                value={searchQuery}
-                onChange={setSearchQuery}
-                onClear={clearSearch}
+                value={search.text}
+                onChange={search.type}
+                onClear={() => update({ q: search.clear() })}
               />
             </form>
 
@@ -280,7 +186,7 @@ export function ModernInventoryClient({
                 </SheetClose>
               </div>
 
-              <div className="p-5 sm:p-8 space-y-6 sm:space-y-8 flex-1 overflow-y-auto custom-scrollbar">
+              <div className="p-5 sm:p-8 space-y-6 sm:space-y-8 flex-1 overflow-y-auto">
                 <div className="space-y-1 pr-10">
                   <SheetTitle className="text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
                     Filters
@@ -301,9 +207,9 @@ export function ModernInventoryClient({
                           variant={status === s ? "default" : "outline"}
                           size="sm"
                           aria-pressed={status === s}
-                          onClick={() => setStatus(s)}
+                          onClick={() => update({ status: s === "ACTIVE" ? "" : s })}
                           className={cn(
-                            "h-11 sm:h-9 rounded-lg text-xs font-medium transition-all",
+                            "rounded-lg text-xs font-medium transition-all",
                             status === s ? "bg-primary text-primary-foreground" : "bg-background border-border/50 hover:bg-muted/60"
                           )}
                         >
@@ -332,7 +238,7 @@ export function ModernInventoryClient({
                   {sections.length > 0 && (
                     <div className="space-y-2.5">
                       <label className="text-xs font-semibold text-muted-foreground">Section</label>
-                      <Select value={section || "all"} onValueChange={(value) => updateParams({ section: value })}>
+                      <Select value={section || "all"} onValueChange={(value) => update({ section: value })}>
                         <SelectTrigger aria-label="Section" className="app-toolbar-control min-h-11 w-full border-border/50 bg-background"><SelectValue /></SelectTrigger>
                         <SelectContent className="rounded-lg border-border/40">
                           <SelectItem value="all">All sections</SelectItem>
@@ -344,7 +250,7 @@ export function ModernInventoryClient({
 
                   <form key={shelf} className="space-y-2.5" onSubmit={(event) => {
                     event.preventDefault();
-                    updateParams({ shelf: String(new FormData(event.currentTarget).get("shelf") ?? "").trim() || null });
+                    update({ shelf: String(new FormData(event.currentTarget).get("shelf") ?? "").trim() });
                   }}>
                     <label htmlFor="inventory-shelf" className="text-xs font-semibold text-muted-foreground">Shelf</label>
                     <div className="flex gap-2">
@@ -358,28 +264,28 @@ export function ModernInventoryClient({
                     <label className="text-xs font-semibold text-muted-foreground">Categories</label>
                     <div className="flex flex-wrap gap-2">
                       <Button
-                        variant={selectedCategoryIds.length === 0 ? "default" : "outline"}
+                        variant={categoryIds.length === 0 ? "default" : "outline"}
                         size="sm"
-                        aria-pressed={selectedCategoryIds.length === 0}
-                        onClick={() => setCategoryId("all")}
+                        aria-pressed={categoryIds.length === 0}
+                        onClick={() => update({ categoryId: "" })}
                         className={cn(
-                          "h-11 sm:h-9 rounded-lg px-3.5 text-xs font-medium transition-all",
-                          selectedCategoryIds.length === 0 ? "bg-primary text-primary-foreground" : "bg-background border-border/50"
+                          "rounded-lg px-3.5 text-xs font-medium transition-all",
+                          categoryIds.length === 0 ? "bg-primary text-primary-foreground" : "bg-background border-border/50"
                         )}
                       >
                         All Items
                       </Button>
                       {categories.map((cat) => {
-                        const isSelected = selectedCategoryIds.includes(cat.id);
+                        const isSelected = categoryIds.includes(cat.id);
                         return (
                           <Button
                             key={cat.id}
                             variant={isSelected ? "default" : "outline"}
                             size="sm"
                             aria-pressed={isSelected}
-                            onClick={() => handleCategoryToggle(cat.id)}
+                            onClick={() => update({ categoryId: toggleId(categoryIds, cat.id) })}
                             className={cn(
-                              "h-11 sm:h-9 rounded-lg px-3.5 text-xs font-medium transition-all",
+                              "rounded-lg px-3.5 text-xs font-medium transition-all",
                               isSelected ? "bg-primary text-primary-foreground" : "bg-background border-border/50"
                             )}
                           >
@@ -395,16 +301,13 @@ export function ModernInventoryClient({
               <div className="p-4 sm:p-6 bg-muted/20 border-t border-border/20 flex gap-3">
                 <Button 
                   variant="outline" 
-                  className="flex-1 h-11 sm:h-10 rounded-lg text-sm font-semibold border-border/50"
-                  onClick={() => {
-                    // One URL update so later resets don't overwrite earlier ones.
-                    updateParams({ categoryId: null, section: null, shelf: null, status: null, sort: null });
-                  }}
+                  className="flex-1 rounded-lg text-sm font-semibold border-border/50"
+                  onClick={() => update(noFilters)}
                 >
                   Reset All
                 </Button>
                 <SheetClose asChild>
-                  <Button className="flex-1 h-11 sm:h-10 rounded-lg text-sm font-semibold">
+                  <Button className="flex-1 rounded-lg text-sm font-semibold">
                     Apply Filters
                   </Button>
                 </SheetClose>
@@ -436,7 +339,7 @@ export function ModernInventoryClient({
                 filters={exportFilters}
                 filterSummary={exportFilterSummary}
                 onReport={(rows, headers) => { setReport({ rows, headers }); setIsReportPreviewOpen(true); }}
-                onCatalogChange={() => startTransition(() => router.refresh())}
+                onCatalogChange={() => startRefresh(() => router.refresh())}
                 className={isReportPreviewOpen ? "print:hidden" : undefined}
               />
             </div>
@@ -463,8 +366,6 @@ export function ModernInventoryClient({
           <InventoryGrid
             books={books}
             canManage={canManage}
-            isStudentView={isStudentView}
-            reservations={reservations}
             hasActiveFilters={hasActiveFilters}
             onClearFilters={clearAllFilters}
           />
@@ -476,7 +377,7 @@ export function ModernInventoryClient({
           page={page}
           totalItems={totalItems}
           pageSize={pageSize}
-          onPageChange={setPage}
+          onPageChange={(next) => update({ page: next })}
           variant="default"
           itemLabel="books"
         />

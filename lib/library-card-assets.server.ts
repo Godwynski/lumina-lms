@@ -66,25 +66,15 @@ async function ensureBucketExists() {
   bucketExistsChecked = true;
 }
 
-async function ensureQrImage(opts: {
-  cardNumber: string;
-  force: boolean;
-}) {
+async function ensureQrImage(cardNumber: string) {
   const admin = createAdminClient();
   // Named after the card number, so a new number always gets a new image.
-  const { qr } = fileNamesFor(opts.cardNumber);
+  const { qr } = fileNamesFor(cardNumber);
 
-  if (!opts.force) {
-    const { data: existingList } = await admin.storage
-      .from(CARD_ASSET_BUCKET)
-      .list("", { limit: 1, search: qr });
+  const { data: existing } = await admin.storage.from(CARD_ASSET_BUCKET).list("", { limit: 1, search: qr });
+  if (existing?.some((item) => item.name === qr)) return qr;
 
-    if (existingList && existingList.some((item) => item.name === qr)) {
-      return qr;
-    }
-  }
-
-  const qrBuffer = await QRCode.toBuffer(opts.cardNumber, {
+  const qrBuffer = await QRCode.toBuffer(cardNumber, {
     type: "png",
     width: PROFILE_SIZE,
     margin: 1,
@@ -158,7 +148,6 @@ export async function ensureStaticLibraryCardAssets(opts: {
   fallbackEmail?: string | null;
   fallbackAvatarUrl?: string | null;
   uploadedProfileBuffer?: Buffer;
-  forceQrRegeneration?: boolean;
 }) {
   const admin = createAdminClient();
   await ensureBucketExists();
@@ -215,10 +204,7 @@ export async function ensureStaticLibraryCardAssets(opts: {
     if (cardError) throw cardError;
   }
 
-  const qrFile = await ensureQrImage({
-    cardNumber,
-    force: Boolean(opts.forceQrRegeneration),
-  });
+  const qrFile = await ensureQrImage(cardNumber);
 
   let profileUrlToSave: string | null = null;
   const candidateAvatarUrl = profile.avatar_url || opts.fallbackAvatarUrl || null;

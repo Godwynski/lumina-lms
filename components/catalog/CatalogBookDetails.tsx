@@ -1,7 +1,5 @@
-'use client';
-
-import { useState, type ReactNode } from 'react';
-import Image from 'next/image';
+import type { ReactNode } from 'react';
+import { BookCover } from '@/components/common/BookCover';
 import { Badge } from '@/components/ui/badge';
 import { cn, getCategoryName } from '@/lib/utils';
 import { StatusBanner } from './StatusBanner';
@@ -17,8 +15,6 @@ interface CatalogBookDetailsProps {
 }
 
 export function CatalogBookDetails({ book, availability, isAvailabilityLoading, fullPage = false, actions }: CatalogBookDetailsProps) {
-  const [failedCover, setFailedCover] = useState<string | null>(null);
-  const imgSrc = book.cover_url && failedCover !== book.cover_url ? book.cover_url : '/images/default-book-cover.png';
   const categoryName = getCategoryName(book.categories);
   const outOfService = availability.outOfServiceCount ?? 0;
   const borrowed = Math.max(0, book.total_copies - book.available_copies - outOfService);
@@ -33,14 +29,10 @@ export function CatalogBookDetails({ book, availability, isAvailabilityLoading, 
             'relative aspect-[2/3] w-16 shrink-0 overflow-hidden rounded-lg border border-border bg-muted',
             fullPage ? 'sm:w-28 lg:w-32' : 'sm:w-24',
           )}>
-            <Image
-              src={imgSrc}
+            <BookCover
+              src={book.cover_url}
               alt={book.title}
-              fill
-              className="object-cover"
               sizes={fullPage ? '(min-width: 1024px) 128px, (min-width: 640px) 112px, 64px' : '(min-width: 640px) 96px, 64px'}
-              unoptimized
-              onError={() => setFailedCover(book.cover_url || null)}
             />
           </div>
           <div className="min-w-0 flex-1 space-y-1">

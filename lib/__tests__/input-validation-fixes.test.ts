@@ -77,7 +77,8 @@ describe('JSON policy settings', () => {
 
 describe('amounts', () => {
   it('reads peso signs, thousands commas and a missing leading zero', async () => {
-    const { copyAcquisitionSchema, copyDispositionSchema, normalizeMoneyInput } = await import('@/lib/copy-acquisition');
+    const { normalizeMoneyInput } = await import('@/lib/copy-acquisition');
+    const { copyAcquisitionSchema, copyDispositionSchema } = await import('@/lib/validations/copies');
     expect(normalizeMoneyInput('₱250')).toBe('250');
     expect(normalizeMoneyInput(' PHP 1,500.00 ')).toBe('1500.00');
     expect(normalizeMoneyInput('php. 12,345,678.5')).toBe('12345678.5');

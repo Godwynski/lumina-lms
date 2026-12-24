@@ -78,7 +78,6 @@ vi.mock('@/lib/actions/public-catalog', () => ({
 // Components & pages under test
 import AuthErrorPage from '@/app/(auth)/error/page';
 import PublicBookDetailPage from '@/app/(public)/book/[id]/page';
-import { PublicBookCover } from '@/components/public/PublicBookCover';
 import { Hero } from '@/components/hero';
 import Home from '@/app/page';
 import DemoPage from '@/app/demo/page';
@@ -269,24 +268,13 @@ describe('B8 — Auth, Landing & Public Pages UI', () => {
     await act(async () => {
       img.dispatchEvent(new Event('error'));
     });
-    expect(img).toHaveAttribute('src', '/images/default-book-cover.png');
+    expect(container.querySelector('img')).toHaveAttribute('src', '/images/default-book-cover.webp');
 
     await act(async () => {
-      img.dispatchEvent(new Event('error'));
+      container.querySelector('img')!.dispatchEvent(new Event('error'));
     });
     expect(container.querySelector('img')).toBeNull();
     expect(container).toHaveTextContent('Refactoring');
-  });
-
-  it('PublicBookCover falls back cleanly when src is null and default cover errors', async () => {
-    const { container } = await renderClient(<PublicBookCover src={null} title="SICP" />);
-    const img = container.querySelector('img') as HTMLImageElement;
-    expect(img).toHaveAttribute('src', '/images/default-book-cover.png');
-    await act(async () => {
-      img.dispatchEvent(new Event('error'));
-    });
-    expect(container.querySelector('img')).toBeNull();
-    expect(container).toHaveTextContent('SICP');
   });
 
   it.each([

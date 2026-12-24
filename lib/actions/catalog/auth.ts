@@ -8,7 +8,7 @@ import { getMe } from '@/lib/auth-helpers';
  */
 export async function getCatalogStaff(allowAssistants = false) {
   const me = await getMe();
-  if (!me || !me.isStaff || me.isDeactivatedSA) throw new Error('Unauthorized');
+  if (!me?.isStaff) throw new Error('Unauthorized');
 
   if (me.role !== 'super_admin' && me.role !== 'librarian') {
     if (!allowAssistants || me.profile?.permissions?.manage_inventory !== true) {

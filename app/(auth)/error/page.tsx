@@ -111,7 +111,7 @@ async function ErrorBody({
         ) : isPkceOrSessionError ? (
           <div className="space-y-5">
             <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 flex gap-3 items-start">
-              <AlertCircle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
               <p className="text-xs text-foreground leading-relaxed font-medium">
                 Your login session timed out or the verification state was interrupted.
               </p>

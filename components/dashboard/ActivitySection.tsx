@@ -4,39 +4,16 @@ import { BookOpen, Bookmark, XCircle, Ticket, Clock, ArrowRight } from 'lucide-r
 import { Card, CardContent } from '@/components/ui/card';
 import { CardButton } from '@/components/ui/card-action';
 import { Badge } from '@/components/ui/badge';
-import Image from 'next/image';
+import { BookCover } from '@/components/common/BookCover';
 import Link from 'next/link';
-import { useState } from 'react';
 import { BorrowingRecord } from '@/lib/actions/history';
 import { computeOverdueFine } from '@/lib/fines';
 import { Reservation } from '@/lib/types';
+import { formatDisplayDate, formatDisplayTime } from '@/lib/utils';
 
-function ActivityItemCover({ src }: { src?: string | null }) {
-  const [failed, setFailed] = useState(false);
-  const [loaded, setLoaded] = useState(false);
-  const imgSrc = failed || !src ? "/images/default-book-cover.png" : src;
-
-  return (
-    <span className="relative flex h-full w-full items-center justify-center bg-primary/5 text-primary/40">
-      <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-      <Image
-        src={imgSrc}
-        alt=""
-        fill
-        className={`object-cover transition-opacity duration-200 ${loaded || failed || !src ? 'opacity-100' : 'opacity-0'}`}
-        unoptimized
-        onLoad={(e) => {
-          const img = e.currentTarget;
-          if (src && !failed && (img.naturalWidth <= 1 || img.naturalHeight <= 1)) {
-            setFailed(true);
-          } else {
-            setLoaded(true);
-          }
-        }}
-        onError={() => setFailed(true)}
-      />
-    </span>
-  );
+function visitLength(checkIn: string, checkOut: string) {
+  const minutes = Math.floor((Date.parse(checkOut) - Date.parse(checkIn)) / 60_000);
+  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
 
 interface ActivityProps {
@@ -46,7 +23,6 @@ interface ActivityProps {
   onOpenBook: (id: string) => void;
   onCancelReservation: (id: string, title: string) => void;
   isPending: boolean;
-  mounted: boolean;
 }
 
 export function ActivitySection({
@@ -56,7 +32,6 @@ export function ActivitySection({
   onOpenBook,
   onCancelReservation,
   isPending,
-  mounted
 }: ActivityProps) {
   return (
     <div className="grid gap-6 lg:grid-cols-3">
@@ -84,8 +59,8 @@ export function ActivitySection({
             {activeBorrows.map((borrow) => {
               const fineOwed = computeOverdueFine(borrow);
               const isReturnedUnsettled = borrow.status === 'RETURNED' && fineOwed > 0 && !borrow.fine_settled_at;
-              const isOverdue = !isReturnedUnsettled && (borrow.status === 'OVERDUE' || (mounted && new Date(borrow.due_date) < new Date()));
-              const isDueToday = !isReturnedUnsettled && !isOverdue && mounted && new Date(borrow.due_date).toDateString() === new Date().toDateString();
+              const isOverdue = !isReturnedUnsettled && (borrow.status === 'OVERDUE' || new Date(borrow.due_date) < new Date());
+              const isDueToday = !isReturnedUnsettled && !isOverdue && formatDisplayDate(borrow.due_date) === formatDisplayDate(new Date());
               return (
                 <CardButton
                   key={borrow.id}
@@ -96,14 +71,14 @@ export function ActivitySection({
                   <CardContent className="flex min-w-0 items-center justify-between gap-3 p-3">
                     <div className="flex min-w-0 flex-1 items-center gap-3">
                       <div className="flex h-10 w-7 shrink-0 items-center justify-center rounded-md bg-muted/30 overflow-hidden relative shadow-sm ring-1 ring-border/15 group-hover:ring-primary/25 transition-all">
-                        <ActivityItemCover src={borrow.books?.cover_url} />
+                        <BookCover sizes="28px" src={borrow.books?.cover_url} />
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-xs font-semibold text-foreground group-hover:text-primary transition-colors">{borrow.books?.title || 'Unknown Book'}</p>
-                        <p className="truncate text-xs text-muted-foreground" suppressHydrationWarning>
+                        <p className="truncate text-xs text-muted-foreground">
                           {isReturnedUnsettled
-                            ? `Returned ${mounted && borrow.returned_at ? new Date(borrow.returned_at).toLocaleDateString() : '...'}`
-                            : `Due ${mounted ? new Date(borrow.due_date).toLocaleDateString() : '...'}`}
+                            ? `Returned ${formatDisplayDate(borrow.returned_at)}`
+                            : `Due ${formatDisplayDate(borrow.due_date)}`}
                         </p>
                       </div>
                     </div>
@@ -115,7 +90,7 @@ export function ActivitySection({
                       )}
                       <Badge
                         variant={isReturnedUnsettled || isOverdue ? 'destructive' : 'outline'}
-                        className={`text-xs px-2 py-0.5 whitespace-nowrap ${isDueToday ? 'border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-300' : ''}`}
+                        className={`text-xs px-2 py-0.5 whitespace-nowrap ${isDueToday ? 'border-amber-500/40 bg-amber-500/15 text-amber-800' : ''}`}
                       >
                         {isReturnedUnsettled ? 'Fine owed' : isOverdue ? 'Overdue' : isDueToday ? 'Due today' : 'Active'}
                       </Badge>
@@ -160,7 +135,7 @@ export function ActivitySection({
                       className="shrink-0 group cursor-pointer rounded outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     >
                       <span className="relative block h-10 w-7 rounded bg-muted/30 overflow-hidden shadow-sm ring-1 ring-border/15 group-hover:ring-primary/30 transition-all">
-                        <ActivityItemCover src={res.books?.cover_url} />
+                        <BookCover sizes="28px" src={res.books?.cover_url} />
                       </span>
                     </button>
 
@@ -168,7 +143,7 @@ export function ActivitySection({
                       <p className="truncate text-xs font-semibold text-foreground leading-tight">
                         {res.books?.title || 'Unknown Book'}
                       </p>
-                      <p className={`truncate text-xs font-medium ${isReady ? 'text-emerald-700 dark:text-emerald-400' : 'text-muted-foreground'}`}>
+                      <p className={`truncate text-xs font-medium ${isReady ? 'text-emerald-700' : 'text-muted-foreground'}`}>
                         {isReady ? 'Ready for Pickup' : `Queue Position #${res.queue_position}`}
                       </p>
                     </div>
@@ -210,19 +185,19 @@ export function ActivitySection({
                 <CardContent className="p-3 flex items-center justify-between gap-2 min-w-0">
                   <div className="space-y-1 min-w-0">
                     <p className="text-xs font-medium text-muted-foreground">
-                      {mounted ? new Date(log.check_in_at).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : '...'}
+                      {formatDisplayDate(log.check_in_at, { weekday: 'short', month: 'short', day: 'numeric' })}
                     </p>
                     <div className="flex items-center gap-2.5">
                       <div className="flex flex-col">
                         <span className="text-xs font-bold text-foreground whitespace-nowrap">
-                          {mounted ? new Date(log.check_in_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true }) : '--:--'}
+                          {formatDisplayTime(log.check_in_at)}
                         </span>
                         <span className="text-2xs font-semibold text-emerald-700 uppercase">In</span>
                       </div>
                       <div className="h-4 w-px bg-border/60" />
                       <div className="flex flex-col">
                         <span className="text-xs font-bold text-foreground whitespace-nowrap">
-                          {log.check_out_at ? (mounted ? new Date(log.check_out_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true }) : '--:--') : 'Active'}
+                          {log.check_out_at ? formatDisplayTime(log.check_out_at) : 'Active'}
                         </span>
                         <span className="text-2xs font-semibold text-amber-700 uppercase">Out</span>
                       </div>
@@ -230,14 +205,7 @@ export function ActivitySection({
                   </div>
                   {log.check_out_at ? (
                     <Badge variant="outline" className="text-xs bg-muted/30 border-border/40 font-semibold shrink-0 whitespace-nowrap">
-                      {(() => {
-                        const start = new Date(log.check_in_at);
-                        const end = new Date(log.check_out_at);
-                        const diffMs = end.getTime() - start.getTime();
-                        const diffHrs = Math.floor(diffMs / (1000 * 60 * 60));
-                        const diffMins = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
-                        return `${diffHrs}h ${diffMins}m`;
-                      })()}
+                      {visitLength(log.check_in_at, log.check_out_at)}
                     </Badge>
                   ) : (
                     <Badge className="bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/20 border-none text-xs font-semibold shrink-0 whitespace-nowrap">

@@ -160,8 +160,8 @@ export function CatalogExport({ filters, filterSummary, onReport, choice, onChoi
         <details className="rounded-lg border px-3 py-1">
           <summary className="flex min-h-11 cursor-pointer items-center font-medium">Choose columns ({columns.length} of {AVAILABLE_BOOK_COLUMNS.length})</summary>
           <div className="flex gap-2 pb-2">
-            <Button type="button" variant="outline" size="sm" className="max-sm:h-10" disabled={Boolean(running)} onClick={() => setColumns(AVAILABLE_BOOK_COLUMNS.map(({ id }) => id))}>Select all</Button>
-            <Button type="button" variant="outline" size="sm" className="max-sm:h-10" disabled={Boolean(running)} onClick={() => setColumns([])}>Clear</Button>
+            <Button type="button" variant="outline" size="sm" disabled={Boolean(running)} onClick={() => setColumns(AVAILABLE_BOOK_COLUMNS.map(({ id }) => id))}>Select all</Button>
+            <Button type="button" variant="outline" size="sm" disabled={Boolean(running)} onClick={() => setColumns([])}>Clear</Button>
           </div>
           <div className="grid grid-cols-2 pb-2 sm:grid-cols-3">
             {AVAILABLE_BOOK_COLUMNS.map(({ id, label }) => (

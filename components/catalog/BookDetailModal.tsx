@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useEffect, useTransition, useCallback, useMemo } from 'react';
+import { useState, useEffect, useTransition, useCallback } from 'react';
 import { X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { ReserveTitleButton } from '@/components/common/ReserveTitleButton';
@@ -21,14 +22,23 @@ import { getBookAdminDetails, getBookPublicDetails } from '@/lib/actions/catalog
 import { cn } from '@/lib/utils';
 import type { Book, BookCopyWithReservation } from '@/lib/types';
 import { useBookDetailRealtime } from '@/hooks/use-book-detail-realtime';
-import { AdminManagementContent } from './AdminManagementContent';
 import { isOutOfService, type BookDetail, type AvailabilityStatus } from './types';
 import { CatalogBookDetails } from './CatalogBookDetails';
 import { CancelReservationDialog } from './CancelReservationDialog';
+import type { ReservationQueueEntry } from './admin/ReservationQueuePanel';
 
 // ─── Types ─────────────────────────────────────────────────────────────────
 
-type ReservationQueueEntry = Awaited<ReturnType<typeof getBookAdminDetails>>['queue'][number];
+interface LoadedBook {
+  book: Book & BookDetail;
+  availability?: AvailabilityStatus;
+  copies?: BookCopyWithReservation[];
+  queue?: ReservationQueueEntry[];
+}
+
+const NO_RESERVATION: AvailabilityStatus = {
+  nextAvailableDate: null, hasReservation: false, isReady: false, queuePosition: null, holdExpiresAt: null, reservationId: null,
+};
 
 export interface BookDetailModalProps {
   bookId: string;
@@ -62,6 +72,12 @@ function ModalSkeleton() {
   );
 }
 
+// Only managers opening a title from Inventory need the editing tools.
+const AdminManagementContent = dynamic(
+  () => import('./AdminManagementContent').then((module) => module.AdminManagementContent),
+  { ssr: false, loading: ModalSkeleton },
+);
+
 // ─── Student Modal Content ─────────────────────────────────────────────────
 
 function StudentModalContent({
@@ -92,7 +108,8 @@ function StudentModalContent({
     setCancelDialogOpen(false);
     startTransition(async () => {
       try {
-        await cancelReservation(resId);
+        const result = await cancelReservation(resId);
+        if (!result.success) throw new Error(result.error || 'Failed to cancel');
         toast.success('Reservation cancelled');
         onCancelSuccess?.();
         router.refresh();
@@ -101,13 +118,6 @@ function StudentModalContent({
         toast.error(err instanceof Error ? err.message : 'Failed to cancel');
       }
     });
-  };
-
-  const handleReserveSuccess = () => {
-    startTransition(() => {
-      router.refresh();
-    });
-    onClose();
   };
 
   return (
@@ -122,8 +132,7 @@ function StudentModalContent({
         <footer aria-label="Book actions" className="shrink-0 border-t border-border bg-card px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
           <div className="mx-auto flex max-w-2xl flex-col gap-2 sm:flex-row sm:items-center">
             {canReserve && (
-              <ReserveTitleButton bookId={book.id} isAvailable={isAvailable} hasExistingReservation={false}
-                onReserveSuccess={handleReserveSuccess} className="min-h-11" />
+              <ReserveTitleButton bookId={book.id} isAvailable={isAvailable} onReserveSuccess={onClose} className="min-h-11" />
             )}
             {canCancel && (
               <Button variant="outline" disabled={isPending} onClick={() => setCancelDialogOpen(true)}
@@ -155,39 +164,21 @@ export function BookDetailModal(props: BookDetailModalProps) {
 
 function BookDetailModalContent({ bookId, open, onOpenChange, variant, initialData, canManage = true, onCancelSuccess, onCloseAutoFocus }: BookDetailModalProps) {
   const { role } = usePreferences();
-  const [studentData, setStudentData] = useState<{ book: BookDetail; availability: AvailabilityStatus } | null>(null);
-  const [adminData, setAdminData] = useState<{ book: Book; copies?: BookCopyWithReservation[]; queue?: ReservationQueueEntry[] } | null>(null);
+  const isInventory = variant === 'super_admin';
+  const [loaded, setLoaded] = useState<LoadedBook | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const fetchData = useCallback(async () => {
     if (!bookId) return;
     setError(null);
     try {
-      if (variant !== 'super_admin') {
-        const { book, availability } = await getBookPublicDetails(bookId);
-        if (!book) {
-          setError('Book not found');
-          return;
-        }
-        setStudentData({ book: book as BookDetail, availability });
-      } else {
-        // Consolidated fetch for admin (1 roundtrip)
-        const { book, copies, queue } = await getBookAdminDetails(bookId);
-        
-        if (!book) {
-          setError('Book not found');
-          return;
-        }
-        setAdminData({ 
-          book: book as Book, 
-          copies, 
-          queue
-        });
-      }
+      const details: Omit<LoadedBook, 'book'> & { book: unknown } = await (isInventory ? getBookAdminDetails : getBookPublicDetails)(bookId);
+      if (details.book) setLoaded(details as LoadedBook);
+      else setError('Book not found');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load book details');
     }
-  }, [bookId, variant]);
+  }, [bookId, isInventory]);
 
   useEffect(() => {
     if (open) {
@@ -203,38 +194,8 @@ function BookDetailModalContent({ bookId, open, onOpenChange, variant, initialDa
 
   useBookDetailRealtime(open ? bookId : null, fetchData);
 
-  const placeholderStudentData = useMemo(() => {
-    if (initialData && variant === 'student') {
-      return { 
-        book: initialData as BookDetail, 
-        availability: {
-          nextAvailableDate: null,
-          hasReservation: false,
-          isReady: false,
-          queuePosition: null,
-          holdExpiresAt: null,
-          reservationId: null
-        }
-      };
-    }
-    return null;
-  }, [initialData, variant]);
-
-  const placeholderAdminData = useMemo(() => {
-    if (initialData && variant === 'super_admin') {
-      return { 
-        book: initialData as Book,
-        copies: undefined as BookCopyWithReservation[] | undefined,
-        queue: undefined as ReservationQueueEntry[] | undefined
-      };
-    }
-    return null;
-  }, [initialData, variant]);
-
-  const activeStudentData = studentData || placeholderStudentData;
-  const activeAdminData = adminData || placeholderAdminData;
-
-  const isInventory = variant === 'super_admin';
+  // What the list already knows shows at once; the rest follows.
+  const data = loaded ?? (initialData && variant !== 'read_only' ? { book: initialData as LoadedBook['book'] } : null);
   const showBookRecords = variant === 'read_only' && (role === 'super_admin' || role === 'librarian');
 
   return (
@@ -270,25 +231,24 @@ function BookDetailModalContent({ bookId, open, onOpenChange, variant, initialDa
             <p role="alert" className="text-sm text-destructive">{error}</p>
             <Button type="button" variant="outline" onClick={fetchData}>Try again</Button>
           </div>
-        ) : isInventory && activeAdminData ? (
+        ) : isInventory && data ? (
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6">
             <div className="mx-auto max-w-5xl">
               <AdminManagementContent
-                initialBook={activeAdminData.book}
-                initialCopies={activeAdminData.copies}
-                initialQueue={activeAdminData.queue}
+                initialBook={data.book}
+                initialCopies={data.copies}
+                initialQueue={data.queue}
                 onClose={() => onOpenChange(false)}
-                onRefresh={fetchData}
                 canManage={canManage}
               />
             </div>
           </div>
-        ) : !isInventory && activeStudentData ? (
+        ) : data ? (
           <StudentModalContent
             readOnly={variant === 'read_only'}
-            isAvailabilityLoading={!studentData}
-            book={activeStudentData.book}
-            availability={activeStudentData.availability}
+            isAvailabilityLoading={!loaded}
+            book={data.book}
+            availability={data.availability ?? NO_RESERVATION}
             onClose={() => onOpenChange(false)}
             onCancelSuccess={onCancelSuccess}
           />

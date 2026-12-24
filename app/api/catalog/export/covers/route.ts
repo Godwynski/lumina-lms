@@ -1,34 +1,22 @@
 import { NextResponse } from "next/server";
 import JSZip from "jszip";
 import { withAuthApi } from "@/lib/api-utils";
+import { fetchAll } from "@/lib/fetch-all";
 import { fetchImage } from "@/lib/fetch-image";
 import { logAuditActivity } from "@/lib/audit";
 
 export const maxDuration = 60;
 
-const PAGE_SIZE = 1000; // PostgREST returns at most 1,000 rows per request
-
 export const GET = withAuthApi(async (req, { supabase, user }) => {
   try {
     const includeManifest = new URL(req.url).searchParams.get("include") === "manifest";
-    // Fetch all books that have cover URLs
-    const books: { id: string; title: string; cover_url: string | null; isbn: string | null }[] = [];
-    for (let from = 0; ; from += PAGE_SIZE) {
-      const { data, error } = await supabase
-        .from("books")
-        .select("id, title, cover_url, isbn")
-        .not("cover_url", "is", null)
-        .order("id")
-        .range(from, from + PAGE_SIZE - 1);
-      if (error) {
-        console.error("Failed to fetch book covers for export:", error);
-        return NextResponse.json({ error: "Failed to export book covers" }, { status: 500 });
-      }
-      books.push(...(data ?? []));
-      if ((data ?? []).length < PAGE_SIZE) break;
-    }
-
-    const booksWithCovers = books.filter(b => b.cover_url && b.cover_url.startsWith("http"));
+    const books = await fetchAll((from, to) => supabase
+      .from("books")
+      .select("id, title, cover_url, isbn")
+      .not("cover_url", "is", null)
+      .order("id")
+      .range(from, to), "Failed to fetch book covers for export");
+    const booksWithCovers = books.filter((book) => book.cover_url?.startsWith("http"));
 
     if (booksWithCovers.length === 0 && !includeManifest) {
       return NextResponse.json({ error: "No book covers found to export" }, { status: 404 });
@@ -38,26 +26,14 @@ export const GET = withAuthApi(async (req, { supabase, user }) => {
     const folder = zip.folder("book-covers");
     const filenames = new Map<string, string>();
 
-    // Download images and add to zip
     let added = 0;
     const addCover = async (book: (typeof booksWithCovers)[number], index: number) => {
       try {
         const { buffer, contentType } = await fetchImage(book.cover_url!);
 
-        // Build a safe filename using ISBN or title
-        let safeName = book.isbn 
-          ? book.isbn.trim() 
-          : book.title.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-");
-          
-        if (!safeName) {
-          safeName = `cover-${index + 1}`;
-        }
+        const safeName = (book.isbn?.trim() || book.title.toLowerCase().trim()).replace(/[^a-z0-9]+/gi, "-") || "cover";
 
-        // Get extension from the content type
-        let ext = "webp";
-        if (contentType.includes("png")) ext = "png";
-        else if (contentType.includes("jpeg") || contentType.includes("jpg")) ext = "jpg";
-        
+        const ext = contentType.includes("png") ? "png" : /jpe?g/.test(contentType) ? "jpg" : "webp";
         // The index keeps names unique (two editions can share a title, a bad import can share an ISBN).
         const name = `${safeName}-${index + 1}.${ext}`;
         folder?.file(name, buffer);
@@ -69,10 +45,12 @@ export const GET = withAuthApi(async (req, { supabase, user }) => {
     };
 
     // At most 10 downloads at a time, so a big catalog doesn't open hundreds of connections at once.
+    // Slow image hosts must not use up maxDuration: after 40 s the rest counts as failed and the file is still sent.
+    const stopAt = Date.now() + 40_000;
     let next = 0;
     await Promise.all(
       Array.from({ length: Math.min(10, booksWithCovers.length) }, async () => {
-        while (next < booksWithCovers.length) {
+        while (next < booksWithCovers.length && Date.now() < stopAt) {
           const index = next++;
           await addCover(booksWithCovers[index], index);
         }

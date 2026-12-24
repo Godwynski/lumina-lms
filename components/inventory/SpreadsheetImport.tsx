@@ -150,7 +150,7 @@ export function SpreadsheetImport({ onBusyChange, onSaved, onPrintLabels }: Spre
     changeBusy(true);
     try {
       const saved = await batchImportBooks(ready, { addCopiesToDuplicates: addCopies });
-      if (!saved.success) throw new Error("Nothing was saved.");
+      if (!saved.success) throw new Error(saved.error);
       setResult(saved);
       toast.success(`Import complete! Created ${saved.imported} books, added ${saved.copiesAdded} copies.`);
       onSaved();
@@ -216,7 +216,7 @@ export function SpreadsheetImport({ onBusyChange, onSaved, onPrintLabels }: Spre
               <FileSpreadsheet className="mb-2 size-7 text-primary" />
               <p className="max-w-full break-words font-medium">{file.name}</p>
               <p className="text-muted-foreground">{register ? `${register.totalRows.toLocaleString()} register rows` : count(rows.length, "row")}. Click to choose another file.</p>
-              <Button type="button" variant="link" className="relative h-10 text-destructive" disabled={busy} onClick={clear}>Remove file</Button>
+              <Button type="button" variant="link" className="relative text-destructive" disabled={busy} onClick={clear}>Remove file</Button>
             </>
           ) : (
             <>
@@ -239,7 +239,7 @@ export function SpreadsheetImport({ onBusyChange, onSaved, onPrintLabels }: Spre
           ) : checkFailed ? (
             <div role="alert" className="flex flex-wrap items-center gap-2 text-destructive">
               <p>{checkFailed}</p>
-              <Button type="button" variant="outline" className="h-10" onClick={() => setAttempt((value) => value + 1)}>Try again</Button>
+              <Button type="button" variant="outline" onClick={() => setAttempt((value) => value + 1)}>Try again</Button>
             </div>
           ) : ready.length > 0 && !preview ? <p role="status">Comparing with the catalog…</p> : null}
 

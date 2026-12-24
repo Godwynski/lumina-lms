@@ -133,7 +133,7 @@ export function RegisterImport({ fileName, register, onBusyChange, onSaved }: Re
             <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="font-medium">Needs review</h4>
-                <Button type="button" variant="outline" size="sm" className="max-sm:h-10" onClick={downloadReview}>Download needs review</Button>
+                <Button type="button" variant="outline" size="sm" onClick={downloadReview}>Download needs review</Button>
               </div>
               <ul className="max-h-48 space-y-1 overflow-y-auto">
                 {reasons.map(([reason, { rows, blocked }]) => (

@@ -106,18 +106,12 @@ import { AuditLogClient } from '@/components/admin/AuditLogClient';
 import { AdminManagementContent } from '@/components/catalog/AdminManagementContent';
 import { IdentityListManager } from '@/components/admin/policies/IdentityListManager';
 import { SupportFAQManager } from '@/components/admin/policies/SupportFAQManager';
-import { SystemAnnouncement } from '@/components/admin/system-announcement';
+import { EMPTY_ANNOUNCEMENT, SystemAnnouncement } from '@/components/admin/system-announcement';
 import { PolicyCommitModal } from '@/components/admin/PolicyCommitModal';
-import {
-  AnnualResetTool,
-  RunMaintenanceTool,
-  TestEmailTool,
-} from '@/components/settings/SettingsShared';
+import { TestEmailTool } from '@/components/admin/policies/LifecycleTools';
 import { ModernInventoryClient } from '@/components/inventory/ModernInventoryClient';
-import { AnimationProvider } from '@/components/providers/animation-provider';
 import { BatchTaskProvider } from '@/components/providers/BatchTaskProvider';
 import { PreferencesProvider } from '@/components/providers/PreferencesProvider';
-import { TooltipProvider } from '@/components/ui/tooltip';
 import type { Book, BookCopyWithReservation, Category, ProfileData } from '@/lib/types';
 
 if (typeof globalThis.ResizeObserver === 'undefined') {
@@ -372,7 +366,7 @@ describe('Accessibility A1 fixes (admin, policies, catalog, inventory)', () => {
     expect(dialogInput.labels?.[0]).toHaveTextContent('Program Name');
   });
 
-  it('Item 2 & 3: SupportFAQManager reveals actions on focus-within and associates Question/Answer labels', async () => {
+  it('Item 2 & 3: SupportFAQManager always shows its actions (phones cannot hover) and associates Question/Answer labels', async () => {
     const faqs = JSON.stringify([{ question: 'How to borrow?', answer: 'Use your ID.' }]);
     const { container } = await renderClient(
       <SupportFAQManager
@@ -384,11 +378,8 @@ describe('Accessibility A1 fixes (admin, policies, catalog, inventory)', () => {
     );
 
     const editBtn = container.querySelector('button[aria-label="Edit FAQ"]')!;
-    const actionWrapper = editBtn.parentElement!;
-    expect(actionWrapper.className).toContain('opacity-0');
-    expect(actionWrapper.className).toContain('group-hover/faq:opacity-100');
-    expect(actionWrapper.className).toContain('group-focus-within/faq:opacity-100');
-    expect(actionWrapper.className).toContain('group-focus-within/faq:translate-x-0');
+    expect(editBtn.parentElement!.className).not.toContain('opacity-0');
+    expect(container.querySelector('button[aria-label="Remove FAQ"]')).toBeInTheDocument();
 
     await clickElement(editBtn);
     const qInput = document.body.querySelector('input[placeholder="How do I borrow a book?"]') as HTMLInputElement;
@@ -401,12 +392,10 @@ describe('Accessibility A1 fixes (admin, policies, catalog, inventory)', () => {
   });
 
   it('Item 2 & 5: SystemAnnouncement associates Target/Subject/Message labels and enlarges tooltip info buttons to 24px', async () => {
-    const { container } = await renderClient(<SystemAnnouncement />);
+    const { container } = await renderClient(<SystemAnnouncement draft={EMPTY_ANNOUNCEMENT} onDraftChange={vi.fn()} />);
 
     const selectTrigger = container.querySelector('[role="combobox"]') as HTMLElement;
-    const labelledById = selectTrigger.getAttribute('aria-labelledby');
-    expect(labelledById).toBeTruthy();
-    expect(container.querySelector(`#${CSS.escape(labelledById!)}`)).toHaveTextContent('Target Audience');
+    expect((selectTrigger as HTMLButtonElement).labels?.[0]).toHaveTextContent('Target Audience');
 
     const subjectInput = container.querySelector('input') as HTMLInputElement;
     expect(subjectInput.id).toBeTruthy();
@@ -416,12 +405,10 @@ describe('Accessibility A1 fixes (admin, policies, catalog, inventory)', () => {
     expect(messageTextarea.id).toBeTruthy();
     expect(messageTextarea.labels?.[0]).toHaveTextContent('Announcement Message');
 
-    for (const label of ['Target audience info', 'Subject info', 'Message info']) {
+    for (const label of ['Target Audience info', 'Subject info', 'Announcement Message info']) {
       const btn = container.querySelector(`button[aria-label="${label}"]`) as HTMLButtonElement;
       expect(btn).toBeInTheDocument();
       expect(btn).toHaveClass('grid', 'size-6', 'place-items-center');
-      expect(btn).not.toHaveClass('p-0.5');
-      expect(btn.querySelector('svg')).toHaveClass('h-3', 'w-3');
     }
   });
 
@@ -443,24 +430,8 @@ describe('Accessibility A1 fixes (admin, policies, catalog, inventory)', () => {
     expect(textarea.labels?.[0]).toHaveTextContent('Audit Protocol Reason');
   });
 
-  it('Item 2 & 5: SettingsShared enlarges info buttons to 24px and labels email input + type select', async () => {
-    const { container } = await renderClient(
-      <TooltipProvider>
-        <div>
-          <AnnualResetTool />
-          <RunMaintenanceTool />
-          <TestEmailTool />
-        </div>
-      </TooltipProvider>
-    );
-
-    for (const label of ['Semestral reset info', 'Email dispatch info', 'Email test info']) {
-      const btn = container.querySelector(`button[aria-label="${label}"]`) as HTMLButtonElement;
-      expect(btn).toBeInTheDocument();
-      expect(btn).toHaveClass('grid', 'size-6', 'place-items-center');
-      expect(btn).not.toHaveClass('p-0.5');
-      expect(btn.querySelector('svg')).toHaveClass('h-3', 'w-3');
-    }
+  it('Item 2: TestEmailTool labels its email box and type list', async () => {
+    const { container } = await renderClient(<TestEmailTool />);
 
     const emailInput = container.querySelector('input[type="email"]');
     expect(emailInput).toHaveAttribute('aria-label', 'Recipient email address');
@@ -487,7 +458,6 @@ describe('Accessibility A1 fixes (admin, policies, catalog, inventory)', () => {
     const categories: Category[] = [{ id: 'cat-1', name: 'Computer Science' }];
 
     const { container } = await renderClient(
-      <AnimationProvider>
         <PreferencesProvider
           initialPreferences={{ theme: 'light' }}
           initialRole="librarian"
@@ -502,7 +472,6 @@ describe('Accessibility A1 fixes (admin, policies, catalog, inventory)', () => {
             />
           </BatchTaskProvider>
         </PreferencesProvider>
-      </AnimationProvider>
     );
 
     const searchInput = container.querySelector('input[aria-label="Search inventory"]') as HTMLInputElement;
@@ -511,7 +480,12 @@ describe('Accessibility A1 fixes (admin, policies, catalog, inventory)', () => {
 
     // Open Batch Operations -> Upload JSON -> Commit import -> inspect importResults contrast
     await clickElement(container.querySelector('button[aria-label="Batch operations"]'));
-    const fileInput = document.body.querySelector('input[type="file"]') as HTMLInputElement;
+    const fileInput = await vi.waitFor(async () => {
+      await act(async () => {});
+      const input = document.body.querySelector<HTMLInputElement>('input[type="file"]');
+      expect(input).not.toBeNull();
+      return input!;
+    });
     const importPayload = [{ title: 'Domain-Driven Design', author: 'Eric Evans', stock: 2 }];
     const importFile = new File([JSON.stringify(importPayload)], 'books.json', {
       type: 'application/json',

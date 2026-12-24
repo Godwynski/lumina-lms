@@ -73,7 +73,6 @@ vi.mock('qrcode', () => ({
   },
 }));
 
-import { AnimationProvider } from '@/components/providers/animation-provider';
 import { BatchTaskProvider } from '@/components/providers/BatchTaskProvider';
 import { PreferencesProvider } from '@/components/providers/PreferencesProvider';
 import { InventoryTable } from '@/components/inventory/InventoryTable';
@@ -200,7 +199,6 @@ describe('B5 Inventory & Add Book UI', () => {
     const categories: Category[] = [{ id: 'cat-1', name: 'Computer Science' }];
 
     const { container } = await renderClient(
-      <AnimationProvider>
         <PreferencesProvider
           initialPreferences={{ theme: 'light', inventoryView: 'table' }}
           initialRole="librarian"
@@ -210,7 +208,6 @@ describe('B5 Inventory & Add Book UI', () => {
             <ModernInventoryClient books={[]} totalItems={0} categories={categories} canManage={true} />
           </BatchTaskProvider>
         </PreferencesProvider>
-      </AnimationProvider>
     );
 
     const addLink = container.querySelector('a[href="/inventory/add"]');
@@ -227,13 +224,11 @@ describe('B5 Inventory & Add Book UI', () => {
   it('sorts Inventory from a table header, preserves filters, and resets pagination for read-only staff', async () => {
     mockSearchParams = new URLSearchParams('q=Design&categoryId=cat-1&status=ARCHIVED&view=table&page=3&sort=author_asc');
     const inventory = () => (
-      <AnimationProvider>
         <PreferencesProvider initialPreferences={{ inventoryView: 'table' }} initialRole="library_staff">
           <BatchTaskProvider>
             <ModernInventoryClient books={[makeBook()]} totalItems={35} categories={[]} canManage={false} />
           </BatchTaskProvider>
         </PreferencesProvider>
-      </AnimationProvider>
     );
     const { container, rerender } = await renderClient(inventory());
     const authorHeader = () => Array.from(container.querySelectorAll('th')).find((cell) => cell.textContent?.includes('Author'));
@@ -259,18 +254,15 @@ describe('B5 Inventory & Add Book UI', () => {
     const reservationsPromise = Promise.resolve([]);
     function catalog() {
       return (
-        <AnimationProvider>
           <PreferencesProvider initialPreferences={{ catalogView: 'cards' }} initialRole="patron">
             <React.Suspense fallback={<div>Loading</div>}>
               <StudentCatalogClient
                 booksPromise={booksPromise}
                 categoriesPromise={categoriesPromise}
                 reservationsPromise={reservationsPromise}
-                initialFilters={{ q: 'Design', page: 2, categoryId: 'cat-1', availableOnly: true, sortBy: 'title' }}
               />
             </React.Suspense>
           </PreferencesProvider>
-        </AnimationProvider>
       );
     }
     const { container, rerender } = await renderClient(catalog());
@@ -296,16 +288,13 @@ describe('B5 Inventory & Add Book UI', () => {
     const props = {
       booksPromise: Promise.resolve({ books: [makeBook()], total: 1, hasMore: false }),
       categoriesPromise: Promise.resolve([]), reservationsPromise: Promise.resolve([]),
-      initialFilters: { q: '', page: 1, categoryId: '', section: 'Reference', availableOnly: false, sortBy: 'newest' },
     } as const;
     const screenUi = (sectionsPromise: Promise<string[]>) => (
-      <AnimationProvider>
         <PreferencesProvider initialPreferences={{ catalogView: 'table' }} initialRole="patron">
           <React.Suspense fallback={<div>Loading</div>}>
             <StudentCatalogClient {...props} sectionsPromise={sectionsPromise} />
           </React.Suspense>
         </PreferencesProvider>
-      </AnimationProvider>
     );
     const { container, rerender } = await renderClient(screenUi(Promise.resolve(['Filipiniana', 'Reference'])));
     const trigger = container.querySelector('[aria-label="Section"]');
@@ -321,27 +310,22 @@ describe('B5 Inventory & Add Book UI', () => {
   it('matches Catalog search styling and keeps Inventory search usable for read-only staff', async () => {
     const books = [makeBook()];
     const { container: inventory } = await renderClient(
-      <AnimationProvider>
         <PreferencesProvider initialPreferences={{ inventoryView: 'table' }} initialRole="library_staff">
           <BatchTaskProvider>
             <ModernInventoryClient books={books} totalItems={1} categories={[]} canManage={false} />
           </BatchTaskProvider>
         </PreferencesProvider>
-      </AnimationProvider>
     );
     const { container: catalog } = await renderClient(
-      <AnimationProvider>
         <PreferencesProvider initialPreferences={{ catalogView: 'table' }} initialRole="patron">
           <React.Suspense fallback={<div>Loading</div>}>
             <StudentCatalogClient
               booksPromise={Promise.resolve({ books, total: 1, hasMore: false })}
               categoriesPromise={Promise.resolve([])}
               reservationsPromise={Promise.resolve([])}
-              initialFilters={{ q: '', page: 1, categoryId: '', availableOnly: false, sortBy: 'newest' }}
             />
           </React.Suspense>
         </PreferencesProvider>
-      </AnimationProvider>
     );
     const inventorySearch = inventory.querySelector<HTMLInputElement>('input[type="search"][aria-label="Search inventory"]');
     const catalogSearch = catalog.querySelector<HTMLInputElement>('input[type="search"][aria-label="Search the catalog"]');
@@ -387,7 +371,6 @@ describe('B5 Inventory & Add Book UI', () => {
     const categoriesPromise = Promise.resolve(categories);
     const reservationsPromise = Promise.resolve([]);
     const screenUi = () => (
-      <AnimationProvider>
         <PreferencesProvider initialPreferences={{ theme: 'light' }} initialRole={role}>
           <BatchTaskProvider>
             {inventory ? (
@@ -398,13 +381,11 @@ describe('B5 Inventory & Add Book UI', () => {
                   booksPromise={booksPromise}
                   categoriesPromise={categoriesPromise}
                   reservationsPromise={reservationsPromise}
-                  initialFilters={{ q: 'Old', page: 2, categoryId: 'cat-1', availableOnly: true, sortBy: 'relevance' }}
                 />
               </React.Suspense>
             )}
           </BatchTaskProvider>
         </PreferencesProvider>
-      </AnimationProvider>
     );
     const { container, rerender } = await renderClient(screenUi());
     const search = container.querySelector<HTMLInputElement>('input[type="search"]');

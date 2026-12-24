@@ -5,6 +5,7 @@ import { withAuthApi } from '@/lib/api-utils';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { scheduleCatalogImport } from '@/lib/catalog-import-scheduler';
 import { logAuditActivity } from '@/lib/audit';
+import { fetchAll } from '@/lib/fetch-all';
 import { cleanIsbn, isIsbnShaped, MAX_COPIES_PER_ISBN, MAX_ISBNS, toIsbn13 } from '@/lib/isbn';
 
 export const maxDuration = 60;
@@ -15,27 +16,22 @@ const inputSchema = z.union([
 ]);
 
 export const GET = withAuthApi(async (_request, { supabase }) => {
-  const { data, error } = await supabase.from('catalog_import_jobs').select('id,label,created_at').order('created_at', { ascending: false }).limit(20);
+  const { data, error } = await supabase
+    .from('catalog_import_jobs')
+    .select('id,label,created_at,items:catalog_import_items(id,isbn,book_id,status,metadata_status,cover_status,attempts,error,title,next_attempt_at)')
+    .order('created_at', { ascending: false })
+    .limit(20)
+    .order('created_at', { referencedTable: 'items' })
+    .limit(500, { referencedTable: 'items' });
   if (error) throw new Error(error.message);
-  const jobs = await Promise.all((data || []).map(async job => {
-    const result = await supabase.from('catalog_import_items').select('id,isbn,book_id,status,metadata_status,cover_status,attempts,error,title,next_attempt_at').eq('job_id', job.id).order('created_at').limit(500);
-    if (result.error) throw new Error(result.error.message);
-    return { ...job, items: result.data || [] };
-  }));
-  return NextResponse.json({ jobs });
+  return NextResponse.json({ jobs: data ?? [] });
 }, options);
-
-const PAGE_SIZE = 1000;
 
 /** Saved ISBNs by their ISBN-13, in the spelling the catalog uses. */
 async function catalogIsbns(supabase: SupabaseClient) {
-  const saved = new Map<string, string>();
-  for (let from = 0; ; from += PAGE_SIZE) {
-    const { data, error } = await supabase.from('books').select('isbn').not('isbn', 'is', null).order('id').range(from, from + PAGE_SIZE - 1);
-    if (error) throw new Error(error.message);
-    for (const { isbn } of data ?? []) saved.set(toIsbn13(isbn), cleanIsbn(isbn));
-    if ((data ?? []).length < PAGE_SIZE) return saved;
-  }
+  const books = await fetchAll((from, to) => supabase.from('books').select('isbn').not('isbn', 'is', null).order('id').range(from, to),
+    'Could not check the ISBNs already in the catalog.');
+  return new Map<string, string>(books.map(({ isbn }) => [toIsbn13(isbn), cleanIsbn(isbn)]));
 }
 
 export const POST = withAuthApi(async (request, { user, profile, supabase }) => {

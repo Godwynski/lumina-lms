@@ -5,6 +5,7 @@ import { getMyReservations } from '@/lib/actions/reservations';
 import { StudentCatalogClient } from './StudentCatalogClient';
 import { parseBookSort } from '@/lib/catalog-sort';
 import { getCatalogPageSize } from '@/lib/catalog-page-size';
+import { parsePage } from '@/lib/utils';
 
 type CatalogSearchParams = {
   q?: string;
@@ -48,7 +49,7 @@ async function StudentCatalogLoader({
   const categoryId = params.category || '';
   const section = params.section || '';
   const availableOnly = params.available === 'true';
-  const page = parseInt(params.page || '1', 10);
+  const page = parsePage(params.page);
   // The Sort dropdown's choice wins; otherwise searches rank by best match.
   const hasQuery = q.trim().length > 0;
   const sortBy = parseBookSort(params.sort, hasQuery) ?? (hasQuery ? 'relevance' : 'newest');
@@ -66,14 +67,6 @@ async function StudentCatalogLoader({
       categoriesPromise={categoriesPromise}
       sectionsPromise={sectionsPromise}
       reservationsPromise={reservationsPromise}
-      initialFilters={{
-        q,
-        categoryId,
-        section,
-        availableOnly,
-        page,
-        sortBy
-      }}
     />
   );
 }

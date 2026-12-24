@@ -129,16 +129,14 @@ describe('A11y fixes (shared, layout, dashboard, settings)', () => {
       cardNumber: 'LIB-0001',
       department: 'BSCS',
       status: 'active' as const,
-      expiryDate: '2027-06-30',
       avatarUrl: null,
-      qrUrl: 'https://example.com/qr.png',
     };
 
     mockPathname = '/dashboard';
     const cardHandle = await renderClient(
       <PreferencesProvider initialPreferences={{ theme: 'light' }} initialRole="patron">
         <BreadcrumbNav />
-        <MyCardContainer initialData={baseCardData} variant="dashboard" />
+        <MyCardContainer card={baseCardData} />
       </PreferencesProvider>
     );
     await act(async () => {
@@ -151,22 +149,6 @@ describe('A11y fixes (shared, layout, dashboard, settings)', () => {
         el.textContent?.includes('Maria Clara')
       )
     ).toBe(true);
-
-    await cardHandle.rerender(
-      <PreferencesProvider initialPreferences={{ theme: 'light' }} initialRole="patron">
-        <BreadcrumbNav />
-        <MyCardContainer initialData={baseCardData} variant="page" />
-      </PreferencesProvider>
-    );
-    await act(async () => {
-      await Promise.resolve();
-    });
-    expect(cardHandle.container.querySelectorAll('h1')).toHaveLength(1);
-    const pageH2Texts = Array.from(cardHandle.container.querySelectorAll('h2')).map((el) =>
-      el.textContent?.trim()
-    );
-    expect(pageH2Texts).toContain('My Digital Card');
-    expect(pageH2Texts).toContain('Quick Guide');
 
     cleanupClients();
 
@@ -248,11 +230,10 @@ describe('A11y fixes (shared, layout, dashboard, settings)', () => {
         setFormData={vi.fn()}
         onSave={vi.fn()}
         loading={false}
-        error={null}
       />
     );
 
-    for (const label of ['Category Name info', 'Slug info', 'Description info']) {
+    for (const label of ['Category Name info', 'Slug (URL Identifier) info', 'Description info']) {
       const btn = document.body.querySelector(`button[aria-label="${label}"]`);
       expect(btn).not.toBeNull();
       expect(btn?.className).toContain('size-6');

@@ -1,6 +1,6 @@
 'use server';
 
-import { getMe } from '@/lib/auth-helpers';
+import { assertRole } from '@/lib/auth-helpers';
 import { ilikeFilterValue } from '@/lib/utils';
 import { mapProfileToUser } from '@/lib/utils/mappers';
 
@@ -29,15 +29,7 @@ export async function getUsers(options: {
   pageSize?: number;
   sort?: string;
 } = {}): Promise<{ users: User[]; total: number }> {
-  const me = await getMe();
-  if (!me) {
-    throw new Error('Unauthorized');
-  }
-
-  const { supabase, role } = me;
-  if (role !== 'super_admin' && role !== 'librarian') {
-    throw new Error('Forbidden');
-  }
+  const { supabase, role } = await assertRole(['super_admin', 'librarian']);
 
   const tab = options.tab || 'all';
   const page = Math.max(1, options.page || 1);

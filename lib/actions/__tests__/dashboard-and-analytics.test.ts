@@ -15,7 +15,7 @@ vi.mock('@/lib/supabase/server', () => ({
   createSafeClient: vi.fn(() => safeClientHelper.client),
 }));
 
-import { getDashboardStats, getBookCopyTitle } from '@/lib/actions/dashboard';
+import { getCirculationTotals, getDashboardStats, getMyCurrentBorrows, getBookCopyTitle } from '@/lib/actions/dashboard';
 import { getAnalyticsSummary, getAnalyticsDetail } from '@/lib/actions/analytics';
 
 function queueTableBuilders(
@@ -44,108 +44,17 @@ describe('Dashboard & Analytics Server Actions', () => {
   describe('getDashboardStats (lib/actions/dashboard.ts)', () => {
     it('throws Unauthorized when unauthenticated', async () => {
       serverClientHelper.auth.getUser.mockResolvedValue({ data: { user: null }, error: null });
-      await expect(getDashboardStats({ role: 'patron' })).rejects.toThrow('Unauthorized');
+      await expect(getDashboardStats()).rejects.toThrow('Unauthorized');
     });
 
-    it('returns student view without querying staff-only tables', async () => {
-      serverClientHelper.auth.getUser.mockResolvedValue({ data: { user: { id: 'stu-1' } }, error: null });
-      serverClientHelper.setTableResponse('profiles', { id: 'stu-1', role: 'patron', status: 'ACTIVE' }, null);
-      serverClientHelper.setTableResponse('borrowing_records', null, null, 3);
-      serverClientHelper.setTableResponse('attendance', null, null, 12);
-      serverClientHelper.setRpcResponse(
-        [
-          {
-            id: 'borrow-1',
-            book_copy_id: 'copy-1',
-            user_id: 'stu-1',
-            status: 'ACTIVE',
-            borrowed_at: '2026-11-01T08:00:00Z',
-            due_date: '2026-11-20T08:00:00Z',
-            returned_at: null,
-            fine_amount: 0,
-            total_count: 1,
-            book_id: 'book-1',
-            book_title: 'Clean Code',
-            book_author: 'Robert Martin',
-            book_cover_url: null,
-          },
-        ],
-        null,
-        'get_borrowing_history_v2'
-      );
-
-      const recentBooks = [
-        { id: 'b-recent', title: 'New Arrival', author: 'Author', cover_url: null, created_at: '2026-11-10T00:00:00Z' },
-      ];
-      safeClientHelper.setTableResponse('books', recentBooks, null);
-
-      const stats = await getDashboardStats({ role: 'patron' });
-
-      expect(stats).toEqual({
-        activeBorrows: 3,
-        pendingApprovals: 0,
-        myActiveBorrows: 1,
-        recentBooks,
-        activeBorrowsList: [
-          expect.objectContaining({
-            id: 'borrow-1',
-            status: 'ACTIVE',
-            books: expect.objectContaining({ id: 'book-1', title: 'Clean Code' }),
-          }),
-        ],
-        attendanceToday: 12,
-        totalBooks: 0,
-        totalUsers: 0,
-        archivedBooks: 0,
-        archivedUsers: 0,
-        overdueBorrows: 0,
-        readyHolds: 0,
-      });
-
-      const calledTables = serverClientHelper.from.mock.calls.map(([t]) => t);
-      expect(calledTables).not.toContain('library_cards');
-      expect(calledTables).not.toContain('reservations');
-      expect(calledTables).not.toContain('books');
-
-      // Check Manila timezone midnight filter on attendance
-      const attendanceGteCall = serverClientHelper.getTableBuilder('attendance').gte.mock.calls[0];
-      expect(attendanceGteCall[0]).toBe('check_in_at');
-      expect(attendanceGteCall[1]).toMatch(/^\d{4}-\d{2}-\d{2}T00:00:00\+08:00$/);
-    });
-
-    it('gates book totals for active vs deactivated library_staff', async () => {
-      // Active SA: gets totalBooks and archivedBooks, not pendingApprovals/totalUsers/overdueBorrows/readyHolds
-      serverClientHelper.auth.getUser.mockResolvedValue({ data: { user: { id: 'sa-1' } }, error: null });
-      const copiesQuery = createMockQueryBuilder(null, null, 120);
-      queueTableBuilders(serverClientHelper, {
-        profiles: [createMockQueryBuilder({ id: 'sa-1', role: 'library_staff', status: 'ACTIVE' }, null)],
-        book_copies: [copiesQuery],
-        books: [createMockQueryBuilder(null, null, 8)],
-      });
-      serverClientHelper.setTableResponse('borrowing_records', null, null, 4);
-      serverClientHelper.setTableResponse('attendance', null, null, 5);
-      serverClientHelper.setRpcResponse([], null, 'get_borrowing_history_v2');
-      safeClientHelper.setTableResponse('books', [], null);
-
-      const activeSaStats = await getDashboardStats({ role: 'library_staff' });
-      expect(activeSaStats.totalBooks).toBe(120);
-      expect(copiesQuery.select).toHaveBeenCalledWith('id, books!inner(is_active)', { count: 'exact', head: true });
-      expect(copiesQuery.in).toHaveBeenCalledWith('status', ['AVAILABLE', 'BORROWED', 'MAINTENANCE', 'RESERVED']);
-      expect(copiesQuery.eq).toHaveBeenCalledWith('books.is_active', true);
-      expect(activeSaStats.archivedBooks).toBe(8);
-      expect(activeSaStats.pendingApprovals).toBe(0);
-      expect(activeSaStats.totalUsers).toBe(0);
-      expect(activeSaStats.overdueBorrows).toBe(0);
-      expect(activeSaStats.readyHolds).toBe(0);
-
-      // Deactivated SA: book totals stay 0
-      serverClientHelper = createMockSupabaseClient();
-      serverClientHelper.auth.getUser.mockResolvedValue({ data: { user: { id: 'sa-2' } }, error: null });
-      serverClientHelper.setTableResponse('profiles', { id: 'sa-2', role: 'library_staff', status: 'INACTIVE' }, null);
-      serverClientHelper.setRpcResponse([], null, 'get_borrowing_history_v2');
-      const inactiveSaStats = await getDashboardStats({ role: 'library_staff' });
-      expect(inactiveSaStats.totalBooks).toBe(0);
-      expect(inactiveSaStats.archivedBooks).toBe(0);
+    it.each([
+      ['patron', 'ACTIVE'], ['library_staff', 'ACTIVE'], ['librarian', 'INACTIVE'], ['super_admin', 'SUSPENDED'],
+    ])('refuses staff totals to a %s who is %s, without counting anything', async (role, status) => {
+      serverClientHelper.auth.getUser.mockResolvedValue({ data: { user: { id: 'u-1' } }, error: null });
+      serverClientHelper.setTableResponse('profiles', { id: 'u-1', role, status }, null);
+      await expect(getDashboardStats()).rejects.toThrow('Forbidden');
+      await expect(getCirculationTotals()).rejects.toThrow('Forbidden');
+      expect(new Set(serverClientHelper.from.mock.calls.map(([table]) => table))).toEqual(new Set(['profiles']));
     });
 
     it('returns full admin metrics for librarian and super_admin', async () => {
@@ -153,40 +62,42 @@ describe('Dashboard & Analytics Server Actions', () => {
       const activeBorrows = createMockQueryBuilder(null, null, 34);
       const pendingProfiles = createMockQueryBuilder(null, null, 9);
       const overdue = createMockQueryBuilder(null, null, 7);
+      const copies = createMockQueryBuilder(null, null, 500);
+      const attendance = createMockQueryBuilder(null, null, 41);
       queueTableBuilders(serverClientHelper, {
         profiles: [
           createMockQueryBuilder({ id: 'lib-1', role: 'librarian', status: 'ACTIVE' }, null), // getMe
           pendingProfiles,
           createMockQueryBuilder(null, null, 250), // totalUsers
-          createMockQueryBuilder(null, null, 15), // archivedUsers
         ],
         borrowing_records: [
           activeBorrows,
           overdue,
         ],
-        book_copies: [createMockQueryBuilder(null, null, 500)],
-        books: [createMockQueryBuilder(null, null, 22)],
-        attendance: [createMockQueryBuilder(null, null, 41)], // attendanceToday
+        book_copies: [copies],
+        attendance: [attendance],
         reservations: [createMockQueryBuilder(null, null, 6)], // readyHolds
       });
       serverClientHelper.setRpcResponse([], null, 'get_borrowing_history_v2');
       safeClientHelper.setTableResponse('books', [], null);
 
-      const stats = await getDashboardStats({ role: 'librarian' });
+      const stats = await getDashboardStats();
       expect(stats).toEqual({
         activeBorrows: 34,
         pendingApprovals: 9,
-        myActiveBorrows: 0,
         recentBooks: [],
-        activeBorrowsList: [],
         attendanceToday: 41,
         totalBooks: 500,
         totalUsers: 250,
-        archivedBooks: 22,
-        archivedUsers: 15,
         overdueBorrows: 7,
         readyHolds: 6,
       });
+      // Only copies in service, of titles that are not archived.
+      expect(copies.select).toHaveBeenCalledWith('id, books!inner(is_active)', { count: 'exact', head: true });
+      expect(copies.in).toHaveBeenCalledWith('status', ['AVAILABLE', 'BORROWED', 'MAINTENANCE', 'RESERVED']);
+      expect(copies.eq).toHaveBeenCalledWith('books.is_active', true);
+      // Today starts at midnight in Manila.
+      expect(attendance.gte).toHaveBeenCalledWith('check_in_at', expect.stringMatching(/^\d{4}-\d{2}-\d{2}T00:00:00\+08:00$/));
       // Overdue copies are still out; returned and lost ones are not.
       expect(activeBorrows.in).toHaveBeenCalledWith('status', ['ACTIVE', 'OVERDUE']);
       expect(activeBorrows.eq).not.toHaveBeenCalledWith('status', 'ACTIVE');
@@ -201,9 +112,8 @@ describe('Dashboard & Analytics Server Actions', () => {
     ] as const)('counts the same users the directory lists for %s', async (role, hidesSuperAdmins) => {
       serverClientHelper.auth.getUser.mockResolvedValue({ data: { user: { id: 'me-1' } }, error: null });
       const totalUsers = createMockQueryBuilder(null, null, 23);
-      const archivedUsers = createMockQueryBuilder(null, null, 2);
       queueTableBuilders(serverClientHelper, {
-        profiles: [createMockQueryBuilder({ id: 'me-1', role, status: 'ACTIVE' }, null), createMockQueryBuilder(null, null, 0), totalUsers, archivedUsers],
+        profiles: [createMockQueryBuilder({ id: 'me-1', role, status: 'ACTIVE' }, null), createMockQueryBuilder(null, null, 0), totalUsers],
         borrowing_records: [createMockQueryBuilder(null, null, 0), createMockQueryBuilder(null, null, 0)],
         book_copies: [createMockQueryBuilder(null, null, 0)],
         books: [createMockQueryBuilder(null, null, 0)],
@@ -214,14 +124,11 @@ describe('Dashboard & Analytics Server Actions', () => {
       serverClientHelper.setRpcResponse([], null, 'get_borrowing_history_v2');
       safeClientHelper.setTableResponse('books', [], null);
 
-      const stats = await getDashboardStats({ role });
-      expect(stats).toMatchObject({ totalUsers: 23, archivedUsers: 2 });
+      const stats = await getDashboardStats();
+      expect(stats.totalUsers).toBe(23);
       expect(totalUsers.neq).toHaveBeenCalledWith('status', 'ARCHIVED');
-      expect(archivedUsers.eq).toHaveBeenCalledWith('status', 'ARCHIVED');
-      for (const query of [totalUsers, archivedUsers]) {
-        if (hidesSuperAdmins) expect(query.neq).toHaveBeenCalledWith('role', 'super_admin');
-        else expect(query.neq).not.toHaveBeenCalledWith('role', 'super_admin');
-      }
+      if (hidesSuperAdmins) expect(totalUsers.neq).toHaveBeenCalledWith('role', 'super_admin');
+      else expect(totalUsers.neq).not.toHaveBeenCalledWith('role', 'super_admin');
     });
 
     it('handles non-abort sub-query failures gracefully via safeWrap, and rethrows AbortError', async () => {
@@ -233,7 +140,7 @@ describe('Dashboard & Analytics Server Actions', () => {
         throw new Error('Recent books cache transient error');
       });
 
-      const stats = await getDashboardStats({ role: 'super_admin' });
+      const stats = await getDashboardStats();
       expect(stats.recentBooks).toEqual([]);
 
       // AbortError must propagate out of safeWrap
@@ -242,7 +149,7 @@ describe('Dashboard & Analytics Server Actions', () => {
       safeClientHelper.from.mockImplementationOnce(() => {
         throw abortErr;
       });
-      await expect(getDashboardStats({ role: 'super_admin' })).rejects.toThrow('Request aborted');
+      await expect(getDashboardStats()).rejects.toThrow('Request aborted');
     });
 
     it('requests CURRENT borrows and returns overdue/receivable borrows first with computed fine_amount', async () => {
@@ -302,20 +209,20 @@ describe('Dashboard & Analytics Server Actions', () => {
         'get_borrowing_history_v2'
       );
 
-      const stats = await getDashboardStats({ role: 'patron' });
+      const borrows = await getMyCurrentBorrows();
 
       expect(serverClientHelper.rpc).toHaveBeenCalledWith(
         'get_borrowing_history_v2',
         expect.objectContaining({ p_user_id: 'stu-2', p_status: 'CURRENT' })
       );
-      expect(stats.activeBorrowsList?.map((b) => b.id)).toEqual([
+      expect(borrows.map((b) => b.id)).toEqual([
         'borrow-overdue',
         'borrow-returned-unpaid',
         'borrow-active',
       ]);
-      expect(stats.activeBorrowsList?.[0].fine_amount).toBeGreaterThan(0);
-      expect(stats.activeBorrowsList?.[1].fine_amount).toBe(10);
-      expect(stats.activeBorrowsList?.[2].fine_amount).toBe(0);
+      expect(borrows[0].fine_amount).toBeGreaterThan(0);
+      expect(borrows[1].fine_amount).toBe(10);
+      expect(borrows[2].fine_amount).toBe(0);
     });
   });
 

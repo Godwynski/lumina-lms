@@ -13,7 +13,7 @@ vi.mock('@supabase/ssr', () => ({
   createServerClient: (...args: unknown[]) => mockCreateServerClient(...args),
 }));
 
-import { hasPermission, isStaff, isAccessBlocked, ROLE_RANKS, type NavItem } from '@/lib/auth/permissions';
+import { hasPermission, isStaff, isAccessBlocked, ROLE_RANKS, type AccessRule } from '@/lib/auth/permissions';
 import { normalizeUserRole, getMe, getPreferences, getUserRole, assertRole } from '@/lib/auth-helpers';
 import { proxy, config as proxyConfig } from '@/proxy';
 
@@ -28,54 +28,24 @@ describe('lib/auth/permissions', () => {
   });
 
   describe('hasPermission', () => {
-    const baseItem: NavItem = { href: '/x', label: 'X' };
-
-    it('denies null roles when exactRoles is not matched', () => {
-      expect(hasPermission(null, { ...baseItem, minRole: 'patron' })).toBe(false);
-      expect(hasPermission(null, baseItem)).toBe(false);
-    });
-
-    it('enforces excludeRoles before exactRoles or minRole', () => {
-      expect(
-        hasPermission('patron', {
-          ...baseItem,
-          minRole: 'patron',
-          excludeRoles: ['patron'],
-        })
-      ).toBe(false);
-
-      expect(
-        hasPermission('super_admin', {
-          ...baseItem,
-          exactRoles: ['super_admin'],
-          excludeRoles: ['super_admin'],
-        })
-      ).toBe(false);
-    });
-
-    it('enforces exactRoles and optional minRole fallback', () => {
-      expect(hasPermission('librarian', { ...baseItem, exactRoles: ['librarian'] })).toBe(true);
-      expect(hasPermission('super_admin', { ...baseItem, exactRoles: ['librarian'] })).toBe(false);
-      expect(
-        hasPermission('super_admin', { ...baseItem, exactRoles: ['librarian'], minRole: 'librarian' })
-      ).toBe(true);
+    it('denies everything to someone without a role', () => {
+      expect(hasPermission(null, { minRole: 'patron' })).toBe(false);
+      expect(hasPermission(null, {})).toBe(false);
     });
 
     it('checks minRole ranks accurately', () => {
-      expect(hasPermission('patron', { ...baseItem, minRole: 'patron' })).toBe(true);
-      expect(hasPermission('patron', { ...baseItem, minRole: 'library_staff' })).toBe(false);
-      expect(hasPermission('librarian', { ...baseItem, minRole: 'library_staff' })).toBe(true);
-      expect(hasPermission('super_admin', { ...baseItem, minRole: 'super_admin' })).toBe(true);
+      expect(hasPermission('patron', { minRole: 'patron' })).toBe(true);
+      expect(hasPermission('patron', { minRole: 'library_staff' })).toBe(false);
+      expect(hasPermission('librarian', { minRole: 'library_staff' })).toBe(true);
+      expect(hasPermission('super_admin', { minRole: 'super_admin' })).toBe(true);
     });
 
     it('requires permissionKey for library_staff while bypassing for librarian and super_admin', () => {
-      const circItem: NavItem = {
-        ...baseItem,
+      const circItem: AccessRule = {
         minRole: 'library_staff',
         permissionKey: 'manage_circulation',
       };
-      const invItem: NavItem = {
-        ...baseItem,
+      const invItem: AccessRule = {
         minRole: 'library_staff',
         permissionKey: 'manage_inventory',
       };
@@ -117,12 +87,12 @@ describe('lib/auth/permissions', () => {
         permissions: { manage_circulation: true, manage_attendance: true },
       };
 
-      expect(hasPermission('library_staff', { ...baseItem, minRole: 'patron' }, inactiveSA)).toBe(true);
-      expect(hasPermission('library_staff', { ...baseItem, minRole: 'library_staff' }, inactiveSA)).toBe(false);
+      expect(hasPermission('library_staff', { minRole: 'patron' }, inactiveSA)).toBe(true);
+      expect(hasPermission('library_staff', { minRole: 'library_staff' }, inactiveSA)).toBe(false);
       expect(
         hasPermission(
           'library_staff',
-          { ...baseItem, minRole: 'patron', permissionKey: 'manage_attendance' },
+          { minRole: 'patron', permissionKey: 'manage_attendance' },
           inactiveSA
         )
       ).toBe(false);
@@ -210,7 +180,8 @@ describe('lib/auth-helpers', () => {
       mockCreateClient.mockResolvedValueOnce(supa.client);
       const me = await getMe();
       expect(me?.profile.status).toBe('INACTIVE');
-      expect(me?.isDeactivatedSA).toBe(true);
+      expect(me?.isStaff).toBe(false);
+      expect(me?.hasPermission('manage_inventory')).toBe(false);
     });
 
     it('returns null when auth.getUser returns an error or no user', async () => {
@@ -248,11 +219,11 @@ describe('lib/auth-helpers', () => {
       {
         role: 'patron' as const,
         status: 'ACTIVE',
+        // Left over from a staff role: a patron never gets staff permissions.
         permissions: { manage_circulation: true },
         expectedStaff: false,
         expectedAdmin: false,
-        expectedDeactivatedSA: false,
-        expectedPerm: true,
+        expectedPerm: false,
       },
       {
         role: 'library_staff' as const,
@@ -260,16 +231,14 @@ describe('lib/auth-helpers', () => {
         permissions: { manage_circulation: true, manage_attendance: false },
         expectedStaff: true,
         expectedAdmin: false,
-        expectedDeactivatedSA: false,
         expectedPerm: true,
       },
       {
         role: 'library_staff' as const,
         status: 'INACTIVE',
-        permissions: { manage_circulation: false },
-        expectedStaff: true,
+        permissions: { manage_circulation: true },
+        expectedStaff: false,
         expectedAdmin: false,
-        expectedDeactivatedSA: true,
         expectedPerm: false,
       },
       {
@@ -278,8 +247,15 @@ describe('lib/auth-helpers', () => {
         permissions: null,
         expectedStaff: true,
         expectedAdmin: false,
-        expectedDeactivatedSA: false,
         expectedPerm: true,
+      },
+      {
+        role: 'librarian' as const,
+        status: 'SUSPENDED',
+        permissions: null,
+        expectedStaff: false,
+        expectedAdmin: false,
+        expectedPerm: false,
       },
       {
         role: 'super_admin' as const,
@@ -287,12 +263,11 @@ describe('lib/auth-helpers', () => {
         permissions: null,
         expectedStaff: true,
         expectedAdmin: true,
-        expectedDeactivatedSA: false,
         expectedPerm: true,
       },
     ])(
       'returns computed role flags and permission helper for $role ($status)',
-      async ({ role, status, permissions, expectedStaff, expectedAdmin, expectedDeactivatedSA, expectedPerm }) => {
+      async ({ role, status, permissions, expectedStaff, expectedAdmin, expectedPerm }) => {
         const supa = createMockSupabaseClient();
         supa.auth.getUser.mockResolvedValue({
           data: { user: { id: `user-${role}`, email: `${role}@sti.edu.ph`, app_metadata: {} } },
@@ -312,7 +287,6 @@ describe('lib/auth-helpers', () => {
         expect(me!.role).toBe(role);
         expect(me!.isStaff).toBe(expectedStaff);
         expect(me!.isAdmin).toBe(expectedAdmin);
-        expect(me!.isDeactivatedSA).toBe(expectedDeactivatedSA);
         expect(me!.hasPermission('manage_circulation')).toBe(expectedPerm);
       }
     );

@@ -48,6 +48,16 @@ describe('RealtimeProvider', () => {
     expect([...live.socket.channels.keys()]).toEqual(['lumina:catalog', 'lumina:user:s1', 'lumina:staff']);
   });
 
+  it('opens no connection when the page closes before the client has loaded', async () => {
+    const view = await renderClient(<div />);
+    // Mount and unmount inside one act, before the client's download can finish.
+    await act(async () => {
+      void view.rerender(withLive(<div />));
+      void view.rerender(<div />);
+    });
+    expect(live.socket.channels.size).toBe(0);
+  });
+
   it('delivers a message only to listeners of that table, with its op and rows', async () => {
     const books = vi.fn();
     const borrows = vi.fn();
@@ -135,17 +145,47 @@ describe('createCoalescedRunner', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  it('runs at most once per window however often it is scheduled', () => {
+  it('runs at most once per window however often it is scheduled', async () => {
     const task = vi.fn();
     const runner = createCoalescedRunner(task, 100);
     for (let i = 0; i < 20; i++) runner.schedule();
-    vi.advanceTimersByTime(99);
+    await vi.advanceTimersByTimeAsync(99);
     expect(task).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(1);
+    await vi.advanceTimersByTimeAsync(1);
     expect(task).toHaveBeenCalledTimes(1);
     runner.schedule();
-    vi.advanceTimersByTime(100);
+    await vi.advanceTimersByTimeAsync(100);
     expect(task).toHaveBeenCalledTimes(2);
+  });
+
+  it('never overlaps a slow run: what falls due meanwhile runs once, right after it', async () => {
+    const slow = Promise.withResolvers<void>();
+    const task = vi.fn<() => Promise<void>>().mockReturnValueOnce(slow.promise).mockResolvedValue(undefined);
+    const runner = createCoalescedRunner(task, 100);
+    for (let i = 0; i < 4; i++) {
+      runner.schedule();
+      await vi.advanceTimersByTimeAsync(100);
+    }
+    expect(task).toHaveBeenCalledTimes(1);
+    slow.resolve();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(task).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(task).toHaveBeenCalledTimes(2);
+  });
+
+  it('cancel during a slow run drops the run that was waiting for it', async () => {
+    const slow = Promise.withResolvers<void>();
+    const task = vi.fn(() => slow.promise);
+    const runner = createCoalescedRunner(task, 100);
+    runner.schedule();
+    await vi.advanceTimersByTimeAsync(100);
+    runner.schedule();
+    await vi.advanceTimersByTimeAsync(100);
+    runner.cancel();
+    slow.resolve();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(task).toHaveBeenCalledTimes(1);
   });
 
   it('cancel drops a pending run and stops watching the tab', () => {

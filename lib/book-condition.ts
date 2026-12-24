@@ -1,5 +1,3 @@
-import { z } from 'zod';
-
 /** Condition of a copy, checked at the Circulation Desk on borrow and on return. */
 export const BOOK_CONDITIONS = [
   { value: 'GOOD', label: 'Good condition' },
@@ -9,29 +7,21 @@ export const BOOK_CONDITIONS = [
 ] as const;
 
 export type BookConditionValue = (typeof BOOK_CONDITIONS)[number]['value'];
+export type BookConditionInput = { condition: BookConditionValue; remarks?: string | null };
 
 export const MIN_CONDITION_REMARKS = 3;
 export const MAX_CONDITION_REMARKS = 300;
 
-export const bookConditionSchema = z
-  .object({
-    condition: z.enum(['GOOD', 'MISSING_PAGES', 'TORN', 'OTHER']),
-    remarks: z.string().trim().max(MAX_CONDITION_REMARKS, `Remarks must be ${MAX_CONDITION_REMARKS} characters or fewer.`).optional().nullable(),
-  })
-  .superRefine((val, ctx) => {
-    if (val.condition === 'OTHER' && (val.remarks ?? '').trim().length < MIN_CONDITION_REMARKS) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['remarks'],
-        message: 'Describe the condition when you choose Other.',
-      });
-    }
-  });
-
-export type BookConditionInput = z.infer<typeof bookConditionSchema>;
+/** "Other" says nothing by itself, so it needs a description. */
+export function needsConditionRemarks({ condition, remarks }: BookConditionInput) {
+  return condition === 'OTHER' && (remarks ?? '').trim().length < MIN_CONDITION_REMARKS;
+}
 
 export function isBookConditionComplete(value: BookConditionInput | null | undefined): value is BookConditionInput {
-  return !!value && bookConditionSchema.safeParse(value).success;
+  return !!value
+    && BOOK_CONDITIONS.some((option) => option.value === value.condition)
+    && !needsConditionRemarks(value)
+    && (value.remarks ?? '').trim().length <= MAX_CONDITION_REMARKS;
 }
 
 /** "Good condition", or "Other: water stain on cover". Null when nothing was recorded. */

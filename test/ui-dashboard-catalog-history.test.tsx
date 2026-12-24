@@ -77,7 +77,7 @@ vi.mock('@/lib/supabase/client', () => ({
 }));
 
 import { ActivitySection } from '@/components/dashboard/ActivitySection';
-import { DashboardClient } from '@/components/dashboard/DashboardClient';
+import { StaffDashboard } from '@/components/dashboard/StaffDashboard';
 import { BookDetailModal } from '@/components/catalog/BookDetailModal';
 import { StudentBookDetailClient } from '@/app/(authenticated)/student-catalog/[id]/StudentBookDetailClient';
 import { metadata as bookDetailsMetadata } from '@/app/(authenticated)/student-catalog/[id]/page';
@@ -85,35 +85,6 @@ import { ReserveTitleButton } from '@/components/common/ReserveTitleButton';
 import MyCardContainer from '@/components/library/MyCardContainer';
 import HistoryContent from '@/app/(authenticated)/history/HistoryContent';
 import { PreferencesProvider } from '@/components/providers/PreferencesProvider';
-import type { User } from '@supabase/supabase-js';
-import type { ProfileData, Category } from '@/lib/types';
-
-function makeUser(): User {
-  return {
-    id: 'user-1',
-    email: 'admin@alabang.sti.edu.ph',
-    app_metadata: {},
-    user_metadata: {},
-    aud: 'authenticated',
-    created_at: '2026-01-01T00:00:00Z',
-  } as User;
-}
-
-function makeProfile(role: ProfileData['role']): ProfileData {
-  return {
-    id: 'user-1',
-    full_name: 'Teresita Aquino',
-    email: 'admin@alabang.sti.edu.ph',
-    role,
-    status: 'ACTIVE',
-    student_id: 'DEMO-ADM-001',
-    department: 'Library Services',
-    avatar_url: null,
-    address: null,
-    phone: null,
-    updated_at: '2026-01-01T00:00:00Z',
-  } as unknown as ProfileData;
-}
 
 describe('B4 Dashboard, Catalog & History UI', () => {
   beforeEach(() => {
@@ -161,7 +132,6 @@ describe('B4 Dashboard, Catalog & History UI', () => {
         onOpenBook={vi.fn()}
         onCancelReservation={vi.fn()}
         isPending={false}
-        mounted
       />
     );
 
@@ -179,15 +149,13 @@ describe('B4 Dashboard, Catalog & History UI', () => {
     expect(container).toHaveTextContent('Overdue');
   });
 
-  it('DashboardClient (admin) removes duplicate shortcut tiles, uses canonical stat links, and places Recently Cataloged Books above My Library Card', async () => {
+  it('StaffDashboard removes duplicate shortcut tiles, uses canonical stat links, and places Recently Cataloged Books above My Library Card', async () => {
     const stats = {
       activeBorrows: 20,
       pendingApprovals: 2,
-      myActiveBorrows: 0,
       recentBooks: [
         { id: 'bk-1', title: 'Clean Code', author: 'Robert C. Martin', cover_url: null, created_at: '2026-11-01' },
       ],
-      activeBorrowsList: [],
       attendanceToday: 3,
       totalBooks: 101,
       totalUsers: 6,
@@ -197,20 +165,10 @@ describe('B4 Dashboard, Catalog & History UI', () => {
 
     const { container } = await renderClient(
       <PreferencesProvider initialPreferences={{ theme: 'light' }} initialRole="super_admin">
-        <Suspense fallback={<div>Loading</div>}>
-          <DashboardClient
-            user={makeUser()}
-            role="super_admin"
-            statsPromise={Promise.resolve(stats)}
-            profilePromise={Promise.resolve({ data: makeProfile('super_admin') })}
-            cardPromise={Promise.resolve({ data: null })}
-            faqPromise={Promise.resolve({ data: null })}
-            reservationsPromise={Promise.resolve([])}
-            inventoryBooksPromise={Promise.resolve({ data: [], count: 0 })}
-            inventoryCategoriesPromise={Promise.resolve([] as Category[])}
-            attendanceLogs={[]}
-          />
-        </Suspense>
+        <StaffDashboard
+          stats={stats}
+          card={{ fullName: 'Teresita Aquino', studentId: 'FAC-001', cardNumber: 'LIB-1', department: 'Library Services', status: 'active' }}
+        />
       </PreferencesProvider>
     );
     await act(async () => { await Promise.resolve(); });
@@ -315,17 +273,14 @@ describe('B4 Dashboard, Catalog & History UI', () => {
   it('MyCardContainer uses Show card back / Show card front labels and ReserveTitleButton uses Join Waitlist', async () => {
     const { container } = await renderClient(
       <MyCardContainer
-        initialData={{
+        card={{
           fullName: 'Paolo Ian Bautista',
           studentId: 'STU-001',
           cardNumber: 'DEMO-STU-001',
           department: 'BSCS',
           status: 'active',
-          expiryDate: '2027-01-01',
           avatarUrl: null,
-          qrUrl: null,
         }}
-        variant="dashboard"
       />
     );
     await act(async () => { await Promise.resolve(); });
@@ -344,7 +299,7 @@ describe('B4 Dashboard, Catalog & History UI', () => {
     cleanupClients();
 
     const reserveRender = await renderClient(
-      <ReserveTitleButton bookId="bk-wait" isAvailable={false} hasExistingReservation={false} />
+      <ReserveTitleButton bookId="bk-wait" isAvailable={false} />
     );
     expect(reserveRender.container).toHaveTextContent('Join Waitlist');
   });
@@ -364,7 +319,6 @@ describe('B4 Dashboard, Catalog & History UI', () => {
     await act(async () => { await Promise.resolve(); });
 
     const searchInput = container.querySelector('input[type="search"]') as HTMLInputElement;
-    expect(searchInput.className).toContain('[&::-webkit-search-cancel-button]:appearance-none');
     await typeIntoInput(searchInput, 'Dune');
 
     const clearBtn = container.querySelector('button[aria-label="Clear search"]') as HTMLButtonElement;

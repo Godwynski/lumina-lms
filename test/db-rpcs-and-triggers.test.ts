@@ -6,7 +6,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { pg_trgm } from '@electric-sql/pglite/contrib/pg_trgm';
 import { uuid_ossp } from '@electric-sql/pglite/contrib/uuid_ossp';
 import { isValidPolicyValue } from '@/lib/actions/policy-constants';
-import { libraryDate } from '@/lib/copy-acquisition';
+import { libraryDate } from '@/lib/date-range';
 
 const SCHEMA_SQL = fs.readFileSync(
   path.resolve(process.cwd(), 'supabase/schema_clean_install.sql'),

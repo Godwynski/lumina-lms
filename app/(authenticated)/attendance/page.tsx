@@ -1,44 +1,22 @@
-import { Suspense } from "react";
-import AttendanceSkeleton from './loading';
-import { getMe } from "@/lib/auth-helpers";
 import { redirect } from "next/navigation";
-import { AttendanceClient } from "./AttendanceClient";
-import { getAttendanceHistory, getAttendanceHistoryPage } from "@/lib/actions/attendance";
+import { getAttendanceHistoryPage, getMyAttendance } from "@/lib/actions/attendance";
+import { getMe } from "@/lib/auth-helpers";
+import { PersonalAttendance } from "./PersonalAttendance";
+import { StaffAttendance } from "./StaffAttendance";
 
 export const metadata = {
   title: "Attendance Logs",
   description: "View and manage library attendance sessions.",
 };
 
-interface PageProps {
-  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
-}
-
-export default async function AttendancePage({ searchParams }: PageProps) {
+export default async function AttendancePage({ searchParams }: { searchParams: Promise<{ view?: string | string[] }> }) {
   const me = await getMe();
   if (!me) redirect("/");
 
-  // Resolve searchParams since they are dynamic in Next.js 15
-  const resolvedParams = await searchParams;
-  const viewParam = typeof resolvedParams.view === 'string' ? resolvedParams.view : '';
+  // Managers always see everyone's records; library staff who handle attendance see them with ?view=logs.
+  const showsEveryone = me.hasPermission('manage_attendance') && (me.role !== 'library_staff' || (await searchParams).view === 'logs');
 
-  const hasAttendancePerm = me.hasPermission('manage_attendance') && !me.isDeactivatedSA;
-  const isStaff = me.role === 'super_admin' || me.role === 'librarian';
-  const showSystemLogs = hasAttendancePerm && (viewParam === 'logs' || isStaff);
-
-  const systemTodayPromise = showSystemLogs ? getAttendanceHistory(undefined, { range: 'today' }) : undefined;
-  const systemHistoryPromise = showSystemLogs ? getAttendanceHistoryPage({ page: 1 }) : undefined;
-  const personalHistoryPromise = getAttendanceHistory(me.user.id);
-
-  return (
-    <Suspense fallback={<AttendanceSkeleton />}>
-      <AttendanceClient 
-        systemTodayPromise={systemTodayPromise}
-        systemHistoryPromise={systemHistoryPromise}
-        personalHistoryPromise={personalHistoryPromise}
-        isStaff={showSystemLogs}
-        userId={me.user.id}
-      />
-    </Suspense>
-  );
+  return showsEveryone
+    ? <StaffAttendance initialHistory={await getAttendanceHistoryPage({ page: 1 })} />
+    : <PersonalAttendance records={await getMyAttendance()} />;
 }

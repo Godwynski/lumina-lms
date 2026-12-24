@@ -79,7 +79,7 @@ export function InventoryTable({
           return (
             <Badge
               variant="outline"
-              className="whitespace-nowrap rounded-lg px-2.5 py-0.5 text-xs font-semibold bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/30"
+              className="whitespace-nowrap rounded-lg px-2.5 py-0.5 text-xs font-semibold bg-amber-500/10 text-amber-800 border-amber-500/30"
             >
               Archived
             </Badge>

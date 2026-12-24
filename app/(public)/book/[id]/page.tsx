@@ -1,11 +1,11 @@
 import Link from 'next/link';
 import { getPublicBookById } from '@/lib/actions/public-catalog';
-import { ArrowRight, ChevronLeft, MapPin, Hash, Tag } from 'lucide-react';
+import { ArrowRight, BookOpen, ChevronLeft, MapPin, Hash, Tag } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Suspense } from 'react';
 import { getCategoryName } from '@/lib/utils';
-import { PublicBookCover } from '@/components/public/PublicBookCover';
+import { BookCover } from '@/components/common/BookCover';
 
 export const metadata = { title: "Book Details" };
 
@@ -28,7 +28,8 @@ async function PublicBookDetailLoader({ params }: { params: Promise<{ id: string
     <div className="bg-card rounded-2xl shadow-sm border border-border p-6 md:p-8 flex flex-col md:flex-row gap-8">
       <div className="w-full md:w-1/3 flex-shrink-0">
         <div className="relative aspect-[2/3] bg-muted rounded-xl overflow-hidden flex items-center justify-center border border-border/60 shadow-inner">
-          <PublicBookCover src={book.cover_url} title={book.title} />
+          <BookOpen className="h-10 w-10 text-muted-foreground" aria-hidden="true" />
+          <BookCover src={book.cover_url} alt={book.title} sizes="(min-width: 768px) 230px, 100vw" />
         </div>
       </div>
 
@@ -85,7 +86,7 @@ async function PublicBookDetailLoader({ params }: { params: Promise<{ id: string
         )}
 
         <div className="pt-2">
-          <Button asChild className="min-h-11 sm:min-h-0 sm:h-10 w-full sm:w-auto rounded-lg font-semibold">
+          <Button asChild className="w-full sm:w-auto rounded-lg font-semibold">
             <Link href="/">
               Sign in to Reserve
               <ArrowRight className="ml-2 h-4 w-4" />
@@ -103,7 +104,7 @@ export default function PublicBookDetailPage({ params }: { params: Promise<{ id:
       <Button
         asChild
         variant="ghost"
-        className="inline-flex min-h-11 sm:min-h-10 items-center text-muted-foreground hover:text-foreground mb-6 px-2 -ml-2"
+        className="inline-flex min-h-10 items-center text-muted-foreground hover:text-foreground mb-6 px-2 -ml-2"
       >
         <Link href="/">
           <ChevronLeft className="w-4 h-4 mr-1" />

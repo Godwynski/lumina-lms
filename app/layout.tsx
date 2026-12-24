@@ -2,9 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Manrope } from "next/font/google";
 import { Toaster } from "sonner";
 import { SpeedInsights } from "@vercel/speed-insights/next";
-import { AnimationProvider } from "@/components/providers/animation-provider";
 import "./globals.css";
-
 
 const defaultUrl =
   process.env.NEXT_PUBLIC_SITE_URL ||
@@ -59,9 +57,7 @@ export default function RootLayout({
     <html lang="en" className={appSans.variable} suppressHydrationWarning>
       <head />
       <body className={`${appSans.className} antialiased`}>
-        <AnimationProvider>
-          {children}
-        </AnimationProvider>
+        {children}
         <Toaster position="bottom-right" richColors />
         <SpeedInsights />
       </body>

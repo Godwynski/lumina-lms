@@ -7,9 +7,12 @@ import { StudentBookCard } from '@/components/library/StudentBookCard';
 import { isOutOfService } from '@/components/catalog/types';
 import type { Book } from '@/lib/types';
 
-const { publicDetails, adminDetails } = vi.hoisted(() => ({ publicDetails: vi.fn(), adminDetails: vi.fn() }));
+const { publicDetails, adminDetails, cancelReservation, toast } = vi.hoisted(() => ({
+  publicDetails: vi.fn(), adminDetails: vi.fn(), cancelReservation: vi.fn(), toast: { success: vi.fn(), error: vi.fn() },
+}));
+vi.mock('sonner', () => ({ toast }));
 vi.mock('@/lib/actions/catalog', () => ({ getBookPublicDetails: publicDetails, getBookAdminDetails: adminDetails, getCategories: async () => [] }));
-vi.mock('@/lib/actions/reservations', () => ({ cancelReservation: vi.fn() }));
+vi.mock('@/lib/actions/reservations', () => ({ cancelReservation }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('@/lib/supabase/client', () => ({ createClient: () => ({ channel: () => ({ on() { return this; }, subscribe() { return this; } }), removeChannel: vi.fn() }) }));
 
@@ -79,7 +82,10 @@ describe('BookDetailModal (student)', () => {
     expect(header.querySelector('[aria-label="Open full page"]')).toBeNull();
     expect(dialog.querySelector('a[href="/inventory/b"]')).toBeNull();
     expect(dialog.querySelector('[aria-label="Expand dialog"]')).toBeNull();
-    expect(dialog).toHaveTextContent('Copies & acquisition');
+    await vi.waitFor(async () => {
+      await act(async () => {});
+      expect(dialog).toHaveTextContent('Copies & acquisition');
+    });
   });
 
   it('keeps a separate close action in the Inventory dialog', async () => {
@@ -143,6 +149,34 @@ describe('Catalog book page', () => {
   });
 });
 
+describe('Cancelling a reservation', () => {
+  const book = { ...baseBook, available_copies: 0, total_copies: 2 };
+  const held = { ...noHold, hasReservation: true, queuePosition: 2, reservationId: 'hold' };
+  const views = {
+    dialog: () => {
+      publicDetails.mockResolvedValue({ book, availability: held });
+      return <BookDetailModal bookId="b" open variant="student" onOpenChange={vi.fn()} />;
+    },
+    page: () => (
+      <Suspense fallback="Loading">
+        <StudentBookDetailClient id="b" bookPromise={Promise.resolve(book)} availabilityPromise={Promise.resolve(held)} />
+      </Suspense>
+    ),
+  };
+
+  it.each(['dialog', 'page'] as const)('reports a refused cancel as an error in the book %s, not as cancelled', async (view) => {
+    cancelReservation.mockResolvedValue({ success: false, error: 'This hold was already picked up.' });
+    const click = (label: RegExp) => act(async () =>
+      [...document.querySelectorAll('button')].findLast((button) => label.test(button.textContent ?? ''))!.click());
+    await act(async () => root.render(views[view]()));
+    await click(/^Cancel reservation$/i);
+    if (!cancelReservation.mock.calls.length) await click(/yes|cancel reservation/i);
+    expect(cancelReservation).toHaveBeenCalledWith('hold');
+    expect(toast.error.mock.calls.map(([message]) => message)).toEqual(['This hold was already picked up.']);
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+});
+
 describe('isOutOfService', () => {
   it('is true only when nothing is on the shelf or borrowed', () => {
     expect(isOutOfService({ available_copies: 0, total_copies: 1 }, { outOfServiceCount: 1 })).toBe(true);
@@ -154,7 +188,7 @@ describe('isOutOfService', () => {
 });
 
 describe('StudentBookCard', () => {
-  const defaultCover = '/images/default-book-cover.png';
+  const defaultCover = '/images/default-book-cover.webp';
   const remoteCover = 'https://covers.example.test/book.png';
 
   it('labels a title with zero remaining copies as unavailable and hides reservation entry', async () => {
@@ -185,17 +219,15 @@ describe('StudentBookCard', () => {
     expect(image).toHaveAttribute('sizes', '64px');
   }
 
-  it('keeps a valid remote cover lazy and reveals it after loading', async () => {
+  it('loads a remote cover lazily and keeps it when it is a real image', async () => {
     await renderCard(remoteCover);
     const image = el.querySelector('img')!;
     expect(image).toHaveAttribute('src', remoteCover);
     expect(image).toHaveAttribute('alt', 'Cover of Clean Systems');
     expect(image).toHaveAttribute('loading', 'lazy');
-    expect(image).toHaveClass('opacity-0');
 
     await loadCover(image, 300, 450);
     expect(el.querySelector('img')).toHaveAttribute('src', remoteCover);
-    expect(el.querySelector('img')).toHaveClass('opacity-100');
   });
 
   it.each([null, '', '   '])('uses the local default for a missing or blank cover (%j)', async (coverUrl) => {
@@ -206,7 +238,6 @@ describe('StudentBookCard', () => {
 
     await loadCover(image, 300, 450);
     expectDefaultCover(el.querySelector('img')!);
-    expect(el.querySelector('img')).toHaveClass('opacity-100');
   });
 
   it('replaces a broken remote cover with the local default', async () => {
@@ -241,20 +272,18 @@ describe('StudentBookCard', () => {
     await renderCard(replacementCover);
     await loadCover(el.querySelector('img')!, 300, 450);
     expect(el.querySelector('img')).toHaveAttribute('src', replacementCover);
-    expect(el.querySelector('img')).toHaveClass('opacity-100');
   });
 
-  it('waits for a replacement to load when the earlier cover finishes decoding late', async () => {
+  it('keeps the replacement when a blank earlier cover finishes decoding late', async () => {
     await renderCard(remoteCover);
     const image = el.querySelector('img')!;
     const decode = Promise.withResolvers<void>();
     Object.defineProperty(image, 'decode', { value: () => decode.promise });
-    await loadCover(image, 300, 450);
+    await loadCover(image, 1, 1);
 
     const replacementCover = 'https://covers.example.test/replacement.png';
     await renderCard(replacementCover);
     await act(async () => decode.resolve());
     expect(el.querySelector('img')).toHaveAttribute('src', replacementCover);
-    expect(el.querySelector('img')).toHaveClass('opacity-0');
   });
 });

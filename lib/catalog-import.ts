@@ -1,9 +1,12 @@
 import type * as XLSXTypes from "xlsx";
-import { copyAcquisitionSchema, hasCopyAcquisition, type CopyAcquisition } from "@/lib/copy-acquisition";
+import { hasCopyAcquisition, type CopyAcquisition } from "@/lib/copy-acquisition";
+import { copyAcquisitionSchema } from "@/lib/validations/copies";
 import { isIsbnShaped, isValidIsbn } from "@/lib/isbn";
 
 export const MAX_IMPORT_ROWS = 500;
 export const MAX_COPIES_PER_ROW = 50;
+/** QR labels printed at once. */
+export const MAX_LABELS = 200;
 
 export interface ParsedBook {
   title: string;
@@ -197,10 +200,6 @@ export function readImportSheet(XLSX: typeof XLSXTypes, sheet: XLSXTypes.WorkShe
     }
   }
   return { books: parseImportRows(formatted), unused: unusedImportColumns(formatted) };
-}
-
-export function parseImportSheet(XLSX: typeof XLSXTypes, sheet: XLSXTypes.WorkSheet): ParsedBook[] {
-  return readImportSheet(XLSX, sheet).books;
 }
 
 export function filterValidImportBooks(rows: ParsedBook[]): ParsedBook[] {

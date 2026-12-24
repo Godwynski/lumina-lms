@@ -37,7 +37,7 @@ Open [localhost:3000](http://localhost:3000). Camera access requires HTTPS or lo
 | SUPABASE_SERVICE_ROLE_KEY | Privileged server-side operations |
 | CRON_SECRET | Authentication for scheduled maintenance |
 | NEXT_PUBLIC_SITE_URL | Canonical URL used in generated links |
-| NEXT_PUBLIC_CARD_ASSET_BUCKET, NEXT_PUBLIC_SHOW_CARD_ASSET_REFRESH | Library-card storage and optional refresh control |
+| NEXT_PUBLIC_CARD_ASSET_BUCKET | Library-card storage |
 | SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM | Outgoing mail configuration |
 
 Keep privileged keys and passwords in environment configuration. Refer to the template for example values. Set SMTP_PORT explicitly for your provider. The mail implementation falls back to 465 when it is unset.

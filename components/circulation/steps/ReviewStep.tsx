@@ -97,7 +97,7 @@ export function ReviewStep({
                   <Calendar className="h-3.5 w-3.5" />
                   Due date
                 </span>
-                <span className={`font-bold ${isOverdue ? 'text-destructive' : isCheckout ? 'text-primary' : 'text-emerald-700 dark:text-emerald-400'}`}>
+                <span className={`font-bold ${isOverdue ? 'text-destructive' : isCheckout ? 'text-primary' : 'text-emerald-700'}`}>
                   {dueDate}
                 </span>
               </div>
@@ -117,7 +117,7 @@ export function ReviewStep({
 
       <div className="bg-amber-500/5 border border-amber-500/20 rounded-xl p-3 flex items-start gap-3">
          <AlertCircle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
-         <p className="text-xs text-amber-900 dark:text-amber-200 font-medium leading-relaxed">
+         <p className="text-xs text-amber-900 font-medium leading-relaxed">
            Check the copy ID against the label on the book before confirming.
          </p>
       </div>

@@ -3,6 +3,7 @@ import { withAuthApi, apiSuccess, apiError } from "@/lib/api-utils";
 import { normalizeUserRole, UserRole } from "@/lib/auth-helpers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isValidPatronId, PATRON_ID_MESSAGE, UserPatchSchema } from "@/lib/validations/api";
+import { publicErrorMessage } from "@/lib/error-utils";
 import { mapProfileToUser } from "@/lib/utils/mappers";
 import { isValidPhoneNumber, PHONE_NUMBER_MESSAGE } from "@/lib/input-sanitizers";
 
@@ -45,7 +46,7 @@ export const PATCH = withAuthApi(
       .single();
 
     if (profileError) {
-      return apiError(profileError.message, "DATABASE_ERROR", 400);
+      return apiError(publicErrorMessage(profileError), "DATABASE_ERROR", 400);
     }
 
     // Librarian Restriction: Cannot target admins
@@ -65,11 +66,6 @@ export const PATCH = withAuthApi(
       if (roleChange || statusChange) {
         return apiError("You cannot change your own role or status. Transfer super admin ownership instead.", "FORBIDDEN", 403);
       }
-    }
-
-    // Check permissions: Manager roles can edit others, users can edit themselves
-    if (requesterRole !== "super_admin" && requesterRole !== "librarian" && user.id !== id) {
-      return apiError("Forbidden: Insufficient permissions", "FORBIDDEN", 403);
     }
 
     const updates: Record<string, unknown> = {};
@@ -110,27 +106,16 @@ export const PATCH = withAuthApi(
       if (requesterRole === "librarian" && nextRole !== profile.role) {
         return apiError("Librarians are not allowed to assign or change user roles", "FORBIDDEN", 403);
       }
+      // Only the super admin gets this far, so the new one always takes over from them.
       if (nextRole === "super_admin" && profile.role !== "super_admin") {
-        if (requesterRole === "super_admin") {
-          const adminClient = createAdminClient();
-          const { error: transferError } = await adminClient
-            .rpc("transfer_super_admin_ownership", {
-              p_current_admin_id: user.id,
-              p_new_admin_id: id
-            });
-          if (transferError) {
-            return apiError(transferError.message, "DATABASE_ERROR", 400);
-          }
-          transferredOwnership = true;
-        } else {
-          const { count, error: countError } = await supabase
-            .from("profiles")
-            .select("*", { count: "exact", head: true })
-            .eq("role", "super_admin");
-          if (!countError && count && count > 0) {
-            return apiError("Only one super administrator is allowed in the system.", "SUPER_ADMIN_EXISTS", 400);
-          }
+        const { error: transferError } = await createAdminClient().rpc("transfer_super_admin_ownership", {
+          p_current_admin_id: user.id,
+          p_new_admin_id: id,
+        });
+        if (transferError) {
+          return apiError(publicErrorMessage(transferError), "DATABASE_ERROR", 400);
         }
+        transferredOwnership = true;
       }
       if (!transferredOwnership && nextRole) {
         updates.role = nextRole;
@@ -219,7 +204,7 @@ export const PATCH = withAuthApi(
       if ((updateError as { code?: string }).code === "23505" && /student_id/i.test(updateError.message ?? "")) {
         return apiError("That patron ID is already used by another account.", "DUPLICATE_PATRON_ID", 409);
       }
-      return apiError(updateError.message, "DATABASE_ERROR", 400);
+      return apiError(publicErrorMessage(updateError), "DATABASE_ERROR", 400);
     }
 
     const updated = Array.isArray(rpcUpdated) ? rpcUpdated[0] : rpcUpdated;

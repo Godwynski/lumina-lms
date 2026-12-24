@@ -58,12 +58,8 @@ vi.mock("next/server", async () => {
 
 import { GET as authCallbackGet } from "@/app/(auth)/callback/route";
 import { GET as authConfirmGet } from "@/app/(auth)/confirm/route";
-import { POST as assetsRefreshPost } from "@/app/api/my-card/assets-refresh/route";
 import { GET as assetsStatusGet } from "@/app/api/my-card/assets-status/route";
-import {
-  GET as uiPreferencesGet,
-  PATCH as uiPreferencesPatch,
-} from "@/app/api/ui-preferences/route";
+import { PATCH as uiPreferencesPatch } from "@/app/api/ui-preferences/route";
 import sharp from "sharp";
 import { POST as uploadPost } from "@/app/api/upload/route";
 import { PATCH as usersPatch } from "@/app/api/users/route";
@@ -268,55 +264,18 @@ describe("Auth, Card, Preferences, Upload & User API Routes", () => {
     });
   });
 
-  describe("/api/my-card/assets-refresh & /api/my-card/assets-status", () => {
+  describe("/api/my-card/assets-status", () => {
     it("rejects unauthenticated and archived users", async () => {
       setupAuth(supabase, null);
-      expect(
-        (await assetsRefreshPost(new Request("http://localhost/api/my-card/assets-refresh", { method: "POST" }))).status
-      ).toBe(401);
       expect(
         (await assetsStatusGet(new Request("http://localhost/api/my-card/assets-status"))).status
       ).toBe(401);
 
       setupAuth(supabase, "patron", "ARCHIVED");
       expect(
-        (await assetsRefreshPost(new Request("http://localhost/api/my-card/assets-refresh", { method: "POST" }))).status
-      ).toBe(403);
-      expect(
         (await assetsStatusGet(new Request("http://localhost/api/my-card/assets-status"))).status
       ).toBe(403);
       expect(mockEnsureStaticLibraryCardAssets).not.toHaveBeenCalled();
-    });
-
-    it("POST /assets-refresh forces QR regeneration and handles thrown errors", async () => {
-      setupAuth(supabase, "patron", "ACTIVE", "stu-1", {
-        avatar_url: "https://example.com/avatar.jpg",
-      });
-      mockEnsureStaticLibraryCardAssets.mockResolvedValueOnce({
-        studentId: "STU-20230001",
-        qrUrl: "https://signed/qr.png",
-        profileUrl: "https://public/card.webp",
-      });
-
-      const okRes = await assetsRefreshPost(
-        new Request("http://localhost/api/my-card/assets-refresh", { method: "POST" })
-      );
-      expect(okRes.status).toBe(200);
-      expect(await okRes.json()).toEqual({
-        ok: true,
-        student_id: "STU-20230001",
-        qr_url: "https://signed/qr.png",
-        profile_url: "https://public/card.webp",
-      });
-      expect(mockEnsureStaticLibraryCardAssets).toHaveBeenCalledWith(
-        expect.objectContaining({ userId: "stu-1", forceQrRegeneration: true })
-      );
-
-      mockEnsureStaticLibraryCardAssets.mockRejectedValueOnce(new Error("Bucket error"));
-      const errRes = await assetsRefreshPost(
-        new Request("http://localhost/api/my-card/assets-refresh", { method: "POST" })
-      );
-      expect(errRes.status).toBe(500);
     });
 
     it("GET /assets-status returns readiness flags and refuses a session token with no user id", async () => {
@@ -360,41 +319,22 @@ describe("Auth, Card, Preferences, Upload & User API Routes", () => {
     });
   });
 
-  describe("GET & PATCH /api/ui-preferences", () => {
+  describe("PATCH /api/ui-preferences", () => {
     it("returns 401 when unauthenticated", async () => {
       setupAuth(supabase, null);
-      expect((await uiPreferencesGet(new Request("http://localhost/api/ui-preferences"))).status).toBe(401);
       expect(
         (
           await uiPreferencesPatch(
             new Request("http://localhost/api/ui-preferences", {
               method: "PATCH",
-              body: JSON.stringify({ theme: "dark" }),
+              body: JSON.stringify({ catalogView: "cards" }),
             })
           )
         ).status
       ).toBe(401);
     });
 
-    it("GET returns existing preferences, defaults to {}, and returns 500 on DB error", async () => {
-      setupAuth(supabase, "patron", "ACTIVE", "u-1");
-
-      supabase.setTableResponse("ui_preferences", { preferences: { sidebarCollapsed: true } });
-      const okRes = await uiPreferencesGet(new Request("http://localhost/api/ui-preferences"));
-      expect(okRes.status).toBe(200);
-      expect(await okRes.json()).toEqual({ ok: true, preferences: { sidebarCollapsed: true } });
-
-      supabase.setTableResponse("ui_preferences", null);
-      const emptyRes = await uiPreferencesGet(new Request("http://localhost/api/ui-preferences"));
-      expect(emptyRes.status).toBe(200);
-      expect(await emptyRes.json()).toEqual({ ok: true, preferences: {} });
-
-      supabase.setTableResponse("ui_preferences", null, { message: "Pref query failed" });
-      const errRes = await uiPreferencesGet(new Request("http://localhost/api/ui-preferences"));
-      expect(errRes.status).toBe(500);
-    });
-
-    it("PATCH validates JSON/payload, deep-merges readProgress, upserts, and handles DB error", async () => {
+    it("validates the payload, keeps the choices it was not sent, and handles a DB error", async () => {
       setupAuth(supabase, "patron", "ACTIVE", "u-1");
 
       expect(
@@ -414,39 +354,24 @@ describe("Auth, Card, Preferences, Upload & User API Routes", () => {
       ).toBe(400);
 
       supabase.setTableResponse("ui_preferences", {
-        preferences: { theme: "light", readProgress: { bookA: 40 } },
+        preferences: { inventoryView: "cards", catalogView: "table" },
       });
 
       const okRes = await uiPreferencesPatch(
         new Request("http://localhost/api/ui-preferences", {
           method: "PATCH",
-          body: JSON.stringify({
-            theme: "dark",
-            inventoryView: "table",
-            catalogView: "table",
-            readProgress: { bookB: 80 },
-          }),
+          body: JSON.stringify({ inventoryView: "table" }),
         })
       );
       expect(okRes.status).toBe(200);
       expect(await okRes.json()).toEqual({
         ok: true,
-        preferences: {
-          theme: "dark",
-          inventoryView: "table",
-          catalogView: "table",
-          readProgress: { bookA: 40, bookB: 80 },
-        },
+        preferences: { inventoryView: "table", catalogView: "table" },
       });
       expect(supabase.getTableBuilder("ui_preferences").upsert).toHaveBeenCalledWith(
         {
           user_id: "u-1",
-          preferences: {
-            theme: "dark",
-            inventoryView: "table",
-            catalogView: "table",
-            readProgress: { bookA: 40, bookB: 80 },
-          },
+          preferences: { inventoryView: "table", catalogView: "table" },
         },
         { onConflict: "user_id" }
       );
@@ -455,7 +380,7 @@ describe("Auth, Card, Preferences, Upload & User API Routes", () => {
       const errRes = await uiPreferencesPatch(
         new Request("http://localhost/api/ui-preferences", {
           method: "PATCH",
-          body: JSON.stringify({ theme: "dark" }),
+          body: JSON.stringify({ catalogView: "cards" }),
         })
       );
       expect(errRes.status).toBe(500);

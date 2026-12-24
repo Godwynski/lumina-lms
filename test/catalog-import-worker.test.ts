@@ -533,8 +533,7 @@ describe('catalog-import-scheduler', () => {
     scheduleCatalogImport(true);
     await mocks.afterCallbacks[0]();
 
-    expect(mocks.revalidateTag).toHaveBeenCalledTimes(3);
-    expect(mocks.revalidateTag).toHaveBeenCalledWith('catalog', { expire: 0 });
+    expect(mocks.revalidateTag).toHaveBeenCalledTimes(2);
     expect(mocks.revalidateTag).toHaveBeenCalledWith('books', { expire: 0 });
     expect(mocks.revalidateTag).toHaveBeenCalledWith('public-books', { expire: 0 });
   });
@@ -568,7 +567,7 @@ describe('catalog-import-scheduler', () => {
     await vi.advanceTimersByTimeAsync(2_000);
     await pending;
 
-    expect(mocks.revalidateTag).toHaveBeenCalledWith('catalog', { expire: 0 });
+    expect(mocks.revalidateTag).toHaveBeenCalledWith('public-books', { expire: 0 });
     expect(fetchMock).toHaveBeenCalledWith(
       'https://lumina.vercel.app/api/catalog/import-jobs/process',
       expect.objectContaining({

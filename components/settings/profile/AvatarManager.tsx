@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { Camera, Loader2 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { createClient } from "@/lib/supabase/client";
+import { loadClient } from "@/lib/supabase/lazy-client";
 import { updateAvatarUrl, removeAvatar } from "@/lib/actions/profile";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -30,7 +30,6 @@ export function AvatarManager({ initialAvatarUrl, fullName }: AvatarManagerProps
   const [isUploading, setIsUploading] = useState(false);
   const [tempImage, setTempImage] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const supabase = createClient();
   const { profile } = usePreferences();
 
   // Use the realtime profile avatar if available, otherwise fallback to initial
@@ -67,13 +66,13 @@ export function AvatarManager({ initialAvatarUrl, fullName }: AvatarManagerProps
     
     try {
       setIsUploading(true);
-      
+
+      const supabase = await loadClient();
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error("Not authenticated");
 
       // 1. Upload the new cropped and resized blob
-      const fileName = `${user.id}/${Date.now()}.jpg`;
-      const filePath = `${fileName}`;
+      const filePath = `${user.id}/${Date.now()}.jpg`;
 
       const { error: uploadError } = await supabase.storage
         .from("avatars")
@@ -90,7 +89,8 @@ export function AvatarManager({ initialAvatarUrl, fullName }: AvatarManagerProps
         .getPublicUrl(filePath);
 
       // 3. Update Profile Table
-      await updateAvatarUrl(publicUrl);
+      const saved = await updateAvatarUrl(publicUrl);
+      if (!saved.success) throw new Error(saved.error);
 
       // Keep card.webp: the server saves the processed profile picture there.
       const { data: existingFiles } = await supabase.storage
@@ -119,8 +119,10 @@ export function AvatarManager({ initialAvatarUrl, fullName }: AvatarManagerProps
     if (!window.confirm("Remove your profile photo?")) return;
     try {
       setIsUploading(true);
-      await removeAvatar();
+      const removed = await removeAvatar();
+      if (!removed.success) throw new Error(removed.error);
       // Delete the uploaded photos; card.webp stays (the server owns it).
+      const supabase = await loadClient();
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
         const { data: files } = await supabase.storage.from("avatars").list(user.id);
@@ -173,7 +175,7 @@ export function AvatarManager({ initialAvatarUrl, fullName }: AvatarManagerProps
           type="button"
           onClick={() => fileInputRef.current?.click()}
           disabled={isUploading}
-          className="text-xs text-primary font-medium hover:underline disabled:opacity-50"
+          className="tap-area text-xs text-primary font-medium hover:underline disabled:opacity-50"
         >
           {isUploading ? "Processing..." : "Click to update photo"}
         </button>
@@ -181,7 +183,7 @@ export function AvatarManager({ initialAvatarUrl, fullName }: AvatarManagerProps
           <button
             type="button"
             onClick={() => void handleRemove()}
-            className="block w-full text-xs text-muted-foreground font-medium hover:text-destructive hover:underline"
+            className="tap-area !mt-3 block w-full text-xs text-muted-foreground font-medium hover:text-destructive hover:underline"
           >
             Remove photo
           </button>

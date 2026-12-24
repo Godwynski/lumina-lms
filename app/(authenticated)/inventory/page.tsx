@@ -1,78 +1,57 @@
-import { getBooks, getCategories } from '@/lib/actions/catalog';
 import { Suspense } from 'react';
+import { redirect } from 'next/navigation';
+import { getBooks, getCategories } from '@/lib/actions/catalog';
 import { getSectionsCached } from '@/lib/actions/public-catalog';
 import { getMe } from '@/lib/auth-helpers';
-import { isStaff } from '@/lib/auth/permissions';
-import { redirect } from 'next/navigation';
 import { LiveActivityTicker } from '@/components/dashboard/LiveActivityTicker';
-import { CatalogContent, CatalogSkeleton } from './CatalogContent';
+import { ModernInventoryClient } from '@/components/inventory/ModernInventoryClient';
 import { parseBookSort } from '@/lib/catalog-sort';
+import { parsePage } from '@/lib/utils';
+import CatalogSkeleton from './loading';
 
 export const metadata = {
   title: 'Inventory',
   description: 'Manage physical book inventory and resources.',
 };
 
-export default function InventoryPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ page?: string; q?: string; stock?: string; categoryId?: string; status?: string; sort?: string; section?: string; shelf?: string }>;
-}) {
+type InventorySearchParams = Promise<{ page?: string; q?: string; categoryId?: string; status?: string; sort?: string; section?: string; shelf?: string }>;
+
+export default function InventoryPage({ searchParams }: { searchParams: InventorySearchParams }) {
   return (
     <>
       <LiveActivityTicker />
       <Suspense fallback={<CatalogSkeleton />}>
-        <InventoryDataWrapper searchParams={searchParams} />
+        <InventoryLoader searchParams={searchParams} />
       </Suspense>
     </>
   );
 }
 
-async function InventoryDataWrapper({
-  searchParams,
-}: {
-  searchParams: Promise<{ page?: string; q?: string; stock?: string; categoryId?: string; status?: string; sort?: string; section?: string; shelf?: string }>;
-}) {
+async function InventoryLoader({ searchParams }: { searchParams: InventorySearchParams }) {
   const me = await getMe();
-  if (!me) {
-    redirect('/');
-  }
-
-  const role = me.role;
-  const hasInventoryAccess = role === 'library_staff'
-    ? me.profile?.permissions?.manage_inventory === true
-    : true;
-
-  const isStaffUser = isStaff(role, me.profile) && hasInventoryAccess;
-
-  if (!isStaffUser) {
-    redirect('/dashboard');
-  }
+  if (!me) redirect('/');
+  if (!me.hasPermission('manage_inventory')) redirect('/dashboard');
 
   const params = await searchParams;
-  const page = parseInt(params.page || '1', 10);
   const q = params.q || '';
-  const stock = params.stock || 'all';
-  const categoryId = params.categoryId || '';
   const status = (params.status?.toUpperCase() as 'ACTIVE' | 'ARCHIVED' | 'ALL') || 'ACTIVE';
-
-  const categoriesPromise = getCategories();
-  const sectionsPromise = getSectionsCached();
   // The Sort dropdown's choice wins; otherwise searches rank by best match.
   const hasQuery = q.trim().length > 0;
   const sort = parseBookSort(params.sort, hasQuery) ?? (hasQuery ? 'relevance' : 'newest');
-  const dataPromise = getBooks(q, categoryId || undefined, page, 12, sort, status, { section: params.section, location: params.shelf });
+
+  const [books, categories, sections] = await Promise.all([
+    getBooks(q, params.categoryId || undefined, parsePage(params.page), 12, sort, status, { section: params.section, location: params.shelf }),
+    getCategories(),
+    getSectionsCached(),
+  ]);
 
   return (
-    <CatalogContent
-      dataPromise={dataPromise}
-      categories={await categoriesPromise}
-      sections={await sectionsPromise}
-      page={page}
-      q={q}
-      stock={stock}
-      categoryId={categoryId}
-      canManage={role === 'super_admin' || role === 'librarian'}
+    <ModernInventoryClient
+      books={books.data}
+      totalItems={books.count}
+      categories={categories}
+      sections={sections}
+      canManage={me.role !== 'library_staff'}
     />
   );
 }

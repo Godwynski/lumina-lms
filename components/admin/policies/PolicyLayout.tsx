@@ -1,568 +1,228 @@
 "use client";
 
-import { use, useMemo, useState, useRef, Suspense, useEffect, startTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useState, type ReactNode } from "react";
+import { AlertTriangle, HelpCircle, History, Megaphone, RefreshCw, ShieldCheck, Tag, Ticket, User, type LucideIcon } from "lucide-react";
+import { toast } from "sonner";
+import { NavigationGuard } from "@/components/layout/NavigationGuard";
 import { useLiveRefresh } from "@/components/providers/RealtimeProvider";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { 
-  ShieldCheck, 
-  History, 
-  Ticket, 
-  HelpCircle, 
-  User, 
-  RefreshCw,
-  Megaphone,
-  Tag,
-  AlertTriangle
-} from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DEFAULT_POLICIES } from "@/lib/actions/policy-constants";
 import { cn } from "@/lib/utils";
-import { PolicyCommitModal } from "../PolicyCommitModal";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import type { Category, PolicySetting } from "@/types/admin";
 import { CategoryManagement } from "../CategoryManagement";
+import { PolicyCommitModal } from "../PolicyCommitModal";
+import { EMPTY_ANNOUNCEMENT, hasAnnouncementText, SystemAnnouncement } from "../system-announcement";
+import { AnnualResetTool, RunMaintenanceTool, TestEmailTool } from "./LifecycleTools";
 import { PolicyField } from "./PolicyField";
-import { AnnualResetTool, RunMaintenanceTool, TestEmailTool } from "../../settings/SettingsShared";
-import { SystemAnnouncement } from "../system-announcement";
+import { usePolicyEdits } from "./use-policy-edits";
 
-import { TooltipProvider } from "@/components/ui/tooltip";
+type SectionId = "circulation" | "reservations" | "identity" | "categories" | "broadcasts" | "support" | "lifecycle";
 
-import { toast } from "sonner";
+const GROUPS: { label: string; sections: { id: SectionId; label: string; icon: LucideIcon; superAdminOnly?: boolean }[] }[] = [
+  { label: "System Core", sections: [
+    { id: "circulation", label: "Circulation", icon: History },
+    { id: "reservations", label: "Reservations", icon: Ticket },
+  ] },
+  { label: "System Data", sections: [
+    { id: "identity", label: "Identity", icon: User },
+    { id: "categories", label: "Categories", icon: Tag },
+  ] },
+  { label: "Communication", sections: [
+    { id: "broadcasts", label: "Broadcasts", icon: Megaphone },
+    { id: "support", label: "Support", icon: HelpCircle },
+  ] },
+  { label: "Operations", sections: [
+    { id: "lifecycle", label: "Lifecycle", icon: RefreshCw, superAdminOnly: true },
+  ] },
+];
 
-const CATEGORY_MAP: Record<string, { label: string; icon: React.ElementType; group: string }> = {
-  circulation: { label: "Circulation", icon: History, group: "System Core" },
-  reservations: { label: "Reservations", icon: Ticket, group: "System Core" },
-  identity: { label: "Identity", icon: User, group: "System Data" },
-  categories: { label: "Categories", icon: Tag, group: "System Data" },
-  broadcasts: { label: "Broadcasts", icon: Megaphone, group: "Communication" },
-  support: { label: "Support", icon: HelpCircle, group: "Communication" },
-  lifecycle: { label: "Lifecycle", icon: RefreshCw, group: "Operations" },
-};
-
-import { PolicySetting, Category } from "@/types/admin";
-
-export function PolicyLayout({
-  settings,
-  canEdit,
-  role,
-  categoriesPromise,
-}: {
-  settings: PolicySetting[];
-  canEdit: boolean;
-  role: string;
-  categoriesPromise: Promise<Category[]> | PromiseLike<Category[]>;
+function Block({ icon: Icon, title, description, badge, children }: {
+  icon: LucideIcon;
+  title: string;
+  description: string;
+  badge?: string;
+  children: ReactNode;
 }) {
-  const router = useRouter();
-  const [activeCategory, setActiveCategory] = useState("circulation");
-  const [isCommitModalOpen, setIsCommitModalOpen] = useState(false);
-  const [pendingCategory, setPendingCategory] = useState<string | null>(null);
+  return (
+    <section className="space-y-4">
+      <div className="flex items-center gap-3">
+        <Icon className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+        <div className="min-w-0 flex-1">
+          <h2 className="text-sm font-semibold text-foreground">{title}</h2>
+          <p className="text-xs leading-relaxed text-muted-foreground">{description}</p>
+        </div>
+        {badge && <Badge variant="secondary" className="shrink-0">{badge}</Badge>}
+      </div>
+      {children}
+    </section>
+  );
+}
 
-  const [announcementDraft, setAnnouncementDraft] = useState<{
-    title: string;
-    content: string;
-    target: "all" | "students";
-  }>({
-    title: "",
-    content: "",
-    target: "students",
-  });
-
-  const isAnnouncementDirty =
-    announcementDraft.title.trim().length > 0 ||
-    announcementDraft.content.trim().length > 0;
-
-  const handleCategoryClick = (categoryId: string) => {
-    if (categoryId === activeCategory) return;
-    const hasUnsavedChanges =
-      (activeCategory === "broadcasts" && isAnnouncementDirty) ||
-      changedKeys.length > 0;
-
-    if (hasUnsavedChanges) {
-      setPendingCategory(categoryId);
-    } else {
-      clearDrafts();
-      setActiveCategory(categoryId);
-    }
-  };
+/** System Configuration: library settings, categories, announcements and, for Super Admins, lifecycle tools. */
+export function PolicyLayout({ settings, role, categories }: {
+  settings: Pick<PolicySetting, "key" | "value">[];
+  role: string;
+  categories: Category[];
+}) {
+  const [section, setSection] = useState<SectionId>("circulation");
+  // The section to open once unsaved work has been discarded.
+  const [nextSection, setNextSection] = useState<SectionId | null>(null);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [announcement, setAnnouncement] = useState(EMPTY_ANNOUNCEMENT);
+  const edits = usePolicyEdits(settings);
+  const { changedKeys, conflictKeys } = edits;
+  const hasDraft = hasAnnouncementText(announcement);
+  const isDirty = changedKeys.length > 0 || hasDraft;
 
   // Live: settings and categories edited elsewhere.
   useLiveRefresh(['system_settings', 'categories']);
 
-  const initialValues = useMemo(() => {
-    const byKey = new Map(settings.map((s) => [s.key, s.value]));
-    const values: Record<string, string> = {};
-    for (const [key, config] of Object.entries(DEFAULT_POLICIES)) {
-      values[key] = byKey.get(key) ?? config.value;
-    }
-    return values;
-  }, [settings]);
-
-  // Only explicit edits live in local state. Untouched fields always follow the
-  // latest server values, so a live refresh can't turn them into rollback edits.
-  // `base` is the server value when the edit started, used to detect conflicts.
-  const [edits, setEdits] = useState<Record<string, { value: string; base: string }>>({});
-  const formData = useMemo(() => {
-    const merged = { ...initialValues };
-    for (const [key, edit] of Object.entries(edits)) merged[key] = edit.value;
-    return merged;
-  }, [initialValues, edits]);
-  // Number fields currently showing an out-of-range draft. Saving is blocked
-  // while any exist. Bumping resetNonce remounts the fields to drop those drafts.
-  const [invalidKeys, setInvalidKeys] = useState<string[]>([]);
-  const [resetNonce, setResetNonce] = useState(0);
-  const clearDrafts = () => {
-    setInvalidKeys([]);
-    setResetNonce((n) => n + 1);
-  };
-  const discardEdits = () => {
-    setEdits({});
-    clearDrafts();
-  };
-  const handleInvalidChange = (key: string, invalid: boolean) =>
-    setInvalidKeys((prev) =>
-      invalid === prev.includes(key) ? prev : invalid ? [...prev, key] : prev.filter((k) => k !== key)
-    );
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (error) {
-      toast.error(error);
-    }
-  }, [error]);
-
-  const changedKeys = Object.keys(DEFAULT_POLICIES).filter((key) => (formData[key] ?? "") !== (initialValues[key] ?? ""));
-  // Edited keys whose server value changed after the local edit began.
-  const conflictKeys = Object.keys(edits).filter((key) => edits[key].base !== initialValues[key]);
-  const isDirty = changedKeys.length > 0 || isAnnouncementDirty;
-
-  useEffect(() => {
-    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (isDirty) {
-        e.preventDefault();
-        e.returnValue = "";
-      }
-    };
-    window.addEventListener("beforeunload", handleBeforeUnload);
-    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, [isDirty]);
-
-  // Defined the full set of categories in order
-  const sidebarItems = useMemo(() => {
-    const items = [
-      { id: "circulation", ...CATEGORY_MAP.circulation },
-      { id: "reservations", ...CATEGORY_MAP.reservations },
-      { id: "identity", ...CATEGORY_MAP.identity },
-      { id: "categories", ...CATEGORY_MAP.categories },
-      { id: "broadcasts", ...CATEGORY_MAP.broadcasts },
-      { id: "support", ...CATEGORY_MAP.support },
-    ];
-
-    if (role === "super_admin") {
-      items.push({ id: "lifecycle", ...CATEGORY_MAP.lifecycle });
-    }
-
-    return items;
-  }, [role]);
-
-  const groupedSidebar = useMemo(() => {
-    const groups: Record<string, typeof sidebarItems> = {};
-    sidebarItems.forEach(item => {
-      if (!groups[item.group]) groups[item.group] = [];
-      groups[item.group].push(item);
-    });
-    return groups;
-  }, [sidebarItems]);
-
-  const handleChange = (key: string, value: string) => {
-    setEdits((prev) => {
-      if (value === initialValues[key]) {
-        const next = { ...prev };
-        delete next[key];
-        return next;
-      }
-      return { ...prev, [key]: { value, base: prev[key]?.base ?? initialValues[key] } };
-    });
-    setError(null);
-  };
-
-  const resolveConflicts = (keep: "mine" | "server") => {
-    setEdits((prev) => {
-      const next = { ...prev };
-      for (const key of conflictKeys) {
-        if (keep === "server") delete next[key];
-        else next[key] = { value: next[key].value, base: initialValues[key] };
-      }
-      return next;
-    });
-  };
-
-  const handleConfirmCommit = async (reason: string) => {
-    if (!canEdit || invalidKeys.length > 0) return;
-    if (conflictKeys.length > 0) {
-      setIsCommitModalOpen(false);
-      toast.error("Another administrator changed a setting you edited. Resolve the conflict first.");
+  const openSection = (id: SectionId) => {
+    if (id === section) return;
+    if (isDirty) {
+      setNextSection(id);
       return;
     }
-
-    setLoading(true);
-    setError(null);
-    setIsCommitModalOpen(false);
-
-    try {
-      for (const key of changedKeys) {
-        const value = formData[key];
-        const description = DEFAULT_POLICIES[key as keyof typeof DEFAULT_POLICIES]?.description;
-
-        const response = await fetch("/api/admin/policy-settings", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ key, value, description, reason }),
-        });
-
-        if (!response.ok) {
-          throw new Error("Failed to save some settings");
-        }
-      }
-
-      setEdits({});
-      startTransition(() => {
-        router.refresh();
-      });
-      toast.success("Changes synchronized");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "An error occurred");
-    } finally {
-      setLoading(false);
-    }
+    edits.discard();
+    setSection(id);
   };
 
-  const activeKeys = Object.keys(DEFAULT_POLICIES).filter(k => DEFAULT_POLICIES[k as keyof typeof DEFAULT_POLICIES].category === activeCategory);
-
-  const navScrollRef = useRef<HTMLDivElement>(null);
-  const [isDragging, setIsDragging] = useState(false);
-  const [dragStartX, setDragStartX] = useState(0);
-  const [dragScrollLeft, setDragScrollLeft] = useState(0);
-
-  const handleMouseDown = (e: React.MouseEvent) => {
-    if (!navScrollRef.current) return;
-    setIsDragging(true);
-    setDragStartX(e.pageX - navScrollRef.current.offsetLeft);
-    setDragScrollLeft(navScrollRef.current.scrollLeft);
+  const discardAndMove = () => {
+    if (!nextSection) return;
+    setAnnouncement(EMPTY_ANNOUNCEMENT);
+    edits.discard();
+    setSection(nextSection);
+    setNextSection(null);
+    toast.success("Changes discarded");
   };
-  const handleMouseLeaveOrUp = () => setIsDragging(false);
-  const handleMouseMove = (e: React.MouseEvent) => {
-    if (!isDragging || !navScrollRef.current) return;
-    e.preventDefault();
-    const x = e.pageX - navScrollRef.current.offsetLeft;
-    const walk = (x - dragStartX) * 1.5;
-    navScrollRef.current.scrollLeft = dragScrollLeft - walk;
-  };
+
+  const fields = Object.keys(DEFAULT_POLICIES).filter((key) => DEFAULT_POLICIES[key].category === section).map((key) => (
+    <PolicyField
+      key={`${key}-${edits.resetCount}`}
+      policyKey={key}
+      value={edits.values[key]}
+      initialValue={edits.saved[key]}
+      onChange={(value) => edits.change(key, value)}
+      onInvalidChange={(invalid) => edits.setInvalid(key, invalid)}
+      disabled={edits.isSaving}
+    />
+  ));
 
   return (
-    <div className={cn("w-full", canEdit && changedKeys.length > 0 && "pb-24 sm:pb-16")}>
+    <div className={cn("grid w-full items-start gap-6 lg:grid-cols-[220px_1fr] lg:gap-8", changedKeys.length > 0 && "pb-32 sm:pb-20")}>
+      <NavigationGuard isDirty={isDirty} />
 
-      <div className="grid gap-8 lg:grid-cols-[220px_1fr] items-start">
-        {/* Mobile & Tablet Category Navigation (wraps cleanly without clipping) */}
-        <div
-          ref={navScrollRef}
-          onWheel={(e) => {
-            if (e.deltaY !== 0) {
-              e.currentTarget.scrollLeft += e.deltaY;
-            }
-          }}
-          onMouseDown={handleMouseDown}
-          onMouseUp={handleMouseLeaveOrUp}
-          onMouseLeave={handleMouseLeaveOrUp}
-          onMouseMove={handleMouseMove}
-          className={cn(
-            "app-toolbar lg:hidden",
-            isDragging ? "cursor-grabbing" : ""
-          )}
-        >
-          <div role="group" aria-label="Policy categories" className="app-toolbar-row">
-            {sidebarItems.map(item => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleCategoryClick(item.id)}
-                className={cn(
-                  "min-h-11 lg:min-h-0 flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-medium transition-all whitespace-nowrap border",
-                  activeCategory === item.id 
-                    ? "bg-primary text-primary-foreground border-primary shadow-sm" 
-                    : "bg-card text-muted-foreground border-border hover:text-foreground hover:border-primary/30"
-                )}
-              >
-                <item.icon size={14} className="shrink-0" />
-                {item.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Desktop Sidebar Navigation */}
-        <aside className="hidden lg:block space-y-6 sticky top-12 max-h-[calc(100vh-4rem)] overflow-y-auto no-scrollbar pr-2">
-          {Object.entries(groupedSidebar).map(([group, items]) => (
-            <div key={group} className="space-y-1.5">
-              <p className="px-3 text-2xs font-semibold text-muted-foreground uppercase tracking-wider">
-                {group}
-              </p>
-              <div className="space-y-0.5">
-                {items.map(item => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => handleCategoryClick(item.id)}
-                    className={cn(
-                      "w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-all group relative",
-                      activeCategory === item.id 
-                        ? "text-primary font-semibold bg-primary/5" 
-                        : "text-muted-foreground hover:text-foreground hover:bg-muted/40"
-                    )}
-                  >
-                    {activeCategory === item.id && (
-                      <div className="absolute left-0 w-1 h-4 bg-primary rounded-r-full" />
-                    )}
-                    <item.icon size={16} className={cn(
-                      "shrink-0 transition-colors",
-                      activeCategory === item.id ? "text-primary" : "text-muted-foreground group-hover:text-foreground"
-                    )} />
-                    <span className="flex-1 text-left">{item.label}</span>
-                  </button>
-                ))}
-              </div>
+      {/* Pills on phones and tablets, a grouped list on desktop. */}
+      <div role="group" aria-label="Policy categories" className="app-toolbar flex flex-wrap gap-2 lg:sticky lg:top-20 lg:block lg:space-y-6 lg:border-0 lg:bg-transparent lg:p-0">
+        {GROUPS.map((group) => {
+          const sections = group.sections.filter((item) => !item.superAdminOnly || role === "super_admin");
+          return sections.length > 0 && (
+            <div key={group.label} className="contents lg:block lg:space-y-0.5">
+              <p className="hidden px-3 pb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground lg:block">{group.label}</p>
+              {sections.map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={section === id}
+                  onClick={() => openSection(id)}
+                  className={cn(
+                    "flex min-h-11 items-center gap-2 rounded-lg border px-3.5 text-xs font-medium transition-colors lg:min-h-9 lg:w-full lg:gap-3 lg:border-transparent lg:px-3 lg:text-sm",
+                    section === id
+                      ? "border-primary bg-primary text-primary-foreground lg:bg-primary/5 lg:font-semibold lg:text-primary"
+                      : "border-border bg-card text-muted-foreground hover:text-foreground lg:bg-transparent lg:hover:bg-muted/40",
+                  )}
+                >
+                  <Icon size={16} className="shrink-0" aria-hidden="true" />
+                  {label}
+                </button>
+              ))}
             </div>
-          ))}
-        </aside>
-
-        {/* ── Content ───────────────────────────────────────────── */}
-        <div className="min-w-0">
-           <div className="max-w-3xl">
-             <TooltipProvider>
-              {activeCategory === "broadcasts" ? (
-                <div className="space-y-10">
-                  <section className="space-y-4">
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-3">
-                        <div className="h-9 w-9 rounded-xl bg-primary/10 flex items-center justify-center border border-primary/20">
-                          <Megaphone className="h-4 w-4 text-primary" />
-                        </div>
-                        <div>
-                          <h2 className="text-sm font-semibold text-foreground">Global Announcement</h2>
-                          <p className="text-xs text-muted-foreground leading-relaxed">Broadcast an immediate notification message to all student dashboards.</p>
-                        </div>
-                      </div>
-                      {isAnnouncementDirty && (
-                        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-400 animate-in zoom-in-95 duration-200">
-                          <AlertTriangle className="h-3.5 w-3.5" />
-                          <span className="text-xs font-medium">Unsaved Draft</span>
-                        </div>
-                      )}
-                    </div>
-                    <div className="p-6 rounded-xl border border-border/60 bg-card shadow-xs">
-                      <SystemAnnouncement
-                        draft={announcementDraft}
-                        onDraftChange={setAnnouncementDraft}
-                        onClearDraft={() =>
-                          setAnnouncementDraft({ title: "", content: "", target: "students" })
-                        }
-                      />
-                    </div>
-                  </section>
-
-                  <section className="space-y-4">
-                    <div className="flex items-center gap-3">
-                      <div className="h-9 w-9 rounded-xl bg-primary/10 flex items-center justify-center border border-primary/20">
-                        <ShieldCheck className="h-4 w-4 text-primary" />
-                      </div>
-                      <div>
-                        <h2 className="text-sm font-semibold text-foreground">Trigger Policies</h2>
-                        <p className="text-xs text-muted-foreground leading-relaxed">Set the rules for automated system alerts and borrowing reminders.</p>
-                      </div>
-                    </div>
-                    <div className="space-y-0">
-                      {activeKeys.map(key => (
-                        <PolicyField 
-                          key={`${key}-${resetNonce}`}
-                          policyKey={key}
-                          value={formData[key]}
-                          initialValue={initialValues[key]}
-                          onChange={(val) => handleChange(key, val)}
-                          onInvalidChange={(invalid) => handleInvalidChange(key, invalid)}
-                          disabled={!canEdit}
-                          loading={loading}
-                        />
-                      ))}
-                    </div>
-                  </section>
-                </div>
-              ) : activeCategory === "categories" ? (
-                <div className="space-y-6">
-                  <Suspense fallback={<div className="h-48 w-full animate-pulse bg-muted/40 rounded-xl" />}>
-                     <CategoryManagementWrapper promise={categoriesPromise} />
-                  </Suspense>
-                </div>
-              ) : activeCategory === "lifecycle" ? (
-                <div className="space-y-6">
-                  <div className="p-6 rounded-xl border border-border/60 bg-card/50">
-                    <AnnualResetTool />
-                  </div>
-                  <div className="p-6 rounded-xl border border-border/60 bg-card/50">
-                    <RunMaintenanceTool />
-                  </div>
-                  <div className="p-6 rounded-xl border border-border/60 bg-card/50">
-                    <TestEmailTool />
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-0">
-                  {activeKeys.map(key => (
-                    <PolicyField 
-                      key={`${key}-${resetNonce}`}
-                      policyKey={key}
-                      value={formData[key]}
-                      initialValue={initialValues[key]}
-                      onChange={(val) => handleChange(key, val)}
-                      onInvalidChange={(invalid) => handleInvalidChange(key, invalid)}
-                      disabled={!canEdit}
-                      loading={loading}
-                    />
-                  ))}
-                </div>
-              )}
-             </TooltipProvider>
-           </div>
-        </div>
-
-
+          );
+        })}
       </div>
 
-      {/* ── Floating Review Bar ───────────────────────────────── */}
-      {canEdit && conflictKeys.length > 0 && (
-        <div role="alert" className="fixed bottom-32 sm:bottom-28 left-1/2 -translate-x-1/2 z-50 px-3 sm:px-4 w-full max-w-md">
-          <div className="rounded-2xl border border-amber-500/30 bg-background/95 p-4 shadow-2xl backdrop-blur-xl space-y-3">
-            <div className="flex items-start gap-2.5">
-              <AlertTriangle className="h-4 w-4 text-amber-600 mt-0.5 shrink-0" aria-hidden="true" />
-              <p className="text-xs text-foreground leading-relaxed">
-                Another administrator changed{" "}
-                <span className="font-semibold">
-                  {conflictKeys
-                    .map((k) => DEFAULT_POLICIES[k as keyof typeof DEFAULT_POLICIES]?.label ?? k)
-                    .join(", ")}
-                </span>{" "}
-                while you were editing. Choose which value to keep.
-              </p>
-            </div>
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" size="sm" className="h-10 sm:h-9" onClick={() => resolveConflicts("server")}>
-                Use their value
-              </Button>
-              <Button size="sm" className="h-10 sm:h-9" onClick={() => resolveConflicts("mine")}>
-                Keep my edit
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
-      {canEdit && changedKeys.length > 0 && (
-        <div className="fixed bottom-4 sm:bottom-8 left-1/2 -translate-x-1/2 z-50 px-3 sm:px-4 w-full max-w-md animate-in slide-in-from-bottom-8 duration-500">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 rounded-xl border border-border bg-background/95 p-3 sm:p-2.5 sm:pl-4 shadow-2xl backdrop-blur-xl">
-             <div className="flex items-center gap-2.5">
-                <div className="h-2 w-2 rounded-full bg-primary shrink-0" />
-                <span className="text-xs font-medium text-foreground">
-                  {changedKeys.length} unsaved changes
-                </span>
-             </div>
-             <div className="flex items-center gap-2 w-full sm:w-auto">
-               <Button
-                  variant="outline"
-                  onClick={() => {
-                    discardEdits();
-                    toast.success("All unsaved changes discarded");
-                  }}
-                  className="h-11 sm:h-9 flex-1 sm:flex-none rounded-lg px-3.5 text-xs font-medium border-border hover:bg-muted/50 transition-all"
-               >
-                  Discard
-               </Button>
-               <Button
-                  onClick={() => setIsCommitModalOpen(true)}
-                  disabled={conflictKeys.length > 0 || invalidKeys.length > 0}
-                  className="h-11 sm:h-9 flex-1 sm:flex-none rounded-lg px-4 text-xs font-semibold shadow-sm active:scale-[0.98] transition-all"
-               >
-                  Review Changes
-               </Button>
-             </div>
-          </div>
-        </div>
-      )}
-      <PolicyCommitModal
-        isOpen={isCommitModalOpen}
-        onClose={() => setIsCommitModalOpen(false)}
-        onConfirm={handleConfirmCommit}
-        changedKeys={changedKeys}
-        initialValues={initialValues}
-        formData={formData}
-        loading={loading}
-      />
-      <Dialog open={pendingCategory !== null} onOpenChange={(open) => { if (!open) setPendingCategory(null); }}>
-        <DialogContent className="sm:max-w-md border border-border bg-background rounded-2xl p-0 overflow-hidden shadow-xl">
-          <div className="p-6 space-y-5">
-            <div className="flex items-center justify-between pr-8">
-              <div className="h-10 w-10 rounded-xl bg-destructive/10 flex items-center justify-center text-destructive border border-destructive/20">
-                <AlertTriangle className="h-5 w-5" />
+      <div className="min-w-0 max-w-3xl">
+        {section === "broadcasts" ? (
+          <div className="space-y-10">
+            <Block icon={Megaphone} title="Global Announcement" description="Broadcast an immediate notification message to all student dashboards." badge={hasDraft ? "Unsaved Draft" : undefined}>
+              <div className="rounded-xl border border-border/60 bg-card p-4 sm:p-6">
+                <SystemAnnouncement draft={announcement} onDraftChange={setAnnouncement} />
               </div>
-              <div className="px-2.5 py-0.5 rounded-lg bg-destructive/10 text-xs font-medium text-destructive border border-destructive/20">
-                Unsaved Changes
-              </div>
-            </div>
-            <DialogHeader className="space-y-1 text-left">
-              <DialogTitle className="text-lg font-bold tracking-tight text-foreground">
-                {activeCategory === "broadcasts" && isAnnouncementDirty
-                  ? "Unsaved Announcement Draft"
-                  : "Unsaved Policy Changes"}
-              </DialogTitle>
-              <DialogDescription className="text-xs text-muted-foreground leading-relaxed font-medium">
-                {activeCategory === "broadcasts" && isAnnouncementDirty
-                  ? "You have unsent announcement text in the broadcast fields. Moving to another section will discard your draft. Do you want to proceed?"
-                  : "You have unsaved changes in the current policy section. Moving to another section will discard these changes. Do you want to proceed?"}
-              </DialogDescription>
-            </DialogHeader>
+            </Block>
+            <Block icon={ShieldCheck} title="Trigger Policies" description="Set the rules for automated system alerts and borrowing reminders.">
+              {fields}
+            </Block>
           </div>
+        ) : section === "categories" ? (
+          <CategoryManagement initialCategories={categories} />
+        ) : section === "lifecycle" ? (
+          <div className="space-y-4">
+            <AnnualResetTool />
+            <RunMaintenanceTool />
+            <TestEmailTool />
+          </div>
+        ) : fields}
+      </div>
 
-          <div className="p-6 pt-0 flex gap-3">
-            <Button
-              variant="outline"
-              onClick={() => setPendingCategory(null)}
-              className="flex-1 h-10 rounded-lg text-sm font-medium border-border hover:bg-muted/40 transition-all"
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={() => {
-                if (pendingCategory) {
-                  if (activeCategory === "broadcasts") {
-                    setAnnouncementDraft({ title: "", content: "", target: "students" });
-                  }
-                  discardEdits();
-                  setActiveCategory(pendingCategory);
-                  setPendingCategory(null);
-                  toast.success("Changes discarded");
-                }
-              }}
-              className="flex-1 h-10 rounded-lg text-sm font-semibold shadow-sm transition-all"
-            >
-              Discard & Move
-            </Button>
+      {changedKeys.length > 0 && (
+        <div className="fixed inset-x-0 bottom-4 z-50 mx-auto w-full max-w-md space-y-2 px-3 sm:bottom-8 sm:px-4">
+          {conflictKeys.length > 0 && (
+            <div role="alert" className="space-y-3 rounded-xl border border-amber-500/40 bg-background p-4 shadow-xl">
+              <p className="flex items-start gap-2.5 text-xs leading-relaxed text-foreground">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+                <span>
+                  Another administrator changed <strong>{conflictKeys.map((key) => DEFAULT_POLICIES[key].label).join(", ")}</strong> while you were editing. Choose which value to keep.
+                </span>
+              </p>
+              <div className="flex justify-end gap-2">
+                <Button variant="outline" size="sm" onClick={() => edits.resolveConflicts("server")}>Use their value</Button>
+                <Button size="sm" onClick={() => edits.resolveConflicts("mine")}>Keep my edit</Button>
+              </div>
+            </div>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-background p-2.5 pl-4 shadow-xl">
+            <span className="text-xs font-medium text-foreground">
+              {changedKeys.length} unsaved {changedKeys.length === 1 ? "change" : "changes"}
+            </span>
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="sm" disabled={edits.isSaving} onClick={() => { edits.discard(); toast.success("All unsaved changes discarded"); }}>Discard</Button>
+              <Button size="sm" disabled={edits.isSaving || conflictKeys.length > 0 || !edits.isValid} onClick={() => setReviewOpen(true)}>
+                {edits.isSaving ? "Saving..." : "Review Changes"}
+              </Button>
+            </div>
           </div>
+        </div>
+      )}
+
+      <PolicyCommitModal
+        // A conflict that arrives during the review closes it; it has to be settled first.
+        isOpen={reviewOpen && conflictKeys.length === 0}
+        onClose={() => setReviewOpen(false)}
+        onConfirm={(reason) => { setReviewOpen(false); void edits.save(reason); }}
+        changedKeys={changedKeys}
+        initialValues={edits.saved}
+        formData={edits.values}
+        loading={edits.isSaving}
+      />
+
+      <Dialog open={nextSection !== null} onOpenChange={(open) => { if (!open) setNextSection(null); }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{hasDraft ? "Unsaved Announcement Draft" : "Unsaved Policy Changes"}</DialogTitle>
+            <DialogDescription>
+              {hasDraft
+                ? "Your announcement has not been sent. Moving to another section will discard it."
+                : "Moving to another section will discard your unsaved changes."}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setNextSection(null)}>Cancel</Button>
+            <Button variant="destructive" onClick={discardAndMove}>Discard &amp; Move</Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
   );
 }
-
-function CategoryManagementWrapper({ promise }: { promise: Promise<Category[]> | PromiseLike<Category[]> }) {
-  const categories = use(promise);
-  return <CategoryManagement initialCategories={Array.isArray(categories) ? categories : []} />;
-}
-
-

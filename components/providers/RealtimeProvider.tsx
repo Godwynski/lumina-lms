@@ -2,7 +2,7 @@
 
 import { createContext, startTransition, useContext, useEffect, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+import { loadClient } from "@/lib/supabase/lazy-client";
 import { createCoalescedRunner } from "@/lib/coalesced-runner";
 
 /**
@@ -52,30 +52,39 @@ export function RealtimeProvider({
   }, [router]);
 
   useEffect(() => {
-    const supabase = createClient();
     const emit = (change: LiveChange) => {
       for (const entry of listeners.current) {
         if (change.op === "RESYNC" || entry.tables.has(change.table)) entry.listener(change);
       }
     };
     const userTopic = `lumina:user:${userId}`;
-    const channels = liveTopics(userId, isStaff).map((topic) => {
-      let joined = false;
-      return supabase
-        .channel(topic, { config: { private: true } })
-        .on("broadcast", { event: "*" }, ({ event, payload }) => {
-          const body = (payload ?? {}) as { op?: LiveOp; rows?: LiveRow[] };
-          emit({ table: event, op: body.op ?? "UPDATE", rows: Array.isArray(body.rows) ? body.rows : [] });
-        })
-        .subscribe((status) => {
-          // All topics share one socket, so the user topic alone reports (re)joins.
-          if (status !== "SUBSCRIBED" || topic !== userTopic) return;
-          emit({ table: "*", op: "RESYNC", rows: [], initial: !joined });
-          joined = true;
-        });
+    let stop = () => {};
+    let stopped = false;
+    // Offline: the page still works, only live updates are missing.
+    void loadClient().catch(() => null).then((supabase) => {
+      if (!supabase || stopped) return;
+      const channels = liveTopics(userId, isStaff).map((topic) => {
+        let joined = false;
+        return supabase
+          .channel(topic, { config: { private: true } })
+          .on("broadcast", { event: "*" }, ({ event, payload }) => {
+            const body = (payload ?? {}) as { op?: LiveOp; rows?: LiveRow[] };
+            emit({ table: event, op: body.op ?? "UPDATE", rows: Array.isArray(body.rows) ? body.rows : [] });
+          })
+          .subscribe((status) => {
+            // All topics share one socket, so the user topic alone reports (re)joins.
+            if (status !== "SUBSCRIBED" || topic !== userTopic) return;
+            emit({ table: "*", op: "RESYNC", rows: [], initial: !joined });
+            joined = true;
+          });
+      });
+      stop = () => {
+        for (const channel of channels) void supabase.removeChannel(channel);
+      };
     });
     return () => {
-      for (const channel of channels) void supabase.removeChannel(channel);
+      stopped = true;
+      stop();
     };
   }, [userId, isStaff]);
 

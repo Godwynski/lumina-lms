@@ -6,7 +6,7 @@ import { cleanupClients, clickElement, pressKey, renderClient, selectOption, typ
 
 const actions = vi.hoisted(() => ({
   batchImportBooks: vi.fn(), previewBatchImport: vi.fn(), getSavedRegisterCopies: vi.fn(), importRegisterBatch: vi.fn(),
-  getLabelsByAccession: vi.fn(), getLabelsForSelection: vi.fn(), getBooksForExport: vi.fn(), getCopyRecordsForExport: vi.fn(),
+  getLabelsForCopies: vi.fn(), getLabelsForSelection: vi.fn(), getBooksForExport: vi.fn(), getCopyRecordsForExport: vi.fn(),
 }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }));
 const task = vi.hoisted(() => ({ isISBNProcessing: false, isbnProgress: { current: 0, total: 0, currentIsbn: '' }, isbnLogs: [], startISBNLookup: vi.fn(), refreshJobs: vi.fn(), clearTask: vi.fn() }));
@@ -36,6 +36,8 @@ const stat = (label: string) => Array.from(document.querySelectorAll('dt')).find
 
 async function open(...path: string[]) {
   await renderClient(<BatchOperationsDialog open onOpenChange={onOpenChange} filters={{ query: 'x', status: 'ACTIVE' }} filterSummary="Status: Visible" onReport={onReport} onCatalogChange={onCatalogChange} />);
+  // The import form loads on demand.
+  await vi.waitFor(async () => { await settle(0); expect(document.querySelector('input[aria-label^="Choose JSON"]')).not.toBeNull(); });
   for (const label of path) await go(label);
   await settle();
 }
@@ -56,7 +58,7 @@ beforeEach(() => {
   task.isISBNProcessing = false;
   downloads = [];
   let last: Blob;
-  vi.stubGlobal('URL', { ...URL, createObjectURL: (blob: Blob) => { last = blob; return 'blob:x'; }, revokeObjectURL: vi.fn() });
+  vi.stubGlobal('URL', Object.assign(class extends URL {}, { createObjectURL: (blob: Blob) => { last = blob; return 'blob:x'; }, revokeObjectURL: vi.fn() }));
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { downloads.push({ name: this.download, blob: last }); });
 });
 afterEach(() => { cleanupClients(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -189,10 +191,10 @@ describe('Import file', () => {
     expect(downloads[0].name).toBe('rows_not_imported.csv');
     expect((await readBlob(downloads[0].blob)).replace('﻿', '').split('\n')).toEqual([
       'Row,Title,Author,ISBN,Reason', '3,Old,B,,Already in the catalog', '4,,C,,No title']);
-    actions.getLabelsByAccession.mockResolvedValue({ success: true, labels: [] });
+    actions.getLabelsForCopies.mockResolvedValue({ success: true, labels: [] });
     await clickElement(button('Print QR labels for these copies'));
     await clickElement(button('Preview labels'));
-    expect(actions.getLabelsByAccession).toHaveBeenLastCalledWith('ACC-1', 'ACC-52', copyIds);
+    expect(actions.getLabelsForCopies).toHaveBeenLastCalledWith(copyIds);
     await typeIntoInput(document.querySelector<HTMLTextAreaElement>('#qr-accession-selection'), 'ACC-1-ACC-60');
     actions.getLabelsForSelection.mockResolvedValue({ success: true, labels: [] });
     await clickElement(button('Preview labels'));

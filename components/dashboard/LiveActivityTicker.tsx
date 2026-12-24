@@ -3,15 +3,13 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useLiveChanges } from '@/components/providers/RealtimeProvider';
 import { getBookCopyTitle } from '@/lib/actions/dashboard';
-import { AnimatePresence, m } from 'framer-motion';
 import { Zap, BookOpen, History, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 interface LibraryEvent {
   id: string;
-  type: 'borrow' | 'return' | 'book_add' | 'user_add';
+  type: 'borrow' | 'return' | 'book_add';
   title: string;
-  timestamp: string;
 }
 
 interface ToastItemProps {
@@ -28,15 +26,7 @@ function ToastItem({ event, onDismiss }: ToastItemProps) {
   }, [event.id, onDismiss]);
 
   return (
-    <m.div
-      initial={{ opacity: 0, x: 50, scale: 0.9 }}
-      animate={{ opacity: 1, x: 0, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.8, filter: 'blur(4px)' }}
-      className={cn(
-        "flex items-center gap-3 p-3 rounded-2xl border backdrop-blur-md shadow-lg pointer-events-auto",
-        "bg-background/80 border-border/50 shadow-primary/5"
-      )}
-    >
+    <div className="pointer-events-auto flex items-center gap-3 rounded-2xl border border-border/50 bg-background/95 p-3 shadow-lg animate-in fade-in-0 slide-in-from-right-10 duration-300">
       <div className={cn(
         "p-2 rounded-xl text-white shrink-0",
         event.type === 'borrow' ? "bg-primary" : 
@@ -60,7 +50,7 @@ function ToastItem({ event, onDismiss }: ToastItemProps) {
       >
         <X size={14} />
       </button>
-    </m.div>
+    </div>
   );
 }
 
@@ -85,7 +75,6 @@ export function LiveActivityTicker() {
         id: String(row.id),
         type: 'book_add' as const,
         title: String(row.title ?? 'New title'),
-        timestamp: new Date().toISOString(),
       })));
       return;
     }
@@ -93,7 +82,6 @@ export function LiveActivityTicker() {
       id: String(row.id),
       type: (row.status === 'RETURNED' ? 'return' : 'borrow') as LibraryEvent['type'],
       title: await getBookCopyTitle(String(row.book_copy_id)),
-      timestamp: new Date().toISOString(),
     }))).then(addEvents, () => undefined);
   });
 
@@ -103,11 +91,9 @@ export function LiveActivityTicker() {
       aria-live="polite"
       className="flex flex-col gap-2 overflow-hidden pointer-events-none fixed bottom-4 right-4 z-50 p-4 md:p-0 w-full max-w-[calc(100vw-2rem)] md:max-w-xs"
     >
-      <AnimatePresence initial={false}>
-        {events.map((event) => (
-          <ToastItem key={event.id} event={event} onDismiss={handleDismiss} />
-        ))}
-      </AnimatePresence>
+      {events.map((event) => (
+        <ToastItem key={event.id} event={event} onDismiss={handleDismiss} />
+      ))}
     </div>
   );
 }

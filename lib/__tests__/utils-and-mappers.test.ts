@@ -7,8 +7,13 @@ import {
   formatDisplayDate,
   formatDisplayTime,
   getCategoryName,
+  fileStamp,
+  parsePage,
   safeNextPath,
+  timeAgo,
 } from '@/lib/utils';
+import { computeOverdueFine, parseFineRate } from '@/lib/fines';
+import { isUuid } from '@/lib/identifiers';
 import { mapProfileToUser } from '@/lib/utils/mappers';
 import { bustAvatarCache } from '@/lib/utils/avatar-cache';
 import { compressImage, getCroppedImg, hasImageSignature, validateImageFile } from '@/lib/image-utils';
@@ -35,11 +40,57 @@ describe('lib/utils', () => {
     });
   });
 
+  describe('parsePage', () => {
+    it('reads a page number and treats anything else as the first page', () => {
+      expect(parsePage('3')).toBe(3);
+      for (const bad of [undefined, null, '', 'abc', '0', '-2', '1.5', '2x', 'Infinity', '1e999']) expect(parsePage(bad)).toBe(1);
+    });
+  });
+
+  describe('isUuid', () => {
+    it('accepts only a complete UUID', () => {
+      expect(isUuid('3F2504E0-4F89-41D3-9A0C-0305E82C3301')).toBe(true);
+      for (const bad of ['', '123', '3f2504e0-4f89-41d3-9a0c-0305e82c330', '3f2504e0-4f89-41d3-9a0c-0305e82c3301 ', '3f2504e04f8941d39a0c0305e82c3301']) expect(isUuid(bad)).toBe(false);
+    });
+  });
+
+  describe('parseFineRate', () => {
+    it('uses the saved rate, keeps a rate of 0, and falls back to 5 for a missing or broken value', () => {
+      expect(parseFineRate('7.5')).toBe(7.5);
+      expect(parseFineRate('0')).toBe(0);
+      for (const bad of [undefined, null, '', 'free', 'Infinity']) expect(parseFineRate(bad)).toBe(5);
+      const twoDaysLate = { due_date: new Date(Date.now() - 2 * 86_400_000).toISOString(), returned_at: null, status: 'OVERDUE', fine_amount: null };
+      expect(computeOverdueFine(twoDaysLate, parseFineRate('10'))).toBe(20);
+      expect(computeOverdueFine(twoDaysLate)).toBe(10);
+    });
+  });
+
   describe('toSlug', () => {
     it('transforms strings into lowercase URL slugs', () => {
       expect(toSlug('  Computer Science & Engineering!  ')).toBe('computer-science-engineering');
       expect(toSlug('---Hello   World---')).toBe('hello-world');
       expect(toSlug('BSIT 2026')).toBe('bsit-2026');
+    });
+  });
+
+  describe('timeAgo', () => {
+    it.each([
+      [0, 'just now'], [59, 'just now'], [60, '1 minute ago'], [3_599, '59 minutes ago'], [7_200, '2 hours ago'],
+      [86_400, 'yesterday'], [6 * 86_400, '6 days ago'], [60 * 86_400, '2 months ago'], [800 * 86_400, '2 years ago'], [-7_200, 'in 2 hours'],
+    ])('describes %i seconds ago as "%s"', (seconds, words) => {
+      vi.useFakeTimers({ now: new Date('2026-12-23T00:00:00Z') });
+      expect(timeAgo(new Date(Date.now() - seconds * 1000).toISOString())).toBe(words);
+      vi.useRealTimers();
+    });
+
+    it('returns an em-dash for a date it cannot read', () => expect(timeAgo('soon')).toBe('—'));
+  });
+
+  describe('library calendar', () => {
+    it('uses the Manila day whatever the server time zone is', () => {
+      // 16:30 UTC is already the next day in Manila.
+      expect(formatDisplayDate('2026-12-22T16:30:00Z')).toBe('Dec 23, 2026');
+      expect(fileStamp(new Date('2026-12-22T16:30:00Z'))).toBe('20261223_0030');
     });
   });
 

@@ -2,16 +2,8 @@
 
 import { User, Bookmark, CheckCircle2, AlertTriangle, ShieldAlert } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { isBlocked, type BorrowingBlock } from '@/lib/borrowing-eligibility';
 
-export interface BorrowingBlock {
-  overdueCount: number;
-  receivableTotal: number;
-}
-
-export function hasBorrowingBlock(block?: BorrowingBlock | null): boolean {
-  if (!block) return false;
-  return block.overdueCount > 0 || block.receivableTotal > 0;
-}
 
 export interface ActiveStudent {
   cardNumber: string;
@@ -22,7 +14,7 @@ export interface ActiveStudent {
   block?: BorrowingBlock;
 }
 
-export interface MemberPreviewProps {
+interface MemberPreviewProps {
   student: ActiveStudent;
   overrideReason?: string | null;
 }
@@ -31,10 +23,10 @@ export interface MemberPreviewProps {
  * Reusable preview card displaying verified member/student identity in circulation workflows.
  */
 export function MemberPreview({ student, overrideReason }: MemberPreviewProps) {
-  const isBlocked = hasBorrowingBlock(student.block);
-  const isOverridden = isBlocked && Boolean(overrideReason);
+  const blocked = isBlocked(student.block);
+  const isOverridden = blocked && Boolean(overrideReason);
 
-  const cardTone = !isBlocked
+  const cardTone = !blocked
     ? 'bg-primary/5 border-primary/10'
     : isOverridden
       ? 'bg-amber-500/5 border-amber-500/30'
@@ -54,11 +46,11 @@ export function MemberPreview({ student, overrideReason }: MemberPreviewProps) {
             <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[11px] font-bold uppercase tracking-wider">
               {student.status}
             </span>
-            {isBlocked && (
+            {blocked && (
               <span
                 className={`px-2 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider ${
                   isOverridden
-                    ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                    ? 'bg-amber-500/15 text-amber-700'
                     : 'bg-destructive/15 text-destructive'
                 }`}
               >
@@ -71,16 +63,16 @@ export function MemberPreview({ student, overrideReason }: MemberPreviewProps) {
             {student.studentId}
           </p>
         </div>
-        {!isBlocked ? (
+        {!blocked ? (
           <CheckCircle2 className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
         ) : isOverridden ? (
-          <ShieldAlert className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
+          <ShieldAlert className="h-4 w-4 text-amber-600 shrink-0" aria-hidden="true" />
         ) : (
           <AlertTriangle className="h-4 w-4 text-destructive shrink-0" aria-hidden="true" />
         )}
       </div>
 
-      {isBlocked && student.block && (
+      {blocked && student.block && (
         <div
           role="region"
           aria-label="Borrowing restrictions"
@@ -92,13 +84,13 @@ export function MemberPreview({ student, overrideReason }: MemberPreviewProps) {
         >
           <div className="flex items-center gap-2">
             {isOverridden ? (
-              <ShieldAlert className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" aria-hidden="true" />
+              <ShieldAlert className="h-4 w-4 text-amber-600 shrink-0" aria-hidden="true" />
             ) : (
               <AlertTriangle className="h-4 w-4 text-destructive shrink-0" aria-hidden="true" />
             )}
             <p
               className={`text-xs font-bold uppercase tracking-wider ${
-                isOverridden ? 'text-amber-800 dark:text-amber-200' : 'text-destructive'
+                isOverridden ? 'text-amber-800' : 'text-destructive'
               }`}
             >
               {isOverridden ? 'Borrowing Block Overridden' : 'Borrowing Restricted'}

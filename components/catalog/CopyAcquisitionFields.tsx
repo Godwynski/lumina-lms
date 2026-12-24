@@ -6,7 +6,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useFieldControlId } from '@/components/ui/field-context';
 import { FieldGroup } from '@/components/common/FieldGroup';
-import { libraryDate, type CopyAcquisition } from '@/lib/copy-acquisition';
+import type { CopyAcquisition } from '@/lib/copy-acquisition';
+import { libraryDate } from '@/lib/date-range';
 import { cn } from '@/lib/utils';
 import {
   blockNonDecimalKeys,

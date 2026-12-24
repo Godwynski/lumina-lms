@@ -1,85 +1,79 @@
-import { getDashboardStats } from "@/lib/actions/dashboard";
+import type { User } from "@supabase/supabase-js";
+import { getDashboardStats, getMyCurrentBorrows } from "@/lib/actions/dashboard";
 import { getMyReservations } from "@/lib/actions/reservations";
-
-import { DashboardClient } from "@/components/dashboard/DashboardClient";
+import { DEFAULT_STUDENT_FAQS } from "@/lib/actions/policy-constants";
 import { getMe } from "@/lib/auth-helpers";
-import { Reservation, ProfileData } from "@/lib/types";
+import { resolveStudentId } from "@/lib/library-card-assets";
+import { logger } from "@/lib/logger";
+import type { ProfileData, Reservation } from "@/lib/types";
+import { getRoleLabel } from "@/components/common/RoleBadge";
+import type { LibraryCard } from "@/components/library/DigitalCard";
+import { PersonalDashboard } from "./PersonalDashboard";
+import { StaffDashboard } from "./StaffDashboard";
 
-export async function DashboardContent({ 
-  searchParams 
-}: { 
-  searchParams: Promise<{ 
-    page?: string; 
-    q?: string; 
-    stock?: string; 
-    categoryId?: string; 
-    sort?: string; 
-    view?: string;
-    status?: string;
-  }> 
-}) {
+type CardRow = { card_number: string; status: string } | null;
+
+function toLibraryCard(user: User, profile: ProfileData, card: CardRow): LibraryCard {
+  return {
+    fullName: profile.full_name || getRoleLabel("patron"),
+    studentId: resolveStudentId({ studentId: profile.student_id, fallbackEmail: user.email, userId: user.id, role: profile.role }) || "N/A",
+    cardNumber: card?.card_number || "Pending assignment",
+    department: profile.department || "General",
+    status: (card?.status || profile.status || "pending").toLowerCase() as LibraryCard["status"],
+    avatarUrl: profile.avatar_url,
+    address: profile.address || undefined,
+    phone: profile.phone || undefined,
+    roleLabel: getRoleLabel(profile.role),
+  };
+}
+
+function parseFaqs(value?: string | null): typeof DEFAULT_STUDENT_FAQS {
+  if (!value) return DEFAULT_STUDENT_FAQS;
+  try {
+    return JSON.parse(value);
+  } catch (error) {
+    logger.error("dashboard", "Saved FAQs are not valid JSON", undefined, error);
+    return DEFAULT_STUDENT_FAQS;
+  }
+}
+
+export async function DashboardContent() {
   const me = await getMe();
   if (!me) return null;
-  
-  const { user, role, profile, supabase } = me;
+  const { user, profile, role, isStaff, supabase } = me;
 
-  const faqKeys = ["student_faq_list"];
-
-  const isStudent = role === "patron";
-
-
-
-  // Fire ALL non-blocking promises at once — no sequential awaits
-  const statsPromise = getDashboardStats({ role });
-  
-  const cardPromise = supabase
-        .from("library_cards")
-        .select("card_number, status, expires_at")
-        .eq("user_id", user.id)
-        .maybeSingle();
-
-  const faqPromise = (isStudent || role === "library_staff")
-    ? supabase
-        .from("system_settings")
-        .select("key, value")
-        .in("key", faqKeys)
-    : Promise.resolve({ data: null, error: null });
-
-  const reservationsPromise = (getMyReservations() as unknown as Promise<Reservation[]>);
-
-  const attendancePromise = supabase
-    .from("attendance")
-    .select("id, check_in_at, check_out_at")
+  const cardQuery = supabase
+    .from("library_cards")
+    .select("card_number, status")
     .eq("user_id", user.id)
-    .order("check_in_at", { ascending: false })
-    .limit(5);
+    .maybeSingle();
 
-  // Await only what we need for rendering decisions
-  const [, { data: attendanceLogs }] = await Promise.all([
-    searchParams,
-    attendancePromise
+  if (isStaff && (role === "super_admin" || role === "librarian")) {
+    const [stats, { data: card }] = await Promise.all([getDashboardStats(), cardQuery]);
+    return <StaffDashboard stats={stats} card={toLibraryCard(user, profile, card)} />;
+  }
+
+  const [{ data: card }, borrows, reservations, { data: faqs }, { data: attendanceLogs }] = await Promise.all([
+    cardQuery,
+    getMyCurrentBorrows(),
+    getMyReservations(),
+    supabase.from("system_settings").select("value").eq("key", "student_faq_list").maybeSingle(),
+    supabase
+      .from("attendance")
+      .select("id, check_in_at, check_out_at")
+      .eq("user_id", user.id)
+      .order("check_in_at", { ascending: false })
+      .limit(5),
   ]);
 
-  const activeAttendance = attendanceLogs?.find(a => !a.check_out_at) || null;
-
-
-
-  const preferredView = "student";
-
   return (
-    <DashboardClient 
-      user={user} 
-      role={role} 
-      preferredView={preferredView}
-      statsPromise={statsPromise}
-      profilePromise={Promise.resolve({ data: profile as unknown as ProfileData | null, error: null })}
-      cardPromise={cardPromise as unknown as Promise<{ data: { card_number: string; status: string; expires_at: string } | null }>}
-      faqPromise={faqPromise as unknown as Promise<{ data: { key: string; value: string | null }[] | null }>}
-      reservationsPromise={reservationsPromise}
-      inventoryBooksPromise={Promise.resolve({ data: [], count: 0 })}
-      inventoryCategoriesPromise={Promise.resolve([])}
-      activeAttendance={activeAttendance}
-      attendanceLogs={attendanceLogs || []}
+    <PersonalDashboard
+      card={toLibraryCard(user, profile, card)}
+      deskPermissions={isStaff ? profile.permissions : undefined}
+      borrows={borrows}
+      reservations={reservations as unknown as Reservation[]}
+      attendanceLogs={attendanceLogs ?? []}
+      faqs={parseFaqs(faqs?.value)}
     />
   );
 }

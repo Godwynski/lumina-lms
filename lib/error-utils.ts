@@ -22,3 +22,20 @@ export function isAbortError(error: unknown): boolean {
 
   return false;
 }
+
+export const ACCOUNT_BLOCKED_MESSAGE = 'This account is not active. Please contact the library.';
+
+/**
+ * The part of an error a person may see. Database and network errors carry a code and can name tables
+ * or constraints; only the messages our own SQL raises on purpose (P0001) are written for people.
+ */
+export function publicErrorMessage(error: unknown): string {
+  const { message, code } = (error ?? {}) as { message?: string; code?: unknown };
+  // PGRST116: no such row. 22P02: a malformed record ID that Postgres cannot read as a uuid.
+  if (code === 'PGRST116' || code === '22P02' || /invalid input syntax for type uuid/i.test(message ?? '')) {
+    return 'That record could not be found. Refresh the page and try again.';
+  }
+  if (code === '23505') return 'That value is already used by another record.';
+  if (!message || (typeof code === 'string' && code !== 'P0001')) return 'An unexpected error occurred. Please try again.';
+  return message;
+}

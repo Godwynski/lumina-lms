@@ -38,6 +38,6 @@ it('updates the cover when switching books and falls back on image failure', asy
     await show('second', '/second-cover.png');
     expect(document.querySelector('img[alt="second"]')).toHaveAttribute('src', expect.stringContaining('/second-cover.png'));
     await act(async () => document.querySelector('img[alt="second"]')!.dispatchEvent(new Event('error')));
-    expect(document.querySelector('img[alt="second"]')).toHaveAttribute('src', expect.stringContaining('/images/default-book-cover.png'));
+    expect(document.querySelector('img[alt="second"]')).toHaveAttribute('src', expect.stringContaining(encodeURIComponent('/images/default-book-cover.webp')));
   } finally { act(() => root.unmount()); el.remove(); }
 });

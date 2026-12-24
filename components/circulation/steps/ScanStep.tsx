@@ -1,17 +1,12 @@
 'use client';
 
-import { Camera, QrCode, ScanLine, RefreshCcw, HelpCircle, Loader2, RefreshCw } from 'lucide-react';
+import { Camera, QrCode, ScanLine, RefreshCcw, Loader2, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useScanner } from '@/hooks/use-scanner';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Label, Field } from "@/components/ui/label";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { InfoHint } from "@/components/common/Hint";
 
 interface ScanStepProps {
   title: string;
@@ -79,23 +74,14 @@ export function ScanStep({
           <p className="text-sm text-muted-foreground">{description}</p>
         </div>
 
-        <TooltipProvider>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="Scanning tips" className="h-11 w-11 sm:h-9 sm:w-9 rounded-lg text-muted-foreground shrink-0">
-                <HelpCircle className="h-4 w-4" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="left" className="max-w-xs p-3 bg-card border border-border">
-              <p className="text-xs font-semibold mb-1.5">Scanning tips</p>
-              <ul className="text-xs space-y-1 text-muted-foreground list-disc pl-4">
-                <li>Use a handheld scanner directly into the focused input.</li>
-                <li>Ensure good lighting and hold QR codes steady for the camera.</li>
-                <li>Toggle the camera scanner below if manual entry is inconvenient.</li>
-              </ul>
-            </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
+        <InfoHint label="Scanning tips">
+          <p className="mb-1.5 font-semibold">Scanning tips</p>
+          <ul className="list-disc space-y-1 pl-4">
+            <li>Use a handheld scanner directly into the focused input.</li>
+            <li>Ensure good lighting and hold QR codes steady for the camera.</li>
+            <li>Toggle the camera scanner below if manual entry is inconvenient.</li>
+          </ul>
+        </InfoHint>
       </div>
 
       {/* Primary handheld-scanner / manual input */}
@@ -113,12 +99,12 @@ export function ScanStep({
               value={manualValue}
               onChange={(e) => setManualValue(e.target.value.toUpperCase())}
               placeholder={placeholder}
-              className="min-w-0 flex-1 h-11 sm:h-10 rounded-lg bg-background font-mono text-sm uppercase placeholder:normal-case placeholder:font-sans"
+              className="min-w-0 flex-1 rounded-lg bg-background font-mono text-sm uppercase placeholder:normal-case"
             />
             <Button
               type="submit"
               disabled={isProcessing || !manualValue.trim()}
-              className="h-11 sm:h-10 rounded-lg px-6 text-sm font-semibold disabled:opacity-100 disabled:bg-muted disabled:text-muted-foreground disabled:border disabled:border-border"
+              className="rounded-lg px-6 text-sm font-semibold disabled:opacity-100 disabled:bg-muted disabled:text-muted-foreground disabled:border disabled:border-border"
             >
               {isProcessing ? 'Verifying…' : actionLabel}
             </Button>
@@ -154,7 +140,7 @@ export function ScanStep({
               type="button"
               variant="outline"
               size="sm"
-              className="h-11 sm:h-9 rounded-lg px-3.5 text-xs font-semibold shrink-0"
+              className="rounded-lg px-3.5 text-xs font-semibold shrink-0"
               onClick={() => startScanner()}
               disabled={isInitializing}
             >
@@ -219,7 +205,7 @@ export function ScanStep({
                 type="button"
                 variant="destructive"
                 size="sm"
-                className="h-11 sm:h-9 rounded-lg px-4 text-xs font-semibold"
+                className="rounded-lg px-4 text-xs font-semibold"
                 onClick={() => stopCamera()}
               >
                 Stop camera

@@ -382,7 +382,14 @@ describe('B1 Shell, Nav & Tokens', () => {
     expect(mobileSheet).not.toBeNull();
     expect(getGroupLabels(mobileSheet!)).toEqual(['Daily', 'Records']);
 
-    const footer = mobileSheet!.querySelector('[data-sidebar="footer"]');
+    const logo = mobileSheet!.querySelector('[data-sidebar="header"] a[href="/dashboard"]');
+    logo?.addEventListener('click', event => event.preventDefault(), { once: true });
+    await clickElement(logo);
+    const toggle = container.querySelector('[data-sidebar="trigger"]');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await clickElement(toggle);
+
+    const footer = document.body.querySelector('[data-mobile="true"] [data-sidebar="footer"]');
     expect(footer).not.toBeNull();
     expect(footer?.className).not.toContain('hidden');
     expect(footer?.textContent).toContain('Ada Lovelace');
@@ -399,7 +406,7 @@ describe('B1 Shell, Nav & Tokens', () => {
       accountBtn.click();
     });
     expect(container.querySelector('[data-sidebar="trigger"]')).toHaveAttribute('aria-expanded', 'true');
-    const menu = mobileSheet!.querySelector('[role="menu"]');
+    const menu = document.body.querySelector('[data-mobile="true"] [role="menu"]');
     const profileLink = menu?.querySelector('a[href="/profile"]');
     expect(profileLink).toHaveTextContent('My Profile');
     expect(menu?.querySelector('a[href="/security"]')).toBeNull();
@@ -519,6 +526,7 @@ describe('B1 Shell, Nav & Tokens', () => {
       <div>
         <Badge data-testid="test-badge">Active</Badge>
         <Button size="sm">Filter</Button>
+        <Button size="icon" className="h-7 w-7" aria-label="Remove" />
       </div>
     );
 
@@ -527,5 +535,7 @@ describe('B1 Shell, Nav & Tokens', () => {
     expect(badge?.className).toContain('rounded-lg');
     expect(btn?.className).toContain('rounded-lg');
     expect(btn?.className).toContain('h-9');
+    // Small on a computer, still a full 44px target on a phone.
+    expect(container.querySelector('[aria-label="Remove"]')).toHaveClass('h-7', 'w-7', 'max-sm:min-h-11', 'max-sm:min-w-11');
   });
 });

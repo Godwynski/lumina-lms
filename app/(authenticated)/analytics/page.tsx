@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { getDashboardStats } from "@/lib/actions/dashboard";
+import { getCirculationTotals } from "@/lib/actions/dashboard";
 import { getAnalyticsSummary } from "@/lib/actions/analytics";
 import { analyticsDates } from "@/lib/analytics-dates";
 import { getMe } from "@/lib/auth-helpers";
@@ -21,7 +21,7 @@ export default async function AnalyticsPage() {
   if (!getReportDatasets(role, me.profile).length || (role !== 'super_admin' && role !== 'librarian')) redirect('/dashboard');
 
   const initialDates = analyticsDates('30d');
-  const statsPromise = getDashboardStats({ role, scope: 'analytics' });
+  const statsPromise = getCirculationTotals();
   const initialSummaryPromise = getAnalyticsSummary('30d', initialDates).catch(() => null);
   
   return (

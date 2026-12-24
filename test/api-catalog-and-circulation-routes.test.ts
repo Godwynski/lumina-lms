@@ -77,10 +77,7 @@ vi.mock("next/server", async () => {
 });
 
 import { GET as exportCoversGet } from "@/app/api/catalog/export/covers/route";
-import {
-  GET as reservationsGet,
-  POST as reservationsPost,
-} from "@/app/api/circulation/reservations/route";
+import { POST as reservationsPost } from "@/app/api/circulation/reservations/route";
 import { GET as cronGet } from "@/app/api/cron/route";
 import { POST as bulkNotificationsPost } from "@/app/api/notifications/bulk/route";
 import { POST as maintenanceNotificationsPost } from "@/app/api/notifications/maintenance/route";
@@ -280,6 +277,28 @@ describe("Catalog, Circulation, Notifications & Cron API Routes", () => {
       expect(await (await JSZip.loadAsync(await empty.arrayBuffer())).file("cover-index.json")?.async("string")).toBe("{}");
     });
 
+    it("sends the covers it has when slow image hosts use up the time limit", async () => {
+      setupAuth(supabase, "librarian");
+      supabase.setTableResponse("books", Array.from({ length: 25 }, (_, i) => ({ id: `t${i}`, title: `T${i}`, isbn: null, cover_url: `https://cdn.example.com/${i}.png` })));
+      const start = Date.now();
+      let elapsed = 0;
+      const clock = vi.spyOn(Date, "now").mockImplementation(() => start + elapsed);
+      mockFetchImage.mockClear();
+      mockFetchImage.mockImplementation(async () => { await Promise.resolve(); elapsed = 40_000; return { buffer: Buffer.from("png"), contentType: "image/png" }; });
+      try {
+        const res = await exportCoversGet(new Request("http://localhost/api/catalog/export/covers"));
+        expect(res.status).toBe(200);
+        // Ten were already on their way when the time ran out; no other download was started.
+        expect(mockFetchImage).toHaveBeenCalledTimes(10);
+        expect(res.headers.get("X-Covers-Failed")).toBe("15");
+        const files = (await JSZip.loadAsync(await res.arrayBuffer())).files;
+        expect(Object.keys(files).filter((name) => name.endsWith(".png"))).toHaveLength(10);
+      } finally {
+        clock.mockRestore();
+        mockFetchImage.mockReset();
+      }
+    });
+
     it("says so instead of sending an empty archive when every download fails", async () => {
       setupAuth(supabase, "librarian");
       supabase.setTableResponse("books", [{ title: "Broken", isbn: "1", cover_url: "https://cdn.example.com/1.png" }]);
@@ -301,7 +320,7 @@ describe("Catalog, Circulation, Notifications & Cron API Routes", () => {
     });
   });
 
-  describe("POST & GET /api/circulation/reservations", () => {
+  describe("POST /api/circulation/reservations", () => {
     it("returns 401 when unauthenticated and 403 when user is archived", async () => {
       setupAuth(supabase, null);
       expect(
@@ -318,8 +337,8 @@ describe("Catalog, Circulation, Notifications & Cron API Routes", () => {
       setupAuth(supabase, "patron", "ARCHIVED");
       expect(
         (
-          await reservationsGet(
-            new Request("http://localhost/api/circulation/reservations")
+          await reservationsPost(
+            new Request("http://localhost/api/circulation/reservations", { method: "POST", body: JSON.stringify({ bookId: VALID_BOOK_UUID }) })
           )
         ).status
       ).toBe(403);
@@ -374,8 +393,7 @@ describe("Catalog, Circulation, Notifications & Cron API Routes", () => {
         p_book_id: VALID_BOOK_UUID,
         p_target_user_id: OTHER_USER_UUID,
       });
-      expect(mockRevalidateTag).toHaveBeenCalledWith("public-books", "max");
-      expect(mockRevalidateTag).toHaveBeenCalledWith(`book-${VALID_BOOK_UUID}`, "max");
+      expect(mockRevalidateTag).toHaveBeenCalledWith("public-books", { expire: 0 });
       expect(mockRevalidatePath).toHaveBeenCalledWith("/student-catalog", "page");
     });
 
@@ -421,43 +439,6 @@ describe("Catalog, Circulation, Notifications & Cron API Routes", () => {
         })
       );
       expect(res.status).toBe(500);
-    });
-
-    it("GET enforces self-scoping for students, allows staff queries, and handles errors", async () => {
-      setupAuth(supabase, "patron", "ACTIVE", VALID_USER_UUID);
-      const forbiddenRes = await reservationsGet(
-        new Request(`http://localhost/api/circulation/reservations?userId=${OTHER_USER_UUID}`)
-      );
-      expect(forbiddenRes.status).toBe(403);
-
-      supabase.setTableResponse("reservations", [{ id: "r1", status: "ACTIVE" }]);
-      const selfRes = await reservationsGet(
-        new Request(`http://localhost/api/circulation/reservations?bookId=${VALID_BOOK_UUID}`)
-      );
-      expect(selfRes.status).toBe(200);
-      expect(await selfRes.json()).toEqual([{ id: "r1", status: "ACTIVE" }]);
-      expect(supabase.getTableBuilder("reservations").eq).toHaveBeenCalledWith(
-        "user_id",
-        VALID_USER_UUID
-      );
-
-      // Default lists queued and ready holds; ?status narrows; anything else is rejected (P4-CIR-022)
-      expect(supabase.getTableBuilder("reservations").in).toHaveBeenLastCalledWith("status", ["READY", "ACTIVE"]);
-      setupAuth(supabase, "librarian", "ACTIVE", VALID_USER_UUID);
-      supabase.setTableResponse("reservations", [{ id: "r2", status: "READY" }]);
-      const readyRes = await reservationsGet(new Request("http://localhost/api/circulation/reservations?status=ready"));
-      expect(readyRes.status).toBe(200);
-      expect(supabase.getTableBuilder("reservations").in).toHaveBeenLastCalledWith("status", ["READY"]);
-      expect((await reservationsGet(new Request("http://localhost/api/circulation/reservations?status=CANCELLED"))).status).toBe(400);
-      // IDs that are not UUIDs are refused before the database is asked.
-      expect((await reservationsGet(new Request("http://localhost/api/circulation/reservations?bookId=book-1"))).status).toBe(400);
-      expect((await reservationsGet(new Request("http://localhost/api/circulation/reservations?userId=1%20OR%201=1"))).status).toBe(400);
-
-      supabase.setTableResponse("reservations", null, { message: "Query error" });
-      const errRes = await reservationsGet(
-        new Request(`http://localhost/api/circulation/reservations?userId=${OTHER_USER_UUID}`)
-      );
-      expect(errRes.status).toBe(500);
     });
   });
 

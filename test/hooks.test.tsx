@@ -101,7 +101,9 @@ import { useLogout } from '@/hooks/use-logout';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useScanFeedback } from '@/hooks/use-scan-feedback';
 import { useScanner } from '@/hooks/use-scanner';
-import { useSearchParamsLite } from '@/hooks/use-search-params-lite';
+import { useSearchText } from '@/hooks/use-search-text';
+import { useServerList } from '@/hooks/use-server-list';
+import { useUrlFilters } from '@/hooks/use-url-filters';
 
 describe('Custom Hooks Behavioral Suite', () => {
   beforeEach(() => {
@@ -417,26 +419,17 @@ describe('Custom Hooks Behavioral Suite', () => {
       });
       expect(ok).toBe(true);
       expect(api.currentStep).toBe(1);
-      expect(api.isBlocked).toBe(true);
       expect(api.isBlockedPendingOverride).toBe(true);
       expect(mockToastError).toHaveBeenCalledWith(
         'Patron has overdue books or unpaid fines. Borrowing is blocked.'
       );
 
-      // Short override reason is rejected
-      let applied = false;
-      await act(async () => {
-        applied = api.applyOverride('short');
-      });
-      expect(applied).toBe(false);
-      expect(api.currentStep).toBe(1);
       expect(api.overrideReason).toBeNull();
 
-      // Valid override reason advances to step 2
+      // A reason advances to step 2 (the block panel and the server check its length)
       await act(async () => {
-        applied = api.applyOverride('  Approved by head librarian for exam review  ');
+        api.setOverrideReason('Approved by head librarian for exam review');
       });
-      expect(applied).toBe(true);
       expect(api.overrideReason).toBe('Approved by head librarian for exam review');
       expect(api.isBlockedPendingOverride).toBe(false);
       expect(api.currentStep).toBe(2);
@@ -522,7 +515,7 @@ describe('Custom Hooks Behavioral Suite', () => {
         result = await api.processScan('ERR-QR', true);
       });
       expect(result).toBe(false);
-      expect(mockToastError).toHaveBeenCalledWith('Network down', { id: 'circulation-error-toast' });
+      expect(mockToastError).toHaveBeenCalledWith('Network down');
     });
 
     it('keeps the return review and mode URL in place while the transaction commits', async () => {
@@ -684,6 +677,7 @@ describe('Custom Hooks Behavioral Suite', () => {
       expect(api.unreadCount).toBe(3);
 
       // Realtime INSERT prepends notification and shows toast
+      await vi.waitFor(() => expect(mockChannel.subscribe).toHaveBeenCalled());
       const realtimeNew = makeNotification('n-rt-1', false, '2026-11-30T12:00:00Z');
       await act(async () => {
         deliver('INSERT', realtimeNew);
@@ -789,6 +783,22 @@ describe('Custom Hooks Behavioral Suite', () => {
         writable: true,
         configurable: true,
       });
+    });
+
+    it('says so and stays on the page when the session could not be ended', async () => {
+      const failure = new Error('Failed to fetch');
+      mockCreateClient.mockReturnValue({ auth: { signOut: vi.fn().mockResolvedValue({ error: failure }) } });
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const before = window.location.href;
+
+      let api!: ReturnType<typeof useLogout>;
+      await renderClient(<LogoutHarness onState={(s) => { api = s; }} />);
+      await act(async () => { await api.logout(); });
+
+      expect(mockToastError).toHaveBeenCalledWith('Could not log out. Please try again.');
+      expect(window.location.href).toBe(before);
+      expect(api.isLoggingOut).toBe(false);
+      consoleError.mockRestore();
     });
   });
 
@@ -979,28 +989,157 @@ describe('Custom Hooks Behavioral Suite', () => {
     });
   });
 
-  describe('useSearchParamsLite', () => {
-    function SearchParamsHarness() {
-      const params = useSearchParamsLite();
-      return (
-        <div>
-          <span data-testid="status">{params.get('status') ?? 'none'}</span>
-          <span data-testid="q">{params.get('q') ?? 'none'}</span>
-        </div>
-      );
+  describe('useSearchText', () => {
+    const apply = vi.fn();
+    let search: ReturnType<typeof useSearchText>;
+    function Box({ applied }: { applied: string }) {
+      search = useSearchText(applied, apply);
+      return <span data-applied={search.isApplied}>{search.text}</span>;
+    }
+    const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+    beforeEach(() => { apply.mockReset(); vi.useFakeTimers(); });
+    afterEach(() => vi.useRealTimers());
+
+    it('applies the trimmed text once, after typing pauses', async () => {
+      const { container } = await renderClient(<Box applied="" />);
+      await act(async () => search.type('cle'));
+      await wait(200);
+      await act(async () => search.type(' clean '));
+      await wait(299);
+      expect(apply).not.toHaveBeenCalled();
+      expect(container.querySelector('span')).toHaveAttribute('data-applied', 'false');
+      await wait(1);
+      expect(apply).toHaveBeenCalledExactlyOnceWith('clean');
+      expect(container).toHaveTextContent('clean');
+    });
+
+    it('does not apply text that matches the search in use', async () => {
+      await renderClient(<Box applied="clean" />);
+      await act(async () => search.type('clean c'));
+      await act(async () => search.type('clean '));
+      await wait(500);
+      expect(apply).not.toHaveBeenCalled();
+    });
+
+    it('keeps newer typing when an earlier search lands late, but takes over a search from outside', async () => {
+      const { container, rerender } = await renderClient(<Box applied="" />);
+      await act(async () => search.type('clean'));
+      await wait(300);
+      await act(async () => search.type('clean code'));
+      await rerender(<Box applied="clean" />);
+      expect(container).toHaveTextContent('clean code');
+      await wait(300);
+      expect(apply).toHaveBeenLastCalledWith('clean code');
+      await rerender(<Box applied="clean code" />);
+      expect(container.querySelector('span')).toHaveAttribute('data-applied', 'true');
+
+      // The back button changes the search while something else is being typed.
+      await act(async () => search.type('half typed'));
+      await rerender(<Box applied="clean" />);
+      expect(container.querySelector('span')?.textContent).toBe('clean');
+      await wait(500);
+      expect(apply).toHaveBeenCalledTimes(2);
+    });
+
+    it('hands the typed text to another change, or clears it, without applying it a second time', async () => {
+      const { container } = await renderClient(<Box applied="old" />);
+      await act(async () => search.type(' new '));
+      expect(search.flush()).toBe('new');
+      await wait(500);
+      await act(async () => search.type('newer'));
+      let cleared: string | undefined;
+      await act(async () => { cleared = search.clear(); });
+      expect(cleared).toBe('');
+      expect(container.querySelector('span')?.textContent).toBe('');
+      await wait(500);
+      expect(apply).not.toHaveBeenCalled();
+    });
+
+    it('applies nothing after the screen is closed', async () => {
+      const { unmount } = await renderClient(<Box applied="" />);
+      await act(async () => search.type('clean'));
+      unmount();
+      await wait(500);
+      expect(apply).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('useUrlFilters', () => {
+    let list: ReturnType<typeof useUrlFilters>;
+    function Filters() {
+      list = useUrlFilters();
+      return <span>{list.filters.toString()}</span>;
     }
 
-    it('returns a reactive URLSearchParams instance reflecting search param updates', async () => {
-      mockSearchParamsString = 'status=OVERDUE&q=design';
-      const handle = await renderClient(<SearchParamsHarness />);
+    it('starts again from page 1, drops empty and "all" values, and keeps the other filters', async () => {
+      mockSearchParamsString = 'view=table&category=a&page=3';
+      await renderClient(<Filters />);
+      await act(async () => list.update({ sort: 'title_asc' }));
+      expect(mockRouterReplace).toHaveBeenLastCalledWith('?view=table&category=a&sort=title_asc', { scroll: false });
+      await act(async () => list.update({ category: 'all' }));
+      expect(mockRouterReplace).toHaveBeenLastCalledWith('?view=table', { scroll: false });
+      await act(async () => list.update({ category: '', view: '' }));
+      expect(mockRouterReplace).toHaveBeenLastCalledWith('?', { scroll: false });
+    });
 
-      expect(handle.container.querySelector('[data-testid="status"]')?.textContent).toBe('OVERDUE');
-      expect(handle.container.querySelector('[data-testid="q"]')?.textContent).toBe('design');
+    it('changes only the page when the page changes, and can search for the word "all"', async () => {
+      mockSearchParamsString = 'category=a&page=3';
+      await renderClient(<Filters />);
+      await act(async () => list.update({ page: 2 }));
+      expect(mockRouterReplace).toHaveBeenLastCalledWith('?category=a&page=2', { scroll: false });
+      await act(async () => list.update({ page: 1 }));
+      expect(mockRouterReplace).toHaveBeenLastCalledWith('?category=a', { scroll: false });
+      await act(async () => list.update({ q: 'all' }));
+      expect(mockRouterReplace).toHaveBeenLastCalledWith('?category=a&q=all', { scroll: false });
+    });
+  });
 
-      mockSearchParamsString = 'status=SETTLED';
-      await handle.rerender(<SearchParamsHarness />);
-      expect(handle.container.querySelector('[data-testid="status"]')?.textContent).toBe('SETTLED');
-      expect(handle.container.querySelector('[data-testid="q"]')?.textContent).toBe('none');
+  describe('useServerList', () => {
+    type Request = { page: number; search: string };
+    const load = vi.fn<(request: Request) => Promise<string>>();
+    let list: ReturnType<typeof useServerList<Request, string>>;
+    const tables = ['profiles'];
+    function List() {
+      list = useServerList<Request, string>({ firstRequest: { page: 1, search: '' }, firstData: 'first page', load, tables });
+      return <span aria-busy={list.isLoading}>{list.data}</span>;
+    }
+    beforeEach(() => { load.mockReset(); });
+
+    it('shows the first page without asking again, and goes back to page 1 when the search changes', async () => {
+      load.mockImplementation(async ({ page, search }) => `${search || 'everyone'} page ${page}`);
+      const { container } = await renderClient(withLive(<List />));
+      expect(container).toHaveTextContent('first page');
+      expect(load).not.toHaveBeenCalled();
+      await act(async () => list.update({ page: 2 }));
+      expect(container).toHaveTextContent('everyone page 2');
+      await act(async () => list.update({ search: 'ana' }));
+      expect(container).toHaveTextContent('ana page 1');
+    });
+
+    it('ignores an older answer that arrives after a newer one', async () => {
+      const answers: Record<string, (value: string) => void> = {};
+      load.mockImplementation(({ search }) => new Promise((resolve) => { answers[search] = resolve; }));
+      const { container } = await renderClient(withLive(<List />));
+      await act(async () => list.update({ search: 'an' }));
+      await act(async () => list.update({ search: 'ana' }));
+      expect(container.querySelector('span')).toHaveAttribute('aria-busy', 'true');
+      await act(async () => answers.ana('newest'));
+      await act(async () => answers.an('older'));
+      expect(container).toHaveTextContent('newest');
+      expect(container.querySelector('span')).toHaveAttribute('aria-busy', 'false');
+    });
+
+    it('keeps the last list and reports the error when loading fails, then recovers', async () => {
+      load.mockRejectedValueOnce(new Error('offline'));
+      const { container } = await renderClient(withLive(<List />));
+      await act(async () => list.update({ search: 'ana' }));
+      expect(container).toHaveTextContent('first page');
+      expect(list.error).toEqual(new Error('offline'));
+      expect(list.dataRequest).toEqual({ page: 1, search: '' });
+      load.mockResolvedValueOnce('ana found');
+      await act(async () => list.reload());
+      expect(list.error).toBeNull();
+      expect(container).toHaveTextContent('ana found');
     });
   });
 });

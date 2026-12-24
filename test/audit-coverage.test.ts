@@ -34,10 +34,9 @@ import { GET as confirm } from '@/app/(auth)/confirm/route';
 import { POST as bulk } from '@/app/api/notifications/bulk/route';
 import { POST as maintenance } from '@/app/api/notifications/maintenance/route';
 import { POST as testEmail } from '@/app/api/test-email/route';
-import { POST as refreshCard } from '@/app/api/my-card/assets-refresh/route';
 import { POST as importJobs } from '@/app/api/catalog/import-jobs/route';
 import { GET as covers } from '@/app/api/catalog/export/covers/route';
-import { getBooksForExport, getCopyRecordsForExport, lookupAndImportISBN } from '@/lib/actions/catalog/import-export';
+import { getBooksForExport, getCopyRecordsForExport } from '@/lib/actions/catalog/export';
 import { exportBorrowingHistory } from '@/lib/actions/history';
 import { recordSignOut } from '@/lib/actions/sign-out';
 import { createSafeAction } from '@/lib/actions/action-utils';
@@ -126,7 +125,7 @@ describe('announcements, emails and manual jobs', () => {
     ]);
   });
 
-  it('records test emails that were sent, manual maintenance, and a new card QR', async () => {
+  it('records test emails that were sent and manual maintenance', async () => {
     h.sendMail.mockResolvedValueOnce({ success: true, messageId: 'm' }).mockResolvedValueOnce({ success: false, error: 'no' });
     vi.spyOn(console, 'error').mockImplementation(() => {});
     await testEmail(post({ email: 'x@y.test', type: 'test' }));
@@ -134,12 +133,9 @@ describe('announcements, emails and manual jobs', () => {
     h.maintenance.mockResolvedValueOnce({ overdue: 2 }).mockRejectedValueOnce(new Error('down'));
     await maintenance(post({}));
     await maintenance(post({}));
-    as('patron');
-    await refreshCard(post({}));
     expect(entries().map((row) => [row.action, row.details])).toEqual([
       ['test_email_sent', { to: 'x@y.test', type: 'test' }],
       ['maintenance_run', { results: { overdue: 2 } }],
-      ['regenerate_card_qr', { student_user_id: 'user-1' }],
     ]);
   });
 
@@ -147,14 +143,11 @@ describe('announcements, emails and manual jobs', () => {
     const jobId = '00000000-0000-4000-8000-000000000002';
     await importJobs(post({ isbns: ['9780132350884', '9780132350884'], requestId: jobId }));
     await importJobs(post({ retryJobId: jobId }));
-    h.server.auth.getUser.mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null });
-    await lookupAndImportISBN('9780132350884');
     h.admin.setRpcResponse(null, { message: 'down' });
-    expect(await lookupAndImportISBN('9780132350884')).toMatchObject({ success: false });
+    expect((await importJobs(post({ isbns: ['9780132350884'] }))).status).toBe(500);
     expect(entries().map((row) => [row.action, row.admin_id, row.details.isbns ?? row.details.jobId])).toEqual([
       ['isbn_import_started', 'user-1', ['9780132350884']],
       ['isbn_import_retried', 'user-1', jobId],
-      ['isbn_import_started', 'user-1', ['9780132350884']],
     ]);
   });
 });
@@ -181,7 +174,7 @@ describe('exports', () => {
     as('librarian');
     h.server.setTableResponse('books', null, { message: 'down' });
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    await expect(getBooksForExport()).rejects.toThrow('down');
+    await expect(getBooksForExport()).rejects.toThrow('Failed to fetch books for export');
     as('patron');
     await expect(getBooksForExport()).rejects.toThrow('Unauthorized');
     await expect(getCopyRecordsForExport()).rejects.toThrow('Forbidden');

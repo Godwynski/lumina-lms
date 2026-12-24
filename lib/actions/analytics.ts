@@ -1,7 +1,7 @@
 'use server';
 
 import { validateDates, type AnalyticsDates } from "@/lib/analytics-dates";
-import { getMe } from "@/lib/auth-helpers";
+import { assertRole } from "@/lib/auth-helpers";
 
 export type AnalyticsRange = '7d' | '30d' | '1y';
 
@@ -33,9 +33,7 @@ export interface PopularBook {
  * app stopped at 1,000 per query, so busy ranges were undercounted (M8, M9).
  */
 export async function getAnalyticsSummary(range: AnalyticsRange, dates?: AnalyticsDates): Promise<AnalyticsSummary> {
-  const me = await getMe();
-  if (!me) throw new Error("Unauthorized");
-  if (!['super_admin', 'librarian'].includes(me.role)) throw new Error("Forbidden");
+  const me = await assertRole(['super_admin', 'librarian']);
 
   if (dates && !validateDates(dates)) throw new Error('Choose valid dates within one year.');
   const { data, error } = dates
@@ -75,9 +73,7 @@ export async function getAnalyticsSummary(range: AnalyticsRange, dates?: Analyti
 export type AnalyticsSelection = { kind: 'hour' | 'period' | 'genre'; key: string; title: string; from: string; to: string };
 export type AnalyticsDetailRow = { id: string; occurred_at: string; borrower_id: string | null; borrower_name: string | null; email: string | null; student_id: string | null; book_id: string | null; book_title: string | null; status: string };
 export async function getAnalyticsDetail(selection: AnalyticsSelection, page = 1): Promise<{ rows: AnalyticsDetailRow[]; total: number }> {
-  const me = await getMe();
-  if (!me) throw new Error('Unauthorized');
-  if (!['super_admin', 'librarian'].includes(me.role)) throw new Error('Forbidden');
+  const me = await assertRole(['super_admin', 'librarian']);
   if (!validateDates(selection) || !Number.isInteger(page) || page < 1 || !['hour','period','genre'].includes(selection.kind)) throw new Error('Invalid selection');
   const { data, error } = await me.supabase.rpc('get_analytics_detail', { p_from: selection.from, p_to: selection.to, p_kind: selection.kind, p_key: selection.key, p_page: page });
   if (error) throw new Error(error.message);

@@ -105,10 +105,8 @@ vi.mock('@/lib/actions/history', () => ({
 }));
 
 const mockRecordAttendanceByCard = vi.fn();
-const mockGetAttendanceHistory = vi.fn();
 vi.mock('@/lib/actions/attendance', () => ({
   recordAttendanceByCard: (...args: unknown[]) => mockRecordAttendanceByCard(...args),
-  getAttendanceHistory: (...args: unknown[]) => mockGetAttendanceHistory(...args),
   getAttendanceHistoryPage: vi.fn(async () => attendancePage()),
 }));
 
@@ -142,12 +140,12 @@ vi.mock('@/hooks/use-notifications', () => ({
 import { Download, Trash2 } from 'lucide-react';
 import { OverflowActionsMenu } from '@/components/common/OverflowActionsMenu';
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
-import { AnimationProvider } from '@/components/providers/animation-provider';
 import { PreferencesProvider } from '@/components/providers/PreferencesProvider';
 import { BatchTaskProvider } from '@/components/providers/BatchTaskProvider';
 import { StudentCatalogClient } from '@/app/(authenticated)/student-catalog/StudentCatalogClient';
 import { ModernInventoryClient } from '@/components/inventory/ModernInventoryClient';
-import { AttendanceClient } from '@/app/(authenticated)/attendance/AttendanceClient';
+import { PersonalAttendance } from '@/app/(authenticated)/attendance/PersonalAttendance';
+import { StaffAttendance } from '@/app/(authenticated)/attendance/StaffAttendance';
 import HistoryContent from '@/app/(authenticated)/history/HistoryContent';
 import { UsersContent } from '@/app/(authenticated)/users/UsersContent';
 import { UserDetailClient } from '@/app/(authenticated)/users/[id]/UserDetailClient';
@@ -318,24 +316,15 @@ describe('Mobile Layout & Progressive Disclosure Behavioral Tests', () => {
 
     mockSearchParams = new URLSearchParams('category=cat-1&available=true');
     const { container } = await renderClient(
-      <AnimationProvider>
         <PreferencesProvider initialPreferences={{ theme: 'light' }} initialRole="patron">
           <Suspense fallback={<div>Loading</div>}>
             <StudentCatalogClient
               booksPromise={Promise.resolve({ books, total: 1, hasMore: false })}
               categoriesPromise={Promise.resolve(categories)}
               reservationsPromise={Promise.resolve([])}
-              initialFilters={{
-                q: '',
-                categoryId: 'cat-1',
-                availableOnly: true,
-                page: 1,
-                sortBy: 'newest',
-              }}
             />
           </Suspense>
         </PreferencesProvider>
-      </AnimationProvider>
     );
     await act(async () => {
       await Promise.resolve();
@@ -388,13 +377,11 @@ describe('Mobile Layout & Progressive Disclosure Behavioral Tests', () => {
 
     mockSearchParams = new URLSearchParams('status=ARCHIVED&categoryId=cat-1');
     const managedHandle = await renderClient(
-      <AnimationProvider>
         <PreferencesProvider initialPreferences={{ theme: 'light' }} initialRole="librarian" initialProfile={profile}>
           <BatchTaskProvider>
             <ModernInventoryClient books={[]} totalItems={0} categories={categories} canManage={true} />
           </BatchTaskProvider>
         </PreferencesProvider>
-      </AnimationProvider>
     );
     await act(async () => {
       await Promise.resolve();
@@ -433,13 +420,11 @@ describe('Mobile Layout & Progressive Disclosure Behavioral Tests', () => {
 
     // Role-gated: canManage=false hides Add Item & Inventory actions overflow menu
     const staffHandle = await renderClient(
-      <AnimationProvider>
         <PreferencesProvider initialPreferences={{ theme: 'light' }} initialRole="library_staff" initialProfile={profile}>
           <BatchTaskProvider>
             <ModernInventoryClient books={[]} totalItems={0} categories={categories} canManage={false} />
           </BatchTaskProvider>
         </PreferencesProvider>
-      </AnimationProvider>
     );
     await act(async () => {
       await Promise.resolve();
@@ -461,20 +446,7 @@ describe('Mobile Layout & Progressive Disclosure Behavioral Tests', () => {
       },
     ];
 
-    const { container } = await renderClient(
-      <Suspense fallback={<div>Loading</div>}>
-        <AttendanceClient
-          systemTodayPromise={Promise.resolve(todayRecords)}
-          systemHistoryPromise={Promise.resolve(attendancePage(todayRecords))}
-          personalHistoryPromise={Promise.resolve([])}
-          isStaff={true}
-          userId="staff-1"
-        />
-      </Suspense>
-    );
-    await act(async () => {
-      await Promise.resolve();
-    });
+    const { container } = await renderClient(<StaffAttendance initialHistory={attendancePage(todayRecords)} />);
 
     expect(container.querySelector('[aria-label="Search attendance by patron name or ID"]')).toBeInTheDocument();
     expect(container.querySelector('[aria-label="Attendance log actions"]')).toBeNull();
@@ -485,14 +457,7 @@ describe('Mobile Layout & Progressive Disclosure Behavioral Tests', () => {
       { id: 'a2', user_id: 'stu-1', check_in_at: '2026-12-05T01:00:00.000Z', check_out_at: null, notes: null },
       { id: 'a1', user_id: 'stu-1', check_in_at: '2026-12-04T01:00:00.000Z', check_out_at: '2026-12-04T04:00:00.000Z', notes: null },
     ];
-    const { container } = await renderClient(
-      <Suspense fallback={<div>Loading</div>}>
-        <AttendanceClient personalHistoryPromise={Promise.resolve(records)} userId="stu-1" />
-      </Suspense>
-    );
-    await act(async () => {
-      await Promise.resolve();
-    });
+    const { container } = await renderClient(<PersonalAttendance records={records} />);
 
     const toolbar = container.querySelector('[data-testid="personal-attendance-toolbar"]') as HTMLElement;
     expect(toolbar).toBeInTheDocument();
@@ -631,7 +596,7 @@ describe('Mobile Layout & Progressive Disclosure Behavioral Tests', () => {
     const libHandle = await renderClient(
       <Suspense fallback={<div>Loading</div>}>
         <UsersContent
-          usersPromise={Promise.resolve({ users: [sampleUser], count: 24 })}
+          users={[sampleUser]} count={24}
           currentRole="librarian"
         />
       </Suspense>

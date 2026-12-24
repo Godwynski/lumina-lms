@@ -1,7 +1,10 @@
 'use server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { getMe } from '@/lib/auth-helpers';
 import { createSafeAction } from './action-utils';
+import { revalidatePath } from 'next/cache';
+import { refreshCatalog } from '@/lib/catalog-cache';
 import { z } from 'zod';
 import { sendNotification } from '@/lib/notifications';
 
@@ -9,92 +12,77 @@ type ReservationRow = { user_id: string; book_id: string; status: string | null;
 
 /** Marks a reservation CANCELLED, passes a held copy to the next in line, and refreshes the pages that show it. */
 async function cancelAndRelease(adminClient: ReturnType<typeof createAdminClient>, reservationId: string, reservation: ReservationRow) {
-  const { error } = await adminClient
+  if (reservation.status !== 'ACTIVE' && reservation.status !== 'READY') {
+    throw new Error('Only waiting or ready reservations can be cancelled.');
+  }
+
+  // Only if the status is still what was read, so a hold borrowed in between is not cancelled and its copy released.
+  const { data: cancelled, error } = await adminClient
     .from('reservations')
     .update({ status: 'CANCELLED', updated_at: new Date().toISOString() })
-    .eq('id', reservationId);
+    .eq('id', reservationId)
+    .eq('status', reservation.status)
+    .select('id')
+    .maybeSingle();
 
-  if (error) throw new Error(error.message);
+  if (error) throw error;
+  if (!cancelled) throw new Error('This reservation just changed. Refresh the page and try again.');
 
-  if (reservation.status?.toUpperCase() === 'READY' && reservation.copy_id) {
+  if (reservation.status === 'READY' && reservation.copy_id) {
     // Gives the held copy to the next in line (or back to the shelf) and compacts the queue.
     const { error: releaseError } = await adminClient.rpc('release_copy', { p_copy_id: reservation.copy_id });
-    if (releaseError) throw new Error(releaseError.message);
+    if (releaseError) throw releaseError;
   } else {
     await adminClient.rpc('compress_reservation_queue', { p_book_id: reservation.book_id });
   }
 
-  const { revalidatePath, revalidateTag } = await import('next/cache');
-  revalidateTag(`book-${reservation.book_id}`, 'max');
-  revalidateTag('public-books', 'max');
+  refreshCatalog();
   revalidatePath('/dashboard', 'page');
   revalidatePath('/student-catalog', 'page');
 }
 
 export async function getBookAvailabilityStatus(bookId: string) {
-  const supabase = await createClient();
-  
-  // NOTE: cleanup is NOT triggered here to avoid excessive background tasks
-  // on every catalog page load. It is triggered on reservation placement.
+  const me = await getMe();
+  const supabase = me?.supabase ?? await createClient();
 
-  const { data: authData } = await supabase.auth.getUser();
-  const user = authData?.user;
-
-  // 1. Earliest due date for this book (an RPC, since RLS hides other students' borrows)
-  const { data: nextDue, error } = await supabase.rpc('get_next_due_date', { p_book_id: bookId });
-  let nextAvailableDate: string | null = !error && nextDue ? (nextDue as string) : null;
-
-  // 2. Check if current user has an active/ready reservation
-  let hasReservation = false;
-  let isReady = false;
-  let queuePosition: number | null = null;
-  let holdExpiresAt: string | null = null;
-
-  let userRes = null;
-  if (user) {
-    const { data: reservationData } = await supabase
-      .from('reservations')
-      .select('id, status, hold_expires_at, queue_position')
-      .eq('user_id', user.id)
+  // NOTE: expired holds are not cleaned up here, to avoid background work on every catalog page load.
+  // That runs when a reservation is placed.
+  const [{ data: nextDue }, { data: mine }, { count: outOfService }, { data: places }] = await Promise.all([
+    // Earliest due date for this book (an RPC, since RLS hides other students' borrows).
+    supabase.rpc('get_next_due_date', { p_book_id: bookId }),
+    me
+      ? supabase
+        .from('reservations')
+        .select('id, status, hold_expires_at, queue_position')
+        .eq('user_id', me.user.id)
+        .eq('book_id', bookId)
+        .in('status', ['ACTIVE', 'READY'])
+        .maybeSingle()
+      : { data: null },
+    // Copies in repair or lost: not borrowed, so no return will free them (P3-CAT-019).
+    supabase
+      .from('book_copies')
+      .select('id', { count: 'exact', head: true })
       .eq('book_id', bookId)
-      .in('status', ['ACTIVE', 'READY'])
-      .maybeSingle();
-    userRes = reservationData;
-    
-    if (userRes) {
-      hasReservation = true;
-      if (userRes.status?.toUpperCase() === 'READY') {
-        isReady = true;
-        nextAvailableDate = userRes.hold_expires_at;
-        holdExpiresAt = userRes.hold_expires_at;
-      } else if (userRes.status?.toUpperCase() === 'ACTIVE') {
-        queuePosition = userRes.queue_position;
-      }
-    }
-  }
+      .in('status', ['MAINTENANCE', 'LOST']),
+    // Copies kept somewhere other than the title's usual shelf.
+    supabase
+      .from('book_copies')
+      .select('section, location, call_number')
+      .eq('book_id', bookId)
+      .not('status', 'in', '(SOLD,DONATED_OUT,LOST)')
+      .or('section.not.is.null,location.not.is.null,call_number.not.is.null'),
+  ]);
 
-  // 3. Copies in repair or lost: not borrowed, so no return will free them (P3-CAT-019)
-  const { count: outOfService } = await supabase
-    .from('book_copies')
-    .select('id', { count: 'exact', head: true })
-    .eq('book_id', bookId)
-    .in('status', ['MAINTENANCE', 'LOST']);
-
-  // 4. Copies kept somewhere other than the title's usual shelf
-  const { data: places } = await supabase
-    .from('book_copies')
-    .select('section, location, call_number')
-    .eq('book_id', bookId)
-    .not('status', 'in', '(SOLD,DONATED_OUT,LOST)')
-    .or('section.not.is.null,location.not.is.null,call_number.not.is.null');
-
+  const isReady = mine?.status === 'READY';
+  const holdExpiresAt: string | null = isReady ? mine.hold_expires_at : null;
   return {
-    nextAvailableDate,
-    hasReservation,
+    nextAvailableDate: isReady ? holdExpiresAt : (nextDue as string | null) || null,
+    hasReservation: Boolean(mine),
     isReady,
-    queuePosition,
+    queuePosition: mine && !isReady ? (mine.queue_position as number | null) : null,
     holdExpiresAt,
-    reservationId: userRes?.id || null,
+    reservationId: (mine?.id as string | undefined) ?? null,
     outOfServiceCount: outOfService ?? 0,
     otherPlaces: distinctPlaces(places),
   };
@@ -110,7 +98,7 @@ function distinctPlaces(places: CopyPlaceRow[] | null): CopyPlaceRow[] | undefin
 
 export const cancelReservation = createSafeAction(
   z.string(),
-  async (reservationId, { supabase: _supabase, userId }) => {
+  async (reservationId, { userId }) => {
     const adminClient = createAdminClient();
 
     // Fetch reservation including status and copy_id so we can release if READY
@@ -163,11 +151,6 @@ export const staffCancelReservation = createSafeAction(
       .single();
 
     if (fetchError || !reservation) throw new Error('Reservation not found');
-    const status = reservation.status?.toUpperCase();
-    if (status !== 'ACTIVE' && status !== 'READY') {
-      throw new Error('Only waiting or ready reservations can be cancelled.');
-    }
-
     await cancelAndRelease(adminClient, reservationId, reservation);
 
     const book = Array.isArray(reservation.books) ? reservation.books[0] : reservation.books;
@@ -198,13 +181,10 @@ export const staffCancelReservation = createSafeAction(
 );
 
 export async function getMyReservations() {
-  const supabase = await createClient();
-  const { data: authData } = await supabase.auth.getUser();
-  const user = authData?.user;
+  const me = await getMe();
+  if (!me) return [];
 
-  if (!user) return [];
-
-  const { data, error } = await supabase
+  const { data, error } = await me.supabase
     .from('reservations')
     .select(`
       id,
@@ -218,7 +198,7 @@ export async function getMyReservations() {
         cover_url
       )
     `)
-    .eq('user_id', user.id)
+    .eq('user_id', me.user.id)
     .in('status', ['ACTIVE', 'READY'])
     .order('created_at', { ascending: false });
 

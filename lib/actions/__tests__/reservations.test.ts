@@ -62,7 +62,6 @@ function makeAuthContext(
     role,
     isStaff: role !== 'patron',
     isAdmin: role === 'super_admin',
-    isDeactivatedSA: false,
     hasPermission: (perm: string) =>
       role === 'super_admin' || role === 'librarian' || (role === 'library_staff' && perm === 'manage_circulation' && hasCirculation),
     supabase,
@@ -85,7 +84,7 @@ describe('reservations server actions', () => {
 
   describe('getBookAvailabilityStatus', () => {
     it('returns nextAvailableDate for anonymous visitors without querying reservations', async () => {
-      supaMock.auth.getUser.mockResolvedValue({ data: { user: null }, error: null });
+      mockGetMe.mockResolvedValue(null);
       supaMock.setRpcResponse('2026-06-20T00:00:00Z', null, 'get_next_due_date');
 
       const res = await getBookAvailabilityStatus('book-1');
@@ -233,8 +232,7 @@ describe('reservations server actions', () => {
       );
       expect(adminMock.rpc).toHaveBeenCalledWith('compress_reservation_queue', { p_book_id: 'book-42' });
       expect(adminMock.rpc).not.toHaveBeenCalledWith('release_copy', expect.anything());
-      expect(mockRevalidateTag).toHaveBeenCalledWith('book-book-42', 'max');
-      expect(mockRevalidateTag).toHaveBeenCalledWith('public-books', 'max');
+      expect(mockRevalidateTag).toHaveBeenCalledWith('public-books', { expire: 0 });
       expect(mockRevalidatePath).toHaveBeenCalledWith('/dashboard', 'page');
       expect(mockRevalidatePath).toHaveBeenCalledWith('/student-catalog', 'page');
       expect(mockLogAuditActivity).toHaveBeenCalledWith(
@@ -263,6 +261,30 @@ describe('reservations server actions', () => {
       expect(res).toEqual({ success: true, data: { success: true } });
       expect(adminMock.rpc).toHaveBeenCalledWith('release_copy', { p_copy_id: 'copy-77' });
       expect(adminMock.rpc).not.toHaveBeenCalledWith('compress_reservation_queue', expect.anything());
+    });
+
+    it.each(['FULFILLED', 'EXPIRED', 'CANCELLED'])('leaves a %s reservation alone', async (status) => {
+      adminMock.setTableResponse('reservations', { user_id: 'student-1', book_id: 'book-1', status, copy_id: 'copy-1' });
+      expect(await cancelReservation('res-old')).toEqual({
+        success: false,
+        error: 'Only waiting or ready reservations can be cancelled.',
+      });
+      expect(adminMock.getTableBuilder('reservations').update).not.toHaveBeenCalled();
+      expect(adminMock.rpc).not.toHaveBeenCalled();
+    });
+
+    it('does not release the copy when the hold was borrowed just before the cancel', async () => {
+      const read = createMockQueryBuilder({ user_id: 'student-1', book_id: 'book-1', status: 'READY', copy_id: 'copy-1' });
+      const noRowUpdated = createMockQueryBuilder(null);
+      adminMock.from.mockReturnValueOnce(read).mockReturnValueOnce(noRowUpdated);
+
+      expect(await cancelReservation('res-1')).toEqual({
+        success: false,
+        error: 'This reservation just changed. Refresh the page and try again.',
+      });
+      expect(noRowUpdated.eq).toHaveBeenCalledWith('status', 'READY');
+      expect(adminMock.rpc).not.toHaveBeenCalled();
+      expect(mockLogAuditActivity).not.toHaveBeenCalled();
     });
 
     it('propagates DB update error and release_copy RPC error', async () => {
@@ -379,7 +401,7 @@ describe('reservations server actions', () => {
 
   describe('getMyReservations', () => {
     it('returns empty array when unauthenticated', async () => {
-      supaMock.auth.getUser.mockResolvedValue({ data: { user: null }, error: null });
+      mockGetMe.mockResolvedValue(null);
 
       const res = await getMyReservations();
       expect(res).toEqual([]);

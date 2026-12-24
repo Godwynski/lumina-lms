@@ -76,8 +76,8 @@
   }
 }
 
-/* Keep keyboard focus visible on light, dark and forced-color surfaces. */
-:where(a[href], button, input, select, textarea, [role], [tabindex]):focus-visible {
+/* Keep keyboard focus visible on every surface. Headings that only receive focus from code (tabindex -1) get no box. */
+:where(a[href], button, input, select, textarea, [role], [tabindex="0"]):focus-visible {
   outline: 2px solid #172554 !important;
   outline-offset: 2px;
   box-shadow: 0 0 0 2px white;
@@ -86,6 +86,11 @@
   :focus-visible { outline-color: Highlight !important; }
 }
 html { scroll-padding-block-start: 4.5rem; }
+
+/* iOS zooms the page into any field whose text is under 16px. */
+@media (pointer: coarse) {
+  :root :is(input, select, textarea) { font-size: 1rem; }
+}
 
 /* Cross-browser clean scrollbars */
 ::-webkit-scrollbar {
@@ -149,6 +154,11 @@ body [data-sonner-toaster][data-sonner-theme="light"] {
 
   .app-toolbar-segments {
     @apply min-h-11 min-w-0 items-center gap-1 rounded-lg border border-border/50 bg-muted/30 px-1 py-0.5;
+  }
+
+  /* A small link or icon that a finger can still hit: the area reaches past what is drawn. */
+  .tap-area {
+    @apply relative after:absolute after:-inset-2.5 after:content-[''];
   }
 
   .record-table-head thead th {

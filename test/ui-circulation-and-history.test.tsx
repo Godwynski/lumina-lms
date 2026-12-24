@@ -877,11 +877,11 @@ describe('Circulation & History UI Components', () => {
 
       const overdueTab = findButtonByExactText(container, 'Overdue');
       await clickElement(overdueTab);
-      expect(mockRouterReplace).toHaveBeenCalledWith('/history?status=OVERDUE&page=1', { scroll: false });
+      expect(mockRouterReplace).toHaveBeenCalledWith('?status=OVERDUE', { scroll: false });
 
       const settlementsTab = findButtonByExactText(container, 'Settlements');
       await clickElement(settlementsTab);
-      expect(mockRouterReplace).toHaveBeenCalledWith('/history?status=SETTLED&page=1', { scroll: false });
+      expect(mockRouterReplace).toHaveBeenCalledWith('?status=SETTLED', { scroll: false });
     });
 
     it('sorts by column headers, toggling asc/desc in the URL (P4-HIS-005)', async () => {
@@ -893,9 +893,9 @@ describe('Circulation & History UI Components', () => {
       }
       expect(sortBtn(first.container, 'Borrowed')).toHaveAttribute('aria-label', 'Sort by Borrowed (descending)');
       await clickElement(sortBtn(first.container, 'Borrowed'));
-      expect(mockRouterReplace).toHaveBeenLastCalledWith('/history?sort=borrowed_asc&page=1', { scroll: false });
+      expect(mockRouterReplace).toHaveBeenLastCalledWith('?sort=borrowed_asc', { scroll: false });
       await clickElement(sortBtn(first.container, 'Resource'));
-      expect(mockRouterReplace).toHaveBeenLastCalledWith('/history?sort=title_asc&page=1', { scroll: false });
+      expect(mockRouterReplace).toHaveBeenLastCalledWith('?sort=title_asc', { scroll: false });
       first.unmount();
 
       mockSearchParamsString = 'sort=title_asc';
@@ -903,9 +903,9 @@ describe('Circulation & History UI Components', () => {
         const { container } = await renderHistory({ records: [makeRecord()] });
         expect(sortBtn(container, 'Resource').getAttribute('aria-label')).toBe('Sort by Resource (ascending)');
         await clickElement(sortBtn(container, 'Resource'));
-        expect(mockRouterReplace).toHaveBeenLastCalledWith('/history?sort=title_desc&page=1', { scroll: false });
+        expect(mockRouterReplace).toHaveBeenLastCalledWith('?sort=title_desc', { scroll: false });
         await clickElement(sortBtn(container, 'Timeline'));
-        expect(mockRouterReplace).toHaveBeenLastCalledWith('/history?sort=due_asc&page=1', { scroll: false });
+        expect(mockRouterReplace).toHaveBeenLastCalledWith('?sort=due_asc', { scroll: false });
       } finally {
         mockSearchParamsString = '';
       }
@@ -920,7 +920,7 @@ describe('Circulation & History UI Components', () => {
         await act(async () => vi.advanceTimersByTimeAsync(300));
         expect(mockRouterReplace).toHaveBeenCalledTimes(1);
         const url = new URL(mockRouterReplace.mock.calls[0][0], 'http://localhost');
-        expect(Object.fromEntries(url.searchParams)).toMatchObject({ q: 'new query', sort: 'title_asc', page: '1' });
+        expect(Object.fromEntries(url.searchParams)).toEqual({ q: 'new query', sort: 'title_asc' });
       } finally {
         vi.useRealTimers();
       }
@@ -1054,6 +1054,7 @@ describe('Circulation & History UI Components', () => {
         fine_remarks: 'Approved by head librarian',
       });
 
+      mockSearchParamsString = 'status=SETTLED';
       const { container } = await renderHistory({
         records: [paidRecord, condonedRecord],
         statusFilter: 'SETTLED',
@@ -1073,10 +1074,10 @@ describe('Circulation & History UI Components', () => {
       // Clicking Paid / Condoned filter buttons updates URL resolution param
       const group = container.querySelector('[role="group"][aria-label="Filter settlements by resolution"]')!;
       await clickElement(findButtonByExactText(group, 'Paid'));
-      expect(mockRouterReplace).toHaveBeenCalledWith('/history?status=SETTLED&resolution=PAID&page=1', { scroll: false });
+      expect(mockRouterReplace).toHaveBeenCalledWith('?status=SETTLED&resolution=PAID', { scroll: false });
 
       await clickElement(findButtonByExactText(group, 'Condoned'));
-      expect(mockRouterReplace).toHaveBeenCalledWith('/history?status=SETTLED&resolution=CONDONED&page=1', { scroll: false });
+      expect(mockRouterReplace).toHaveBeenCalledWith('?status=SETTLED&resolution=CONDONED', { scroll: false });
     });
 
     it('keeps Overdue and Settlements in Borrowing Logs without duplicating Analytics report actions', async () => {
@@ -1264,7 +1265,7 @@ describe('Circulation & History UI Components', () => {
       });
       await act(async () => { await emptyPromise; });
       await clickElement(findButtonByText(handle.container, 'Clear All Filters'));
-      expect(mockRouterReplace).toHaveBeenCalledWith('/history?page=1', { scroll: false });
+      expect(mockRouterReplace).toHaveBeenCalledWith('?', { scroll: false });
     });
   });
 
@@ -1443,83 +1444,37 @@ describe('Circulation & History UI Components', () => {
       expect(findButtonByText(handle.container, 'Verifying…')).toBeDisabled();
     });
 
-    it('ReserveTitleButton self-hydrates, handles available/queued/ready states, and surfaces API errors', async () => {
-      mockGetBookAvailabilityStatus.mockResolvedValueOnce({
-        hasReservation: false,
-        isReady: false,
-        queuePosition: null,
-        holdExpiresAt: null,
-        nextAvailableDate: null,
-      });
-
-      const fetchSpy = vi
+    it('ReserveTitleButton shows the reason a hold was refused, then the queue place once it works', async () => {
+      vi.stubGlobal('fetch', vi
         .fn()
-        .mockResolvedValueOnce(new Response(JSON.stringify({ ok: false, message: 'Limit reached' }), { status: 400 }))
-        .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true, queue_position: 2 }), { status: 200 }));
-      vi.stubGlobal('fetch', fetchSpy);
-
+        .mockResolvedValueOnce(new Response(JSON.stringify({ ok: false, message: 'Limit reached' }), { status: 409 }))
+        .mockResolvedValueOnce(new Response('<html>gateway error</html>', { status: 502 }))
+        .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true, status: 'ACTIVE', queue_position: 2 }), { status: 200 })));
+      mockRouterRefresh.mockClear();
       const onReserveSuccess = vi.fn();
-      const handle = await renderClient(
-        <ReserveTitleButton
-          bookId="book-reserve-1"
-          isAvailable={true}
-          onReserveSuccess={onReserveSuccess}
-        />
+      const { container, rerender } = await renderClient(
+        <ReserveTitleButton bookId="book-reserve-1" isAvailable={false} onReserveSuccess={onReserveSuccess} />
       );
-      await act(async () => { await Promise.resolve(); });
-      expect(mockGetBookAvailabilityStatus).toHaveBeenCalledWith('book-reserve-1');
-      expect(handle.container).toHaveTextContent('Reserve for Pickup');
+      const reserve = () => clickElement(findButtonByText(container, 'Join Waitlist'));
 
-      // Error response shows toast.error
-      await clickElement(findButtonByText(handle.container, 'Reserve for Pickup'));
-      await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+      await reserve();
       expect(mockToastError).toHaveBeenCalledWith('Limit reached');
+      await reserve();
+      expect(mockToastError).toHaveBeenCalledWith('Failed to place reservation');
+      expect(onReserveSuccess).not.toHaveBeenCalled();
+      expect(mockRouterRefresh).not.toHaveBeenCalled();
 
-      // Success response refreshes status and calls onReserveSuccess
-      mockGetBookAvailabilityStatus.mockResolvedValueOnce({
-        hasReservation: true,
-        isReady: false,
-        queuePosition: 2,
-        holdExpiresAt: null,
-        nextAvailableDate: null,
-      });
-      await clickElement(findButtonByText(handle.container, 'Reserve for Pickup'));
-      await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+      await reserve();
       expect(mockToastSuccess).toHaveBeenCalledWith('Reserved! You are at position 2 in the queue.');
-      expect(onReserveSuccess).toHaveBeenCalledWith(2, 'ACTIVE', null);
-      expect(handle.container).toHaveTextContent('Your Reserve');
+      expect(onReserveSuccess).toHaveBeenCalledWith({ status: 'ACTIVE', queuePosition: 2, holdExpiresAt: undefined });
+      expect(mockRouterRefresh).toHaveBeenCalledOnce();
 
-      // Unavailable queued vs Ready states
-      await handle.rerender(
-        <ReserveTitleButton
-          bookId="book-reserve-2"
-          isAvailable={false}
-          hasExistingReservation={false}
-        />
-      );
-      expect(handle.container).toHaveTextContent('Join Waitlist');
-
-      await handle.rerender(
-        <ReserveTitleButton
-          bookId="book-reserve-2"
-          isAvailable={false}
-          hasExistingReservation={true}
-          isReady={true}
-          holdExpiresAt="2026-12-20T00:00:00Z"
-        />
-      );
-      expect(handle.container).toHaveTextContent('Ready (Until');
-
-      await handle.rerender(
-        <ReserveTitleButton
-          bookId="book-reserve-2"
-          isAvailable={false}
-          hasExistingReservation={true}
-          isReady={true}
-          holdExpiresAt={null}
-        />
-      );
-      expect(handle.container).toHaveTextContent('Ready for Pickup');
+      // A copy came free while this reader is still in line.
+      await rerender(<ReserveTitleButton bookId="book-reserve-1" isAvailable reservation={{ status: 'ACTIVE', queuePosition: 2 }} />);
+      expect(findButtonByText(container, 'Your Reserve')).toBeDisabled();
+      await rerender(<ReserveTitleButton bookId="book-reserve-1" isAvailable={false} reservation={{ status: 'READY', holdExpiresAt: null }} />);
+      expect(container).toHaveTextContent('Ready for Pickup');
+      expect(container.querySelector('button')).toBeNull();
     });
 
     it('renders SuccessStep with reservation hold banner and reset action', async () => {
@@ -1545,6 +1500,7 @@ describe('Circulation & History UI Components', () => {
 
     it('renders DigitalCard front and back sides with status badge and QR expand action', async () => {
       const onQrClick = vi.fn();
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-05-31T12:00:00Z') });
       const handle = await renderClient(
         <DigitalCard
           fullName="Apolinario Mabini"
@@ -1552,8 +1508,6 @@ describe('Circulation & History UI Components', () => {
           cardNumber="LIB-0007"
           department="BS Computer Science"
           status="pending"
-          expiryDate="2027-05-01"
-          academicYear="2026 - 2027"
           onQrClick={onQrClick}
         />
       );
@@ -1564,7 +1518,14 @@ describe('Circulation & History UI Components', () => {
       expect(handle.container).toHaveTextContent('Apolinario Mabini');
       expect(handle.container).toHaveTextContent('BS Computer Science');
       expect(handle.container).toHaveTextContent('LIB-0007');
+      // The academic year turns in June.
       expect(handle.container).toHaveTextContent('2026 - 2027');
+      vi.setSystemTime(new Date('2027-06-01T12:00:00Z'));
+      await handle.rerender(
+        <DigitalCard fullName="Apolinario Mabini" studentId="2026-0007" cardNumber="LIB-0007" department="BSCS" status="pending" onQrClick={onQrClick} />
+      );
+      expect(handle.container).toHaveTextContent('2027 - 2028');
+      vi.useRealTimers();
       expect(handle.container).toHaveTextContent('pending');
 
       const qrBtn = handle.container.querySelector('button[aria-label="Expand QR code"]');
@@ -1578,7 +1539,6 @@ describe('Circulation & History UI Components', () => {
           cardNumber="LIB-0007"
           department="BS Computer Science"
           status="active"
-          expiryDate="2027-05-01"
           side="back"
           address="123 Alabang Rd"
           phone="09171234567"

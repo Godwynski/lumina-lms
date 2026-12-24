@@ -34,7 +34,7 @@ export function ISBNLookupBar({
             maxLength={17}
             value={isbn}
             onChange={(e) => onIsbnChange(sanitizeIsbnInput(e.target.value, false))}
-            className="h-10 w-full rounded-lg border-border/60 bg-background px-3 text-sm"
+            className="w-full rounded-lg border-border/60 bg-background px-3 text-sm"
             placeholder="Enter ISBN-10 or ISBN-13"
           />
         </div>
@@ -42,7 +42,7 @@ export function ISBNLookupBar({
           type="button" 
           onClick={onFetchData}
           disabled={isbnLoading || !isbn}
-          className="h-10 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+          className="rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
         >
           {isbnLoading ? 'Searching...' : 'Fetch Data'}
         </Button>

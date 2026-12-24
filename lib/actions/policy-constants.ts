@@ -2,7 +2,6 @@ export interface PolicyValidation {
   type: "number" | "json" | "time";
   min?: number;
   max?: number;
-  step?: number;
 }
 
 export interface PolicyConfig {
@@ -12,10 +11,10 @@ export interface PolicyConfig {
   example: string;
   category: string;
   icon: string;
-  validation?: PolicyValidation;
+  /** Shown beside the number box. */
+  unit?: "Days" | "Books" | "PHP / Day";
+  validation: PolicyValidation;
 }
-
-// 8 Core Policy Variables with defaults, categorized and enriched for the UI
 export const DEFAULT_POLICIES: Record<string, PolicyConfig> = {
   borrow_period_days: {
     value: "5",
@@ -24,6 +23,7 @@ export const DEFAULT_POLICIES: Record<string, PolicyConfig> = {
     example: "Example: borrowed Monday, due Saturday.",
     category: "circulation",
     icon: "Calendar",
+    unit: "Days",
     validation: { min: 5, max: 5, type: "number" }
   },
   nonfiction_borrow_period_days: {
@@ -33,6 +33,7 @@ export const DEFAULT_POLICIES: Record<string, PolicyConfig> = {
     example: "Example: borrowed Monday, due Thursday.",
     category: "circulation",
     icon: "Calendar",
+    unit: "Days",
     validation: { min: 3, max: 3, type: "number" }
   },
   max_borrow_limit: { 
@@ -42,6 +43,7 @@ export const DEFAULT_POLICIES: Record<string, PolicyConfig> = {
     example: "Example: 2 books.",
     category: "circulation",
     icon: "BookCopy",
+    unit: "Books",
     validation: { min: 2, max: 2, type: "number" }
   },
   overdue_fine_per_day: {
@@ -51,6 +53,7 @@ export const DEFAULT_POLICIES: Record<string, PolicyConfig> = {
     example: "Example: 5 PHP per day, so 3 days late = 15 PHP.",
     category: "circulation",
     icon: "Clock",
+    unit: "PHP / Day",
     validation: { min: 5, max: 5, type: "number" }
   },
   hold_expiry_days: { 
@@ -60,6 +63,7 @@ export const DEFAULT_POLICIES: Record<string, PolicyConfig> = {
     example: "Example: 3 days.",
     category: "reservations",
     icon: "Clock",
+    unit: "Days",
     validation: { min: 3, max: 3, type: "number" }
   },
   max_reservations_per_student: { 
@@ -69,6 +73,7 @@ export const DEFAULT_POLICIES: Record<string, PolicyConfig> = {
     example: "Example: 2 books.",
     category: "reservations",
     icon: "Ticket",
+    unit: "Books",
     validation: { min: 2, max: 2, type: "number" }
   },
   student_faq_list: { 
@@ -101,6 +106,7 @@ export const DEFAULT_POLICIES: Record<string, PolicyConfig> = {
     example: "Example: 1 day before.",
     category: "broadcasts",
     icon: "Megaphone",
+    unit: "Days",
     validation: { min: 1, max: 7, type: "number" }
   },
   library_closing_time: {
@@ -141,6 +147,17 @@ export function isValidFaqList(value: unknown): value is { question: string; ans
     isText((item as Record<string, unknown>).answer, MAX_FAQ_ANSWER_LENGTH));
 }
 
+/** A 24-hour time such as 17:00. */
+export const isClockTime = (value: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value.trim());
+
+/** The names in a saved program list: JSON, or the older comma-separated text. */
+export function parseProgramList(value: string): string[] {
+  let names: unknown = null;
+  try { names = JSON.parse(value); } catch { /* older comma-separated text */ }
+  if (!Array.isArray(names)) names = value.split(",");
+  return (names as unknown[]).filter((name): name is string => typeof name === "string").map((name) => name.trim()).filter(Boolean);
+}
+
 const JSON_SHAPES: Record<string, (value: unknown) => boolean> = {
   academic_programs: isValidProgramList,
   student_faq_list: isValidFaqList,
@@ -153,8 +170,6 @@ export function isValidPolicyValue(key: string, value: string) {
   if (!config) return false;
 
   const { validation } = config;
-  if (!validation) return value.trim().length > 0;
-
   if (validation.type === "number") {
     // The SQL casts these with ::INTEGER, so "1.5" would break checkout.
     if (!/^\d+$/.test(value.trim())) return false;
@@ -165,18 +180,13 @@ export function isValidPolicyValue(key: string, value: string) {
   }
 
   if (validation.type === "time") {
-    return /^([01]\d|2[0-3]):[0-5]\d$/.test(value.trim());
+    return isClockTime(value);
   }
 
-  if (validation.type === "json") {
-    // The screens that read these settings expect a particular shape; any other JSON would break them.
-    try {
-      const parsed: unknown = JSON.parse(value);
-      return JSON_SHAPES[key]?.(parsed) ?? true;
-    } catch {
-      return false;
-    }
+  // The screens that read these settings expect a particular shape; any other JSON would break them.
+  try {
+    return JSON_SHAPES[key](JSON.parse(value));
+  } catch {
+    return false;
   }
-
-  return value.trim().length > 0;
 }

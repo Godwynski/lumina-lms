@@ -1,7 +1,5 @@
 import { z } from "zod";
-
-/** Same limit as the accession register import, so imported titles can be edited. */
-export const MAX_BOOK_TITLE_LENGTH = 500;
+import { MAX_BOOK_TITLE_LENGTH } from "./limits";
 
 export const BookSchema = z.object({
   title: z.string().trim().min(1, "Title is required").max(MAX_BOOK_TITLE_LENGTH, `Title must be ${MAX_BOOK_TITLE_LENGTH} characters or fewer`),

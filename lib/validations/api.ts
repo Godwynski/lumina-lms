@@ -1,5 +1,7 @@
 import { z } from "zod";
+import { BOOK_CONDITIONS, MAX_CONDITION_REMARKS, needsConditionRemarks } from "@/lib/book-condition";
 import { isValidPhoneNumber, normalizePhoneNumber, PHONE_NUMBER_MESSAGE } from "@/lib/input-sanitizers";
+import { CATEGORY_DESCRIPTION_MAX, CATEGORY_NAME_MAX, CATEGORY_SLUG_MAX } from "./limits";
 
 /** Every status a profile can hold (the database CHECK); the route rejects the retired ones for new changes. */
 const ACCOUNT_STATUSES = new Set(["PENDING", "ACTIVE", "INACTIVE", "SUSPENDED", "ARCHIVED", "GRADUATED", "DELETED"]);
@@ -12,13 +14,6 @@ export function isValidPatronId(value: string): boolean {
 }
 
 export const PatronTypeSchema = z.enum(["student", "faculty"]);
-
-export const UserCreateSchema = z.object({
-  email: z.string().trim().email("Valid email is required"),
-  role: z.string().optional(),
-  patron_type: PatronTypeSchema.optional().default("student"),
-  department: z.string().trim().optional(),
-});
 
 export const UserPatchSchema = z.object({
   id: z.string().trim().min(1, "User ID is required"),
@@ -69,11 +64,6 @@ export const OnboardingSchema = z
     }
   });
 
-/** Category limits, shared by the API and the category screens so they agree. */
-export const CATEGORY_NAME_MAX = 100;
-export const CATEGORY_SLUG_MAX = 100;
-export const CATEGORY_DESCRIPTION_MAX = 500;
-
 export const CategoryCreateSchema = z.object({
   name: z.string().trim().min(1, "Name is required").max(CATEGORY_NAME_MAX),
   slug: z.string().trim().max(CATEGORY_SLUG_MAX).optional(),
@@ -119,3 +109,13 @@ export const ReservationCreateSchema = z.object({
     .uuid("bookId must be a valid UUID"),
   userId: z.string().uuid("userId must be a valid UUID").optional(),
 });
+
+export const bookConditionSchema = z
+  .object({
+    condition: z.enum(BOOK_CONDITIONS.map(({ value }) => value)),
+    remarks: z.string().trim().max(MAX_CONDITION_REMARKS, `Remarks must be ${MAX_CONDITION_REMARKS} characters or fewer.`).optional().nullable(),
+  })
+  .refine((value) => !needsConditionRemarks(value), {
+    path: ["remarks"],
+    message: "Describe the condition when you choose Other.",
+  });

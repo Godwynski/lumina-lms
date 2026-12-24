@@ -185,7 +185,7 @@ export default function NotificationsPage() {
           )}
         </div>
 
-        <div className="rounded-xl border border-border/60 bg-card text-card-foreground shadow-xs overflow-hidden">
+        <div className="rounded-xl border border-border/60 bg-card text-card-foreground shadow-sm overflow-hidden">
           <TabsContent value="all" className="m-0 focus-visible:outline-none">
              <NotificationList
                notifications={source}

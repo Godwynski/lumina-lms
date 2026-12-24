@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { copyAcquisitionSchema, copyDispositionSchema, hasCopyAcquisition, libraryDate } from '@/lib/copy-acquisition';
+import { hasCopyAcquisition } from '@/lib/copy-acquisition';
+import { copyAcquisitionSchema, copyDispositionSchema } from '@/lib/validations/copies';
 
 it('keeps blank values distinct from a zero purchase price', () => {
   const empty = { method: null, acquiredOn: null, purchasePrice: null };
@@ -27,5 +28,4 @@ it('requires a date and sale amount only for the corresponding change', () => {
   expect(copyDispositionSchema.safeParse({ ...change, status: 'SOLD' }).success).toBe(false);
   expect(copyDispositionSchema.safeParse({ ...change, status: 'LOST', saleAmount: '20' }).success).toBe(false);
   expect(copyDispositionSchema.safeParse({ ...change, status: 'LOST', occurredOn: '' }).success).toBe(false);
-  expect(libraryDate(new Date('2026-11-19T16:00:00Z'))).toBe('2026-11-20');
 });

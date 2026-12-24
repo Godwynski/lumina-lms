@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import MyCardContainer from '@/components/library/MyCardContainer';
-import { AnimationProvider } from '@/components/providers/animation-provider';
 import { cleanupClients, clickElement, renderClient } from './helpers/render';
 
 const baseData = {
@@ -9,9 +8,7 @@ const baseData = {
   cardNumber: 'LIB-2024-0099',
   department: 'Computer Science',
   status: 'active' as const,
-  expiryDate: '2027-06-30',
   avatarUrl: null,
-  qrUrl: null,
 };
 
 afterEach(() => {
@@ -20,11 +17,7 @@ afterEach(() => {
 });
 
 function renderCard() {
-  return renderClient(
-    <AnimationProvider>
-      <MyCardContainer initialData={baseData} variant="dashboard" />
-    </AnimationProvider>
-  );
+  return renderClient(<MyCardContainer card={baseData} />);
 }
 
 function exportButton(container: HTMLElement) {

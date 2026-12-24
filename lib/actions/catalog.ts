@@ -1,19 +1,8 @@
-/**
- * Catalog Server Actions Facade
- * 
- * Modular domain implementations:
- * - @/lib/actions/catalog/auth: Staff access authorization guards
- * - @/lib/actions/catalog/categories: Category query and auto-creation
- * - @/lib/actions/catalog/books: Book search, creation, updates, and soft-delete/restore
- * - @/lib/actions/catalog/copies: Physical copy management, status updates, and detail views
- * - @/lib/actions/catalog/import-export: External ISBN lookups, batch import, and catalog export
- *
- */
+/** The catalog's server actions in one place, so screens import from "@/lib/actions/catalog". */
 
 // Categories
 export {
   getCategories,
-  getOrCreateCategoryByName,
 } from './catalog/categories';
 
 // Books
@@ -36,18 +25,10 @@ export {
   getBookAdminDetails,
 } from './catalog/copies';
 
-// Import / Export
-export {
-  getBooksForExport,
-  getCopyRecordsForExport,
-  batchImportBooks,
-  previewBatchImport,
-  getSavedRegisterCopies,
-  getLabelsByAccession,
-  getLabelsForSelection,
-  importRegisterBatch,
-  lookupAndImportISBN,
-} from './catalog/import-export';
+// Export, labels and import
+export { getBooksForExport, getCopyRecordsForExport } from './catalog/export';
+export { getLabelsForCopies, getLabelsForSelection } from './catalog/labels';
+export { batchImportBooks, previewBatchImport, getSavedRegisterCopies, importRegisterBatch } from './catalog/import';
 
-export type { ImportBookRow, ImportRowOutcome, GoogleOrOpenLibraryBookDetails } from './catalog/import-export';
+export type { ImportRowOutcome } from '@/lib/catalog-import-plan';
 export type { AdminReservationQueueEntry } from './catalog/copies';

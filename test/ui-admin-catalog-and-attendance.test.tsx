@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Suspense, act } from 'react';
+import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   renderClient,
@@ -10,6 +10,7 @@ import {
   pressKey,
 } from './helpers/render';
 import { attendancePage } from './helpers/attendance';
+import { liveSocket, withLive } from './helpers/realtime';
 
 // --- External boundary mocks ---
 const mockRouterPush = vi.fn();
@@ -36,11 +37,9 @@ vi.mock('sonner', () => ({
 }));
 
 const mockRecordAttendanceByCard = vi.fn();
-const mockGetAttendanceHistory = vi.fn();
 const mockGetAttendanceHistoryPage = vi.fn((_options: { page: number }) => Promise.resolve(attendancePage()));
 vi.mock('@/lib/actions/attendance', () => ({
   recordAttendanceByCard: (...args: unknown[]) => mockRecordAttendanceByCard(...args),
-  getAttendanceHistory: (...args: unknown[]) => mockGetAttendanceHistory(...args),
   getAttendanceHistoryPage: (options: { page: number }) => mockGetAttendanceHistoryPage(options),
 }));
 
@@ -65,7 +64,8 @@ vi.mock('@/lib/supabase/client', () => ({
   createClient: () => mockCreateClient(),
 }));
 
-import { AttendanceClient } from '@/app/(authenticated)/attendance/AttendanceClient';
+import { PersonalAttendance } from '@/app/(authenticated)/attendance/PersonalAttendance';
+import { StaffAttendance } from '@/app/(authenticated)/attendance/StaffAttendance';
 import type { AttendanceRecord } from '@/lib/actions/attendance';
 import { PolicyField } from '@/components/admin/policies/PolicyField';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -76,7 +76,7 @@ import { CompactPagination } from '@/components/ui/compact-pagination';
 import { NotificationItem } from '@/components/notifications/NotificationItem';
 import { FieldGroup } from '@/components/common/FieldGroup';
 import { Input } from '@/components/ui/input';
-import { ReserveTitleButton } from '@/components/common/ReserveTitleButton';
+import { ReserveTitleButton, type ReservationInfo } from '@/components/common/ReserveTitleButton';
 import { CategoryDialog } from '@/components/admin/categories/CategoryDialog';
 import { CancelReservationDialog } from '@/components/catalog/CancelReservationDialog';
 
@@ -113,7 +113,7 @@ describe('Admin, Catalog & Attendance UI Components', () => {
     vi.restoreAllMocks();
   });
 
-  describe('AttendanceClient', () => {
+  describe('Attendance screens', () => {
     function makeAttendance(overrides: Partial<AttendanceRecord> = {}): AttendanceRecord {
       return {
         id: 'att-1',
@@ -125,33 +125,8 @@ describe('Admin, Catalog & Attendance UI Components', () => {
       };
     }
 
-    async function renderStaffAttendance(
-      today: AttendanceRecord[] = [makeAttendance()],
-      all: AttendanceRecord[] = [makeAttendance()]
-    ) {
-      const todayP = Promise.resolve(today);
-      const allP = Promise.resolve(attendancePage(all));
-      const personalP = Promise.resolve([]);
-
-      let handle!: Awaited<ReturnType<typeof renderClient>>;
-      await act(async () => {
-        handle = await renderClient(
-          <Suspense fallback={<div>Loading...</div>}>
-            <AttendanceClient
-              systemTodayPromise={todayP}
-              systemHistoryPromise={allP}
-              personalHistoryPromise={personalP}
-              isStaff={true}
-              userId="staff-1"
-            />
-          </Suspense>
-        );
-      });
-      await act(async () => {
-        await Promise.all([todayP, allP, personalP]);
-      });
-      return handle;
-    }
+    const renderStaffAttendance = (records: AttendanceRecord[] = [makeAttendance()]) =>
+      renderClient(<StaffAttendance initialHistory={attendancePage(records)} />);
 
     async function chooseManualMode(root: ParentNode, label: string) {
       const trigger = root.querySelector('button[aria-label="Change attendance action"]')!;
@@ -209,9 +184,7 @@ describe('Admin, Catalog & Attendance UI Components', () => {
           userName: 'Maria Clara',
         },
       });
-      mockGetAttendanceHistory.mockResolvedValue([updatedRecord]);
       mockGetAttendanceHistoryPage.mockResolvedValue(attendancePage([updatedRecord]));
-      mockGetAttendanceHistory.mockRejectedValueOnce(new Error('Today summary refresh failed'));
 
       await submitForm(cardInput.closest('form'));
 
@@ -397,9 +370,6 @@ describe('Admin, Catalog & Attendance UI Components', () => {
           description: 'Timed out successfully.',
         },
       });
-      mockGetAttendanceHistory.mockResolvedValue([
-        makeAttendance({ check_out_at: '2026-11-14T10:00:00Z' }),
-      ]);
       mockGetAttendanceHistoryPage.mockResolvedValue(attendancePage([
         makeAttendance({ check_out_at: '2026-11-14T10:00:00Z' }),
       ]));
@@ -410,6 +380,39 @@ describe('Admin, Catalog & Attendance UI Components', () => {
       await chooseManualMode(container, 'Check in');
       await typeIntoInput(cardInput, 'LIB-1001');
       expect(submitBtn).not.toBeDisabled();
+    });
+
+    it('lets someone check in again once they check out at another desk, and keeps the others blocked', async () => {
+      mockCreateClient.mockReturnValue(liveSocket);
+      const { container } = await renderClient(withLive(<StaffAttendance initialHistory={attendancePage()} />));
+      const cardInput = container.querySelector<HTMLInputElement>('#attendance-card-id')!;
+      const submit = cardInput.form!.querySelector('button[type="submit"]')!;
+      const warning = () => container.querySelector('[aria-label="Attendance controls"] [role="alert"]');
+      const alreadyIn = async (userId: string, userName: string, id: string) => {
+        mockRecordAttendanceByCard.mockResolvedValueOnce({
+          success: true,
+          data: { status: 'ALREADY_IN', outcome: 'ALREADY_IN', userId, userName, recordedAt: '2026-11-14T08:30:00Z', message: 'You are already checked in', description: '' },
+        });
+        await typeIntoInput(cardInput, id);
+        await submitForm(cardInput.form);
+      };
+      await alreadyIn('stu-1', 'Maria Clara', 'LIB-1001');
+      await alreadyIn('stu-2', 'Jose Rizal', 'LIB-2002');
+      expect(warning()).toHaveTextContent('Jose Rizal must check out');
+      // The same card in another letter case is the same person.
+      await typeIntoInput(cardInput, ' lib-1001 ');
+      expect(submit).toBeDisabled();
+
+      await liveSocket.send('lumina:staff', 'attendance', 'UPDATE', [{ id: 'att-9', status: null, user_id: 'stu-2' }]);
+      expect(warning()).toHaveTextContent('Maria Clara must check out');
+      expect(submit).toBeDisabled();
+      await typeIntoInput(cardInput, 'LIB-2002');
+      expect(submit).toBeEnabled();
+
+      await liveSocket.send('lumina:staff', 'attendance', 'UPDATE', [{ id: 'att-1', status: null, user_id: 'stu-1' }]);
+      expect(warning()).toBeNull();
+      await typeIntoInput(cardInput, 'LIB-1001');
+      expect(submit).toBeEnabled();
     });
 
     it('keeps attendance status and search in the logs while report actions live in Analytics', async () => {
@@ -426,7 +429,7 @@ describe('Admin, Catalog & Attendance UI Components', () => {
         notes: null,
       });
 
-      const { container } = await renderStaffAttendance([autoClosedRecord, normalRecord], [autoClosedRecord, normalRecord]);
+      const { container } = await renderStaffAttendance([autoClosedRecord, normalRecord]);
       expect(container).toHaveTextContent('No Log Out');
 
       expect(container.querySelector('[aria-label="Search attendance by patron name or ID"]')).toBeInTheDocument();
@@ -436,7 +439,7 @@ describe('Admin, Catalog & Attendance UI Components', () => {
 
     it('shows the Manila date, both times and checkout status together in a stacked log', async () => {
       const record = makeAttendance({ check_in_at: '2026-11-13T16:30:00Z', check_out_at: '2026-11-13T17:45:00Z', notes: 'No Log Out' });
-      const { container } = await renderStaffAttendance([record], [record]);
+      const { container } = await renderStaffAttendance([record]);
       const log = container.querySelector('article')!;
       expect(log).toHaveTextContent('Maria Clara');
       expect(log).toHaveTextContent('2024-0001');
@@ -486,7 +489,7 @@ describe('Admin, Catalog & Attendance UI Components', () => {
       const older = makeAttendance({ id: 'older', check_in_at: '2026-11-12T05:00:00Z', profiles: { full_name: 'Earlier Patron' } });
       const archive = makeAttendance({ id: 'archive', check_in_at: '2024-03-01T05:00:00Z', profiles: { full_name: 'Matching Patron' } });
       const all = [open, closed, older];
-      const { container } = await renderStaffAttendance([open, closed], all);
+      const { container } = await renderStaffAttendance(all);
       expect(container).not.toHaveTextContent('closed today');
       expect(findButtonByText(container, 'Today')).toBeUndefined();
       expect(findButtonByText(container, 'All History')).toBeUndefined();
@@ -503,7 +506,6 @@ describe('Admin, Catalog & Attendance UI Components', () => {
       await typeIntoInput(to, '2024-03-01');
       await submitForm(from.form!);
       expect(container.querySelector('[role="alert"]')).toHaveTextContent('To date on or after the From date');
-      expect(mockGetAttendanceHistory).not.toHaveBeenCalled();
       expect(mockGetAttendanceHistoryPage).not.toHaveBeenCalled();
       expect(container.querySelector('tbody')).toHaveTextContent('Earlier Patron');
 
@@ -539,7 +541,7 @@ describe('Admin, Catalog & Attendance UI Components', () => {
 
     it('retries a failed date lookup and discards draft changes on Escape', async () => {
       const record = makeAttendance();
-      const { container } = await renderStaffAttendance([record], [record]);
+      const { container } = await renderStaffAttendance([record]);
       const toggle = findButtonByText(container, 'Date range')!;
       await clickElement(toggle);
       const from = container.querySelector<HTMLInputElement>('input[type="date"]')!;
@@ -563,9 +565,8 @@ describe('Admin, Catalog & Attendance UI Components', () => {
     it('keeps staff search and dates, resets pagination, and requests a newly sorted database window', async () => {
       const initial = Array.from({ length: 12 }, (_, index) => makeAttendance({ id: `attendance-${index}` }));
       const oldest = makeAttendance({ id: 'older', profiles: { full_name: 'Oldest matching patron' } });
-      const { container } = await renderStaffAttendance([], initial);
+      const { container } = await renderStaffAttendance(initial);
       const filters = container.querySelector('[aria-label="Attendance controls"]')!;
-      expect(mockGetAttendanceHistory).not.toHaveBeenCalled();
       expect(mockGetAttendanceHistoryPage).not.toHaveBeenCalled();
 
       vi.useFakeTimers();
@@ -593,22 +594,7 @@ describe('Admin, Catalog & Attendance UI Components', () => {
     });
 
     it('renders personal student view with All-Time History and Still in library badge', async () => {
-      const personalP = Promise.resolve([makeAttendance({ check_out_at: null })]);
-      let handle!: Awaited<ReturnType<typeof renderClient>>;
-      await act(async () => {
-        handle = await renderClient(
-          <Suspense fallback={<div>Loading...</div>}>
-            <AttendanceClient
-              personalHistoryPromise={personalP}
-              isStaff={false}
-              userId="stu-1"
-            />
-          </Suspense>
-        );
-      });
-      await act(async () => {
-        await personalP;
-      });
+      const handle = await renderClient(<PersonalAttendance records={[makeAttendance({ check_out_at: null })]} />);
 
       expect(handle.container).toHaveTextContent('All-Time History');
       expect(handle.container).toHaveTextContent('Still in library');
@@ -619,19 +605,10 @@ describe('Admin, Catalog & Attendance UI Components', () => {
     });
 
     it('filters the personal history by a Manila date range and clears it (P2-ATT-002)', async () => {
-      const personalP = Promise.resolve([
+      const handle = await renderClient(<PersonalAttendance records={[
         makeAttendance({ id: 'new', check_in_at: '2026-11-14T08:30:00Z', check_out_at: '2026-11-14T09:30:00Z' }),
         makeAttendance({ id: 'old', check_in_at: '2024-03-01T00:30:00Z', check_out_at: '2024-03-01T03:45:00Z' }),
-      ]);
-      let handle!: Awaited<ReturnType<typeof renderClient>>;
-      await act(async () => {
-        handle = await renderClient(
-          <Suspense fallback={<div>Loading...</div>}>
-            <AttendanceClient personalHistoryPromise={personalP} isStaff={false} userId="stu-1" />
-          </Suspense>
-        );
-      });
-      await act(async () => { await personalP; });
+      ]} />);
 
       const [fromInput, toInput] = Array.from(handle.container.querySelectorAll<HTMLInputElement>('input[type="date"]'));
       const rowCount = () => handle.container.querySelectorAll('tbody tr').length;
@@ -656,20 +633,14 @@ describe('Admin, Catalog & Attendance UI Components', () => {
     });
 
     it('orders the full personal date result before slicing and keeps open sessions last both ways', async () => {
-      const personalP = Promise.resolve([
+      const { container } = await renderClient(<PersonalAttendance records={[
         ...Array.from({ length: 11 }, (_, index) => {
           const day = String(12 - index).padStart(2, '0');
           return makeAttendance({ id: day, check_in_at: `2026-11-${day}T00:00:00Z`, check_out_at: `2026-11-${day}T02:00:00Z` });
         }),
         makeAttendance({ id: 'open', check_in_at: '2026-11-01T00:00:00Z' }),
         makeAttendance({ id: 'outside-filter', check_in_at: '2024-03-01T00:30:00Z', check_out_at: '2024-03-01T01:30:00Z' }),
-      ]);
-      const { container } = await renderClient(
-        <Suspense fallback={<div>Loading...</div>}>
-          <AttendanceClient personalHistoryPromise={personalP} userId="stu-1" />
-        </Suspense>,
-      );
-      await act(async () => { await personalP; });
+      ]} />);
       await typeIntoInput(container.querySelector<HTMLInputElement>('input[type="date"]'), '2026-11-01');
       await clickElement(container.querySelector('[aria-label="Next page"]'));
       expect(container.querySelector('[aria-label="Page 2 of 2"]')).toBeInTheDocument();
@@ -690,7 +661,7 @@ describe('Admin, Catalog & Attendance UI Components', () => {
       expect(container.querySelector('tbody')).not.toHaveTextContent('Still in library');
       await clickElement(container.querySelector('[aria-label="Next page"]'));
       expect(Array.from(container.querySelectorAll('tbody tr')).at(-1)).toHaveTextContent('Still in library');
-      expect(mockGetAttendanceHistory).not.toHaveBeenCalled();
+      expect(mockGetAttendanceHistoryPage).not.toHaveBeenCalled();
     });
   });
 
@@ -708,7 +679,6 @@ describe('Admin, Catalog & Attendance UI Components', () => {
             onChange={onChange}
             onInvalidChange={onInvalidChange}
             disabled={false}
-            loading={false}
           />
         </TooltipProvider>
       );
@@ -731,11 +701,11 @@ describe('Admin, Catalog & Attendance UI Components', () => {
     it('shows borrowing durations, book limit, hold window, and active holds as fixed text with no input element', async () => {
       const handle = await renderClient(
         <TooltipProvider>
-          <PolicyField policyKey="borrow_period_days" value="5" initialValue="5" onChange={vi.fn()} disabled={false} loading={false} />
-          <PolicyField policyKey="nonfiction_borrow_period_days" value="3" initialValue="3" onChange={vi.fn()} disabled={false} loading={false} />
-          <PolicyField policyKey="max_borrow_limit" value="2" initialValue="2" onChange={vi.fn()} disabled={false} loading={false} />
-          <PolicyField policyKey="hold_expiry_days" value="3" initialValue="3" onChange={vi.fn()} disabled={false} loading={false} />
-          <PolicyField policyKey="max_reservations_per_student" value="2" initialValue="2" onChange={vi.fn()} disabled={false} loading={false} />
+          <PolicyField policyKey="borrow_period_days" value="5" initialValue="5" onChange={vi.fn()} disabled={false} />
+          <PolicyField policyKey="nonfiction_borrow_period_days" value="3" initialValue="3" onChange={vi.fn()} disabled={false} />
+          <PolicyField policyKey="max_borrow_limit" value="2" initialValue="2" onChange={vi.fn()} disabled={false} />
+          <PolicyField policyKey="hold_expiry_days" value="3" initialValue="3" onChange={vi.fn()} disabled={false} />
+          <PolicyField policyKey="max_reservations_per_student" value="2" initialValue="2" onChange={vi.fn()} disabled={false} />
         </TooltipProvider>
       );
       expect(handle.container.querySelector('input')).toBeNull();
@@ -764,7 +734,7 @@ describe('Admin, Catalog & Attendance UI Components', () => {
       const handle = await renderClient(
         <TooltipProvider>
           <PolicyField policyKey="due_soon_reminder_days" value="1" initialValue="1" onChange={onChange}
-            onInvalidChange={onInvalidChange} disabled={false} loading={false} />
+            onInvalidChange={onInvalidChange} disabled={false} />
         </TooltipProvider>
       );
       expect(handle.container.querySelector('output')).toBeNull();
@@ -794,7 +764,6 @@ describe('Admin, Catalog & Attendance UI Components', () => {
             initialValue="1"
             onChange={vi.fn()}
             disabled={false}
-            loading={false}
           />
         </TooltipProvider>
       );
@@ -809,7 +778,6 @@ describe('Admin, Catalog & Attendance UI Components', () => {
             initialValue="2"
             onChange={vi.fn()}
             disabled={false}
-            loading={false}
           />
         </TooltipProvider>
       );
@@ -832,7 +800,6 @@ describe('Admin, Catalog & Attendance UI Components', () => {
             onChange={onChange}
             onInvalidChange={onInvalidChange}
             disabled={false}
-            loading={false}
           />
         </TooltipProvider>
       );
@@ -906,14 +873,14 @@ describe('Admin, Catalog & Attendance UI Components', () => {
       expect(onClear).toHaveBeenCalledTimes(1);
     });
 
-    it('StatusBadge and RoleBadge render normalized labels for known and fallback values', async () => {
+    it('StatusBadge shows an active account as good and an active borrow as still out; RoleBadge names each role', async () => {
       const { container } = await renderClient(
         <div>
           <StatusBadge status="ACTIVE" />
-          <StatusBadge status="OVERDUE" />
-          <StatusBadge status="RETURNED" />
-          <StatusBadge status="READY" />
-          <StatusBadge status="custom_state" />
+          <StatusBadge status="SUSPENDED" />
+          <StatusBadge status="GRADUATED" />
+          <StatusBadge status="ACTIVE" borrow />
+          <StatusBadge status="OVERDUE" borrow />
           <RoleBadge role="super_admin" />
           <RoleBadge role="admin" />
           <RoleBadge role="librarian" />
@@ -923,11 +890,14 @@ describe('Admin, Catalog & Attendance UI Components', () => {
         </div>
       );
 
-      expect(container).toHaveTextContent('Active');
-      expect(container).toHaveTextContent('Overdue');
-      expect(container).toHaveTextContent('Returned');
-      expect(container).toHaveTextContent('Ready');
-      expect(container).toHaveTextContent('custom_state');
+      const badges = [...container.querySelectorAll('span')].slice(0, 5);
+      expect(badges.map((badge) => [badge.textContent, [...badge.classList].find((name) => name.startsWith('status-'))])).toEqual([
+        ['Active', 'status-success'],
+        ['Suspended', 'status-danger'],
+        ['Graduated', 'status-neutral'],
+        ['Active', 'status-warning'],
+        ['Overdue', 'status-danger'],
+      ]);
       expect(container).toHaveTextContent('Super Admin');
       expect(container).toHaveTextContent('Administrator');
       expect(container).toHaveTextContent('Librarian');
@@ -1041,51 +1011,30 @@ describe('Admin, Catalog & Attendance UI Components', () => {
       expect(document.activeElement).toBe(name);
     });
 
-    it('ReserveTitleButton places reservation via API and displays ready/queue states', async () => {
-      const onReserveSuccess = vi.fn();
+    it('ReserveTitleButton reports the pickup hold it got and refreshes the counts on the page', async () => {
       const fetchMock = vi.fn().mockResolvedValue({
         ok: true,
-        json: async () => ({ ok: true, queue_position: 1 }),
+        json: async () => ({ ok: true, status: 'READY', hold_expires_at: '2026-12-01T00:00:00Z' }),
       });
       vi.stubGlobal('fetch', fetchMock);
-      mockGetBookAvailabilityStatus.mockResolvedValue({
-        hasReservation: true,
-        isReady: true,
-        queuePosition: 1,
-        holdExpiresAt: '2026-12-01T00:00:00Z',
-        nextAvailableDate: null,
-      });
-
-      const handle = await renderClient(
-        <ReserveTitleButton
-          bookId="book-1"
-          isAvailable={true}
-          hasExistingReservation={false}
-          onReserveSuccess={onReserveSuccess}
-        />
-      );
-
-      const reserveBtn = findButtonByText(handle.container, 'Reserve for Pickup');
-      expect(reserveBtn).toBeDefined();
-      await clickElement(reserveBtn);
+      mockRouterRefresh.mockClear();
+      function Parent() {
+        const [reservation, setReservation] = React.useState<ReservationInfo>();
+        return <ReserveTitleButton bookId="book-1" isAvailable reservation={reservation} onReserveSuccess={setReservation} />;
+      }
+      const handle = await renderClient(<Parent />);
+      await clickElement(findButtonByText(handle.container, 'Reserve for Pickup'));
 
       expect(fetchMock).toHaveBeenCalledWith(
         '/api/circulation/reservations',
         expect.objectContaining({ method: 'POST', body: JSON.stringify({ bookId: 'book-1' }) })
       );
-      expect(onReserveSuccess).toHaveBeenCalledWith(1, 'READY', '2026-12-01T00:00:00Z');
-      expect(handle.container).toHaveTextContent('Ready (Until');
+      expect(mockToastSuccess).toHaveBeenCalledWith('Reserved! Your copy is ready for pickup.');
+      expect(handle.container).toHaveTextContent('Ready (Until 1 Dec)');
+      expect(mockRouterRefresh).toHaveBeenCalledOnce();
 
-      await handle.rerender(
-        <ReserveTitleButton
-          bookId="book-2"
-          isAvailable={false}
-          hasExistingReservation={true}
-          queuePosition={3}
-          isReady={false}
-        />
-      );
-      expect(handle.container).toHaveTextContent('Your Queue #3');
+      await handle.rerender(<ReserveTitleButton bookId="book-2" isAvailable={false} reservation={{ status: 'ACTIVE', queuePosition: 3 }} />);
+      expect(findButtonByText(handle.container, 'Your Queue #3')).toBeDisabled();
     });
 
     it('CategoryDialog auto-generates slug for new categories and validates submission', async () => {
@@ -1106,7 +1055,6 @@ describe('Admin, Catalog & Attendance UI Components', () => {
               setFormData={setFormData}
               onSave={onSave}
               loading={false}
-              error={null}
             />
           </TooltipProvider>
         );

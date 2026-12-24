@@ -81,7 +81,7 @@ export function AccountPendingScreen({
             </Button>
             <Button
               variant="ghost"
-              className="w-full text-muted-foreground hover:text-destructive h-10 rounded-lg font-medium"
+              className="w-full text-muted-foreground hover:text-destructive rounded-lg font-medium"
               onClick={() => logout()}
               disabled={isLoggingOut}
             >
@@ -125,7 +125,7 @@ export function AccountPendingScreen({
     <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-b from-background to-muted/20">
       <Card className="max-w-md w-full border-border shadow-2xl animate-in fade-in zoom-in duration-500">
         <CardHeader className="text-center space-y-4 pb-2">
-          <div className="mx-auto w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center animate-pulse-slow">
+          <div className="mx-auto w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center">
             <ShieldAlert className="w-8 h-8 text-primary" />
           </div>
           <div className="space-y-1">
@@ -208,7 +208,7 @@ export function AccountPendingScreen({
           <Button 
             asChild
             variant="ghost" 
-            className="w-full text-muted-foreground hover:text-foreground h-10 rounded-lg font-medium transition-colors"
+            className="w-full text-muted-foreground hover:text-foreground rounded-lg font-medium transition-colors"
           >
             <Link href="/">
               <Home className="mr-2 w-4 h-4" />
@@ -218,7 +218,7 @@ export function AccountPendingScreen({
 
           <Button 
             variant="ghost" 
-            className="w-full text-muted-foreground hover:text-destructive h-10 rounded-lg font-medium transition-colors"
+            className="w-full text-muted-foreground hover:text-destructive rounded-lg font-medium transition-colors"
             onClick={() => logout()}
             disabled={isLoggingOut}
           >

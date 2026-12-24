@@ -1,7 +1,6 @@
 "use client";
 
 import { UserCheck, Shield } from "lucide-react";
-import { Section } from "../SettingsShared";
 import { AvatarManager } from "../profile/AvatarManager";
 import { PersonalInfoForm } from "../profile/PersonalInfoForm";
 import { getRoleLabel } from "@/components/common/RoleBadge";
@@ -23,10 +22,8 @@ interface ProfileSectionProps {
 
 export function ProfileSection({ role, initialProfile }: ProfileSectionProps) {
   return (
-    <div className="w-full pb-12 space-y-6">
-      <Section>
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div className="flex min-w-0 flex-col gap-6 rounded-2xl border border-border/60 bg-card p-5 shadow-xs sm:flex-row sm:items-center sm:p-6 lg:col-span-4 lg:flex-col lg:items-stretch">
+        <div className="grid w-full grid-cols-1 gap-6 pb-12 lg:grid-cols-12">
+          <div className="flex min-w-0 flex-col gap-6 rounded-2xl border border-border/60 bg-card p-5 shadow-sm sm:flex-row sm:items-center sm:p-6 lg:col-span-4 lg:flex-col lg:items-stretch">
             <AvatarManager
               initialAvatarUrl={initialProfile.avatar_url}
               fullName={initialProfile.full_name}
@@ -34,7 +31,7 @@ export function ProfileSection({ role, initialProfile }: ProfileSectionProps) {
 
             <div className="flex min-w-0 flex-1 flex-col gap-5 border-t border-border/50 pt-6 sm:border-l sm:border-t-0 sm:pl-6 sm:pt-0 lg:border-l-0 lg:border-t lg:pl-0 lg:pt-6">
               <div className="flex items-start gap-4">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border/60 bg-background shadow-xs">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border/60 bg-background shadow-sm">
                   <UserCheck className="h-5 w-5 text-primary" aria-hidden="true" />
                 </div>
                 <div className="min-w-0">
@@ -51,7 +48,7 @@ export function ProfileSection({ role, initialProfile }: ProfileSectionProps) {
               </div>
 
               <div className="flex items-start gap-4">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border/60 bg-background shadow-xs">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border/60 bg-background shadow-sm">
                   <Shield className="h-5 w-5 text-primary" aria-hidden="true" />
                 </div>
                 <div className="min-w-0">
@@ -66,7 +63,7 @@ export function ProfileSection({ role, initialProfile }: ProfileSectionProps) {
             </div>
           </div>
 
-          <div className="flex min-w-0 flex-col rounded-2xl border border-border/60 bg-card p-5 shadow-xs sm:p-6 lg:col-span-8">
+          <div className="flex min-w-0 flex-col rounded-2xl border border-border/60 bg-card p-5 shadow-sm sm:p-6 lg:col-span-8">
             <PersonalInfoForm
               role={role}
               initialProfile={initialProfile}
@@ -76,7 +73,5 @@ export function ProfileSection({ role, initialProfile }: ProfileSectionProps) {
             />
           </div>
         </div>
-      </Section>
-    </div>
   );
 }

@@ -14,7 +14,7 @@ import {
 import { BookText, MapPin, Layers, Tag } from "lucide-react";
 import { OptionalCopyAcquisition } from "@/components/catalog/CopyAcquisitionFields";
 import type { CopyAcquisition } from "@/lib/copy-acquisition";
-import { MAX_BOOK_TITLE_LENGTH } from "@/lib/validations/catalog";
+import { MAX_BOOK_TITLE_LENGTH } from "@/lib/validations/limits";
 
 interface BookDetailsFormProps {
   formData: {
@@ -52,7 +52,7 @@ function SectionHeader({ icon: Icon, title }: { icon: React.ElementType, title: 
       <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-primary/10 text-primary">
         <Icon size={14} aria-hidden="true" />
       </div>
-      <h3 className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">{title}</h3>
+      <h2 className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">{title}</h2>
     </div>
   );
 }
@@ -192,7 +192,7 @@ export function BookDetailsForm({
               value={formData.tags}
               onChange={e => onUpdate({ tags: e.target.value })}
               placeholder="Programming, Best Practices, Engineering"
-              className="h-10 w-full rounded-lg border-border/60 bg-background pl-9 pr-3 text-sm"
+              className="w-full rounded-lg border-border/60 bg-background pl-9 pr-3 text-sm"
             />
           </div>
         </FieldGroup>
@@ -236,7 +236,7 @@ export function BookDetailsForm({
                 const clean = sanitizeIntegerInput(e.target.value, 3);
                 onUpdate({ copies: clean ? Number.parseInt(clean, 10) : 0 });
               }}
-              className="h-10 w-full rounded-lg border-border/60 bg-background px-3 text-sm font-semibold text-foreground"
+              className="w-full rounded-lg border-border/60 bg-background px-3 text-sm font-semibold text-foreground"
             />
           </FieldGroup>
         </div>

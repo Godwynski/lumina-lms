@@ -122,7 +122,7 @@ describe('Users, Onboarding & Profile Server Actions', () => {
             department: 'Library',
             created_at: '2026-01-15T00:00:00Z',
             onboarding_completed: true,
-            permissions: { manage_users: true },
+            permissions: { manage_inventory: true },
           },
         ],
         null,
@@ -140,7 +140,7 @@ describe('Users, Onboarding & Profile Server Actions', () => {
         name: 'Alice Admin',
         role: 'super_admin',
         status: 'ACTIVE',
-        permissions: { manage_users: true },
+        permissions: { manage_inventory: true },
       });
       expect(listBuilder.neq).toHaveBeenCalledWith('status', 'ARCHIVED');
       expect(listBuilder.neq).not.toHaveBeenCalledWith('role', 'super_admin');
@@ -196,7 +196,7 @@ describe('Users, Onboarding & Profile Server Actions', () => {
         async (input) => input,
         {
           allowedRoles: ['super_admin', 'librarian', 'library_staff'],
-          allowedPermissions: ['manage_users'],
+          allowedPermissions: ['manage_inventory'],
         }
       );
 
@@ -208,12 +208,12 @@ describe('Users, Onboarding & Profile Server Actions', () => {
           id: 'sa-inactive',
           role: 'library_staff',
           status: 'INACTIVE',
-          permissions: { manage_users: true },
+          permissions: { manage_inventory: true },
         }
       );
       expect(await staffAction({ ok: true })).toEqual({
         success: false,
-        error: 'Access denied: Staff account is currently deactivated.',
+        error: 'This account is not active. Please contact the library.',
       });
 
       // Active SA without required permission blocked
@@ -224,7 +224,7 @@ describe('Users, Onboarding & Profile Server Actions', () => {
           id: 'sa-no-perm',
           role: 'library_staff',
           status: 'ACTIVE',
-          permissions: { manage_circulation: true, manage_users: false },
+          permissions: { manage_circulation: true, manage_inventory: false },
         }
       );
       expect(await staffAction({ ok: true })).toEqual({
@@ -240,7 +240,7 @@ describe('Users, Onboarding & Profile Server Actions', () => {
           id: 'sa-ok',
           role: 'library_staff',
           status: 'ACTIVE',
-          permissions: { manage_users: true },
+          permissions: { manage_inventory: true },
         }
       );
       expect(await staffAction({ ok: true })).toEqual({
@@ -274,7 +274,7 @@ describe('Users, Onboarding & Profile Server Actions', () => {
       serverClientHelper.auth.getUser.mockResolvedValue({ data: { user: null }, error: null });
       await expect(
         submitOnboarding({ address: '123 Main', phone: '09171234567', department: 'CS' })
-      ).rejects.toThrow('Unauthorized');
+      ).resolves.toEqual({ success: false, error: 'Authentication required' });
 
       serverClientHelper.auth.getUser.mockResolvedValue({ data: { user: { id: 'stu-1' } }, error: null });
       serverClientHelper.setTableResponse('profiles', { onboarding_completed: false }, null);
@@ -285,7 +285,7 @@ describe('Users, Onboarding & Profile Server Actions', () => {
         department: 'Computer Science',
       });
 
-      expect(res).toEqual({ success: true });
+      expect(res).toEqual({ success: true, data: null });
       const profileBuilder = serverClientHelper.getTableBuilder('profiles');
       expect(profileBuilder.update).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -303,7 +303,7 @@ describe('Users, Onboarding & Profile Server Actions', () => {
     it('rejects a profile whose onboarding is already completed', async () => {
       serverClientHelper.auth.getUser.mockResolvedValue({ data: { user: { id: 'stu-1' } }, error: null });
       serverClientHelper.setTableResponse('profiles', { onboarding_completed: true, status: 'ACTIVE' }, null);
-      await expect(submitOnboarding({ address: '123 Main', phone: '09171234567', department: 'CS' })).rejects.toThrow(/already completed/i);
+      await expect(submitOnboarding({ address: '123 Main', phone: '09171234567', department: 'CS' })).resolves.toEqual({ success: false, error: 'Onboarding already completed' });
       expect(serverClientHelper.getTableBuilder('profiles').update).not.toHaveBeenCalled();
     });
 
@@ -316,14 +316,14 @@ describe('Users, Onboarding & Profile Server Actions', () => {
       const read = createMockQueryBuilder(profile);
       const update = createMockQueryBuilder({ id: 'stu-1' });
       queueProfileBuilders(serverClientHelper, [read, update]);
-      await expect(submitOnboarding({ address: '123 Main', phone: '09171234567', department: 'CS' })).resolves.toEqual({ success: true });
+      await expect(submitOnboarding({ address: '123 Main', phone: '09171234567', department: 'CS' })).resolves.toEqual({ success: true, data: null });
       expect(update.or).toHaveBeenCalledWith('status.eq.PENDING,onboarding_completed.is.null,onboarding_completed.eq.false');
     });
 
     it('rejects when eligibility changes before the update', async () => {
       serverClientHelper.auth.getUser.mockResolvedValue({ data: { user: { id: 'stu-1' } }, error: null });
       queueProfileBuilders(serverClientHelper, [createMockQueryBuilder({ status: 'PENDING', onboarding_completed: true }), createMockQueryBuilder(null)]);
-      await expect(submitOnboarding({ address: '123 Main', phone: '09171234567', department: 'CS' })).rejects.toThrow(/already completed/i);
+      await expect(submitOnboarding({ address: '123 Main', phone: '09171234567', department: 'CS' })).resolves.toEqual({ success: false, error: 'Onboarding already completed' });
       expect(mockLogAuditActivity).not.toHaveBeenCalled();
     });
 
@@ -340,7 +340,7 @@ describe('Users, Onboarding & Profile Server Actions', () => {
 
       await expect(
         submitOnboarding({ address: '123 Main', phone: '09171234567', patron_type: 'student', department: '' })
-      ).rejects.toThrow('Academic program is required for students');
+      ).resolves.toMatchObject({ success: false, validationErrors: { department: ['Academic program is required for students'] } });
 
       await expect(
         submitOnboarding({
@@ -349,14 +349,14 @@ describe('Users, Onboarding & Profile Server Actions', () => {
           patron_type: 'visitor' as unknown as 'student',
           department: 'CS',
         })
-      ).rejects.toThrow();
+      ).resolves.toMatchObject({ success: false, error: 'Validation failed' });
 
       const res = await submitOnboarding({
         address: 'Faculty Wing',
         phone: '09170001234',
         patron_type: 'faculty',
       });
-      expect(res).toEqual({ success: true });
+      expect(res).toEqual({ success: true, data: null });
       const profileBuilder = serverClientHelper.getTableBuilder('profiles');
       expect(profileBuilder.update).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -375,27 +375,27 @@ describe('Users, Onboarding & Profile Server Actions', () => {
       serverClientHelper.setTableResponse('profiles', { onboarding_completed: false, status: 'PENDING', department: 'Old Program' }, null);
 
       await expect(submitOnboarding({ address: 'Alabang', phone: '09171234567', patron_type: 'student', department: 'Made Up Program' }))
-        .rejects.toThrow('Choose an academic program from the list');
+        .resolves.toEqual({ success: false, error: 'Choose an academic program from the list' });
       expect(serverClientHelper.getTableBuilder('profiles').update).not.toHaveBeenCalled();
 
       await expect(submitOnboarding({ address: 'Alabang', phone: '09171234567', patron_type: 'student', department: 'bs computer science' }))
-        .resolves.toEqual({ success: true });
+        .resolves.toEqual({ success: true, data: null });
       await expect(submitOnboarding({ address: 'Alabang', phone: '09171234567', patron_type: 'student', department: 'Old Program' }))
-        .resolves.toEqual({ success: true });
+        .resolves.toEqual({ success: true, data: null });
 
       // A broken saved list cannot be checked against, so it does not block onboarding.
       serverClientHelper.setTableResponse('system_settings', { value: '{"mode":"compact"}' }, null);
       await expect(submitOnboarding({ address: 'Alabang', phone: '09171234567', patron_type: 'student', department: 'Made Up Program' }))
-        .resolves.toEqual({ success: true });
+        .resolves.toEqual({ success: true, data: null });
     });
 
     it('submitOnboarding refuses a contact number that is not 09 + 11 digits and cleans +63 numbers', async () => {
       serverClientHelper.auth.getUser.mockResolvedValue({ data: { user: { id: 'fac-1' } }, error: null });
       serverClientHelper.setTableResponse('profiles', { onboarding_completed: false, status: 'PENDING' }, null);
       await expect(submitOnboarding({ address: 'Alabang', phone: '8123456', patron_type: 'faculty' }))
-        .rejects.toThrow('Contact number must start with 09 and have 11 digits.');
+        .resolves.toMatchObject({ success: false, validationErrors: { phone: ['Contact number must start with 09 and have 11 digits.'] } });
       await expect(submitOnboarding({ address: 'Alabang', phone: '+63 917 123 4567', patron_type: 'faculty' }))
-        .resolves.toEqual({ success: true });
+        .resolves.toEqual({ success: true, data: null });
       expect(serverClientHelper.getTableBuilder('profiles').update).toHaveBeenCalledWith(expect.objectContaining({ phone: '09171234567' }));
     });
 
@@ -406,7 +406,7 @@ describe('Users, Onboarding & Profile Server Actions', () => {
       expect(await getAcademicPrograms()).toEqual(['BSIT']);
     });
 
-    it('submitOnboarding throws when database update fails', async () => {
+    it('submitOnboarding reports a failed database update', async () => {
       serverClientHelper.auth.getUser.mockResolvedValue({ data: { user: { id: 'stu-1' } }, error: null });
       const read = createMockQueryBuilder({ onboarding_completed: false, status: 'PENDING' });
       const update = createMockQueryBuilder(null, { message: 'Profile update blocked' });
@@ -414,7 +414,7 @@ describe('Users, Onboarding & Profile Server Actions', () => {
 
       await expect(
         submitOnboarding({ address: '123', phone: '09171234567', department: 'CS' })
-      ).rejects.toThrow('Profile update blocked');
+      ).resolves.toEqual({ success: false, error: 'Profile update blocked' });
       expect(update.update).toHaveBeenCalled();
     });
   });
@@ -422,20 +422,17 @@ describe('Users, Onboarding & Profile Server Actions', () => {
   describe('Profile Actions (lib/actions/profile.ts)', () => {
     it('updateAvatarUrl rejects unauthenticated users and invalid/foreign/traversal avatar URLs', async () => {
       serverClientHelper.auth.getUser.mockResolvedValue({ data: { user: null }, error: null });
-      await expect(updateAvatarUrl('https://placeholder.supabase.co/storage/v1/object/public/avatars/u1/a.png')).rejects.toThrow('Unauthorized');
+      await expect(updateAvatarUrl('https://placeholder.supabase.co/storage/v1/object/public/avatars/u1/a.png')).resolves.toEqual({ success: false, error: 'Authentication required' });
 
-      serverClientHelper.auth.getUser.mockResolvedValue({
-        data: { user: { id: 'user-1', email: 'u1@school.edu' } },
-        error: null,
-      });
+      setAuthUser(serverClientHelper, { id: 'user-1', email: 'u1@school.edu' }, { id: 'user-1', role: 'patron', status: 'ACTIVE' });
 
-      await expect(updateAvatarUrl('https://evil.example.com/avatar.png')).rejects.toThrow('Invalid avatar URL.');
+      await expect(updateAvatarUrl('https://evil.example.com/avatar.png')).resolves.toEqual({ success: false, error: 'Invalid avatar URL.' });
       await expect(
         updateAvatarUrl('https://placeholder.supabase.co/storage/v1/object/public/avatars/user-2/avatar.png')
-      ).rejects.toThrow('Invalid avatar URL.');
+      ).resolves.toEqual({ success: false, error: 'Invalid avatar URL.' });
       await expect(
         updateAvatarUrl('https://placeholder.supabase.co/storage/v1/object/public/avatars/user-1/../user-2/avatar.png')
-      ).rejects.toThrow('Invalid avatar URL.');
+      ).resolves.toEqual({ success: false, error: 'Invalid avatar URL.' });
     });
 
     it('updateAvatarUrl updates profile, syncs card assets, logs audit, and revalidates /profile', async () => {
@@ -444,11 +441,11 @@ describe('Users, Onboarding & Profile Server Actions', () => {
         data: { user: { id: 'user-1', email: 'u1@school.edu' } },
         error: null,
       });
-      serverClientHelper.setTableResponse('profiles', null, null);
+      serverClientHelper.setTableResponse('profiles', { id: 'user-1', email: 'u1@school.edu', role: 'patron', status: 'ACTIVE' }, null);
 
       const res = await updateAvatarUrl(validUrl);
 
-      expect(res).toEqual({ success: true });
+      expect(res).toEqual({ success: true, data: null });
       expect(serverClientHelper.getTableBuilder('profiles').update).toHaveBeenCalledWith(
         expect.objectContaining({ avatar_url: validUrl })
       );
@@ -461,38 +458,44 @@ describe('Users, Onboarding & Profile Server Actions', () => {
       expect(mockRevalidatePath).toHaveBeenCalledWith('/profile');
     });
 
-    it('updateAvatarUrl succeeds even if card asset sync fails, and throws on DB update error', async () => {
+    it('updateAvatarUrl succeeds even if card asset sync fails, and reports a DB update error', async () => {
       const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
       const validUrl = 'https://placeholder.supabase.co/storage/v1/object/public/avatars/user-1/pic.png';
       serverClientHelper.auth.getUser.mockResolvedValue({
         data: { user: { id: 'user-1', email: 'u1@school.edu' } },
         error: null,
       });
-      serverClientHelper.setTableResponse('profiles', null, null);
+      serverClientHelper.setTableResponse('profiles', { id: 'user-1', email: 'u1@school.edu', role: 'patron', status: 'ACTIVE' }, null);
       mockEnsureStaticLibraryCardAssets.mockRejectedValueOnce(new Error('Sharp failed'));
 
-      expect(await updateAvatarUrl(validUrl)).toEqual({ success: true });
+      expect(await updateAvatarUrl(validUrl)).toEqual({ success: true, data: null });
 
-      serverClientHelper.setTableResponse('profiles', null, { message: 'DB error' });
-      await expect(updateAvatarUrl(validUrl)).rejects.toThrow('Failed to update profile picture.');
+      queueProfileBuilders(serverClientHelper, [
+        createMockQueryBuilder({ id: 'user-1', role: 'patron', status: 'ACTIVE' }),
+        createMockQueryBuilder(null, { message: 'DB error' }),
+      ]);
+      await expect(updateAvatarUrl(validUrl)).resolves.toEqual({ success: false, error: 'Failed to update profile picture.' });
       errSpy.mockRestore();
     });
 
     it('removeAvatar requires a session, clears only the caller avatar, audits, and surfaces DB errors (P2-PRF-006)', async () => {
       serverClientHelper.auth.getUser.mockResolvedValue({ data: { user: null }, error: null });
-      await expect(removeAvatar()).rejects.toThrow('Unauthorized');
+      await expect(removeAvatar()).resolves.toEqual({ success: false, error: 'Authentication required' });
 
       serverClientHelper.auth.getUser.mockResolvedValue({ data: { user: { id: 'user-1', email: 'u1@school.edu' } }, error: null });
-      serverClientHelper.setTableResponse('profiles', null, null);
-      expect(await removeAvatar()).toEqual({ success: true });
+      serverClientHelper.setTableResponse('profiles', { id: 'user-1', email: 'u1@school.edu', role: 'patron', status: 'ACTIVE' }, null);
+      expect(await removeAvatar()).toEqual({ success: true, data: null });
       const builder = serverClientHelper.getTableBuilder('profiles');
       expect(builder.update).toHaveBeenCalledWith(expect.objectContaining({ avatar_url: null }));
       expect(builder.eq).toHaveBeenCalledWith('id', 'user-1');
       expect(mockLogAuditActivity).not.toHaveBeenCalled(); // recorded by the database trigger
 
       const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-      serverClientHelper.setTableResponse('profiles', null, { message: 'DB error' });
-      await expect(removeAvatar()).rejects.toThrow('Failed to remove profile picture.');
+      queueProfileBuilders(serverClientHelper, [
+        createMockQueryBuilder({ id: 'user-1', role: 'patron', status: 'ACTIVE' }),
+        createMockQueryBuilder(null, { message: 'DB error' }),
+      ]);
+      await expect(removeAvatar()).resolves.toEqual({ success: false, error: 'Failed to remove profile picture.' });
       errSpy.mockRestore();
     });
   });

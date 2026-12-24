@@ -2,42 +2,26 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getMe } from "@/lib/auth-helpers";
 import { getBorrowingHistory } from "@/lib/actions/history";
+import { parsePage } from "@/lib/utils";
 import HistoryContent, { HistorySkeleton } from "./HistoryContent";
-import { type BorrowingRecord } from "@/lib/actions/history";
 
-export type BorrowingHistoryResult = { records: BorrowingRecord[]; totalCount: number };
+type HistorySearchParams = Promise<{ page?: string; status?: string; resolution?: string; q?: string; view?: string; sort?: string }>;
 
-export async function generateMetadata({
-  searchParams,
-}: {
-  searchParams: Promise<{ view?: string }>;
-}) {
+/** Managers always see everyone's records; library staff who handle circulation see them with ?view=logs. */
+function showsAllLogs(me: NonNullable<Awaited<ReturnType<typeof getMe>>>, view?: string) {
+  return me.hasPermission("manage_circulation") && (me.role !== "library_staff" || view === "logs");
+}
+
+export async function generateMetadata({ searchParams }: { searchParams: HistorySearchParams }) {
   const me = await getMe();
   if (!me) return { title: "My Borrowing" };
 
-  const params = await searchParams;
-  const view = params.view || "";
-
-  const isStaff = me.role === "super_admin" || me.role === "librarian";
-  const hasCirculationPerm = me.role === "library_staff" && 
-                             !!me.profile?.permissions?.manage_circulation && 
-                             me.profile?.status?.toUpperCase() === 'ACTIVE';
-
-  const showAllLogs = isStaff || (hasCirculationPerm && view === "logs");
-
-  return {
-    title: `${showAllLogs ? "Borrowing Logs" : "My Borrowing"}`,
-    description: showAllLogs 
-      ? "View and manage complete library transaction registers and audit trails."
-      : "Track your library borrowing timeline and returns.",
-  };
+  return showsAllLogs(me, (await searchParams).view)
+    ? { title: "Borrowing Logs", description: "View and manage complete library transaction registers and audit trails." }
+    : { title: "My Borrowing", description: "Track your library borrowing timeline and returns." };
 }
 
-export default function HistoryPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ page?: string; status?: string; resolution?: string; q?: string; view?: string }>;
-}) {
+export default function HistoryPage({ searchParams }: { searchParams: HistorySearchParams }) {
   return (
     <Suspense fallback={<HistorySkeleton />}>
       <HistoryPageContent searchParams={searchParams} />
@@ -45,35 +29,18 @@ export default function HistoryPage({
   );
 }
 
-async function HistoryPageContent({
-  searchParams,
-}: {
-  searchParams: Promise<{ page?: string; status?: string; resolution?: string; q?: string; view?: string; sort?: string }>;
-}) {
-  const params = await searchParams;
-  const sort = params.sort || "";
-  const page = parseInt(params.page || "1", 10);
-  const status = params.status || "all";
-  const resolution = params.resolution || "all";
-  const q = params.q || "";
-  const view = params.view || "";
+async function HistoryPageContent({ searchParams }: { searchParams: HistorySearchParams }) {
+  const { page: pageParam, status = "all", resolution = "all", q = "", view, sort = "" } = await searchParams;
+  const page = parsePage(pageParam);
 
   const me = await getMe();
   if (!me) redirect("/");
 
-  const isStaff = me.role === "super_admin" || me.role === "librarian";
-  const hasCirculationPerm = me.role === "library_staff" && 
-                             !!me.profile?.permissions?.manage_circulation && 
-                             me.profile?.status?.toUpperCase() === 'ACTIVE';
-
-  const showAllLogs = isStaff || (hasCirculationPerm && view === "logs");
-  const userId = showAllLogs ? null : me.user.id;
-
-  const historyPromise = getBorrowingHistory(userId, page, 10, status, q, undefined, resolution, sort);
+  const userId = showsAllLogs(me, view) ? null : me.user.id;
 
   return (
     <HistoryContent
-      historyPromise={historyPromise}
+      historyPromise={getBorrowingHistory(userId, page, 10, status, q, undefined, resolution, sort)}
       page={page}
       statusFilter={status}
       resolutionFilter={resolution}

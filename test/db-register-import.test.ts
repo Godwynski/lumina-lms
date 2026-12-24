@@ -11,7 +11,7 @@ vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => state.client }
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => state.client }));
 vi.mock('next/cache', () => ({ revalidateTag: vi.fn(), revalidatePath: vi.fn(), unstable_cache: (fn: unknown) => fn }));
 
-import { getSavedRegisterCopies, importRegisterBatch } from '@/lib/actions/catalog/import-export';
+import { getSavedRegisterCopies, importRegisterBatch } from '@/lib/actions/catalog/import';
 
 function readMock(titles = 30): RegisterParse {
   const book = XLSX.utils.book_new();

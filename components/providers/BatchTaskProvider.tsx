@@ -215,7 +215,7 @@ export function BatchTaskProvider({ children }: { children: ReactNode }) {
           <div className="bg-background/95 backdrop-blur-xl border border-border/20 shadow-2xl rounded-3xl overflow-hidden">
             <div className="p-4 flex items-center justify-between gap-3">
               <button type="button" aria-label={isExpanded ? "Collapse import details" : "Expand import details"} aria-expanded={isExpanded} onClick={() => setIsExpanded(!isExpanded)} className="flex items-center gap-3 text-left min-w-0 flex-1 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-                <span className={cn("h-10 w-10 rounded-2xl flex items-center justify-center shrink-0", processing ? "bg-primary/10 text-primary" : warning ? "bg-amber-500/10 text-amber-600 dark:text-amber-400" : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400")}>
+                <span className={cn("h-10 w-10 rounded-2xl flex items-center justify-center shrink-0", processing ? "bg-primary/10 text-primary" : warning ? "bg-amber-500/10 text-amber-600" : "bg-emerald-500/10 text-emerald-600")}>
                   {waiting ? <Clock className="h-5 w-5" /> : processing ? <Loader2 className="h-5 w-5 animate-spin" /> : warning ? <AlertCircle className="h-5 w-5" /> : <CheckCircle2 className="h-5 w-5" />}
                 </span>
                 <span className="min-w-0 flex-1">
@@ -233,7 +233,7 @@ export function BatchTaskProvider({ children }: { children: ReactNode }) {
               {queueError && <p role="alert" className="text-xs text-destructive">{queueError} <button type="button" className="underline" onClick={() => { void refreshJobs(); void wakeWorker(); }}>Reconnect</button></p>}
               <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><ListPlus className="h-3.5 w-3.5" /> {items.length} items</div>
               <ul className="max-h-52 overflow-y-auto space-y-2 text-xs">
-                {isbnLogs.map((log, index) => <li key={items[index].id} className={cn("p-2 rounded-xl break-words", log.status === "success" ? "bg-emerald-500/5 text-emerald-700 dark:text-emerald-400" : log.status === "exists" ? "bg-amber-500/5 text-amber-700 dark:text-amber-400" : log.status === "error" ? "bg-destructive/5 text-destructive" : "bg-muted/40 text-muted-foreground")}>{log.message}</li>)}
+                {isbnLogs.map((log, index) => <li key={items[index].id} className={cn("p-2 rounded-xl break-words", log.status === "success" ? "bg-emerald-500/5 text-emerald-700" : log.status === "exists" ? "bg-amber-500/5 text-amber-700" : log.status === "error" ? "bg-destructive/5 text-destructive" : "bg-muted/40 text-muted-foreground")}>{log.message}</li>)}
               </ul>
               {warning && <button type="button" disabled={isSubmitting} onClick={() => void submitJob({ retryJobId: job.id })} className="rounded-xl border border-border px-3 py-2 text-xs font-semibold hover:bg-muted disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-primary">{isSubmitting ? "Queuing retry..." : "Retry failed items"}</button>}
             </div>}

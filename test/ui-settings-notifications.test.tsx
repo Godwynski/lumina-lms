@@ -163,7 +163,6 @@ describe('B7 — Settings, Policies, Profile & Notifications UI', () => {
         setFormData={vi.fn()}
         onSave={vi.fn()}
         loading={false}
-        error={null}
       />
     );
 
@@ -183,7 +182,6 @@ describe('B7 — Settings, Policies, Profile & Notifications UI', () => {
           initialValue="14"
           onChange={vi.fn()}
           disabled={false}
-          loading={false}
         />
       </TooltipProvider>
     );
@@ -205,9 +203,8 @@ describe('B7 — Settings, Policies, Profile & Notifications UI', () => {
     const { container } = await renderClient(
       <PolicyLayout
         settings={settings}
-        canEdit={true}
         role="super_admin"
-        categoriesPromise={Promise.resolve(categories)}
+        categories={categories}
       />
     );
 

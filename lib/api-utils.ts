@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import { getMe } from './auth-helpers';
-import { ProfileData, UserRole } from './types';
+import { isAccessBlocked } from './auth/permissions';
+import { ProfileData, UserPermissions, UserRole } from './types';
 import { logger } from './logger';
-import { isAbortError } from './error-utils';
+import { ACCOUNT_BLOCKED_MESSAGE, isAbortError } from './error-utils';
 import { SupabaseClient, User } from '@supabase/supabase-js';
 
 
@@ -36,12 +37,8 @@ export function apiError(
 
 interface AuthOptions {
   allowedRoles?: UserRole[];
-  requireStaff?: boolean;
-  /** Optional: Required permissions for library_staffs. 
-   * If provided, an SA must have at least one of these permissions.
-   * Admins and Librarians bypass this check.
-   */
-  allowedPermissions?: string[];
+  /** Library staff need at least one of these. Librarians and super admins have them all. */
+  allowedPermissions?: (keyof UserPermissions)[];
 }
 
 type AuthRouteContext = { params: Promise<Record<string, string>> };
@@ -79,46 +76,16 @@ export function withAuthApi(
 
       const { user, profile, role, supabase } = me;
 
-      if (profile.status?.toUpperCase() === 'ARCHIVED') {
-        return apiError("Account archived. Please contact administration.", "FORBIDDEN", 403);
+      if (isAccessBlocked(profile)) {
+        return apiError(ACCOUNT_BLOCKED_MESSAGE, "FORBIDDEN", 403);
       }
 
-      const isActive = profile.status?.toUpperCase() === 'ACTIVE';
-      const isStaffRole = role === 'super_admin' || role === 'librarian' || role === 'library_staff';
-      const isActuallyStaff = isStaffRole && isActive;
-
-      if (options.requireStaff && !isActuallyStaff) {
-        return apiError("Forbidden: Staff access required or account disabled", "FORBIDDEN", 403);
+      if (options.allowedRoles && !options.allowedRoles.includes(role)) {
+        return apiError("Forbidden: Insufficient permissions", "FORBIDDEN", 403);
       }
 
-      if (options.allowedRoles) {
-        const isAllowedRole = options.allowedRoles.includes(role);
-        const isStaffOnlyCheck = !options.allowedRoles.includes('patron');
-
-        // Staff-only checks require ACTIVE status for every staff role; disabled SAs only count as 'patron'.
-        if (!isAllowedRole || (isStaffOnlyCheck && isStaffRole && !isActive)) {
-          return apiError(
-            "Forbidden: Insufficient permissions or account disabled",
-            "FORBIDDEN",
-            403
-          );
-        }
-      }
-
-      // Permission check for student assistants
-      if (role === 'library_staff' && options.allowedPermissions) {
-        if (!isActive) {
-          return apiError("Forbidden: Account disabled", "FORBIDDEN", 403);
-        }
-        const permissions = profile.permissions || {};
-        const hasPermission = options.allowedPermissions.some(p => permissions[p as keyof typeof permissions] === true);
-        if (!hasPermission) {
-          return apiError(
-            "Forbidden: Missing required permission for this action",
-            "PERMISSION_DENIED",
-            403
-          );
-        }
+      if (options.allowedPermissions && !options.allowedPermissions.some(me.hasPermission)) {
+        return apiError("Forbidden: Missing required permission for this action", "PERMISSION_DENIED", 403);
       }
 
       return await handler(req, {

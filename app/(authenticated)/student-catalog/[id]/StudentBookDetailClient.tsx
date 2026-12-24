@@ -58,18 +58,13 @@ export function StudentBookDetailClient({ bookPromise, availabilityPromise, id }
     
     startTransition(async () => {
       try {
-        await cancelReservation(resId);
+        const result = await cancelReservation(resId);
+        if (!result.success) throw new Error(result.error || 'Failed to cancel');
         toast.success('Reservation cancelled', { id: 'reservation-toast' });
         router.refresh();
       } catch (err) {
         toast.error(err instanceof Error ? err.message : 'Failed to cancel', { id: 'reservation-toast' });
       }
-    });
-  };
-
-  const handleReserveSuccess = () => {
-    startTransition(() => {
-      router.refresh();
     });
   };
 
@@ -83,8 +78,6 @@ export function StudentBookDetailClient({ bookPromise, availabilityPromise, id }
           <ReserveTitleButton
             bookId={id}
             isAvailable={isAvailable}
-            hasExistingReservation={false}
-            onReserveSuccess={handleReserveSuccess}
             className="min-h-11 w-full sm:w-auto"
           />
         ) : availability.hasReservation ? (

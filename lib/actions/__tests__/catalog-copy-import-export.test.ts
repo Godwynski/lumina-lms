@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockQueryBuilder, createMockSupabaseClient } from '@/test/mocks/supabase';
-import { batchImportBooks, previewBatchImport, getBooksForExport, getCopyRecordsForExport, getLabelsByAccession, getLabelsForSelection } from '@/lib/actions/catalog/import-export';
+import { batchImportBooks, previewBatchImport } from '@/lib/actions/catalog/import';
+import { getBooksForExport, getCopyRecordsForExport } from '@/lib/actions/catalog/export';
+import { getLabelsForCopies, getLabelsForSelection } from '@/lib/actions/catalog/labels';
 
 let server: ReturnType<typeof createMockSupabaseClient>;
 let admin: ReturnType<typeof createMockSupabaseClient>;
@@ -161,14 +163,16 @@ describe('Copy records import and export', () => {
     expect(admin.getTableBuilder('audit_logs').insert).not.toHaveBeenCalled();
   });
 
-  it('rejects a failed batch without reporting success, doing independent writes, or queuing enrichment', async () => {
+  it('reports a failed batch without claiming success, showing database details, doing independent writes, or queuing enrichment', async () => {
     server.setTableResponse('books', [{ id: 'old', title: 'Existing', author: 'Author' }]);
-    admin.setRpcResponse(null, { message: 'Write failed' }, 'apply_catalog_spreadsheet');
+    admin.setRpcResponse(null, { code: '42P01', message: 'relation "secret" does not exist' }, 'apply_catalog_spreadsheet');
 
     await expect(batchImportBooks([
       { title: 'Existing', author: 'Author', acquisition: purchase },
       { title: 'Fresh', author: 'Author', category: 'New category' },
-    ], { addCopiesToDuplicates: true })).rejects.toThrow(/no books or copies were saved/i);
+    ], { addCopiesToDuplicates: true })).resolves.toMatchObject({
+      success: false, imported: 0, copiesAdded: 0, error: 'No books or copies were saved. An unexpected error occurred. Please try again.',
+    });
 
     expect(admin.rpc).toHaveBeenCalledExactlyOnceWith('apply_catalog_spreadsheet', expect.objectContaining({
       p_books: [{
@@ -246,40 +250,28 @@ describe('Copy records import and export', () => {
     expect(query.ilike).toHaveBeenCalledWith('location', '12-C');
 
     query.range.mockImplementation((from: number) => from ? createMockQueryBuilder(null, { message: 'boom' }) : createMockQueryBuilder(rows.slice(0, 1000)));
-    await expect(getBooksForExport()).rejects.toThrow('boom');
+    // The database's own words stay in the log.
+    await expect(getBooksForExport()).rejects.toThrow(/^Failed to fetch books for export\.$/);
   });
 
-  it('finds labels by accession range, at most 200, without mixing automatic and register numbers', async () => {
-    signIn('librarian');
-    const copies = (count: number) => Array.from({ length: count }, (_, i) => ({ qr_string: `QR-${i}`, accession_number: String(4622 + i), books: { title: 'T' } }));
-    server.setTableResponse('book_copies', copies(2));
-    expect(await getLabelsByAccession(' 4622 ', '4623')).toEqual({ success: true, labels: [
-      { qrString: 'QR-0', accessionNumber: '4622', title: 'T' }, { qrString: 'QR-1', accessionNumber: '4623', title: 'T' }] });
-    const query = server.getTableBuilder('book_copies');
-    expect(query.gte).toHaveBeenCalledWith('accession_sort', 4622);
-    expect(query.lte).toHaveBeenCalledWith('accession_sort', 4623);
-    expect(query.not).toHaveBeenCalledWith('accession_number', 'ilike', 'ACC-%');
-    expect(query.not).toHaveBeenCalledWith('status', 'in', '(SOLD,DONATED_OUT,LOST)');
-    await getLabelsByAccession('acc-000001', 'ACC-000009');
-    expect(query.ilike).toHaveBeenCalledWith('accession_number', 'ACC-%');
+  it('finds the labels of the copies an import made, and only for managers', async () => {
     const ids = ['11111111-1111-4111-8111-111111111111'];
-    expect(await getLabelsByAccession('1', '9', ids)).toMatchObject({ success: true });
+    server.setTableResponse('book_copies', [{ qr_string: 'QR-0', accession_number: '4622', books: { title: 'T' } }]);
+    expect(await getLabelsForCopies(ids)).toEqual({ success: true, labels: [{ qrString: 'QR-0', accessionNumber: '4622', title: 'T' }] });
+    const query = server.getTableBuilder('book_copies');
     expect(query.in).toHaveBeenCalledWith('id', ids);
-    for (const invalid of [[], ['not-an-id'], Array(201).fill(ids[0])]) {
-      expect(await getLabelsByAccession('1', '9', invalid)).toMatchObject({ success: false });
-    }
+    expect(query.not).toHaveBeenCalledWith('status', 'in', '(SOLD,DONATED_OUT,LOST)');
 
-    for (const [from, to] of [['5', '4'], ['x', '4'], ['', ''], ['ACC-1', '4'], ['1%', '4']]) {
-      expect(await getLabelsByAccession(from, to)).toMatchObject({ success: false, error: expect.stringContaining('first and last') });
+    query.select.mockClear();
+    for (const invalid of [[], ['not-an-id'], Array(201).fill(ids[0]), undefined, [5]]) {
+      expect(await getLabelsForCopies(invalid as string[])).toEqual({ success: false, error: 'Could not identify the imported copies.' });
     }
-    server.setTableResponse('book_copies', copies(200));
-    expect(await getLabelsByAccession('1', '9999')).toMatchObject({ success: true });
-    server.setTableResponse('book_copies', copies(201));
-    expect(await getLabelsByAccession('1', '9999')).toMatchObject({ success: false, error: expect.stringContaining('more than 200') });
+    expect(query.select).not.toHaveBeenCalled();
+
     server.setTableResponse('book_copies', null, { message: 'down' });
-    expect(await getLabelsByAccession('1', '2')).toEqual({ success: false, error: 'Could not load the labels.' });
+    expect(await getLabelsForCopies(ids)).toEqual({ success: false, error: 'Could not load the labels.' });
     signIn('library_staff');
-    await expect(getLabelsByAccession('1', '2')).rejects.toThrow('Access denied');
+    await expect(getLabelsForCopies(ids)).rejects.toThrow('Access denied');
   });
 
   it('combines singles and overlapping ranges, reports missing copies, and keeps accession series distinct', async () => {

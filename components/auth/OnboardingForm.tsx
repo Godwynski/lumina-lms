@@ -20,6 +20,7 @@ import {
   SelectValue 
 } from "@/components/ui/select";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { actionErrorMessage } from "@/lib/action-error";
 import { getAcademicPrograms, submitOnboarding } from "@/lib/actions/onboarding";
 import { toast } from "sonner";
 import { useLogout } from "@/hooks/use-logout";
@@ -81,12 +82,16 @@ export function OnboardingForm({ initialData, activeAccount = false }: Onboardin
 
     setIsSubmitting(true);
     try {
-      await submitOnboarding({
+      const result = await submitOnboarding({
         address: trimmedAddress,
         phone: cleanedPhone,
         patron_type: formData.patron_type,
         department: formData.patron_type === "faculty" ? undefined : formData.department,
       });
+      if (!result.success) {
+        toast.error(actionErrorMessage(result));
+        return;
+      }
       setIsSuccess(true);
       toast.success("Profile submitted successfully!");
       
@@ -94,8 +99,8 @@ export function OnboardingForm({ initialData, activeAccount = false }: Onboardin
       setTimeout(() => {
         window.location.reload();
       }, 2000);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to submit profile");
+    } catch {
+      toast.error("Failed to submit profile. Check your connection and try again.");
     } finally {
       setIsSubmitting(false);
     }
@@ -105,7 +110,7 @@ export function OnboardingForm({ initialData, activeAccount = false }: Onboardin
     return (
       <Card className="max-w-md w-full border-primary/20 shadow-2xl animate-in zoom-in duration-500">
         <CardHeader className="text-center space-y-4 pt-8">
-          <div className="mx-auto w-20 h-20 rounded-2xl bg-primary/10 flex items-center justify-center animate-bounce-subtle">
+          <div className="mx-auto w-20 h-20 rounded-2xl bg-primary/10 flex items-center justify-center">
             <CheckCircle2 className="w-10 h-10 text-primary" />
           </div>
           <div className="space-y-2">

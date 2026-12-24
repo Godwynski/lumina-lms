@@ -3,30 +3,10 @@
 import { createSafeClient } from '@/lib/supabase/server';
 import { unstable_cache } from 'next/cache';
 import { fetchBooksCore, fetchCategoriesCore, fetchSectionsCore } from './books-core';
-import { getBookOrdering, normalizeBookSort, type BookSort, type BookSortParam } from '@/lib/catalog-sort';
+import { isUuid } from '@/lib/identifiers';
+import { getBookOrdering, normalizeBookSort, type BookSortParam } from '@/lib/catalog-sort';
 
-// Data fetching function for search, intended to be wrapped by cache
-async function fetchPublicBooks(
-  query: string,
-  categoryId?: string,
-  section?: string,
-  availableOnly: boolean = false,
-  page: number = 1,
-  limit: number = 20,
-  sort: BookSort = 'title_asc'
-) {
-  return fetchBooksCore({
-    query,
-    categoryId,
-    section,
-    availableOnly,
-    page,
-    pageSize: limit,
-    ...getBookOrdering(sort, Boolean(query.trim())),
-  }, 'id, title, author, isbn, category_id, tags, section, cover_url, total_copies, available_copies, categories(name)');
-}
-
-// Cached version: each unique set of filters gets its own cache entry
+/** One page of the public catalog. Each combination of filters has its own cache entry, so sizes are capped. */
 export async function getPublicBooksCached(
   query: string,
   categoryId?: string,
@@ -37,25 +17,27 @@ export async function getPublicBooksCached(
   sortBy: BookSortParam = 'title'
 ) {
   const sort = normalizeBookSort(sortBy);
+  const params = {
+    query: query.trim().slice(0, 200),
+    categoryId,
+    section,
+    availableOnly,
+    page,
+    pageSize: Math.min(Math.max(limit, 1), 100),
+  };
   return unstable_cache(
-    () => fetchPublicBooks(query, categoryId, section, availableOnly, page, limit, sort),
-    // Dynamic cache key — each unique combination of params is cached separately
-    ['public-books', query, categoryId ?? '', section ?? '', String(availableOnly), String(page), String(limit), sort],
+    () => fetchBooksCore(
+      { ...params, ...getBookOrdering(sort, Boolean(params.query)) },
+      'id, title, author, isbn, category_id, tags, section, cover_url, total_copies, available_copies, categories(name)',
+    ),
+    ['public-books', sort, JSON.stringify(params)],
     { revalidate: 60, tags: ['public-books'] }
   )();
 }
 
-
-
-async function getCategories() {
-  return fetchCategoriesCore();
-}
-
-const BOOK_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /** Returns null for a malformed id (e.g. a mistyped URL) instead of a Postgres uuid error. */
 export async function getPublicBookById(id: string) {
-  if (!BOOK_ID_RE.test(id)) return null;
+  if (!isUuid(id)) return null;
   const supabase = createSafeClient();
   const { data, error } = await supabase
     .from('books')
@@ -69,7 +51,7 @@ export async function getPublicBookById(id: string) {
 }
 
 const cachedSections = unstable_cache(
-  async () => fetchSectionsCore(),
+  fetchSectionsCore,
   ['book-sections'],
   { revalidate: 3600, tags: ['public-books'] }
 );
@@ -85,7 +67,7 @@ export async function getSectionsCached(): Promise<string[]> {
 }
 
 export const getCategoriesCached = unstable_cache(
-  getCategories,
+  fetchCategoriesCore,
   ['public-categories'],
   { revalidate: 3600, tags: ['public-books', 'categories'] }
 );

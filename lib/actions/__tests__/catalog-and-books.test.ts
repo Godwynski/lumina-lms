@@ -46,11 +46,12 @@ vi.mock('sharp', () => ({
 
 import { fetchBooksCore, fetchCategoriesCore } from '@/lib/actions/books-core';
 import { assertStaffCatalogAccess } from '@/lib/actions/catalog/auth';
-import { getCategories, getOrCreateCategoryByName } from '@/lib/actions/catalog/categories';
+import { getCategories } from '@/lib/actions/catalog/categories';
 import { getBooks, createBook, updateBook, softDeleteBook, restoreBook } from '@/lib/actions/catalog/books';
 import { addBookCopies, updateBookCopyStatus, getBookPublicDetails, getBookAdminDetails, recordCopyDisposition, updateCopyAcquisition, updateCopyDetails } from '@/lib/actions/catalog/copies';
-import { libraryDate } from '@/lib/copy-acquisition';
-import { getBooksForExport, batchImportBooks, lookupAndImportISBN } from '@/lib/actions/catalog/import-export';
+import { libraryDate } from '@/lib/date-range';
+import { getBooksForExport } from '@/lib/actions/catalog/export';
+import { batchImportBooks } from '@/lib/actions/catalog/import';
 import { fetchISBNDetails } from '@/lib/actions/isbn-lookup';
 import { getPublicBooksCached, getPublicBookById, getCategoriesCached } from '@/lib/actions/public-catalog';
 import * as catalogFacade from '@/lib/actions/catalog';
@@ -102,7 +103,6 @@ describe('Catalog & Books Server Actions', () => {
   describe('Catalog Facade (lib/actions/catalog.ts)', () => {
     it('re-exports all modular catalog server actions', () => {
       expect(catalogFacade.getCategories).toBe(getCategories);
-      expect(catalogFacade.getOrCreateCategoryByName).toBe(getOrCreateCategoryByName);
       expect(catalogFacade.getBooks).toBe(getBooks);
       expect(catalogFacade.createBook).toBe(createBook);
       expect(catalogFacade.updateBook).toBe(updateBook);
@@ -114,7 +114,6 @@ describe('Catalog & Books Server Actions', () => {
       expect(catalogFacade.getBookAdminDetails).toBe(getBookAdminDetails);
       expect(catalogFacade.getBooksForExport).toBe(getBooksForExport);
       expect(catalogFacade.batchImportBooks).toBe(batchImportBooks);
-      expect(catalogFacade.lookupAndImportISBN).toBe(lookupAndImportISBN);
     });
   });
 
@@ -339,56 +338,6 @@ describe('Catalog & Books Server Actions', () => {
       safeClientHelper.setTableResponse('categories', null, { message: 'Category error' });
       await expect(getCategories()).rejects.toThrow('Category error');
     });
-
-    it('getOrCreateCategoryByName returns null for blank names and returns existing ID if found', async () => {
-      const mockClient = createMockSupabaseClient();
-      expect(await getOrCreateCategoryByName(mockClient.client as never, '   ')).toBeNull();
-
-      mockClient.setTableResponse('categories', { id: 'cat-existing' }, null);
-      const id = await getOrCreateCategoryByName(mockClient.client as never, '  Computer Science ');
-      expect(id).toBe('cat-existing');
-      expect(mockClient.getTableBuilder('categories').insert).not.toHaveBeenCalled();
-    });
-
-    it('getOrCreateCategoryByName inserts new category with slug and revalidates tag', async () => {
-      const mockClient = createMockSupabaseClient();
-      const lookupBuilder = createMockQueryBuilder(null, null);
-      const insertBuilder = createMockQueryBuilder({ id: 'cat-new' }, null);
-      queueTableBuilders(mockClient, 'categories', [lookupBuilder, insertBuilder]);
-
-      const id = await getOrCreateCategoryByName(mockClient.client as never, 'Sci-Fi & Fantasy');
-      expect(id).toBe('cat-new');
-      expect(insertBuilder.insert).toHaveBeenCalledWith([
-        expect.objectContaining({
-          name: 'Sci-Fi & Fantasy',
-          slug: 'sci-fi-fantasy',
-          is_active: true,
-        }),
-      ]);
-      expect(mockRevalidateTag).toHaveBeenCalledWith('categories', 'max');
-    });
-
-    it('getOrCreateCategoryByName handles concurrent insert conflict via retry lookup and throws if retry misses', async () => {
-      const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-      const mockClient = createMockSupabaseClient();
-      const b1 = createMockQueryBuilder(null, null);
-      const b2 = createMockQueryBuilder(null, { message: 'duplicate key' });
-      const b3 = createMockQueryBuilder({ id: 'cat-race' }, null);
-      queueTableBuilders(mockClient, 'categories', [b1, b2, b3]);
-
-      expect(await getOrCreateCategoryByName(mockClient.client as never, 'History')).toBe('cat-race');
-
-      const mockClientFail = createMockSupabaseClient();
-      queueTableBuilders(mockClientFail, 'categories', [
-        createMockQueryBuilder(null, null),
-        createMockQueryBuilder(null, { message: 'insert denied' }),
-        createMockQueryBuilder(null, null),
-      ]);
-      await expect(
-        getOrCreateCategoryByName(mockClientFail.client as never, 'History')
-      ).rejects.toThrow('Failed to create category "History": insert denied');
-      errSpy.mockRestore();
-    });
   });
 
   describe('Books Actions (lib/actions/catalog/books.ts)', () => {
@@ -513,9 +462,8 @@ describe('Catalog & Books Server Actions', () => {
         { book_id: 'book-1', status: 'AVAILABLE' },
         { book_id: 'book-1', status: 'AVAILABLE' },
       ]);
-      expect(mockRevalidateTag).toHaveBeenCalledWith('catalog', 'max');
-      expect(mockRevalidateTag).toHaveBeenCalledWith('books', 'max');
-      expect(mockRevalidateTag).toHaveBeenCalledWith('public-books', 'max');
+      expect(mockRevalidateTag).toHaveBeenCalledWith('public-books', { expire: 0 });
+      expect(mockRevalidateTag).toHaveBeenCalledWith('books', { expire: 0 });
       // The database trigger records these inserts (test/db-audit-coverage.test.ts); a second entry would repeat them.
       expect(mockLogAuditActivity).not.toHaveBeenCalled();
       infoSpy.mockRestore();
@@ -552,9 +500,7 @@ describe('Catalog & Books Server Actions', () => {
       const res = await updateBook({ id: 'book-1', bookData: { title: 'New Title' } });
       expect(res.success).toBe(true);
       expect(res.data).toEqual({ id: 'book-1', title: 'New Title' });
-      expect(mockRevalidateTag).toHaveBeenCalledWith('catalog', 'max');
-      expect(mockRevalidateTag).toHaveBeenCalledWith('public-books', 'max');
-      expect(mockRevalidateTag).toHaveBeenCalledWith('book-book-1', 'max');
+      expect(mockRevalidateTag).toHaveBeenCalledWith('public-books', { expire: 0 });
 
       queueTableBuilders(serverClientHelper, 'books', [
         createMockQueryBuilder(null, { message: 'Update failed' }),
@@ -917,7 +863,7 @@ describe('Catalog & Books Server Actions', () => {
     it('getBookPublicDetails merges public book info and user availability status', async () => {
       const book = { id: '7c9e6679-7425-40de-944b-e07fc1f90ae7', title: 'Public Book' };
       safeClientHelper.setTableResponse('books', book, null);
-      serverClientHelper.auth.getUser.mockResolvedValue({ data: { user: { id: 'stu-1' } }, error: null });
+      setAuthUser(serverClientHelper, { id: 'stu-1' }, { id: 'stu-1', role: 'patron', status: 'ACTIVE' });
       serverClientHelper.setRpcResponse('2026-12-01T00:00:00Z', null, 'get_next_due_date');
       serverClientHelper.setTableResponse(
         'reservations',
@@ -1039,7 +985,7 @@ describe('Catalog & Books Server Actions', () => {
 
       const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
       serverClientHelper.setTableResponse('books', null, { message: 'Export failed' });
-      await expect(getBooksForExport()).rejects.toThrow('Failed to fetch books for export: Export failed');
+      await expect(getBooksForExport()).rejects.toThrow(/^Failed to fetch books for export\.$/);
       errSpy.mockRestore();
     });
 
@@ -1073,7 +1019,7 @@ describe('Catalog & Books Server Actions', () => {
 
       serverClientHelper.setTableResponse('books', null, { message: 'Prep failed' });
       await expect(batchImportBooks([{ title: 'A', author: 'B' }])).rejects.toThrow(
-        'Failed to perform duplicate check database prep: Prep failed'
+        /^Could not check the titles already in the catalog\. Nothing was saved\.$/
       );
     });
 
@@ -1122,11 +1068,11 @@ describe('Catalog & Books Server Actions', () => {
         },
       });
       expect(mockLogAuditActivity).not.toHaveBeenCalled();
-      expect(mockRevalidateTag).toHaveBeenCalledWith('catalog', 'max');
-      expect(mockRevalidateTag).toHaveBeenCalledWith('categories', 'max');
+      expect(mockRevalidateTag).toHaveBeenCalledWith('public-books', { expire: 0 });
+      expect(mockRevalidateTag).toHaveBeenCalledWith('categories', { expire: 0 });
     });
 
-    it('batchImportBooks skips duplicate copies when addCopiesToDuplicates is false and rejects a failed atomic import', async () => {
+    it('batchImportBooks skips duplicate copies when addCopiesToDuplicates is false and reports a failed atomic import', async () => {
       setAuthUser(serverClientHelper, { id: 'lib-1' }, { id: 'lib-1', role: 'librarian', status: 'ACTIVE' });
 
       serverClientHelper.setTableResponse('books', [{ id: 'ex-1', isbn: null, title: 'Dup', author: 'Auth' }]);
@@ -1139,7 +1085,7 @@ describe('Catalog & Books Server Actions', () => {
           { title: 'Fresh', author: 'Auth', stock: 2 },
         ],
         { addCopiesToDuplicates: false }
-      )).rejects.toThrow('No books or copies were saved. Copy DB error');
+      )).resolves.toMatchObject({ success: false, imported: 0, copiesAdded: 0, error: 'No books or copies were saved. Copy DB error' });
       expect(adminClientHelper.rpc).toHaveBeenCalledExactlyOnceWith('apply_catalog_spreadsheet', expect.objectContaining({
         p_books: [{ book: expect.objectContaining({ title: 'Fresh' }), acquisitions: [null, null] }],
         p_copies: [],
@@ -1148,96 +1094,6 @@ describe('Catalog & Books Server Actions', () => {
       }));
       expect(mockLogAuditActivity).not.toHaveBeenCalled();
       expect(mockRevalidateTag).not.toHaveBeenCalled();
-    });
-
-    it('lookupAndImportISBN enforces staff access, validates ISBN format, and queues catalog_import_jobs', async () => {
-      // RBAC: students and library_staffs are rejected
-      setAuthUser(serverClientHelper, { id: 'stu-1' }, { id: 'stu-1', role: 'patron', status: 'ACTIVE' });
-      await expect(lookupAndImportISBN('9780131103627')).rejects.toThrow('Unauthorized');
-
-      setAuthUser(serverClientHelper, { id: 'sa-1' }, { id: 'sa-1', role: 'library_staff', status: 'ACTIVE' });
-      await expect(lookupAndImportISBN('9780131103627')).rejects.toThrow(
-        'Access denied: Inventory management is restricted to authorized staff roles.'
-      );
-
-      setAuthUser(serverClientHelper, { id: 'lib-1' }, { id: 'lib-1', role: 'librarian', status: 'ACTIVE' });
-
-      expect(await lookupAndImportISBN('   ')).toEqual({
-        success: false,
-        isbn: '   ',
-        error: 'Invalid ISBN number provided',
-      });
-      expect(await lookupAndImportISBN('978-123')).toEqual({
-        success: false,
-        isbn: '978-123',
-        error: 'Invalid ISBN number provided',
-      });
-      expect(adminClientHelper.rpc).not.toHaveBeenCalled();
-      expect(mockScheduleCatalogImport).not.toHaveBeenCalled();
-
-      // Valid ISBN-13 queues catalog_import_enqueue and schedules background worker
-      adminClientHelper.setRpcResponse(null, null, 'catalog_import_enqueue');
-      const queued13 = await lookupAndImportISBN('978-0-13-110362-7');
-      expect(queued13).toEqual({
-        success: true,
-        status: 'queued',
-        isbn: '9780131103627',
-        jobId: expect.any(String),
-        message: 'ISBN import queued. Metadata and cover progress can be reviewed in batch tasks.',
-      });
-      expect(adminClientHelper.rpc).toHaveBeenCalledWith('catalog_import_enqueue', {
-        p_job: queued13.jobId,
-        p_actor: 'lib-1',
-        p_label: 'ISBN import',
-        p_items: [{ mode: 'create', isbn: '9780131103627', requested_copies: 1 }],
-      });
-      expect(mockScheduleCatalogImport).toHaveBeenCalledTimes(1);
-
-      // Valid ISBN-10 with lowercase check digit 'x' normalizes to uppercase 'X'
-      const queued10 = await lookupAndImportISBN('0-8044-2957-x');
-      expect(queued10).toMatchObject({
-        success: true,
-        status: 'queued',
-        isbn: '080442957X',
-      });
-      expect(adminClientHelper.rpc).toHaveBeenLastCalledWith('catalog_import_enqueue', {
-        p_job: queued10.jobId,
-        p_actor: 'lib-1',
-        p_label: 'ISBN import',
-        p_items: [{ mode: 'create', isbn: '080442957X', requested_copies: 1 }],
-      });
-      expect(mockScheduleCatalogImport).toHaveBeenCalledTimes(2);
-    });
-
-    it('lookupAndImportISBN returns error when enqueue fails and remains resilient if scheduler throws', async () => {
-      setAuthUser(serverClientHelper, { id: 'lib-1' }, { id: 'lib-1', role: 'librarian', status: 'ACTIVE' });
-
-      adminClientHelper.setRpcResponse(null, { message: 'Queue RPC failed' }, 'catalog_import_enqueue');
-      const failRes = await lookupAndImportISBN('0000000000');
-      expect(failRes).toEqual({
-        success: false,
-        isbn: '0000000000',
-        error: 'Could not queue ISBN import: Queue RPC failed',
-      });
-      expect(mockScheduleCatalogImport).not.toHaveBeenCalled();
-
-      // If scheduler fails after enqueue succeeded, job remains queued without failing the action
-      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-      adminClientHelper.setRpcResponse(null, null, 'catalog_import_enqueue');
-      mockScheduleCatalogImport.mockImplementationOnce(() => {
-        throw new Error('after() unavailable');
-      });
-
-      const resilientRes = await lookupAndImportISBN('1234567890');
-      expect(resilientRes).toEqual({
-        success: true,
-        status: 'queued',
-        isbn: '1234567890',
-        jobId: expect.any(String),
-        message: 'ISBN import queued. Metadata and cover progress can be reviewed in batch tasks.',
-      });
-      expect(warnSpy).toHaveBeenCalled();
-      warnSpy.mockRestore();
     });
 
     it('fetchISBNDetails enforces staff access and delegates to lookupISBN', async () => {
@@ -1360,6 +1216,16 @@ describe('Catalog & Books Server Actions', () => {
       },
     );
 
+    it('getPublicBooksCached caps the page size and the search length a visitor can ask for', async () => {
+      safeClientHelper.setTableResponse('books', [], null, 0);
+      const builder = safeClientHelper.getTableBuilder('books');
+      await getPublicBooksCached('x'.repeat(5000), undefined, undefined, false, 1, 1_000_000);
+      expect(builder.range).toHaveBeenLastCalledWith(0, 99);
+      expect(String(builder.or?.mock.lastCall?.[0]).length).toBeLessThan(1100);
+      await getPublicBooksCached('', undefined, undefined, false, 1, -5);
+      expect(builder.range).toHaveBeenLastCalledWith(0, 0);
+    });
+
     it('getCategoriesCached returns categories from fetchCategoriesCore', async () => {
       const cats = [{ id: 'c1', name: 'Literature' }];
       safeClientHelper.setTableResponse('categories', cats, null);
@@ -1393,7 +1259,6 @@ describe('Catalog & Books Server Actions', () => {
         await expect(getBookAdminDetails('book-1')).rejects.toThrow();
         await expect(getBooksForExport()).rejects.toThrow();
         await expect(batchImportBooks([{ title: 'T', author: 'A' }])).rejects.toThrow();
-        await expect(lookupAndImportISBN('9780131103627')).rejects.toThrow();
         await expect(fetchISBNDetails('9780131103627')).rejects.toThrow();
 
         const createRes = await createBook({

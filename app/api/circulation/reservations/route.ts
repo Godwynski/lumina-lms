@@ -1,3 +1,5 @@
+import { revalidatePath } from "next/cache";
+import { refreshCatalog } from "@/lib/catalog-cache";
 import { NextResponse } from "next/server";
 import { logAuditActivity } from "@/lib/audit";
 import { ReservationCreateSchema } from "@/lib/validations/api";
@@ -95,9 +97,7 @@ export const POST = withAuthApi(async (request, { supabase, user, profile }) => 
       { status: result.status, queue_position: result.queue_position }
     );
 
-    const { revalidateTag, revalidatePath } = await import('next/cache');
-    revalidateTag('public-books', 'max');
-    revalidateTag(`book-${bookId}`, 'max');
+    refreshCatalog();
     revalidatePath('/student-catalog', 'page');
     revalidatePath('/dashboard', 'page');
 
@@ -111,49 +111,3 @@ export const POST = withAuthApi(async (request, { supabase, user, profile }) => 
   }
 });
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-// GET: Get reservations for a book or user
-export const GET = withAuthApi(async (request, { supabase, user, profile }) => {
-  try {
-    const isStaffUser = isStaff(profile.role as Role, profile);
-
-    const searchParams = new URL(request.url).searchParams;
-    const bookId = searchParams.get("bookId");
-    const userId = searchParams.get("userId");
-    const status = searchParams.get("status")?.toUpperCase();
-    if (status && status !== "ACTIVE" && status !== "READY") {
-      return NextResponse.json({ error: "status must be ACTIVE or READY" }, { status: 400 });
-    }
-    if ((bookId && !UUID.test(bookId)) || (userId && !UUID.test(userId))) {
-      return NextResponse.json({ error: "bookId and userId must be valid IDs" }, { status: 400 });
-    }
-
-    // Open holds: queued (ACTIVE) and waiting at the desk (READY) (P4-CIR-022)
-    let query = supabase.from("reservations").select("*").in("status", status ? [status] : ["READY", "ACTIVE"]);
-
-    if (bookId) {
-      query = query.eq("book_id", bookId);
-    }
-    if (userId) {
-      if (!isStaffUser && userId !== user.id) {
-        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-      }
-      query = query.eq("user_id", userId);
-    } else if (!isStaffUser) {
-      query = query.eq("user_id", user.id);
-    }
-
-    const { data, error } = await query.order("queue_position");
-
-    if (error) throw error;
-
-    return NextResponse.json(data || []);
-  } catch (error) {
-    console.error("Get reservations error:", error);
-    return NextResponse.json(
-      { error: "Failed to fetch reservations" },
-      { status: 500 }
-    );
-  }
-});

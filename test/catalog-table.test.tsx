@@ -1,7 +1,8 @@
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderClient, cleanupClients } from './helpers/render';
-import { CatalogTable, type CatalogReservationInfo } from '@/components/library/CatalogTable';
+import type { ReservationInfo } from '@/components/common/ReserveTitleButton';
+import { CatalogTable } from '@/components/library/CatalogTable';
 import type { Book } from '@/lib/types';
 import styles from '@/components/library/CatalogTable.module.css';
 
@@ -17,7 +18,7 @@ const book = (over: Partial<Book>): Book => ({
   ...over,
 } as Book);
 
-const render = (books: Book[], reserved = new Map<string, CatalogReservationInfo>()) =>
+const render = (books: Book[], reserved = new Map<string, ReservationInfo>()) =>
   renderClient(<CatalogTable books={books} reservedBooksMap={reserved} onReserveSuccess={vi.fn()} onCancelSuccess={vi.fn()} />);
 
 const mobileRows = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>('[role="button"][tabindex="0"]')];
@@ -55,7 +56,7 @@ describe('CatalogTable desktop layout', () => {
   });
 
   it('keeps a dated pickup status on one line in the action column', async () => {
-    const reserved = new Map<string, CatalogReservationInfo>([
+    const reserved = new Map<string, ReservationInfo>([
       ['b1', { status: 'READY', queuePosition: 1, holdExpiresAt: '2026-12-03T16:00:00Z' }],
     ]);
     const { container } = await render([book({ available_copies: 0, total_copies: 1 })], reserved);
@@ -99,7 +100,7 @@ describe('CatalogTable phone layout', () => {
   });
 
   it('shows the hold state on a phone row: Ready or queue position', async () => {
-    const reserved = new Map<string, CatalogReservationInfo>([
+    const reserved = new Map<string, ReservationInfo>([
       ['b1', { status: 'READY', queuePosition: 1 }],
       ['b2', { status: 'ACTIVE', queuePosition: 4 }],
     ]);

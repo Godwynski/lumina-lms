@@ -6,3 +6,8 @@
 export function toIdentifier(value: string): string {
   return value.trim().toUpperCase();
 }
+
+/** Record IDs are UUIDs; checking the shape first turns a mistyped URL into "not found" instead of a database error. */
+export function isUuid(value: string): boolean {
+  return /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
+}

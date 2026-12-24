@@ -61,7 +61,6 @@ function makeStaffContext(
     role,
     isStaff: role !== 'patron',
     isAdmin: role === 'super_admin',
-    isDeactivatedSA,
     hasPermission: (perm: string) => {
       if (role === 'super_admin' || role === 'librarian') return true;
       return perm === 'manage_circulation' ? hasCirculationPerm : false;
@@ -307,105 +306,13 @@ describe('history server actions', () => {
       expect(result).toEqual({ records: [], totalCount: 0 });
     });
 
-    it('falls back to direct query when RPC returns an error, filtering status and computing fines', async () => {
-      vi.useFakeTimers();
-      vi.setSystemTime(new Date('2026-06-12T04:00:00Z')); // June 12 Manila
-
-      supaMock.setRpcResponse(null, { message: 'function get_borrowing_history_v2 does not exist' }, 'get_borrowing_history_v2');
-      supaMock.setTableResponse('profiles', [{ id: 'student-1' }]);
-      supaMock.setTableResponse('books', [{ id: 'book-1' }]);
-      supaMock.setTableResponse('book_copies', [{ id: 'copy-1' }]);
-      supaMock.setTableResponse(
-        'borrowing_records',
-        [
-          {
-            id: 'rec-fallback-1',
-            book_copy_id: 'copy-1',
-            user_id: 'student-1',
-            status: 'OVERDUE',
-            borrowed_at: '2026-06-01T00:00:00Z',
-            due_date: '2026-06-10T04:00:00Z', // 2 days overdue -> 10
-            returned_at: null,
-            fine_amount: null,
-            fine_settled_at: null,
-            book_copies: {
-              qr_string: 'QR-FB-1',
-              books: { id: 'book-1', title: 'El Filibusterismo', author: 'Jose Rizal', cover_url: null },
-            },
-            profiles: {
-              id: 'student-1',
-              full_name: 'Crisostomo Ibarra',
-              email: 'ibarra@example.edu',
-              student_id: '2024-0009',
-            },
-          },
-        ],
-        null,
-        1
-      );
-
-      const result = await getBorrowingHistory(null, 1, 10, 'overdue', 'Ibarra');
-      const borrowBuilder = supaMock.getTableBuilder('borrowing_records');
-
-      expect(borrowBuilder.or).toHaveBeenCalledWith(expect.stringMatching(/status\.eq\.OVERDUE.*due_date\.lt\..*status\.eq\.RETURNED/));
-      expect(borrowBuilder.or).toHaveBeenCalledWith('user_id.in.(student-1),book_copy_id.in.(copy-1)');
-      expect(borrowBuilder.range).toHaveBeenCalledWith(0, 9);
-      expect(result.totalCount).toBe(1);
-      expect(result.records[0].copy_qr).toBe('QR-FB-1');
-      expect(result.records[0].fine_amount).toBe(10);
-      expect(result.records[0].books?.title).toBe('El Filibusterismo');
-    });
-
-    it('uses impossible uuid filter in fallback search when neither profiles nor books match', async () => {
-      supaMock.setRpcResponse(null, { message: 'rpc failed' }, 'get_borrowing_history_v2');
-      supaMock.setTableResponse('profiles', []);
-      supaMock.setTableResponse('books', []);
-      supaMock.setTableResponse('borrowing_records', [], null, 0);
-
-      const res = await getBorrowingHistory(null, 1, 10, 'all', 'nonexistent');
-      expect(supaMock.getTableBuilder('borrowing_records').eq).toHaveBeenCalledWith(
-        'id',
-        '00000000-0000-0000-0000-000000000000'
-      );
-      expect(res).toEqual({ records: [], totalCount: 0 });
-    });
-
-    it('asks for a narrower search when the fallback would match more than 200 copies', async () => {
-      supaMock.setRpcResponse(null, { message: 'rpc failed' }, 'get_borrowing_history_v2');
-      supaMock.setTableResponse('profiles', []);
-      supaMock.setTableResponse('books', [{ id: 'b' }]);
-      supaMock.setTableResponse('borrowing_records', [], null, 0);
-      const copies = (count: number) => Array.from({ length: count }, (_, i) => ({ id: `c${i}` }));
-      supaMock.setTableResponse('book_copies', copies(200));
-      expect(await getBorrowingHistory(null, 1, 10, 'all', 'the')).toEqual({ records: [], totalCount: 0 });
-      supaMock.setTableResponse('book_copies', copies(201));
-      await expect(getBorrowingHistory(null, 1, 10, 'all', 'the')).rejects.toThrow('Too many matches');
-    });
-
-    it('uses referencedTable search in fallback when userId is provided', async () => {
-      supaMock.setRpcResponse(null, { message: 'rpc failed' }, 'get_borrowing_history_v2');
-      supaMock.setTableResponse('borrowing_records', [], null, 0);
-
-      await getBorrowingHistory('student-1', 1, 10, 'ACTIVE', 'Rizal*');
-      const borrowBuilder = supaMock.getTableBuilder('borrowing_records');
-      expect(borrowBuilder.eq).toHaveBeenCalledWith('user_id', 'student-1');
-      expect(borrowBuilder.or).toHaveBeenCalledWith(
-        'title.ilike.%Rizal_%,author.ilike.%Rizal_%',
-        { referencedTable: 'book_copies.books' }
-      );
-    });
-
-    it('propagates AbortError from RPC and DB errors from fallback', async () => {
-      const abortErr = new DOMException('The operation was aborted', 'AbortError');
-      supaMock.rpc.mockRejectedValueOnce(abortErr);
-
-      await expect(getBorrowingHistory(null, 1, 10)).rejects.toThrow();
-      expect(supaMock.from).not.toHaveBeenCalled();
-
-      supaMock.setRpcResponse(null, { message: 'rpc failed' }, 'get_borrowing_history_v2');
-      supaMock.setTableResponse('borrowing_records', null, { message: 'DB connection lost' }, null);
-
+    it('reports a failed or aborted query instead of showing an empty history', async () => {
+      supaMock.setRpcResponse(null, { message: 'DB connection lost' }, 'get_borrowing_history_v2');
       await expect(getBorrowingHistory(null, 1, 10)).rejects.toEqual({ message: 'DB connection lost' });
+
+      supaMock.rpc.mockRejectedValueOnce(new DOMException('The operation was aborted', 'AbortError'));
+      await expect(getBorrowingHistory(null, 1, 10)).rejects.toThrow('The operation was aborted');
+      expect(supaMock.from).not.toHaveBeenCalled();
     });
   });
 
@@ -428,7 +335,7 @@ describe('history server actions', () => {
       );
       expect(await settleBorrowingFine({ recordId: VALID_RECORD_ID })).toEqual({
         success: false,
-        error: 'Access denied: Staff account is currently deactivated.',
+        error: 'This account is not active. Please contact the library.',
       });
 
       mockGetMe.mockResolvedValue(makeStaffContext(supaMock.client));
@@ -606,6 +513,23 @@ describe('history server actions', () => {
       });
       expect(mockRevalidatePath).toHaveBeenCalledWith('/history');
       expect(mockRevalidatePath).toHaveBeenCalledWith('/circulation');
+    });
+
+    it('reports a fine that someone else settled at the same moment', async () => {
+      const read = createMockQueryBuilder({
+        id: VALID_RECORD_ID, book_copy_id: 'copy-1', due_date: '2026-06-01T00:00:00Z', returned_at: '2026-06-05T00:00:00Z',
+        status: 'RETURNED', fine_amount: 20, fine_settled_at: null,
+      });
+      const noRowUpdated = createMockQueryBuilder(null);
+      const records = [read, noRowUpdated];
+      adminMock.from.mockImplementation((table: string) => table === 'borrowing_records' ? records.shift() : adminMock.getTableBuilder(table));
+
+      expect(await settleBorrowingFine({ recordId: VALID_RECORD_ID, mode: 'settle' })).toEqual({
+        success: false,
+        error: 'Overdue penalty is already settled.',
+      });
+      expect(noRowUpdated.is).toHaveBeenCalledWith('fine_settled_at', null);
+      expect(mockRevalidatePath).not.toHaveBeenCalled();
     });
 
     it('mode settle on a returned book does not need or write a condition', async () => {
@@ -826,22 +750,10 @@ describe('history server actions', () => {
       const params = supaMock.rpc.mock.calls.at(-1)?.[1] as Record<string, unknown>;
       expect(params).not.toHaveProperty('p_sort');
     });
-
-    it('keeps date sorting on fallback and fails explicitly when a joined sort is unavailable', async () => {
-      supaMock.setRpcResponse(null, { message: 'rpc failed' }, 'get_borrowing_history_v2');
-      supaMock.setTableResponse('borrowing_records', [], null, 0);
-      await getBorrowingHistory('stu-1', 2, 10, 'all', undefined, undefined, undefined, 'due_asc');
-      const builder = supaMock.getTableBuilder('borrowing_records');
-      expect(builder.order).toHaveBeenCalledWith('due_date', { ascending: true });
-      expect(builder.range).toHaveBeenCalledWith(10, 19);
-      await expect(getBorrowingHistory('stu-1', 1, 10, 'all', undefined, undefined, undefined, 'title_asc'))
-        .rejects.toThrow('Unable to apply the selected borrowing history sort');
-      expect(builder.range).toHaveBeenCalledTimes(1);
-    });
   });
 
   describe('resolutionFilter & exportBorrowingHistory', () => {
-    it('passes p_resolution to RPC and applies fine_resolution filter in fallback', async () => {
+    it('passes p_resolution to the query', async () => {
       supaMock.setRpcResponse([], null, 'get_borrowing_history_v2');
       await getBorrowingHistory(null, 1, 10, 'SETTLED', undefined, undefined, 'condoned');
       expect(supaMock.rpc).toHaveBeenCalledWith('get_borrowing_history_v2', {
@@ -852,13 +764,6 @@ describe('history server actions', () => {
         p_search: null,
         p_resolution: 'CONDONED',
       });
-
-      supaMock.setRpcResponse(null, { message: 'rpc failed' }, 'get_borrowing_history_v2');
-      supaMock.setTableResponse('borrowing_records', [], null, 0);
-      await getBorrowingHistory('stu-1', 1, 10, 'SETTLED', undefined, undefined, 'paid');
-      const borrowBuilder = supaMock.getTableBuilder('borrowing_records');
-      expect(borrowBuilder.not).toHaveBeenCalledWith('fine_settled_at', 'is', null);
-      expect(borrowBuilder.eq).toHaveBeenCalledWith('fine_resolution', 'PAID');
     });
 
     it('enforces patron scoping on exportBorrowingHistory and paginates all filtered pages for staff', async () => {

@@ -9,7 +9,7 @@ export default function NotFound() {
   const [loading, setLoading] = useState<string | null>(null);
 
   return (
-    <div className="flex min-h-[80vh] flex-col items-center justify-center px-4 text-center">
+    <main className="flex min-h-[80vh] flex-col items-center justify-center px-4 text-center">
       <div className="relative mb-8 flex h-20 w-20 items-center justify-center rounded-3xl bg-muted text-muted-foreground shadow-sm ring-1 ring-border/50">
         <Search size={40} aria-hidden="true" />
         <div className="absolute -inset-1 animate-pulse rounded-3xl bg-muted/50" />
@@ -55,6 +55,6 @@ export default function NotFound() {
       <div className="mt-16 text-xs font-medium text-muted-foreground uppercase tracking-widest">
         Lumina Library Systems
       </div>
-    </div>
+    </main>
   );
 }

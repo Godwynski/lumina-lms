@@ -1,36 +1,39 @@
 'use client';
 
-import * as React from 'react';
-import { memo, useId } from 'react';
-import { cn } from '@/lib/utils';
-import { Label } from '@/components/ui/label';
+import { useId, type ReactNode } from 'react';
+import { InfoHint } from '@/components/common/Hint';
 import { FieldControlIdContext } from '@/components/ui/field-context';
+import { Label } from '@/components/ui/label';
+import { cn } from '@/lib/utils';
 
-export interface FieldGroupProps {
+/** A label with the control it names, and optionally a "?" explanation and a character count. */
+export function FieldGroup({ label, children, className, htmlFor, hint, count }: {
   label: string;
-  children: React.ReactNode;
+  children: ReactNode;
   className?: string;
   /** Id of the control. Generated when omitted; shared controls pick it up automatically. */
   htmlFor?: string;
-}
-
-export const FieldGroup = memo(({
-  label,
-  children,
-  className,
-  htmlFor,
-}: FieldGroupProps) => {
+  hint?: string;
+  count?: { used: number; max: number };
+}) {
   const generatedId = useId();
   const controlId = htmlFor ?? generatedId;
+  const labelText = <Label htmlFor={controlId} className="text-xs font-medium text-muted-foreground">{label}</Label>;
 
   return (
     <div className={cn("space-y-2", className)}>
-      <Label htmlFor={controlId} className="text-xs font-medium text-muted-foreground">{label}</Label>
-      <FieldControlIdContext.Provider value={controlId}>
-        {children}
-      </FieldControlIdContext.Provider>
+      {hint || count ? (
+        <div className="flex min-h-6 items-center gap-1">
+          {labelText}
+          {hint && <InfoHint label={`${label} info`}>{hint}</InfoHint>}
+          {count && (
+            <span className={cn("ml-auto text-xs tabular-nums", count.used > count.max ? "font-semibold text-destructive" : "text-muted-foreground")}>
+              {count.used}/{count.max}
+            </span>
+          )}
+        </div>
+      ) : labelText}
+      <FieldControlIdContext.Provider value={controlId}>{children}</FieldControlIdContext.Provider>
     </div>
   );
-});
-
-FieldGroup.displayName = 'FieldGroup';
+}

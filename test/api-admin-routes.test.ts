@@ -50,19 +50,9 @@ import { POST as annualResetPost } from "@/app/api/admin/annual-reset/route";
 import { GET as auditLogsGet } from "@/app/api/admin/audit-logs/route";
 import { GET as auditLogsExportGet } from "@/app/api/admin/audit-logs/export/route";
 import { GET as auditLogsOptionsGet } from "@/app/api/admin/audit-logs/options/route";
-import {
-  GET as categoriesGet,
-  POST as categoriesPost,
-} from "@/app/api/admin/categories/route";
-import {
-  GET as categoryByIdGet,
-  PUT as categoryByIdPut,
-  DELETE as categoryByIdDelete,
-} from "@/app/api/admin/categories/[id]/route";
-import {
-  GET as policySettingsGet,
-  POST as policySettingsPost,
-} from "@/app/api/admin/policy-settings/route";
+import { POST as categoriesPost } from "@/app/api/admin/categories/route";
+import { PUT as categoryByIdPut } from "@/app/api/admin/categories/[id]/route";
+import { POST as policySettingsPost } from "@/app/api/admin/policy-settings/route";
 
 type AuthRole = "super_admin" | "librarian" | "library_staff" | "patron";
 
@@ -685,9 +675,8 @@ describe("Admin API Route Handlers", () => {
   });
 
   describe("/api/admin/categories and /api/admin/categories/[id]", () => {
-    it("enforces role permissions on GET, POST, PUT, DELETE", async () => {
+    it("lets only managers create or change a category", async () => {
       setupAuth(supabase, "patron");
-      expect((await categoriesGet(new Request("http://localhost/api/admin/categories"))).status).toBe(403);
       expect(
         (
           await categoriesPost(
@@ -699,26 +688,12 @@ describe("Admin API Route Handlers", () => {
         ).status
       ).toBe(403);
 
-      // Librarians can GET/POST/PUT, but only super_admin can DELETE
-      setupAuth(supabase, "librarian");
-      const delRes = await categoryByIdDelete(
-        new Request("http://localhost/api/admin/categories/cat-1", { method: "DELETE" }),
+      setupAuth(supabase, "library_staff");
+      const putRes = await categoryByIdPut(
+        new Request("http://localhost/api/admin/categories/cat-1", { method: "PUT", body: JSON.stringify({ name: "Fiction" }) }),
         { params: Promise.resolve({ id: "cat-1" }) }
       );
-      expect(delRes.status).toBe(403);
-    });
-
-    it("GET /categories returns list and handles 500 error", async () => {
-      setupAuth(supabase, "librarian");
-      supabase.setTableResponse("categories", [{ id: "c1", name: "Fiction", slug: "fiction" }]);
-
-      const okRes = await categoriesGet(new Request("http://localhost/api/admin/categories"));
-      expect(okRes.status).toBe(200);
-      expect(await okRes.json()).toEqual([{ id: "c1", name: "Fiction", slug: "fiction" }]);
-
-      supabase.setTableResponse("categories", null, { message: "DB error" });
-      const errRes = await categoriesGet(new Request("http://localhost/api/admin/categories"));
-      expect(errRes.status).toBe(500);
+      expect(putRes.status).toBe(403);
     });
 
     it("POST /categories validates body, creates category with slug, and revalidates cache", async () => {
@@ -760,7 +735,7 @@ describe("Admin API Route Handlers", () => {
       expect(supabase.getTableBuilder("categories").insert).toHaveBeenCalledWith([
         { name: "Computer Science", slug: "computer-science", description: "CS books", is_active: true },
       ]);
-      expect(mockRevalidateTag).toHaveBeenCalledWith("categories", "default");
+      expect(mockRevalidateTag).toHaveBeenCalledWith("categories", { expire: 0 });
       expect(mockRevalidatePath).toHaveBeenCalledWith("/inventory", "page");
     });
 
@@ -772,18 +747,9 @@ describe("Admin API Route Handlers", () => {
       expect((await res.json()).error).toContain("already exists");
     });
 
-    it("GET/PUT/DELETE /categories/[id] handles 200, 400, 404, and 500", async () => {
+    it("PUT /categories/[id] handles 200, 400, 404, 409, and 500", async () => {
       setupAuth(supabase, "super_admin");
       const params = Promise.resolve({ id: "cat-1" });
-
-      supabase.setTableResponse("categories", null, null);
-      expect(
-        (await categoryByIdGet(new Request("http://localhost/api/admin/categories/cat-1"), { params })).status
-      ).toBe(404);
-
-      supabase.setTableResponse("categories", { id: "cat-1", name: "Math", slug: "math", is_active: true });
-      const getOk = await categoryByIdGet(new Request("http://localhost/api/admin/categories/cat-1"), { params });
-      expect(getOk.status).toBe(200);
 
       // PUT validation error
       const badPut = await categoryByIdPut(
@@ -821,9 +787,8 @@ describe("Admin API Route Handlers", () => {
       const existingCat = { id: "cat-1", name: "Math", slug: "math", description: null, is_active: true };
       const updatedCat = { id: "cat-1", name: "Applied Math", slug: "applied-math", description: null, is_active: true };
       const catBuilder = supabase.getTableBuilder("categories");
-      catBuilder.single
-        .mockResolvedValueOnce({ data: existingCat, error: null })
-        .mockResolvedValueOnce({ data: updatedCat, error: null });
+      catBuilder.maybeSingle.mockResolvedValueOnce({ data: existingCat, error: null });
+      catBuilder.single.mockResolvedValueOnce({ data: updatedCat, error: null });
 
       const okPut = await categoryByIdPut(
         new Request("http://localhost/api/admin/categories/cat-1", {
@@ -835,8 +800,8 @@ describe("Admin API Route Handlers", () => {
       expect(okPut.status).toBe(200);
       expect(await okPut.json()).toEqual(updatedCat);
 
-      // Archiving (PUT is_active=false) or DELETE is refused while active books use the category
-      catBuilder.single.mockResolvedValueOnce({ data: existingCat, error: null });
+      // Archiving is refused while active books use the category
+      catBuilder.maybeSingle.mockResolvedValueOnce({ data: existingCat, error: null });
       supabase.setTableResponse("books", null, null, 3);
       const inUsePut = await categoryByIdPut(
         new Request("http://localhost/api/admin/categories/cat-1", { method: "PUT", body: JSON.stringify({ is_active: false }) }),
@@ -848,16 +813,9 @@ describe("Admin API Route Handlers", () => {
       expect(booksBuilder.eq).toHaveBeenCalledWith("category_id", "cat-1");
       expect(booksBuilder.eq).toHaveBeenCalledWith("is_active", true);
 
-      const inUseDel = await categoryByIdDelete(
-        new Request("http://localhost/api/admin/categories/cat-1", { method: "DELETE" }),
-        { params }
-      );
-      expect(inUseDel.status).toBe(409);
-
       // Unused category archives fine
-      catBuilder.single
-        .mockResolvedValueOnce({ data: existingCat, error: null })
-        .mockResolvedValueOnce({ data: { ...existingCat, is_active: false }, error: null });
+      catBuilder.maybeSingle.mockResolvedValueOnce({ data: existingCat, error: null });
+      catBuilder.single.mockResolvedValueOnce({ data: { ...existingCat, is_active: false }, error: null });
       supabase.setTableResponse("books", null, null, 0);
       const archivePut = await categoryByIdPut(
         new Request("http://localhost/api/admin/categories/cat-1", { method: "PUT", body: JSON.stringify({ is_active: false }) }),
@@ -865,61 +823,32 @@ describe("Admin API Route Handlers", () => {
       );
       expect(archivePut.status).toBe(200);
 
-      // DELETE happy path + DB error
-      supabase.setTableResponse("categories", null, null);
-      const okDel = await categoryByIdDelete(
-        new Request("http://localhost/api/admin/categories/cat-1", { method: "DELETE" }),
+      // A name another category has, then a failed read: neither is reported as "not found"
+      const rename = () => categoryByIdPut(
+        new Request("http://localhost/api/admin/categories/cat-1", { method: "PUT", body: JSON.stringify({ name: "Fiction" }) }),
         { params }
       );
-      expect(okDel.status).toBe(200);
-      expect(await okDel.json()).toEqual({ success: true });
-
-      supabase.setTableResponse("categories", null, { message: "Delete failed" });
-      const errDel = await categoryByIdDelete(
-        new Request("http://localhost/api/admin/categories/cat-1", { method: "DELETE" }),
-        { params }
-      );
-      expect(errDel.status).toBe(500);
+      catBuilder.maybeSingle.mockResolvedValueOnce({ data: existingCat, error: null });
+      catBuilder.single.mockResolvedValueOnce({ data: null, error: { code: "23505", message: "duplicate" } });
+      expect((await rename()).status).toBe(409);
+      supabase.setTableResponse("categories", null, { message: "connection lost" });
+      expect((await rename()).status).toBe(500);
     });
   });
 
   describe("/api/admin/policy-settings", () => {
     it("enforces auth and role checks", async () => {
       setupAuth(supabase, null);
-      expect(
-        (await policySettingsGet(new Request("http://localhost/api/admin/policy-settings"))).status
-      ).toBe(401);
+      const post = () => policySettingsPost(
+        new Request("http://localhost/api/admin/policy-settings", {
+          method: "POST",
+          body: JSON.stringify({ key: "overdue_fine_per_day", value: "10" }),
+        })
+      );
+      expect((await post()).status).toBe(401);
 
       setupAuth(supabase, "library_staff");
-      expect(
-        (await policySettingsGet(new Request("http://localhost/api/admin/policy-settings"))).status
-      ).toBe(403);
-      expect(
-        (
-          await policySettingsPost(
-            new Request("http://localhost/api/admin/policy-settings", {
-              method: "POST",
-              body: JSON.stringify({ key: "overdue_fine_per_day", value: "10" }),
-            })
-          )
-        ).status
-      ).toBe(403);
-    });
-
-    it("GET returns settings and propagates DB errors as 400", async () => {
-      setupAuth(supabase, "librarian");
-      supabase.setTableResponse("system_settings", [
-        { id: "s1", key: "overdue_fine_per_day", value: "5" },
-      ]);
-      const okRes = await policySettingsGet(new Request("http://localhost/api/admin/policy-settings"));
-      expect(okRes.status).toBe(200);
-      const okBody = await okRes.json();
-      expect(okBody.ok).toBe(true);
-      expect(okBody[0]).toEqual({ id: "s1", key: "overdue_fine_per_day", value: "5" });
-
-      supabase.setTableResponse("system_settings", null, { message: "Query error" });
-      const errRes = await policySettingsGet(new Request("http://localhost/api/admin/policy-settings"));
-      expect(errRes.status).toBe(400);
+      expect((await post()).status).toBe(403);
     });
 
     it("POST validates JSON, required fields, unknown keys, and numeric bounds including overdue_fine_per_day", async () => {

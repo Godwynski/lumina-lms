@@ -5,7 +5,6 @@ import { createPortal } from 'react-dom';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Printer } from 'lucide-react';
-import QRCode from 'qrcode';
 
 interface QRLabel {
   qrString: string;
@@ -37,7 +36,8 @@ export function QRPrinterModal({ qrString, accessionNumber, labels, bookTitle, t
     if (!open || !key) return;
     let current = true;
     const codes = key.split('|');
-    Promise.all(codes.map((code) => QRCode.toDataURL(code, { width: 128, margin: 1 })))
+    import('qrcode')
+      .then(({ default: QRCode }) => Promise.all(codes.map((code) => QRCode.toDataURL(code, { width: 128, margin: 1 }))))
       .then((urls: string[]) => {
         if (current) setDataUrls(Object.fromEntries(codes.map((code, i) => [code, urls[i]])));
       })

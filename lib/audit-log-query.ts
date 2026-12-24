@@ -66,3 +66,13 @@ export function auditLogQuery(supabase: SupabaseClient, params: URLSearchParams,
   if (term) query = query.or(['entity_type', 'action', 'reason', 'actor_name', 'actor_email', 'book_title', 'book_isbn', 'copy_barcode', 'copy_accession', 'student_name', 'student_number', 'student_email'].map(field => `${field}.ilike.${auditSearchPattern(term)}`).join(','));
   return query;
 }
+
+/** Adds who made each entry. A second query, since audit_logs has no foreign key to profiles. */
+export async function withActors<T extends { admin_id: string | null }>(supabase: SupabaseClient, logs: T[]) {
+  const ids = [...new Set(logs.map((log) => log.admin_id).filter(Boolean))];
+  const { data } = ids.length
+    ? await supabase.from('profiles').select('id, full_name, email, role').in('id', ids)
+    : { data: [] };
+  const actors = new Map((data ?? []).map((profile) => [profile.id, profile]));
+  return logs.map((log) => ({ ...log, profiles: actors.get(log.admin_id) ?? null }));
+}

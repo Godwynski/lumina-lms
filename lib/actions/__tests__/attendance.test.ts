@@ -27,7 +27,7 @@ vi.mock('@/lib/logger', () => ({
   },
 }));
 
-import { recordAttendanceByCard, getAttendanceHistory, getAttendanceHistoryPage } from '@/lib/actions/attendance';
+import { recordAttendanceByCard, getAttendanceHistoryPage, getMyAttendance } from '@/lib/actions/attendance';
 
 function makeAuthContext(
   supabase: ReturnType<typeof createMockSupabaseClient>['client'],
@@ -55,10 +55,10 @@ function makeAuthContext(
       permissions: { manage_attendance: manageAttendance },
     },
     role,
-    isStaff: role !== 'patron',
+    isStaff: role !== 'patron' && status === 'ACTIVE',
     isAdmin: role === 'super_admin',
-    isDeactivatedSA,
     hasPermission: (perm: string) => {
+      if (role === 'patron' || status !== 'ACTIVE') return false;
       if (role === 'super_admin' || role === 'librarian') return true;
       return perm === 'manage_attendance' ? manageAttendance : false;
     },
@@ -99,7 +99,7 @@ describe('attendance server actions', () => {
       );
       expect(await recordAttendanceByCard({ cardNumber: 'LIB-1', mode: 'out' })).toEqual({
         success: false,
-        error: 'Access denied: Staff account is currently deactivated.',
+        error: 'This account is not active. Please contact the library.',
       });
 
       mockGetMe.mockResolvedValue(
@@ -879,7 +879,7 @@ describe('attendance server actions', () => {
     });
   });
 
-  describe('getAttendanceHistory', () => {
+  describe('getAttendanceHistoryPage', () => {
     it('counts matching staff records and fetches only the requested page', async () => {
       const older = { id: 'older', profiles: [{ full_name: 'Maria' }] };
       supaMock.setTableResponse('attendance', [older], null, 301);
@@ -914,15 +914,15 @@ describe('attendance server actions', () => {
       ['checkin-asc', 'check_in_at', true],
       ['checkout-asc', 'check_out_at', true],
       ['checkout-desc', 'check_out_at', false],
-    ] as const)('orders filtered staff records by %s before the database limit', async (sort, column, ascending) => {
+    ] as const)('orders filtered staff records by %s before the page is cut', async (sort, column, ascending) => {
       supaMock.setTableResponse('attendance', []);
-      await getAttendanceHistory(undefined, { range: 'all', limit: 300, search: 'Maria', sort });
+      await getAttendanceHistoryPage({ page: 1, search: 'Maria', sort });
       const query = supaMock.getTableBuilder('attendance');
       expect(query.order).toHaveBeenNthCalledWith(1, column, { ascending, nullsFirst: false });
       expect(query.order).toHaveBeenLastCalledWith('id', { ascending: false });
       expect(query.or).toHaveBeenCalledWith('full_name.ilike.%Maria%,student_id.ilike.%Maria%', { referencedTable: 'profiles' });
-      expect(query.order.mock.invocationCallOrder.at(-1)).toBeLessThan(query.limit.mock.invocationCallOrder[0]);
-      expect(query.limit).toHaveBeenCalledExactlyOnceWith(300);
+      expect(query.order.mock.invocationCallOrder.at(-1)).toBeLessThan(query.range.mock.invocationCallOrder[0]);
+      expect(query.range).toHaveBeenCalledExactlyOnceWith(0, 9);
     });
 
     it('sends the patron relationship as a top-level PostgREST sort in a single request', async () => {
@@ -933,58 +933,42 @@ describe('attendance server actions', () => {
       });
       mockGetMe.mockResolvedValue({ ...makeAuthContext(supaMock.client), supabase: client });
 
-      await getAttendanceHistory(undefined, { range: 'all', limit: 300, sort: 'patron-desc', search: 'Maria' });
+      await getAttendanceHistoryPage({ page: 1, sort: 'patron-desc', search: 'Maria' });
 
       expect(fetch).toHaveBeenCalledTimes(1);
       const url = new URL(String(fetch.mock.calls[0][0]));
       expect(url.searchParams.get('order')).toBe('profiles(full_name).desc.nullslast,id.desc');
       expect(url.searchParams.get('profiles.order')).toBeNull();
       expect(url.searchParams.get('profiles.or')).toBe('(full_name.ilike.%Maria%,student_id.ilike.%Maria%)');
-      expect(url.searchParams.get('limit')).toBe('300');
+      expect(url.searchParams.get('limit')).toBe('10');
     });
 
     it('rejects invalid sorts and prevents non-managers from using the staff sort request', async () => {
-      await expect(getAttendanceHistory(undefined, { sort: 'profiles(secret)' })).rejects.toThrow('Invalid attendance sort');
+      await expect(getAttendanceHistoryPage({ page: 1, sort: 'profiles(secret)' })).rejects.toThrow('Invalid attendance sort');
       mockGetMe.mockResolvedValue(makeAuthContext(supaMock.client, { role: 'patron' }));
-      await expect(getAttendanceHistory(undefined, { sort: 'patron-asc' })).rejects.toThrow('Forbidden');
+      await expect(getAttendanceHistoryPage({ page: 1, sort: 'patron-asc' })).rejects.toThrow('Forbidden');
       expect(supaMock.from).not.toHaveBeenCalled();
     });
 
-    it('applies Manila date bounds and patron search before the staff history limit', async () => {
+    it('applies Manila date bounds and patron search before the page is cut', async () => {
       const older = { id: 'older', check_in_at: '2024-03-01T15:59:59.999Z', user_id: 'patron-1', check_out_at: null };
       supaMock.setTableResponse('attendance', [older]);
 
-      expect(await getAttendanceHistory(undefined, {
-        range: 'all', limit: 300, search: '2024-0001', dateRange: { from: '2024-03-01', to: '2024-03-01' },
-      })).toMatchObject([older]);
+      expect(await getAttendanceHistoryPage({
+        page: 1, search: '2024-0001', dateRange: { from: '2024-03-01', to: '2024-03-01' },
+      })).toMatchObject({ records: [older] });
 
       const query = supaMock.getTableBuilder('attendance');
       expect(query.gte).toHaveBeenCalledWith('check_in_at', '2024-03-01T00:00:00+08:00');
       expect(query.lt).toHaveBeenCalledWith('check_in_at', '2024-03-01T16:00:00.000Z');
       expect(query.or).toHaveBeenCalledWith('full_name.ilike.%2024-0001%,student_id.ilike.%2024-0001%', { referencedTable: 'profiles' });
-      expect(query.gte.mock.invocationCallOrder[0]).toBeLessThan(query.limit.mock.invocationCallOrder[0]);
-      expect(query.lt.mock.invocationCallOrder[0]).toBeLessThan(query.limit.mock.invocationCallOrder[0]);
-    });
-
-    it('fetches the next database batch with the same one-sided filter', async () => {
-      const first = createMockQueryBuilder(Array.from({ length: 1000 }, (_, i) => ({ id: `current-${i}` })));
-      const second = createMockQueryBuilder([{ id: 'older' }]);
-      supaMock.from.mockReturnValueOnce(first).mockReturnValueOnce(second);
-
-      const rows = await getAttendanceHistory(undefined, { range: 'all', limit: 1200, dateRange: { to: '2024-02-29' } });
-      expect(rows).toHaveLength(1001);
-      expect(rows.at(-1)?.id).toBe('older');
-      expect(first.range).toHaveBeenCalledWith(0, 999);
-      expect(second.range).toHaveBeenCalledWith(1000, 1199);
-      for (const query of [first, second]) {
-        expect(query.lt).toHaveBeenCalledWith('check_in_at', '2024-02-29T16:00:00.000Z');
-        expect(query.gte).not.toHaveBeenCalled();
-      }
+      expect(query.gte.mock.invocationCallOrder[0]).toBeLessThan(query.range.mock.invocationCallOrder[0]);
+      expect(query.lt.mock.invocationCallOrder[0]).toBeLessThan(query.range.mock.invocationCallOrder[0]);
     });
 
     it('rejects impossible or reversed dates and blocks staff date filters without attendance access', async () => {
       for (const dateRange of [{ from: '2026-02-29' }, { from: '2024-03-02', to: '2024-03-01' }]) {
-        await expect(getAttendanceHistory(undefined, { range: 'all', limit: 25, dateRange })).rejects.toThrow('Invalid date range');
+        await expect(getAttendanceHistoryPage({ page: 1, dateRange })).rejects.toThrow('Invalid date range');
       }
       for (const profile of [
         { role: 'patron' },
@@ -992,202 +976,58 @@ describe('attendance server actions', () => {
         { role: 'library_staff', isDeactivatedSA: true },
       ] as const) {
         mockGetMe.mockResolvedValue(makeAuthContext(supaMock.client, profile));
-        await expect(getAttendanceHistory(undefined, { range: 'all', limit: 25, dateRange: { from: '2024-03-01' } })).rejects.toThrow('Forbidden');
+        await expect(getAttendanceHistoryPage({ page: 1, dateRange: { from: '2024-03-01' } })).rejects.toThrow('Forbidden');
       }
       expect(supaMock.from).not.toHaveBeenCalled();
     });
 
-    it('throws Unauthorized when unauthenticated and Forbidden when a student queries another user', async () => {
+    it('refuses signed-out callers', async () => {
       mockGetMe.mockResolvedValue(null);
-      await expect(getAttendanceHistory()).rejects.toThrow('Unauthorized');
-
-      mockGetMe.mockResolvedValue(makeAuthContext(supaMock.client, { id: 'student-1', role: 'patron' }));
-      await expect(getAttendanceHistory('student-2')).rejects.toThrow('Forbidden');
+      await expect(getAttendanceHistoryPage({ page: 1 })).rejects.toThrow('Unauthorized');
+      await expect(getMyAttendance()).rejects.toThrow('Unauthorized');
     });
 
-    it('returns staff today records with sanitized search and limit, unwrapping array profiles', async () => {
-      vi.useFakeTimers();
-      // 2026-06-15T17:00:00Z = 2026-06-16 01:00:00 Asia/Manila -> Manila date is 2026-06-16
-      vi.setSystemTime(new Date('2026-06-15T17:00:00Z'));
-
-      supaMock.setTableResponse('attendance', [
-        {
-          id: 'a1',
-          check_in_at: '2026-06-16T00:10:00Z',
-          check_out_at: null,
-          user_id: 'stu-1',
-          notes: null,
-          profiles: [{ full_name: 'Maria Clara', student_id: '2024-0001' }],
-        },
-      ]);
-
-      const res = await getAttendanceHistory(undefined, {
-        range: 'today',
-        limit: 25,
-        search: 'Maria,(test)%*',
-      });
-
-      const builder = supaMock.getTableBuilder('attendance');
-      expect(builder.select).toHaveBeenCalledWith(
-        'id, check_in_at, check_out_at, user_id, notes, profiles!inner(full_name, student_id)'
-      );
-      expect(builder.gte).toHaveBeenCalledWith('check_in_at', '2026-06-16T00:00:00+08:00');
-      expect(builder.or).toHaveBeenCalledWith(
+    it('filters one-sided date ranges, drops filter syntax from the search and reports database errors', async () => {
+      supaMock.setTableResponse('attendance', []);
+      await getAttendanceHistoryPage({ page: 1, search: 'Maria,(test)%*', dateRange: { to: '2024-02-29' } });
+      const query = supaMock.getTableBuilder('attendance');
+      expect(query.gte).not.toHaveBeenCalled();
+      expect(query.lt).toHaveBeenCalledWith('check_in_at', '2024-02-29T16:00:00.000Z');
+      expect(query.or).toHaveBeenCalledWith(
         'full_name.ilike.%Maria  test%,student_id.ilike.%Maria  test%',
-        { referencedTable: 'profiles' }
+        { referencedTable: 'profiles' },
       );
-      expect(builder.limit).toHaveBeenCalledWith(25);
-      expect(res).toEqual([
-        {
-          id: 'a1',
-          check_in_at: '2026-06-16T00:10:00Z',
-          check_out_at: null,
-          user_id: 'stu-1',
-          notes: null,
-          profiles: { full_name: 'Maria Clara', student_id: '2024-0001' },
-        },
-      ]);
+
+      supaMock.setTableResponse('attendance', null, { message: 'page query failed' });
+      await expect(getAttendanceHistoryPage({ page: 1 })).rejects.toEqual({ message: 'page query failed' });
+    });
+  });
+
+  describe('getMyAttendance', () => {
+    it("reads every batch of the caller's own visits, whatever their role", async () => {
+      const first = createMockQueryBuilder(Array.from({ length: 1000 }, (_, i) => ({ id: `visit-${i}` })));
+      const second = createMockQueryBuilder([{ id: 'oldest' }]);
+      supaMock.from.mockReturnValueOnce(first).mockReturnValueOnce(second);
+      for (const role of ['patron', 'library_staff'] as const) {
+        mockGetMe.mockResolvedValue(makeAuthContext(supaMock.client, { id: 'me-1', role, manageAttendance: false }));
+        if (role === 'library_staff') {
+          supaMock.setTableResponse('attendance', [{ id: 'mine' }]);
+          expect(await getMyAttendance()).toEqual([{ id: 'mine' }]);
+          expect(supaMock.getTableBuilder('attendance').eq).toHaveBeenCalledWith('user_id', 'me-1');
+          continue;
+        }
+        const visits = await getMyAttendance();
+        expect(visits).toHaveLength(1001);
+        expect(visits.at(-1)?.id).toBe('oldest');
+        expect(first.range).toHaveBeenCalledWith(0, 999);
+        expect(second.range).toHaveBeenCalledWith(1000, 1999);
+        for (const query of [first, second]) expect(query.eq).toHaveBeenCalledWith('user_id', 'me-1');
+      }
     });
 
-    it('paginates staff all-range records across multiple 1000-row pages and surfaces DB errors', async () => {
-      const firstPage = Array.from({ length: 1000 }, (_, i) => ({
-        id: `a-${i}`,
-        check_in_at: '2026-06-14T01:00:00Z',
-        check_out_at: '2026-06-14T02:00:00Z',
-        user_id: 'stu-1',
-        profiles: { full_name: 'Maria Clara', student_id: '2024-0001' },
-      }));
-      const secondPage = [
-        {
-          id: 'a-1000',
-          check_in_at: '2026-06-13T01:00:00Z',
-          check_out_at: null,
-          user_id: 'stu-2',
-          profiles: [{ full_name: 'Jose Rizal', student_id: '2024-0002' }],
-        },
-      ];
-
-      const page1Builder = createMockQueryBuilder(firstPage);
-      const page2Builder = createMockQueryBuilder(secondPage);
-      let call = 0;
-      supaMock.from.mockImplementation((table: string) => {
-        if (table === 'attendance') {
-          call += 1;
-          return call === 1 ? page1Builder : page2Builder;
-        }
-        return supaMock.getTableBuilder(table);
-      });
-
-      const res = await getAttendanceHistory(undefined, { range: 'all' });
-      expect(res).toHaveLength(1001);
-      expect(page1Builder.range).toHaveBeenCalledWith(0, 999);
-      expect(page2Builder.range).toHaveBeenCalledWith(1000, 1999);
-      expect(res[1000].profiles).toEqual({ full_name: 'Jose Rizal', student_id: '2024-0002' });
-    });
-
-    it('handles student personal limited & paginated queries and throws on attendance DB errors', async () => {
-      mockGetMe.mockResolvedValue(makeAuthContext(supaMock.client, { id: 'student-1', role: 'patron' }));
-      supaMock.setTableResponse('attendance', [
-        {
-          id: 'p1',
-          check_in_at: '2026-06-15T02:00:00Z',
-          check_out_at: null,
-          user_id: 'student-1',
-          profiles: [{ full_name: 'Student One', student_id: '2024-0010' }],
-        },
-      ]);
-
-      const ownRes = await getAttendanceHistory(undefined, { limit: 5 });
-      expect(ownRes).toHaveLength(1);
-      expect(ownRes[0].profiles).toEqual({ full_name: 'Student One', student_id: '2024-0010' });
-
-      // Staff limited query error
-      mockGetMe.mockResolvedValue(makeAuthContext(supaMock.client, { role: 'librarian' }));
-      supaMock.setTableResponse('attendance', null, { message: 'staff limit error' });
-      await expect(getAttendanceHistory(undefined, { limit: 5 })).rejects.toEqual({
-        message: 'staff limit error',
-      });
-
-      // Staff paginated query error
-      supaMock.setTableResponse('attendance', null, { message: 'staff page error' });
-      await expect(getAttendanceHistory(undefined, { range: 'all' })).rejects.toEqual({
-        message: 'staff page error',
-      });
-
-      // Staff today range without limit exercises today branch in paginated loop
-      supaMock.setTableResponse('attendance', [
-        {
-          id: 'today-1',
-          check_in_at: '2026-06-15T01:00:00Z',
-          check_out_at: null,
-          user_id: 'stu-1',
-          profiles: null,
-        },
-      ]);
-      const staffNoSearch = await getAttendanceHistory(undefined, { range: 'all', limit: 10 });
-      expect(staffNoSearch).toHaveLength(1);
-
-      // Staff default today range without limit (covers range='today' paginated branch)
-      const todayBuilder = createMockQueryBuilder([
-        {
-          id: 't-1',
-          check_in_at: '2026-06-15T02:00:00Z',
-          check_out_at: null,
-          user_id: 'stu-1',
-          profiles: null,
-        },
-      ]);
-      supaMock.from.mockImplementation((table: string) => {
-        if (table === 'attendance') return todayBuilder;
-        return supaMock.getTableBuilder(table);
-      });
-      const todayRows = await getAttendanceHistory();
-      expect(todayRows).toHaveLength(1);
-      expect(todayBuilder.gte).toHaveBeenCalled();
-
-      // Personal paginated multi-page loop & personal errors
-      mockGetMe.mockResolvedValue(makeAuthContext(supaMock.client, { id: 'staff-1', role: 'librarian' }));
-      const pPage1 = createMockQueryBuilder(
-        Array.from({ length: 1000 }, (_, i) => ({
-          id: `u-${i}`,
-          check_in_at: '2026-06-15T01:00:00Z',
-          check_out_at: null,
-          user_id: 'target-user',
-          profiles: { full_name: 'Target', student_id: '2024-99' },
-        }))
-      );
-      const pPage2 = createMockQueryBuilder([
-        {
-          id: 'u-1000',
-          check_in_at: '2026-06-14T01:00:00Z',
-          check_out_at: null,
-          user_id: 'target-user',
-          profiles: [{ full_name: 'Target', student_id: '2024-99' }],
-        },
-      ]);
-      let pCall = 0;
-      supaMock.from.mockImplementation((table: string) => {
-        if (table === 'attendance') {
-          pCall += 1;
-          return pCall === 1 ? pPage1 : pPage2;
-        }
-        return supaMock.getTableBuilder(table);
-      });
-      const targetUserRows = await getAttendanceHistory('target-user');
-      expect(targetUserRows).toHaveLength(1001);
-
-      // Personal limited & paginated DB errors
-      const errBuilder = createMockQueryBuilder(null, { message: 'personal query failed' });
-      supaMock.from.mockImplementation((table: string) => {
-        if (table === 'attendance') return errBuilder;
-        return supaMock.getTableBuilder(table);
-      });
-      await expect(getAttendanceHistory('target-user', { limit: 3 })).rejects.toEqual({
-        message: 'personal query failed',
-      });
-      await expect(getAttendanceHistory('target-user')).rejects.toEqual({
-        message: 'personal query failed',
-      });
+    it('reports a database error instead of showing an empty history', async () => {
+      supaMock.setTableResponse('attendance', null, { message: 'personal query failed' });
+      await expect(getMyAttendance()).rejects.toEqual({ message: 'personal query failed' });
     });
   });
 });

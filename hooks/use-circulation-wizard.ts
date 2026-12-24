@@ -1,17 +1,17 @@
 'use client';
 
-import { useState, useCallback, useMemo, useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { logger } from '@/lib/logger';
 import { resolveScan, checkoutBook, returnBook } from '@/lib/actions/circulation';
 import { toast } from 'sonner';
-import { format } from 'date-fns';
+import { formatDisplayDate } from '@/lib/utils';
 import { useScanFeedback } from './use-scan-feedback';
-import { hasBorrowingBlock, type ActiveStudent } from '@/components/circulation/MemberPreview';
+import { isBlocked } from '@/lib/borrowing-eligibility';
+import type { ActiveStudent } from '@/components/circulation/MemberPreview';
 import { describeBookCondition, isBookConditionComplete, type BookConditionInput } from '@/lib/book-condition';
 
 // The RPCs return ISO timestamps; the review step shows them as-is.
-const formatDate = (iso?: string) => (iso ? format(new Date(iso), 'MMM dd, yyyy') : undefined);
+const formatDate = (iso?: string) => (iso ? formatDisplayDate(iso) : undefined);
 
 export type FlowMode = 'checkout' | 'return';
 
@@ -46,15 +46,10 @@ export const RETURN_STEPS = [
   { id: 2, label: 'Review return' },
 ];
 
-/**
- * Custom hook encapsulating state transitions, scan resolution, and transaction confirmations
- * for the multi-step library circulation checkout/return wizard.
- */
+/** The borrow and return desk: what was scanned, which step comes next, and saving it. */
 export function useCirculationWizard() {
   const searchParams = useSearchParams();
-  const initialMode = searchParams.get('mode') === 'return' ? 'return' : 'checkout';
-
-  const [mode, setMode] = useState<FlowMode>(initialMode);
+  const [mode, setMode] = useState<FlowMode>(searchParams.get('mode') === 'return' ? 'return' : 'checkout');
   const [activeStudent, setActiveStudent] = useState<ActiveStudent | null>(null);
   const [overrideReason, setOverrideReason] = useState<string | null>(null);
   const [pendingCheckout, setPendingCheckout] = useState<PendingCheckout | null>(null);
@@ -64,33 +59,24 @@ export function useCirculationWizard() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [isCommitting, setIsCommitting] = useState(false);
   const committingRef = useRef(false);
-  // Bumped on reset/mode switch. Async results from an older generation are
-  // dropped so they can't repopulate a cleared wizard or the wrong mode.
-  const generationRef = useRef(0);
   const [isConfirmed, setIsConfirmed] = useState(false);
   const [reservationData, setReservationData] = useState<{ ready: boolean; studentName?: string }>({ ready: false });
-
   const { playScanCue } = useScanFeedback();
 
-  const isBlocked = hasBorrowingBlock(activeStudent?.block);
-  const isBlockedPendingOverride = mode === 'checkout' && !!activeStudent && isBlocked && !overrideReason;
+  // Goes up on reset and mode switch, so a late answer never fills a cleared wizard or the wrong mode.
+  const generationRef = useRef(0);
+  const startRequest = () => {
+    const generation = generationRef.current;
+    return () => generation !== generationRef.current;
+  };
 
-  const currentStep = useMemo(() => {
-    if (isConfirmed) return 4;
-    if (mode === 'checkout') {
-      if (!activeStudent) return 1;
-      if (isBlockedPendingOverride) return 1;
-      if (!pendingCheckout) return 2;
-      return 3;
-    } else {
-      if (!pendingReturn) return 1;
-      return 2;
-    }
-  }, [mode, activeStudent, isBlockedPendingOverride, pendingCheckout, pendingReturn, isConfirmed]);
+  const isBlockedPendingOverride = mode === 'checkout' && isBlocked(activeStudent?.block) && !overrideReason;
 
-  const steps = mode === 'checkout' ? CHECKOUT_STEPS : RETURN_STEPS;
+  const checkoutStep = !activeStudent || isBlockedPendingOverride ? 1 : pendingCheckout ? 3 : 2;
+  const returnStep = pendingReturn ? 2 : 1;
+  const currentStep = isConfirmed ? 4 : mode === 'checkout' ? checkoutStep : returnStep;
 
-  const handleReset = useCallback(() => {
+  const handleReset = () => {
     generationRef.current++;
     setActiveStudent(null);
     setOverrideReason(null);
@@ -100,19 +86,9 @@ export function useCirculationWizard() {
     setIsProcessing(false);
     setIsConfirmed(false);
     setReservationData({ ready: false });
-  }, []);
+  };
 
-  const applyOverride = useCallback((reason: string): boolean => {
-    const trimmed = reason.trim();
-    if (trimmed.length < 10 || trimmed.length > 300) {
-      toast.error('Override reason must be between 10 and 300 characters.');
-      return false;
-    }
-    setOverrideReason(trimmed);
-    return true;
-  }, []);
-
-  const switchMode = useCallback((newMode: FlowMode) => {
+  const switchMode = (newMode: FlowMode) => {
     if (committingRef.current || newMode === mode) return false;
     const url = new URL(window.location.href);
     url.searchParams.set('mode', newMode);
@@ -120,191 +96,116 @@ export function useCirculationWizard() {
     setMode(newMode);
     handleReset();
     return true;
-  }, [handleReset, mode]);
+  };
 
-  const processScan = async (value: string, isManual: boolean = false): Promise<boolean> => {
-    const gen = generationRef.current;
-    const isStale = () => gen !== generationRef.current;
+  const processScan = async (value: string, isManual = false): Promise<boolean> => {
+    const isStale = startRequest();
+    const refuse = (message: string) => {
+      toast.error(message);
+      playScanCue('error');
+      return false;
+    };
     setIsProcessing(true);
-    logger.info('Circulation', `Processing scan: ${value}`, { mode, hasStudent: !!activeStudent });
 
     try {
-      if (mode === 'checkout') {
-        if (!activeStudent) {
-          const result = await resolveScan({ scanValue: value, expectedType: 'auto', isManual });
-          if (isStale()) return false;
-          
-          if (result.success && result.data.type === 'student') {
-            const student = result.data.data as ActiveStudent;
-            setActiveStudent(student);
-            setOverrideReason(null);
-            if (hasBorrowingBlock(student.block)) {
-              toast.error('Patron has overdue books or unpaid fines. Borrowing is blocked.');
-              playScanCue('error');
-            } else {
-              toast.success('Patron verified. Please scan the item.');
-              playScanCue('success');
-            }
-            return true;
-          } else {
-            toast.error(result.error || 'Invalid library card.');
-            playScanCue('error');
-            return false;
-          }
-        } else {
-          const result = await checkoutBook({ 
-            studentCardQr: activeStudent.cardNumber, 
-            bookQr: value, 
-            previewOnly: true,
-            isManual
-          });
-          if (isStale()) return false;
-
-          if (result.success) {
-            setBookCondition(null);
-            setPendingCheckout({
-              bookQr: value,
-              bookTitle: result.data.book_title!,
-              dueDate: formatDate(result.data.due_date) ?? 'N/A',
-              idempotencyKey: crypto.randomUUID(),
-            });
-            playScanCue('success');
-            return true;
-          } else {
-            toast.error(result.error || 'Could not validate book.');
-            playScanCue('error');
-            return false;
-          }
-        }
-      } else {
+      if (mode === 'return') {
         const result = await returnBook({ bookQr: value, previewOnly: true, isManual });
         if (isStale()) return false;
-
-        if (result.success) {
-          setBookCondition(null);
-          setPendingReturn({
-             bookQr: value,
-             bookTitle: result.data.book_title!,
-             studentName: result.data.student_name!,
-             dueDate: formatDate(result.data.due_date),
-             borrowedAt: formatDate(result.data.borrowed_at),
-             fineAmount: Number(result.data.fine_amount ?? 0),
-             overdueDays: Number(result.data.overdue_days ?? 0),
-             borrowCondition: describeBookCondition(result.data.borrow_condition, result.data.borrow_condition_remarks),
-             idempotencyKey: crypto.randomUUID(),
-          });
-          playScanCue('success');
+        if (!result.success) return refuse(result.error || 'Return validation failed.');
+        const { data } = result;
+        setBookCondition(null);
+        setPendingReturn({
+          bookQr: value,
+          bookTitle: data.book_title!,
+          studentName: data.student_name!,
+          dueDate: formatDate(data.due_date),
+          borrowedAt: formatDate(data.borrowed_at),
+          fineAmount: Number(data.fine_amount ?? 0),
+          overdueDays: Number(data.overdue_days ?? 0),
+          borrowCondition: describeBookCondition(data.borrow_condition, data.borrow_condition_remarks),
+          idempotencyKey: crypto.randomUUID(),
+        });
+      } else if (activeStudent) {
+        const result = await checkoutBook({ studentCardQr: activeStudent.cardNumber, bookQr: value, previewOnly: true, isManual });
+        if (isStale()) return false;
+        if (!result.success) return refuse(result.error || 'Could not validate book.');
+        setBookCondition(null);
+        setPendingCheckout({
+          bookQr: value,
+          bookTitle: result.data.book_title!,
+          dueDate: formatDate(result.data.due_date) ?? 'N/A',
+          idempotencyKey: crypto.randomUUID(),
+        });
+      } else {
+        const result = await resolveScan({ scanValue: value, expectedType: 'auto', isManual });
+        if (isStale()) return false;
+        if (!result.success || result.data.type !== 'student') return refuse(result.error || 'Invalid library card.');
+        const student = result.data.data as ActiveStudent;
+        setActiveStudent(student);
+        setOverrideReason(null);
+        if (isBlocked(student.block)) {
+          refuse('Patron has overdue books or unpaid fines. Borrowing is blocked.');
           return true;
-        } else {
-          toast.error(result.error || 'Return validation failed.');
-          playScanCue('error');
-          return false;
         }
+        toast.success('Patron verified. Please scan the item.');
       }
-    } catch (err: unknown) {
+      playScanCue('success');
+      return true;
+    } catch (error) {
       if (isStale()) return false;
-      const message = err instanceof Error ? err.message : 'Process failed.';
-      logger.error('Circulation', 'Scan process error', {}, err);
-      toast.error(message, { id: 'circulation-error-toast' });
-      return false;
+      return refuse(error instanceof Error ? error.message : 'Process failed.');
     } finally {
       if (!isStale()) setIsProcessing(false);
-      logger.info('Circulation', 'Scan processing finished');
     }
   };
 
-  const confirmAction = async (
-    settleFine: boolean = false,
-    resolution?: 'PAID' | 'CONDONED',
-    remarks?: string
-  ) => {
+  const confirmAction = async (settleFine = false, resolution?: 'PAID' | 'CONDONED', remarks?: string) => {
     if (committingRef.current) return;
     if (!isBookConditionComplete(bookCondition)) {
       toast.error('Check the book condition before confirming.');
       return;
     }
-    const condition = bookCondition;
     committingRef.current = true;
-    const gen = generationRef.current;
-    const isStale = () => gen !== generationRef.current;
+    const isStale = startRequest();
+    const confirmed = { previewOnly: false, isManual: true, condition: bookCondition };
+    const finish = () => {
+      setIsConfirmed(true);
+      toast.success('Transaction recorded', { description: 'Ensure the physical copy matches.' });
+    };
     setIsProcessing(true);
     setIsCommitting(true);
 
     try {
       if (mode === 'checkout' && activeStudent && pendingCheckout) {
-        const checkoutPayload: {
-          studentCardQr: string;
-          bookQr: string;
-          idempotencyKey: string;
-          previewOnly: boolean;
-          isManual: boolean;
-          overrideReason?: string;
-          condition: BookConditionInput;
-        } = {
+        const result = await checkoutBook({
+          ...confirmed,
           studentCardQr: activeStudent.cardNumber,
           bookQr: pendingCheckout.bookQr,
           idempotencyKey: pendingCheckout.idempotencyKey,
-          previewOnly: false,
-          isManual: true,
-          condition,
-        };
-        if (overrideReason) {
-          checkoutPayload.overrideReason = overrideReason;
-        }
-        const result = await checkoutBook(checkoutPayload);
+          ...(overrideReason ? { overrideReason } : {}),
+        });
         if (isStale()) return;
-
-        if (result.success) {
-          setIsConfirmed(true);
-          toast.success('Transaction recorded', {
-            description: 'Ensure the physical copy matches.',
-          });
-        } else {
-          toast.error(result.error || 'Failed to confirm borrow.');
-        }
+        if (result.success) finish();
+        else toast.error(result.error || 'Failed to confirm borrow.');
       } else if (mode === 'return' && pendingReturn) {
-        const returnPayload: {
-          bookQr: string;
-          idempotencyKey: string;
-          previewOnly: boolean;
-          isManual: boolean;
-          settleFine: boolean;
-          resolution?: 'PAID' | 'CONDONED';
-          remarks?: string;
-          condition: BookConditionInput;
-        } = {
+        const note = remarks?.trim();
+        const result = await returnBook({
+          ...confirmed,
           bookQr: pendingReturn.bookQr,
           idempotencyKey: pendingReturn.idempotencyKey,
-          previewOnly: false,
-          isManual: true,
           settleFine,
-          condition,
-        };
-        if (settleFine && resolution !== undefined) {
-          returnPayload.resolution = resolution;
-          if (remarks !== undefined && remarks.trim() !== '') {
-            returnPayload.remarks = remarks.trim();
-          }
-        }
-        const result = await returnBook(returnPayload);
+          ...(settleFine && resolution ? { resolution, ...(note ? { remarks: note } : {}) } : {}),
+        });
         if (isStale()) return;
-
         if (result.success) {
-          setIsConfirmed(true);
-          toast.success('Transaction recorded', {
-            description: 'Ensure the physical copy matches.',
-          });
-          if (result.data.reservation_ready) {
-            setReservationData({ ready: true, studentName: result.data.reserved_for });
-          }
+          finish();
+          if (result.data.reservation_ready) setReservationData({ ready: true, studentName: result.data.reserved_for });
         } else {
           toast.error(result.error || 'Failed to confirm return.');
         }
       }
-    } catch (err: unknown) {
-      if (isStale()) return;
-      const message = err instanceof Error ? err.message : 'Network failure during confirmation.';
-      toast.error(message);
+    } catch (error) {
+      if (!isStale()) toast.error(error instanceof Error ? error.message : 'Network failure during confirmation.');
     } finally {
       committingRef.current = false;
       setIsCommitting(false);
@@ -314,11 +215,11 @@ export function useCirculationWizard() {
 
   return {
     mode,
-    steps,
+    steps: mode === 'checkout' ? CHECKOUT_STEPS : RETURN_STEPS,
     currentStep,
     activeStudent,
     overrideReason,
-    isBlocked,
+    setOverrideReason,
     isBlockedPendingOverride,
     pendingCheckout,
     pendingReturn,
@@ -330,7 +231,6 @@ export function useCirculationWizard() {
     reservationData,
     switchMode,
     handleReset,
-    applyOverride,
     processScan,
     confirmAction,
   };

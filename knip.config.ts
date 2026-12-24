@@ -1,11 +1,10 @@
 import type { KnipConfig } from 'knip';
 
 const config: KnipConfig = {
-  ignoreDependencies: [],
+  // Run by hand; see the top of each file.
+  entry: ['scripts/*.ts'],
   ignoreExportsUsedInFile: true,
   ignore: [
-    // shadcn/ui barrel re-exports — intentionally exported for consumer use
-    'components/ui/**',
     // Canonical Supabase database schema types
     'types/database.ts',
   ],

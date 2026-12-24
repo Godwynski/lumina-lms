@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { vi } from 'vitest';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -43,6 +44,8 @@ export async function renderClient(ui: React.ReactElement): Promise<RenderHandle
   await act(async () => {
     root.render(ui);
   });
+  // Code the page loads on mount, such as the Supabase client.
+  await act(() => vi.dynamicImportSettled());
 
   return handle;
 }

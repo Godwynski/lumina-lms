@@ -6,7 +6,7 @@ import {
   filterValidImportBooks,
   getImportTemplateHeaders,
   parseImportRows,
-  parseImportSheet,
+  readImportSheet,
 } from '@/lib/catalog-import';
 
 describe('WP5 Catalog Import Template Helpers', () => {
@@ -64,7 +64,7 @@ describe('WP5 Catalog Import Template Helpers', () => {
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, sheet, 'Books');
     const spreadsheet = XLSX.read(XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' }), { cellDates: true });
-    const rows = parseImportSheet(XLSX, spreadsheet.Sheets.Books);
+    const { books: rows } = readImportSheet(XLSX, spreadsheet.Sheets.Books);
 
     expect(rows[0]).toMatchObject({ title: 'Legacy', isbn: '0123456789', rowNumber: 2 });
     expect(rows[0]).not.toHaveProperty('acquisition');

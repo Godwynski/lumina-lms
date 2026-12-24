@@ -144,16 +144,13 @@ vi.mock('xlsx', async (importOriginal) => {
   };
 });
 
-import { AnimationProvider } from '@/components/providers/animation-provider';
 import { BatchTaskProvider } from '@/components/providers/BatchTaskProvider';
 import { PreferencesProvider } from '@/components/providers/PreferencesProvider';
-import { CopyMeter } from '@/components/catalog/CopyMeter';
-import { MetaTile } from '@/components/catalog/MetaTile';
 import { StatusBanner } from '@/components/catalog/StatusBanner';
 import { CatalogBookDetails } from '@/components/catalog/CatalogBookDetails';
 import {
   ReservationQueuePanel,
-  formatRelativeTime,
+  formatTimeLeft,
   type ReservationQueueEntry,
 } from '@/components/catalog/admin/ReservationQueuePanel';
 import { QRPrinterModal } from '@/components/qr-printer-modal';
@@ -168,9 +165,8 @@ import { StudentBookCard } from '@/components/library/StudentBookCard';
 import { InventoryGrid } from '@/components/inventory/InventoryGrid';
 import { ModernInventoryClient } from '@/components/inventory/ModernInventoryClient';
 import MyCardContainer from '@/components/library/MyCardContainer';
-import type { Book, BookCopyWithReservation, Category, ProfileData, Reservation } from '@/lib/types';
+import type { Book, BookCopyWithReservation, Category, ProfileData } from '@/lib/types';
 import type { BookDetail, AvailabilityStatus } from '@/components/catalog/types';
-import { BookOpen } from 'lucide-react';
 
 // --- DOM polyfills for Radix UI / jsdom ---
 if (typeof globalThis.ResizeObserver === 'undefined') {
@@ -213,6 +209,12 @@ async function selectRadixOption(trigger: Element | null | undefined, optionText
   }
   await clickElement(target);
 }
+
+/** The import form loads when Batch Operations opens. */
+const importFormReady = () => vi.waitFor(async () => {
+  await flushPromises();
+  expect(document.body.querySelector('input[type="file"]')).not.toBeNull();
+});
 
 async function flushPromises(ms = 0) {
   await act(async () => {
@@ -302,50 +304,6 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
     cleanupClients();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
-  });
-
-  describe('CopyMeter', () => {
-    it('renders available/borrowed counts and computes width percentage including zero total', async () => {
-      const handle = await renderClient(<CopyMeter available={3} total={5} />);
-      expect(handle.container).toHaveTextContent('Copy Availability');
-      expect(handle.container).toHaveTextContent('3/5 free');
-      expect(handle.container).toHaveTextContent('3 on shelf');
-      expect(handle.container).toHaveTextContent('2 borrowed');
-      const bar = handle.container.querySelector('.bg-emerald-500.rounded-full') as HTMLElement;
-      expect(bar.style.width).toBe('60%');
-
-      await handle.rerender(<CopyMeter available={0} total={0} />);
-      expect(handle.container).toHaveTextContent('0/0 free');
-      expect(handle.container).toHaveTextContent('0 on shelf');
-      expect(handle.container).toHaveTextContent('0 borrowed');
-      const zeroBar = handle.container.querySelector('.bg-emerald-500.rounded-full') as HTMLElement;
-      expect(zeroBar.style.width).toBe('0%');
-    });
-  });
-
-  describe('MetaTile', () => {
-    it('renders compact, tile, and stacked variants with subvalue and empty fallback', async () => {
-      const handle = await renderClient(
-        <MetaTile icon={BookOpen} label="ISBN" value="978-0134494166" subvalue="13-digit" />
-      );
-      expect(handle.container).toHaveTextContent('ISBN');
-      expect(handle.container).toHaveTextContent('978-0134494166');
-      expect(handle.container).toHaveTextContent('13-digit');
-
-      await handle.rerender(
-        <MetaTile icon={BookOpen} label="Location" value="" variant="tile" subvalue="Main Building" />
-      );
-      expect(handle.container).toHaveTextContent('Location');
-      expect(handle.container).toHaveTextContent('—');
-      expect(handle.container).toHaveTextContent('Main Building');
-
-      await handle.rerender(
-        <MetaTile icon={BookOpen} label="DDC" value="005.1" variant="stacked" subvalue="Computing" />
-      );
-      expect(handle.container).toHaveTextContent('DDC');
-      expect(handle.container).toHaveTextContent('005.1');
-      expect(handle.container).toHaveTextContent('Computing');
-    });
   });
 
   describe('StatusBanner', () => {
@@ -469,18 +427,16 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
     });
   });
 
-  describe('ReservationQueuePanel & formatRelativeTime', () => {
+  describe('ReservationQueuePanel & formatTimeLeft', () => {
     it('formats relative time across unmounted, expired, days, hours, and under-1h states', () => {
-      expect(formatRelativeTime(null, true)).toBe('...');
-      expect(formatRelativeTime(new Date(Date.now() + 3600000).toISOString(), false)).toBe('...');
-      expect(formatRelativeTime(new Date(Date.now() - 1000).toISOString(), true)).toBe('Expired');
-      expect(formatRelativeTime(new Date(Date.now() + 50 * 3600000).toISOString(), true)).toMatch(/2d \dh remaining/);
-      expect(formatRelativeTime(new Date(Date.now() + 5 * 3600000).toISOString(), true)).toMatch(/^[45]h remaining$/);
-      expect(formatRelativeTime(new Date(Date.now() + 20 * 60000).toISOString(), true)).toBe('Less than 1h');
+      expect(formatTimeLeft(new Date(Date.now() - 1000).toISOString())).toBe('Expired');
+      expect(formatTimeLeft(new Date(Date.now() + 50 * 3600000).toISOString())).toMatch(/2d \dh remaining/);
+      expect(formatTimeLeft(new Date(Date.now() + 5 * 3600000).toISOString())).toMatch(/^[45]h remaining$/);
+      expect(formatTimeLeft(new Date(Date.now() + 20 * 60000).toISOString())).toBe('Less than 1h');
     });
 
     it('renders nothing when empty and renders queued and ready patrons when populated', async () => {
-      const handle = await renderClient(<ReservationQueuePanel queue={[]} mounted={true} />);
+      const handle = await renderClient(<ReservationQueuePanel queue={[]} />);
       expect(handle.container.firstChild).toBeNull();
 
       const queue: ReservationQueueEntry[] = [
@@ -500,7 +456,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
         }),
       ];
 
-      await handle.rerender(<ReservationQueuePanel queue={queue} mounted={true} />);
+      await handle.rerender(<ReservationQueuePanel queue={queue} />);
       expect(handle.container).toHaveTextContent('Queue');
       expect(handle.container).toHaveTextContent('2');
       expect(handle.container).toHaveTextContent('Maria Clara');
@@ -524,7 +480,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
           profiles: { full_name: 'Maria Clara', student_id: 'S1', avatar_url: null } as unknown as ReservationQueueEntry['profiles'],
         }),
       ];
-      const handle = await renderClient(<ReservationQueuePanel queue={queue} mounted={true} onCancelled={onCancelled} />);
+      const handle = await renderClient(<ReservationQueuePanel queue={queue} onCancelled={onCancelled} />);
 
       await clickElement(handle.container.querySelector('button[aria-label="Cancel reservation for Maria Clara"]'));
       const dialog = document.body.querySelector('[role="dialog"]')!;
@@ -708,7 +664,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       );
 
       let img = handle.container.querySelector('img[alt="Preview"]') as HTMLImageElement;
-      expect(img).toHaveAttribute('src', '/images/default-book-cover.png');
+      expect(img).toHaveAttribute('src', '/images/default-book-cover.webp');
       expect(handle.container).toHaveTextContent('Upload Image');
 
       await handle.rerender(
@@ -726,7 +682,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       await act(async () => {
         img.dispatchEvent(new Event('error'));
       });
-      expect(img).toHaveAttribute('src', '/images/default-book-cover.png');
+      expect(handle.container.querySelector('img[alt="Preview"]')).toHaveAttribute('src', '/images/default-book-cover.webp');
 
       // Clicking overlay button and "Upload File" button both forward click to #file-upload
       const fileInput = handle.container.querySelector('#file-upload') as HTMLInputElement;
@@ -931,7 +887,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       mockGetCategories.mockRejectedValueOnce(new Error('DB offline'));
       const createObjectURLSpy = vi.fn(() => 'blob:local-cover');
       const revokeObjectURLSpy = vi.fn();
-      vi.stubGlobal('URL', { ...URL, createObjectURL: createObjectURLSpy, revokeObjectURL: revokeObjectURLSpy });
+      vi.stubGlobal('URL', Object.assign(class extends URL {}, { createObjectURL: createObjectURLSpy, revokeObjectURL: revokeObjectURLSpy }));
 
       class MockImage {
         onload: (() => void) | null = null;
@@ -1041,7 +997,6 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       await flushPromises();
 
       expect(mockGetBookAdminDetails).toHaveBeenCalledWith('book-1');
-      expect(mockGetCategories).toHaveBeenCalled();
       expect(container).toHaveTextContent('QR-001');
       expect(container).toHaveTextContent('Reserved by Noli Student');
       expect(container).toHaveTextContent('QR-003');
@@ -1085,7 +1040,9 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       await pressKey(handle.container.querySelector('[role="tab"][id$="-trigger-book"]'), 'Enter');
       const editBtn = findButtonByText(handle.container, 'Edit book information');
       expect(editBtn).toBeVisible();
+      expect(mockGetCategories).not.toHaveBeenCalled();
       await clickElement(editBtn);
+      expect(mockGetCategories).toHaveBeenCalledTimes(1);
       expect(handle.container.querySelector('h3')).toHaveTextContent('Edit book information');
       const bookForm = handle.container.querySelector('form[aria-label="Edit book information"]')!;
       expect(bookForm).toBeVisible();
@@ -1226,6 +1183,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       it('removes a cover, and adds a missing ISBN after checking it', async () => {
         const container = await openEdit(makeBook({ cover_url: 'https://cdn.test/old.webp', isbn: undefined }));
         await clickElement(findButtonByText(container, 'Remove cover'));
+        expect(container).toHaveTextContent('The cover will be removed when you save.');
         const isbn = container.querySelector<HTMLInputElement>('input[placeholder="Not recorded"]')!;
         await typeIntoInput(isbn, '9780132350885');
         await save(container);
@@ -1240,6 +1198,28 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
         const container = await openEdit(makeBook({ isbn: '9780134494166' }));
         expect(container.querySelector('input[placeholder="Not recorded"]')).toHaveAttribute('readonly');
       });
+    });
+
+    it('says so when the copies cannot be loaded, instead of loading forever', async () => {
+      mockGetBookAdminDetails.mockRejectedValueOnce(new Error('offline'));
+      const { container } = await renderClient(<AdminManagementContent initialBook={makeBook()} onClose={vi.fn()} />);
+      await flushPromises();
+      expect(mockToastError).toHaveBeenCalledWith(expect.stringContaining('Could not load the latest copies'));
+      expect(container.querySelector('[aria-busy="true"]')).toBeNull();
+      expect(container).toHaveTextContent('No matching copies');
+    });
+
+    it('explains why a book could not be archived and keeps it open', async () => {
+      const onClose = vi.fn();
+      mockSoftDeleteBook.mockResolvedValueOnce({ success: false, error: 'A copy is still borrowed.' });
+      const { container } = await renderClient(<AdminManagementContent initialBook={makeBook({ is_active: true })} initialCopies={[]} initialQueue={[]} onClose={onClose} />);
+      await pressKey(container.querySelector('[role="tab"][id$="-trigger-book"]'), 'Enter');
+      await clickElement(findButtonByText(container, 'Edit book information'));
+      await clickElement(findButtonByText(container, 'Archive book'));
+      await clickElement(findButtonByText(container, 'Confirm'));
+      await flushPromises();
+      expect(mockToastError).toHaveBeenCalledWith('A copy is still borrowed.');
+      expect(onClose).not.toHaveBeenCalled();
     });
 
     it('hides management controls when canManage is false', async () => {
@@ -1456,7 +1436,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       await act(async () => {
         coverImg.dispatchEvent(new Event('error'));
       });
-      expect(coverImg).toHaveAttribute('src', '/images/default-book-cover.png');
+      expect(document.body.querySelector('img[alt="Domain-Driven Design"]')).toHaveAttribute('src', '/images/default-book-cover.webp');
 
       // A change to another title is ignored; a copy of this title triggers a debounced fetchData
       const initialCalls = mockGetBookPublicDetails.mock.calls.length;
@@ -1507,9 +1487,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       mockGetBookAdminDetails.mockResolvedValue({ book, copies: [], queue: [] });
 
       const handle = await renderClient(
-        <AnimationProvider>
           <ModernBookCard book={book} />
-        </AnimationProvider>
       );
 
       expect(handle.container).toHaveTextContent('Clean Architecture');
@@ -1528,7 +1506,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       await act(async () => {
         img.dispatchEvent(new Event('error'));
       });
-      expect(img.getAttribute('src')).toBe('/images/default-book-cover.png');
+      expect(handle.container.querySelector('img')).toHaveAttribute('src', '/images/default-book-cover.webp');
 
       // Keyboard Enter opens modal
       const cardTrigger = handle.container.querySelector('[role="button"]')!;
@@ -1538,18 +1516,14 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
 
       // A copy on the shelf shows the count and no Out of Stock label
       await handle.rerender(
-        <AnimationProvider>
           <ModernBookCard book={makeBook({ available_copies: 2, total_copies: 3 })} />
-        </AnimationProvider>
       );
       expect(handle.container).toHaveTextContent('2 / 3 In Pool');
       expect(handle.container).not.toHaveTextContent('Out of Stock');
 
       // Archived book renders Archived badge
       await handle.rerender(
-        <AnimationProvider>
           <ModernBookCard book={makeBook({ is_active: false })} />
-        </AnimationProvider>
       );
       expect(handle.container).toHaveTextContent('Archived');
     });
@@ -1569,12 +1543,10 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       });
 
       const { container } = await renderClient(
-        <AnimationProvider>
           <StudentBookCard
             book={book}
             reservedInfo={{ status: 'READY', queuePosition: 1, holdExpiresAt: '2026-12-20T00:00:00Z' }}
           />
-        </AnimationProvider>
       );
 
       expect(container).toHaveTextContent('Ready');
@@ -1589,10 +1561,8 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
 
     it('keeps catalog availability and reservation states in the same card footer', async () => {
       const { container, rerender } = await renderClient(
-        <AnimationProvider>
           <StudentBookCard book={makeBook({ title: 'Dusk', section: 'General', available_copies: 0, total_copies: 1 })}
             reservedInfo={{ status: 'READY', queuePosition: 1, holdExpiresAt: '2026-12-03T17:00:00Z' }} />
-        </AnimationProvider>
       );
       const card = container.querySelector('article');
       const footer = card?.querySelector('footer');
@@ -1610,26 +1580,22 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       expect(footer).not.toHaveTextContent('General');
 
       await rerender(
-        <AnimationProvider><StudentBookCard book={makeBook({ available_copies: 0, total_copies: 0 })} /></AnimationProvider>
+        <StudentBookCard book={makeBook({ available_copies: 0, total_copies: 0 })} />
       );
       expect(container.querySelector('article')).toHaveClass('border-input/60');
       expect(container.querySelector('article > footer')).toHaveTextContent('Unavailable');
       expect(container.querySelector('article > footer button')).toBeNull();
     });
 
-    it('InventoryGrid handles empty state (canManage true/false) and student vs admin grid rendering', async () => {
+    it('InventoryGrid shows the empty state (canManage true/false) and one card per book', async () => {
       const handle = await renderClient(
-        <AnimationProvider>
           <InventoryGrid books={[]} canManage={true} />
-        </AnimationProvider>
       );
       expect(handle.container).toHaveTextContent('No books in inventory yet');
       expect(handle.container.querySelector('a[href="/inventory/add"]')).toHaveTextContent('Add Book');
 
       await handle.rerender(
-        <AnimationProvider>
           <InventoryGrid books={[]} canManage={false} />
-        </AnimationProvider>
       );
       expect(handle.container.querySelector('a[href="/inventory/add"]')).not.toBeInTheDocument();
 
@@ -1637,24 +1603,12 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
         makeBook({ id: 'b-1', title: 'Book One', available_copies: 2, total_copies: 2 }),
         makeBook({ id: 'b-2', title: 'Book Two', available_copies: 0, total_copies: 1 }),
       ];
-      const reservations: Reservation[] = [
-        {
-          id: 'res-2',
-          status: 'ACTIVE',
-          queue_position: 4,
-          hold_expires_at: null,
-          books: { id: 'b-2', title: 'Book Two', cover_url: null },
-        },
-      ];
 
       await handle.rerender(
-        <AnimationProvider>
-          <InventoryGrid books={books} isStudentView={true} reservations={reservations} />
-        </AnimationProvider>
+          <InventoryGrid books={books} />
       );
       expect(handle.container).toHaveTextContent('Book One');
       expect(handle.container).toHaveTextContent('Book Two');
-      expect(handle.container).toHaveTextContent('#4');
     });
   });
 
@@ -1700,7 +1654,6 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       const canManage = props.canManage ?? true;
       const role = canManage ? 'librarian' : 'patron';
       return renderClient(withLive(
-        <AnimationProvider>
           <PreferencesProvider
             initialPreferences={{ theme: 'light' }}
             initialRole={role}
@@ -1716,7 +1669,6 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
               />
             </BatchTaskProvider>
           </PreferencesProvider>
-        </AnimationProvider>
       ));
     }
 
@@ -1763,7 +1715,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
 
     it('executes Batch Operations tabs: JSON Import, ISBN Fallback, and Export (Excel/CSV/JSON/ZIP)', async () => {
       const createObjectURLSpy = vi.fn((_blob: Blob) => 'blob:mock-export');
-      vi.stubGlobal('URL', { ...URL, createObjectURL: createObjectURLSpy, revokeObjectURL: vi.fn() });
+      vi.stubGlobal('URL', Object.assign(class extends URL {}, { createObjectURL: createObjectURLSpy, revokeObjectURL: vi.fn() }));
       const anchorClickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
 
       let queuedJobs: Array<{
@@ -1854,6 +1806,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       const { container } = await renderInventory();
       await flushPromises();
       await clickElement(container.querySelector('button[aria-label="Batch operations"]'));
+      await importFormReady();
       expect(document.body.querySelector('[role="dialog"] h2')).toHaveTextContent('Batch Operations');
 
       // Tab 1: Import JSON file
@@ -1943,13 +1896,14 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
     it('shows acquisition row errors before import and downloads Copy Records independently of catalog columns', async () => {
       vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ jobs: [] }))));
       const createObjectURL = vi.fn(() => 'blob:copy-records');
-      vi.stubGlobal('URL', { ...URL, createObjectURL, revokeObjectURL: vi.fn() });
+      vi.stubGlobal('URL', Object.assign(class extends URL {}, { createObjectURL, revokeObjectURL: vi.fn() }));
       const download = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
       mockGetCopyRecordsForExport.mockResolvedValue('Accession number,Status\nACC-00001,AVAILABLE');
       mockBatchImportBooks.mockResolvedValue({ success: true, imported: 1, copiesAdded: 1, duplicates: 0, rows: [], logs: [] });
       mockPreviewBatchImport.mockImplementation(async (books) => outcomesFor(books));
       const { container } = await renderInventory();
       await clickElement(container.querySelector('button[aria-label="Batch operations"]'));
+      await importFormReady();
 
       const input = document.body.querySelector('input[type="file"]');
       const csv = new File([
@@ -2040,6 +1994,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
 
       // Open Batch Operations modal
       await clickElement(container.querySelector('button[aria-label="Batch operations"]'));
+      await importFormReady();
       const uploadFile = async (file: File) => {
         const input = document.body.querySelector('input[aria-label="Choose JSON, CSV or Excel file"]') as HTMLInputElement;
         await act(async () => {
@@ -2094,7 +2049,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       expect(dupCheckbox.checked).toBe(true);
       expect(mockPreviewBatchImport).toHaveBeenLastCalledWith([expect.objectContaining({ title: 'Refactoring' })], { addCopiesToDuplicates: true });
 
-      mockBatchImportBooks.mockResolvedValueOnce({ success: false });
+      mockBatchImportBooks.mockResolvedValueOnce({ success: false, error: 'Nothing was saved.' });
       await clickElement(findButtonByText(document.body, 'Import 1 new title and 3 copies'));
       await flushPromises();
       expect(mockToastError).toHaveBeenCalledWith('Import failed: Nothing was saved.');
@@ -2182,7 +2137,6 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       cleanupClients();
       mockSearchParamsString = '';
       const restoredRender = await renderClient(
-        <AnimationProvider>
           <PreferencesProvider
             initialPreferences={{ theme: 'light', inventoryView: 'table' }}
             initialRole="librarian"
@@ -2197,7 +2151,6 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
               />
             </BatchTaskProvider>
           </PreferencesProvider>
-        </AnimationProvider>
       );
       await flushPromises();
       expect(findButtonByText(restoredRender.container, 'Table')).toHaveAttribute('aria-pressed', 'true');
@@ -2267,6 +2220,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
 
       // 3. Batch Operations -> Download Template produces lumina_import_template.xlsx
       await clickElement(tableRender.container.querySelector('button[aria-label="Batch operations"]'));
+      await importFormReady();
       await clickElement(findButtonByText(document.body, 'Download title list template'));
       await vi.waitFor(() => {
         expect(mockXlsxWriteFile).toHaveBeenCalledWith(expect.anything(), 'lumina_import_template.xlsx');
@@ -2352,12 +2306,9 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       cardNumber: 'LIB-2024-0099',
       department: 'BS Computer Science',
       status: 'active' as const,
-      expiryDate: '2027-06-30',
       avatarUrl: null,
-      qrUrl: 'https://example.com/qr.png',
       address: 'Alabang, Muntinlupa',
       phone: '09171234567',
-      academicYear: '2026 - 2027',
     };
 
     it('hydrates assets status, retries on error, flips front/back, and opens QR dialog', async () => {
@@ -2377,9 +2328,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       vi.stubGlobal('fetch', fetchMock);
 
       const { container } = await renderClient(
-        <AnimationProvider>
-          <MyCardContainer initialData={{ ...baseData, qrUrl: null }} variant="page" />
-        </AnimationProvider>
+          <MyCardContainer card={baseData} />
       );
       await flushPromises();
 
@@ -2393,12 +2342,12 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       // Flip front / back
       const frontContainer = container.querySelector('#library-card-front')!;
       const backContainer = container.querySelector('#library-card-back')!;
-      expect(frontContainer.className).toContain('block');
-      expect(backContainer.className).toContain('hidden');
+      expect(frontContainer).not.toHaveClass('invisible');
+      expect(backContainer).toHaveClass('invisible');
 
       await clickElement(findButtonByText(container, 'Show card back'));
-      expect(frontContainer.className).toContain('hidden');
-      expect(backContainer.className).toContain('block');
+      expect(frontContainer).toHaveClass('invisible');
+      expect(backContainer).not.toHaveClass('invisible');
       expect(findButtonByText(container, 'Show card front')).toBeDefined();
 
       await clickElement(findButtonByText(container, 'Show card front'));
@@ -2410,7 +2359,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       expect(document.body).toHaveTextContent('LIB-2024-0099');
     });
 
-    it('renders dashboard variant and exports composite and wallet preset PNGs', async () => {
+    it('exports the front and back as one PNG', async () => {
       const fetchMock = vi.fn().mockResolvedValue({
         ok: true,
         json: async () => ({
@@ -2451,9 +2400,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       const anchorClickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
 
       const handle = await renderClient(
-        <AnimationProvider>
-          <MyCardContainer initialData={baseData} variant="dashboard" />
-        </AnimationProvider>
+          <MyCardContainer card={baseData} />
       );
       await flushPromises();
 
@@ -2463,17 +2410,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       expect(mockToPng).toHaveBeenCalledTimes(2);
       expect(anchorClickSpy).toHaveBeenCalledTimes(1);
 
-      // Page variant Wallet preset export
-      await handle.rerender(
-        <AnimationProvider>
-          <MyCardContainer initialData={baseData} variant="page" />
-        </AnimationProvider>
-      );
-      await flushPromises();
-      await clickElement(findButtonByText(handle.container, 'Wallet preset'));
-      await flushPromises(20);
-      expect(mockToPng).toHaveBeenCalledTimes(3);
-      expect(anchorClickSpy).toHaveBeenCalledTimes(2);
+      expect(mockCtx.drawImage).toHaveBeenCalledTimes(2);
     });
 
     it('Export never hangs: a stalled or failed render shows an error toast and restores the Export button', async () => {
@@ -2490,9 +2427,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       const anchorClickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
 
       const handle = await renderClient(
-        <AnimationProvider>
-          <MyCardContainer initialData={baseData} variant="dashboard" />
-        </AnimationProvider>
+          <MyCardContainer card={baseData} />
       );
       await flushPromises();
 
@@ -2524,5 +2459,6 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       expect(mockToastError).toHaveBeenCalledTimes(1);
       expect(handle.container).not.toHaveTextContent('Exporting...');
       expect(anchorClickSpy).not.toHaveBeenCalled();
-    });  });
+    });
+  });
 });

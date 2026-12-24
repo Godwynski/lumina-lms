@@ -72,15 +72,13 @@ import {
 } from '@/lib/actions/catalog/books';
 import { addBookCopies, updateBookCopyStatus } from '@/lib/actions/catalog/copies';
 import { POST as categoriesPost } from '@/app/api/admin/categories/route';
-import {
-  PUT as categoryByIdPut,
-  DELETE as categoryByIdDelete,
-} from '@/app/api/admin/categories/[id]/route';
-import { AttendanceClient } from '@/app/(authenticated)/attendance/AttendanceClient';
+import { PUT as categoryByIdPut } from '@/app/api/admin/categories/[id]/route';
+import { PersonalAttendance } from '@/app/(authenticated)/attendance/PersonalAttendance';
+import { StaffAttendance } from '@/app/(authenticated)/attendance/StaffAttendance';
 import AnalyticsPage from '@/app/(authenticated)/analytics/page';
 import ReportsPage from '@/app/(authenticated)/analytics/reports/page';
 import { AnalyticsClient } from '@/app/(authenticated)/analytics/AnalyticsClient';
-import { getDashboardStats } from '@/lib/actions/dashboard';
+import { getCirculationTotals } from '@/lib/actions/dashboard';
 import { DashboardContent } from '@/components/dashboard/DashboardContent';
 import { getMe, getPreferences } from '@/lib/auth-helpers';
 
@@ -141,15 +139,14 @@ describe('P1 Server Data & Caching Optimizations', () => {
       copiesCount: 1,
     });
     expect(created.success).toBe(true);
-    expect(mockRevalidateTag).toHaveBeenCalledWith('public-books', 'max');
+    expect(mockRevalidateTag).toHaveBeenCalledWith('public-books', { expire: 0 });
 
     // updateBook
     mockRevalidateTag.mockClear();
     serverSupa.setTableResponse('books', { id: 'book-1', title: 'Clean Code 2e' });
     const updated = await updateBook({ id: 'book-1', bookData: { title: 'Clean Code 2e' } });
     expect(updated.success).toBe(true);
-    expect(mockRevalidateTag).toHaveBeenCalledWith('public-books', 'max');
-    expect(mockRevalidateTag).toHaveBeenCalledWith('book-book-1', 'max');
+    expect(mockRevalidateTag).toHaveBeenCalledWith('public-books', { expire: 0 });
 
     // softDeleteBook
     mockRevalidateTag.mockClear();
@@ -158,14 +155,14 @@ describe('P1 Server Data & Caching Optimizations', () => {
     serverSupa.setTableResponse('books', { id: 'book-1', title: 'Clean Code 2e', is_active: false });
     const archived = await softDeleteBook('book-1');
     expect(archived.success).toBe(true);
-    expect(mockRevalidateTag).toHaveBeenCalledWith('public-books', 'max');
+    expect(mockRevalidateTag).toHaveBeenCalledWith('public-books', { expire: 0 });
 
     // restoreBook
     mockRevalidateTag.mockClear();
     serverSupa.setTableResponse('books', { id: 'book-1', title: 'Clean Code 2e', is_active: true });
     const restored = await restoreBook('book-1');
     expect(restored.success).toBe(true);
-    expect(mockRevalidateTag).toHaveBeenCalledWith('public-books', 'max');
+    expect(mockRevalidateTag).toHaveBeenCalledWith('public-books', { expire: 0 });
   });
 
   it('Item 2: copies actions and category routes revalidate /inventory and /student-catalog/<id> instead of /catalog', async () => {
@@ -202,7 +199,7 @@ describe('P1 Server Data & Caching Optimizations', () => {
     expect(mockRevalidatePath).not.toHaveBeenCalledWith('/catalog');
     expect(mockRevalidatePath).not.toHaveBeenCalledWith('/catalog/book-42');
 
-    // Categories POST, PUT, DELETE
+    // Categories POST and PUT
     serverSupa = createMockSupabaseClient();
     setupStaffAuth(serverSupa, 'super_admin', 'admin-1');
     mockRevalidatePath.mockClear();
@@ -225,9 +222,8 @@ describe('P1 Server Data & Caching Optimizations', () => {
 
     mockRevalidatePath.mockClear();
     const catBuilder = serverSupa.getTableBuilder('categories');
-    catBuilder.single
-      .mockResolvedValueOnce({ data: { id: 'cat-1', name: 'Physics', slug: 'physics', description: null, is_active: true }, error: null })
-      .mockResolvedValueOnce({ data: { id: 'cat-1', name: 'Astrophysics', slug: 'astrophysics', description: null, is_active: true }, error: null });
+    catBuilder.maybeSingle.mockResolvedValueOnce({ data: { id: 'cat-1', name: 'Physics', slug: 'physics', description: null, is_active: true }, error: null });
+    catBuilder.single.mockResolvedValueOnce({ data: { id: 'cat-1', name: 'Astrophysics', slug: 'astrophysics', description: null, is_active: true }, error: null });
     const putRes = await categoryByIdPut(
       new Request('http://localhost/api/admin/categories/cat-1', {
         method: 'PUT',
@@ -239,18 +235,9 @@ describe('P1 Server Data & Caching Optimizations', () => {
     expect(mockRevalidatePath).toHaveBeenCalledWith('/inventory', 'page');
     expect(mockRevalidatePath).not.toHaveBeenCalledWith('/catalog', 'page');
 
-    mockRevalidatePath.mockClear();
-    serverSupa.setTableResponse('categories', null);
-    const delRes = await categoryByIdDelete(
-      new Request('http://localhost/api/admin/categories/cat-1', { method: 'DELETE' }),
-      { params: Promise.resolve({ id: 'cat-1' }) }
-    );
-    expect(delRes.status).toBe(200);
-    expect(mockRevalidatePath).toHaveBeenCalledWith('/inventory', 'page');
-    expect(mockRevalidatePath).not.toHaveBeenCalledWith('/catalog', 'page');
   });
 
-  it('Item 3: AttendanceClient debounces/coalesces realtime bursts and omits personal refetch for staff', async () => {
+  it('Item 3: the staff attendance log merges realtime bursts into one page request', async () => {
     vi.useFakeTimers();
     setupStaffAuth(serverSupa, 'librarian', 'staff-1');
     serverSupa.setTableResponse('attendance', [
@@ -279,28 +266,10 @@ describe('P1 Server Data & Caching Optimizations', () => {
       removeChannel: vi.fn(),
     });
 
-    const todayP = Promise.resolve([]);
-    const allP = Promise.resolve(attendancePage());
-    const personalP = Promise.resolve([]);
-
-    await act(async () => {
-      await renderClient(withLive(
-        React.createElement(
-          Suspense,
-          { fallback: React.createElement('div', null, 'Loading') },
-          React.createElement(AttendanceClient, {
-            systemTodayPromise: todayP,
-            systemHistoryPromise: allP,
-            personalHistoryPromise: personalP,
-            isStaff: true,
-            userId: 'staff-1',
-          })
-        ), { userId: 'staff-1', isStaff: true })
-      );
-    });
-    await act(async () => {
-      await Promise.all([todayP, allP, personalP]);
-    });
+    await renderClient(withLive(
+      React.createElement(StaffAttendance, { initialHistory: attendancePage() }),
+      { userId: 'staff-1', isStaff: true },
+    ));
 
     expect(channelMock.on).toHaveBeenCalledWith('broadcast', { event: '*' }, expect.any(Function));
     serverSupa.from.mockClear();
@@ -317,13 +286,13 @@ describe('P1 Server Data & Caching Optimizations', () => {
     // Before debounce window expires, no queries have fired
     expect(serverSupa.from).not.toHaveBeenCalled();
 
-    // Advance past 300ms debounce window -> exactly 1 coalesced refresh (2 attendance queries: today + all, no personal user_id query)
+    // Advance past 300ms debounce window -> exactly 1 coalesced refresh: the page on screen, no personal user_id query
     await act(async () => {
       await vi.advanceTimersByTimeAsync(350);
     });
 
     const attCalls = serverSupa.from.mock.calls.filter(([t]) => t === 'attendance');
-    expect(attCalls).toHaveLength(2);
+    expect(attCalls).toHaveLength(1);
     const attBuilder = serverSupa.getTableBuilder('attendance');
     expect(attBuilder.eq).not.toHaveBeenCalledWith('user_id', 'staff-1');
 
@@ -331,7 +300,6 @@ describe('P1 Server Data & Caching Optimizations', () => {
     serverSupa.from.mockClear();
     const inFlight = Promise.withResolvers<{ data: unknown; error: unknown; count: number }>();
     const inFlightBuilder = createMockQueryBuilder([]);
-    inFlightBuilder.limit = vi.fn(() => inFlight.promise);
     inFlightBuilder.range = vi.fn(() => inFlight.promise);
     serverSupa.from.mockImplementation((table: string) => {
       if (table === 'attendance') return inFlightBuilder;
@@ -342,7 +310,7 @@ describe('P1 Server Data & Caching Optimizations', () => {
       handlers[0]();
       await vi.advanceTimersByTimeAsync(350);
     });
-    expect(serverSupa.from.mock.calls.filter(([t]) => t === 'attendance')).toHaveLength(2);
+    expect(serverSupa.from.mock.calls.filter(([t]) => t === 'attendance')).toHaveLength(1);
 
     // Burst 2 events while first refresh is still in flight
     await act(async () => {
@@ -351,7 +319,7 @@ describe('P1 Server Data & Caching Optimizations', () => {
       await vi.advanceTimersByTimeAsync(350);
     });
     // Should NOT start a second concurrent fetch while in flight
-    expect(serverSupa.from.mock.calls.filter(([t]) => t === 'attendance')).toHaveLength(2);
+    expect(serverSupa.from.mock.calls.filter(([t]) => t === 'attendance')).toHaveLength(1);
 
     // Resolve first in-flight refresh -> triggers exactly 1 trailing refresh
     serverSupa.setTableResponse('attendance', []);
@@ -361,10 +329,10 @@ describe('P1 Server Data & Caching Optimizations', () => {
       await Promise.resolve();
       await Promise.resolve();
     });
-    expect(serverSupa.from.mock.calls.filter(([t]) => t === 'attendance')).toHaveLength(4);
+    expect(serverSupa.from.mock.calls.filter(([t]) => t === 'attendance')).toHaveLength(2);
   });
 
-  it('Item 3b: AttendanceClient personal view debounces realtime bursts and fetches personal history', async () => {
+  it('Item 3b: the personal attendance view merges realtime bursts into one page refresh', async () => {
     vi.useFakeTimers();
     setupStaffAuth(serverSupa, 'patron', 'stu-9');
     serverSupa.setTableResponse('attendance', []);
@@ -384,32 +352,17 @@ describe('P1 Server Data & Caching Optimizations', () => {
       removeChannel: vi.fn(),
     });
 
-    const personalP = Promise.resolve([]);
-    await act(async () => {
-      await renderClient(withLive(
-        React.createElement(
-          Suspense,
-          { fallback: React.createElement('div', null, 'Loading') },
-          React.createElement(AttendanceClient, {
-            personalHistoryPromise: personalP,
-            isStaff: false,
-            userId: 'stu-9',
-          })
-        ), { userId: 'stu-9', isStaff: false })
-      );
-    });
-    await act(async () => {
-      await personalP;
-    });
+    await renderClient(withLive(React.createElement(PersonalAttendance, { records: [] }), { userId: 'stu-9', isStaff: false }));
+    mockRouterRefresh.mockClear();
 
     serverSupa.from.mockClear();
     await act(async () => {
       handlers[0]();
-      handlers[1]();
-      await vi.advanceTimersByTimeAsync(350);
+      handlers[0]();
+      await vi.advanceTimersByTimeAsync(800);
     });
-    expect(serverSupa.from.mock.calls.filter(([t]) => t === 'attendance')).toHaveLength(1);
-    expect(serverSupa.getTableBuilder('attendance').eq).toHaveBeenCalledWith('user_id', 'stu-9');
+    expect(mockRouterRefresh).toHaveBeenCalledOnce();
+    expect(serverSupa.from).not.toHaveBeenCalled();
   });
 
   it('sends library staff away from analytics and the report builder, even with every delegated permission', async () => {
@@ -422,25 +375,12 @@ describe('P1 Server Data & Caching Optimizations', () => {
   it('Item 4: AnalyticsPage prefetches default summary + scoped stats in parallel, avoiding client mount round-trip while keeping range switching working', async () => {
     setupStaffAuth(serverSupa, 'super_admin', 'admin-1');
 
-    // Scoped getDashboardStats skips unused tables
+    // Analytics shows two totals, so it runs two counts.
     serverSupa.setTableResponse('borrowing_records', null, null, 7);
-    serverSupa.setTableResponse('attendance', null, null, 19);
     serverSupa.setTableResponse('book_copies', null, null, 340);
-    serverSupa.setTableResponse('profiles', {
-      id: 'admin-1',
-      role: 'super_admin',
-      status: 'ACTIVE',
-      permissions: null,
-    }, null, 120);
 
-    const scopedStats = await getDashboardStats({ role: 'super_admin', scope: 'analytics' });
-    expect(scopedStats.activeBorrows).toBe(7);
-    expect(scopedStats.attendanceToday).toBe(19);
-    expect(scopedStats.totalBooks).toBe(340);
-    expect(scopedStats.totalUsers).toBe(120);
-    expect(scopedStats.recentBooks).toEqual([]);
-    expect(serverSupa.from).not.toHaveBeenCalledWith('library_cards');
-    expect(serverSupa.from).not.toHaveBeenCalledWith('reservations');
+    expect(await getCirculationTotals()).toEqual({ activeBorrows: 7, totalBooks: 340 });
+    expect(serverSupa.from.mock.calls.map(([table]) => table).sort()).toEqual(['book_copies', 'borrowing_records', 'profiles']);
     expect(serverSupa.rpc).not.toHaveBeenCalled();
     expect(safeSupa.from).not.toHaveBeenCalled();
 
@@ -575,7 +515,7 @@ describe('P1 Server Data & Caching Optimizations', () => {
     serverSupa.setRpcResponse([], null, 'get_borrowing_history_v2');
     safeSupa.setTableResponse('books', []);
 
-    const el = await DashboardContent({ searchParams: Promise.resolve({}) });
+    const el = await DashboardContent();
     expect(el).not.toBeNull();
     expect(serverSupa.from).not.toHaveBeenCalledWith('ui_preferences');
     expect(serverSupa.from).toHaveBeenCalledWith('attendance');

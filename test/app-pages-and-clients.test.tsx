@@ -134,11 +134,11 @@ vi.mock('@/lib/actions/analytics', () => ({
   getAnalyticsDetail: (...args: unknown[]) => mockGetAnalyticsDetail(...args),
 }));
 
-const mockGetAttendanceHistory = vi.fn();
+const mockGetMyAttendance = vi.fn();
 const mockGetAttendanceHistoryPage = vi.fn();
 const mockRecordAttendanceByCard = vi.fn();
 vi.mock('@/lib/actions/attendance', () => ({
-  getAttendanceHistory: (...args: unknown[]) => mockGetAttendanceHistory(...args),
+  getMyAttendance: (...args: unknown[]) => mockGetMyAttendance(...args),
   getAttendanceHistoryPage: (...args: unknown[]) => mockGetAttendanceHistoryPage(...args),
   recordAttendanceByCard: (...args: unknown[]) => mockRecordAttendanceByCard(...args),
 }));
@@ -378,21 +378,23 @@ import { AnalyticsClient } from '@/app/(authenticated)/analytics/AnalyticsClient
 import { AnalyticsDetailModal } from '@/app/(authenticated)/analytics/AnalyticsDetailModal';
 import AttendancePage from '@/app/(authenticated)/attendance/page';
 import AttendanceSkeleton from '@/app/(authenticated)/attendance/loading';
-import { AttendanceClient } from '@/app/(authenticated)/attendance/AttendanceClient';
+import { PersonalAttendance } from '@/app/(authenticated)/attendance/PersonalAttendance';
+import { StaffAttendance } from '@/app/(authenticated)/attendance/StaffAttendance';
 import AuditPage from '@/app/(authenticated)/audit/page';
 import AuditSkeleton from '@/app/(authenticated)/audit/loading';
 import InventoryPage from '@/app/(authenticated)/inventory/page';
 import InventoryBookDetailPage from '@/app/(authenticated)/inventory/[id]/page';
 import AddBookPage from '@/app/(authenticated)/inventory/add/page';
+import PoliciesPage from '@/app/(authenticated)/policies/page';
 import ProfilePage from '@/app/(authenticated)/profile/page';
-import StudentCatalogLayout from '@/app/(authenticated)/student-catalog/layout';
 import StudentCatalogPage from '@/app/(authenticated)/student-catalog/page';
 import CatalogSkeletonView from '@/app/(authenticated)/student-catalog/loading';
 import StudentBookDetailPage from '@/app/(authenticated)/student-catalog/[id]/page';
 import BookDetailSkeleton from '@/app/(authenticated)/student-catalog/[id]/loading';
 import UsersPage from '@/app/(authenticated)/users/page';
 import UsersSkeleton from '@/app/(authenticated)/users/loading';
-import { CatalogContent, CatalogSkeleton } from '@/app/(authenticated)/inventory/CatalogContent';
+import InventorySkeleton from '@/app/(authenticated)/inventory/loading';
+import { ModernInventoryClient } from '@/components/inventory/ModernInventoryClient';
 import { AddBookClient } from '@/app/(authenticated)/inventory/add/AddBookClient';
 import { StudentCatalogClient } from '@/app/(authenticated)/student-catalog/StudentCatalogClient';
 import { StudentBookDetailClient } from '@/app/(authenticated)/student-catalog/[id]/StudentBookDetailClient';
@@ -402,7 +404,7 @@ import UserDetailPage from '@/app/(authenticated)/users/[id]/page';
 import { UserDetailClient } from '@/app/(authenticated)/users/[id]/UserDetailClient';
 import ProtectedLayout from '@/app/(authenticated)/layout';
 import { SWRProvider } from '@/app/(authenticated)/_components/SWRProvider';
-import DashboardLoading from '@/app/(authenticated)/dashboard/DashboardLoading';
+import DashboardLoading from '@/app/(authenticated)/dashboard/loading';
 
 import { BatchTaskProvider } from '@/components/providers/BatchTaskProvider';
 import { PreferencesProvider } from '@/components/providers/PreferencesProvider';
@@ -443,7 +445,7 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
     mockPathname = '/dashboard';
     mockGetUserRole.mockResolvedValue('super_admin');
     mockGetMyReservations.mockResolvedValue([]);
-    mockGetAttendanceHistory.mockResolvedValue([]);
+    mockGetMyAttendance.mockResolvedValue([]);
     mockGetAttendanceHistoryPage.mockResolvedValue(attendancePage());
     mockScannerRef.cameraOpen = false;
     mockScannerRef.isInitializing = false;
@@ -806,11 +808,11 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
     });
   });
 
-  // ─── 3. Inventory CatalogContent & AddBookClient ──────────────────────────
+  // ─── 3. Inventory list & AddBookClient ──────────────────────────
 
-  describe('CatalogContent & AddBookClient', () => {
-    it('renders CatalogSkeleton and CatalogContent with ModernInventoryClient', async () => {
-      const skeleton = await renderClient(<CatalogSkeleton />);
+  describe('Inventory list & AddBookClient', () => {
+    it('renders the inventory skeleton and the book list', async () => {
+      const skeleton = await renderClient(<InventorySkeleton />);
       expect(skeleton.container.querySelectorAll('.animate-pulse').length).toBeGreaterThan(0);
       cleanupClients();
 
@@ -835,17 +837,7 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
 
       const { container } = await renderClient(
         <BatchTaskProvider>
-          <Suspense fallback={<div>Loading</div>}>
-            <CatalogContent
-              dataPromise={Promise.resolve({ data: books, count: 1 })}
-              categories={categories}
-              page={1}
-              q=""
-              stock="all"
-              categoryId=""
-              canManage={true}
-            />
-          </Suspense>
+          <ModernInventoryClient books={books} totalItems={1} categories={categories} canManage />
         </BatchTaskProvider>
       );
       await act(async () => {
@@ -948,13 +940,6 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
             reservationsPromise={Promise.resolve([
               { status: 'ACTIVE', queue_position: 2, books: { id: 'sb-1' } },
             ])}
-            initialFilters={{
-              q: '',
-              categoryId: '',
-              availableOnly: false,
-              page: 1,
-              sortBy: 'newest',
-            }}
           />
         </Suspense>
       );
@@ -986,13 +971,6 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
             booksPromise={Promise.resolve({ books: [], total: 0, hasMore: false })}
             categoriesPromise={Promise.resolve(categories)}
             reservationsPromise={Promise.resolve([])}
-            initialFilters={{
-              q: 'nonexistent',
-              categoryId: '',
-              availableOnly: false,
-              page: 1,
-              sortBy: 'relevance',
-            }}
           />
         </Suspense>
       );
@@ -1114,7 +1092,7 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
       const libRender = await renderClient(
         <Suspense fallback={<div>Loading</div>}>
           <UsersContent
-            usersPromise={Promise.resolve({ users: [sampleUser], count: 1 })}
+            users={[sampleUser]} count={1}
             currentRole="librarian"
           />
         </Suspense>
@@ -1140,7 +1118,7 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
       const adminRender = await renderClient(
         <Suspense fallback={<div>Loading</div>}>
           <UsersContent
-            usersPromise={Promise.resolve({ users: [sampleUser], count: 1 })}
+            users={[sampleUser]} count={1}
             currentRole="super_admin"
           />
         </Suspense>
@@ -1183,19 +1161,11 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
     });
 
     it('updates profile, verifies pending student, manages SA permissions, and enforces librarian read-only in UserDetailClient', async () => {
-      const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-        new Response(
-          JSON.stringify({
-            ok: true,
-            user: {
-              ...sampleUser,
-              name: 'Juan Updated',
-              status: 'ACTIVE',
-            },
-          }),
-          { status: 200 }
-        )
-      );
+      // The server answers with the name and status it was sent.
+      const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+        const { name, status } = JSON.parse(String(init?.body));
+        return Response.json({ ok: true, user: { ...sampleUser, name, status } });
+      });
 
       // Pending student viewed by super_admin -> Verify & Approve + Other Information + Save Changes
       const { container } = await renderClient(
@@ -1222,13 +1192,16 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
       expect(document.body).toHaveTextContent('Completed');
       await clickElement(findButtonByText(document.body, 'Close'));
 
-      // Archive modal sets status to ARCHIVED
+      // Confirming in the Archive modal saves the account as ARCHIVED at once
       await clickElement(findButtonByText(container, 'Archive'));
       const dialogArchiveBtn = Array.from(document.body.querySelectorAll('button')).filter(
         (b) => b.textContent?.trim() === 'Archive'
       ).pop();
       await clickElement(dialogArchiveBtn);
+      expect(JSON.parse(String(fetchMock.mock.lastCall?.[1]?.body))).toMatchObject({ id: sampleUser.id, name: 'Juan Updated', status: 'ARCHIVED' });
+      expect(mockToastSuccess).toHaveBeenCalledWith('Account archived');
       expect(container).toHaveTextContent('Status ARCHIVED');
+      expect(container).toHaveTextContent('No Unsaved Changes');
 
       // Student assistant permissions modal
       cleanupClients();
@@ -1600,37 +1573,26 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
       mockGetMe.mockResolvedValueOnce({
         user: { id: 'stu-1' },
         role: 'patron',
-        isDeactivatedSA: false,
         hasPermission: () => false,
       });
-      mockGetAttendanceHistory.mockResolvedValueOnce([]);
-      const studentEl = await AttendancePage({ searchParams: Promise.resolve({ view: 'logs' }) });
-      const studentRender = await renderClient(studentEl);
-      await act(async () => {
-        await Promise.resolve();
-      });
-      expect(mockGetAttendanceHistory).toHaveBeenCalledTimes(1);
-      expect(mockGetAttendanceHistory).toHaveBeenCalledWith('stu-1');
+      mockGetMyAttendance.mockResolvedValue([]);
+      const studentRender = await renderClient(await AttendancePage({ searchParams: Promise.resolve({ view: 'logs' }) }));
+      expect(mockGetMyAttendance).toHaveBeenCalledOnce();
+      expect(mockGetAttendanceHistoryPage).not.toHaveBeenCalled();
       expect(studentRender.container).toHaveTextContent('All-Time History');
       cleanupClients();
 
-      // 3. Librarian -> system logs (today + all + personal)
+      // 3. Librarian -> one page of everyone's logs, and nothing else
       vi.clearAllMocks();
       mockGetMe.mockResolvedValueOnce({
         user: { id: 'lib-1' },
         role: 'librarian',
-        isDeactivatedSA: false,
         hasPermission: (p: string) => p === 'manage_attendance',
       });
-      mockGetAttendanceHistory.mockResolvedValue([]);
-      const staffEl = await AttendancePage({ searchParams: Promise.resolve({}) });
-      const staffRender = await renderClient(staffEl);
-      await act(async () => {
-        await Promise.resolve();
-      });
-      expect(mockGetAttendanceHistory).toHaveBeenCalledWith(undefined, { range: 'today' });
-      expect(mockGetAttendanceHistoryPage).toHaveBeenCalledWith({ page: 1 });
-      expect(mockGetAttendanceHistory).toHaveBeenCalledWith('lib-1');
+      mockGetAttendanceHistoryPage.mockResolvedValueOnce(attendancePage());
+      const staffRender = await renderClient(await AttendancePage({ searchParams: Promise.resolve({}) }));
+      expect(mockGetAttendanceHistoryPage).toHaveBeenCalledExactlyOnceWith({ page: 1 });
+      expect(mockGetMyAttendance).not.toHaveBeenCalled();
       expect(findButtonByText(staffRender.container, 'Date range')).toHaveAttribute('aria-expanded', 'false');
       expect(staffRender.container.querySelector('[aria-label="Attendance period"]')).not.toBeInTheDocument();
       cleanupClients();
@@ -1640,15 +1602,10 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
       mockGetMe.mockResolvedValueOnce({
         user: { id: 'sa-1' },
         role: 'library_staff',
-        isDeactivatedSA: false,
         hasPermission: (p: string) => p === 'manage_attendance',
       });
-      mockGetAttendanceHistory.mockResolvedValue([]);
-      const saEl = await AttendancePage({ searchParams: Promise.resolve({ view: 'logs' }) });
-      const saRender = await renderClient(saEl);
-      await act(async () => {
-        await Promise.resolve();
-      });
+      mockGetAttendanceHistoryPage.mockResolvedValueOnce(attendancePage());
+      const saRender = await renderClient(await AttendancePage({ searchParams: Promise.resolve({ view: 'logs' }) }));
       expect(findButtonByText(saRender.container, 'Date range')).toHaveAttribute('aria-expanded', 'false');
       cleanupClients();
 
@@ -1656,15 +1613,10 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
       mockGetMe.mockResolvedValueOnce({
         user: { id: 'sa-2' },
         role: 'library_staff',
-        isDeactivatedSA: true,
-        hasPermission: () => true,
+        hasPermission: () => false,
       });
-      mockGetAttendanceHistory.mockResolvedValue([]);
-      const deactivatedEl = await AttendancePage({ searchParams: Promise.resolve({ view: 'logs' }) });
-      const deactivatedRender = await renderClient(deactivatedEl);
-      await act(async () => {
-        await Promise.resolve();
-      });
+      const deactivatedRender = await renderClient(await AttendancePage({ searchParams: Promise.resolve({ view: 'logs' }) }));
+      expect(mockGetAttendanceHistoryPage).not.toHaveBeenCalled();
       expect(deactivatedRender.container).toHaveTextContent('All-Time History');
     });
 
@@ -1725,13 +1677,8 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
       consoleErrorSpy.mockRestore();
     });
 
-    it('InventoryPage, AddBookPage, and StudentCatalogLayout enforce WP4 role & manage_inventory gates', async () => {
-      // StudentCatalogLayout no longer redirects librarian/super_admin away from /student-catalog
-      const layoutEl = StudentCatalogLayout({ children: <div>Catalog View</div> });
-      const layoutRender = await renderClient(layoutEl);
-      expect(layoutRender.container).toHaveTextContent('Catalog View');
-      cleanupClients();
-
+    it('InventoryPage and AddBookPage enforce WP4 role & manage_inventory gates', async () => {
+      // hasPermission is false for a patron or a suspended account whatever is saved (see auth-and-permissions.test.ts).
       // InventoryPage gate: rejects without manage_inventory (including circulation/attendance-only), patron, and suspended staff with permission; allows active staff with manage_inventory
       const invEl = InventoryPage({ searchParams: Promise.resolve({}) });
       const invChildren = (invEl.props as { children: React.ReactElement[] }).children;
@@ -1744,24 +1691,28 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
       mockGetMe.mockResolvedValueOnce({
         role: 'library_staff',
         profile: { status: 'ACTIVE', permissions: { manage_circulation: true, manage_attendance: true, manage_inventory: false } },
+        hasPermission: () => false,
       });
       await expect(InvGate({ searchParams: Promise.resolve({}) })).rejects.toThrow('NEXT_REDIRECT:/dashboard');
 
       mockGetMe.mockResolvedValueOnce({
         role: 'patron',
         profile: { status: 'ACTIVE', permissions: { manage_inventory: true } },
+        hasPermission: () => false,
       });
       await expect(InvGate({ searchParams: Promise.resolve({}) })).rejects.toThrow('NEXT_REDIRECT:/dashboard');
 
       mockGetMe.mockResolvedValueOnce({
         role: 'library_staff',
         profile: { status: 'SUSPENDED', permissions: { manage_inventory: true } },
+        hasPermission: () => false,
       });
       await expect(InvGate({ searchParams: Promise.resolve({}) })).rejects.toThrow('NEXT_REDIRECT:/dashboard');
 
       mockGetMe.mockResolvedValueOnce({
         role: 'library_staff',
         profile: { status: 'ACTIVE', permissions: { manage_inventory: true } },
+        hasPermission: () => true,
       });
       const allowedInv = await InvGate({ searchParams: Promise.resolve({}) });
       expect(allowedInv).toBeTruthy();
@@ -1828,11 +1779,11 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
         ['library_staff', 'ACTIVE', false],
         ['library_staff', 'SUSPENDED', true],
       ] as const) {
-        mockGetMe.mockResolvedValueOnce({ role, profile: { status, permissions: { manage_inventory } } });
+        mockGetMe.mockResolvedValueOnce({ role, profile: { status, permissions: { manage_inventory } }, hasPermission: () => false });
         await expect(showBook()).rejects.toThrow('NEXT_REDIRECT:/dashboard');
       }
 
-      mockGetMe.mockResolvedValue({ role: 'librarian', profile: { status: 'ACTIVE' } });
+      mockGetMe.mockResolvedValue({ role: 'librarian', profile: { status: 'ACTIVE' }, hasPermission: () => true });
       await expect(showBook('not-a-book-id')).rejects.toThrow('NEXT_NOT_FOUND');
       expect(mockGetBookAdminDetails).not.toHaveBeenCalled();
       mockGetBookAdminDetails.mockResolvedValueOnce({ book: null, copies: [], queue: [] });
@@ -1850,7 +1801,7 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
       expect(mockGetBookAdminDetails).toHaveBeenLastCalledWith(id);
       cleanupClients();
 
-      mockGetMe.mockResolvedValueOnce({ role: 'library_staff', profile: { status: 'ACTIVE', permissions: { manage_inventory: true } } });
+      mockGetMe.mockResolvedValueOnce({ role: 'library_staff', profile: { status: 'ACTIVE', permissions: { manage_inventory: true } }, hasPermission: () => true });
       const assistant = await renderClient(await showBook());
       expect(assistant.container).toHaveTextContent('ACC-1');
       expect(assistant.container.querySelector('button[aria-label="Edit acquisition for ACC-1"]')).toBeNull();
@@ -1932,7 +1883,6 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
             booksPromise={Promise.resolve({ books, total: 65, hasMore: true })}
             categoriesPromise={Promise.resolve([{ id: 'cat-1', name: 'Science' }])}
             reservationsPromise={Promise.resolve([])}
-            initialFilters={{ q: '', categoryId: 'cat-1', availableOnly: true, page: 2, sortBy: 'newest' }}
           />
         </Suspense>
       );
@@ -2013,17 +1963,14 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
       // 1. Unauthenticated -> redirect('/')
       mockGetMe.mockResolvedValueOnce(null);
       const searchParams = Promise.resolve({});
-      const unauthEl = UsersPage({ searchParams });
-      const unauthWrapper = (unauthEl.props as { children: React.ReactElement }).children;
-      const unauthPromise = (unauthWrapper.props as { usersPromise: Promise<unknown> }).usersPromise;
-      await expect(unauthPromise).rejects.toThrow('NEXT_REDIRECT:/');
+      const directory = (UsersPage({ searchParams }).props as { children: React.ReactElement }).children;
+      const loadDirectory = directory.type as (props: { searchParams: typeof searchParams }) => Promise<React.ReactElement>;
+      await expect(loadDirectory({ searchParams })).rejects.toThrow('NEXT_REDIRECT:/');
 
       // 2. Student -> redirect('/dashboard')
       mockGetMe.mockResolvedValueOnce({ role: 'patron' });
-      const studentEl = UsersPage({ searchParams });
-      const studentWrapper = (studentEl.props as { children: React.ReactElement }).children;
-      const studentPromise = (studentWrapper.props as { usersPromise: Promise<unknown> }).usersPromise;
-      await expect(studentPromise).rejects.toThrow('NEXT_REDIRECT:/dashboard');
+      await expect(loadDirectory({ searchParams })).rejects.toThrow('NEXT_REDIRECT:/dashboard');
+      expect(mockGetUsers).not.toHaveBeenCalled();
 
       // 3. Super admin -> calls getUsers and renders UsersContent
       mockGetMe.mockResolvedValueOnce({ role: 'super_admin' });
@@ -2047,8 +1994,7 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
         total: 1,
       });
 
-      const adminEl = UsersPage({ searchParams });
-      const adminRender = await renderClient(adminEl);
+      const adminRender = await renderClient(await loadDirectory({ searchParams }));
       await act(async () => {
         await Promise.resolve();
         await Promise.resolve();
@@ -2060,7 +2006,10 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
     it.each(['super_admin', 'librarian'] as const)('opens Pending Review directly for %s', async (role) => {
       mockGetMe.mockResolvedValueOnce({ role });
       mockGetUsers.mockResolvedValueOnce({ users: [], total: 0 });
-      const { container } = await renderClient(<UsersPage searchParams={Promise.resolve({ tab: 'review' })} />);
+      const searchParams = Promise.resolve({ tab: 'review' });
+      const directory = (UsersPage({ searchParams }).props as { children: React.ReactElement }).children;
+      const loadDirectory = directory.type as (props: { searchParams: typeof searchParams }) => Promise<React.ReactElement>;
+      const { container } = await renderClient(await loadDirectory({ searchParams }));
       expect(mockGetUsers).toHaveBeenCalledTimes(1);
       expect(mockGetUsers).toHaveBeenCalledWith({ tab: 'review', page: 1, pageSize: 12 });
       expect(findButtonByText(container, 'Pending Review')).toBeDefined();
@@ -2302,9 +2251,9 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
     });
   });
 
-  // ─── 10. AttendanceClient Staff & Personal Views ──────────────────────────
+  // ─── 10. Attendance Staff & Personal Views ────────────────────────────────
 
-  describe('AttendanceClient', () => {
+  describe('Attendance screens', () => {
     const makeRecord = (
       id: string,
       name: string,
@@ -2322,37 +2271,15 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
     });
 
     it('shows staff history by default and supports search, recording, paging through older records, and camera flows', async () => {
-      const todayRecords = [
-        makeRecord('1', 'Juan Dela Cruz', '2024-0001', false),
-        makeRecord('2', 'Maria Santos', '2024-0002', true),
-      ];
+      const maria = makeRecord('2', 'Maria Santos', '2024-0002', true);
       const allRecords = Array.from({ length: 301 }, (_, i) =>
         makeRecord(`a-${i}`, `Patron ${i}`, `2024-${1000 + i}`, i % 2 === 0)
       );
 
-      mockGetAttendanceHistory.mockImplementation(
-        async (_uid?: string, opts?: { range?: string; search?: string }) => {
-          if (opts?.search === 'Maria') return [todayRecords[1]];
-          return opts?.range === 'all' ? allRecords : todayRecords;
-        }
-      );
       mockGetAttendanceHistoryPage.mockImplementation(async ({ page, search }: { page: number; search?: string }) =>
-        attendancePage(search === 'Maria' ? [todayRecords[1]] : allRecords, page));
+        attendancePage(search === 'Maria' ? [maria] : allRecords, page));
 
-      const { container } = await renderClient(withLive(
-        <Suspense fallback={<div>Loading</div>}>
-          <AttendanceClient
-            systemTodayPromise={Promise.resolve(todayRecords)}
-            systemHistoryPromise={Promise.resolve(attendancePage(allRecords))}
-            personalHistoryPromise={Promise.resolve([])}
-            isStaff={true}
-            userId="staff-1"
-          />
-        </Suspense>
-      ));
-      await act(async () => {
-        await Promise.resolve();
-      });
+      const { container } = await renderClient(withLive(<StaffAttendance initialHistory={attendancePage(allRecords)} />));
 
       expect(container).toHaveTextContent('Patron 0');
       expect(container).toHaveTextContent('Still in library');
@@ -2481,31 +2408,19 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
       expect(document.body).toHaveTextContent('Elena Cruz');
 
       // Trigger realtime update
+      mockGetAttendanceHistoryPage.mockClear();
       await deliverLive('attendance');
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 350));
       });
-      expect(mockGetAttendanceHistory).toHaveBeenCalled();
+      expect(mockGetAttendanceHistoryPage).toHaveBeenCalledExactlyOnceWith({ page: 1, search: 'Searched' });
     });
 
-    it('renders camera controls when cameraOpen is true and renders student personal AttendanceClient view', async () => {
+    it('renders camera controls when cameraOpen is true and renders the personal view', async () => {
       mockScannerRef.cameraOpen = true;
       mockScannerRef.hasMultipleCameras = true;
 
-      const staffRender = await renderClient(withLive(
-        <Suspense fallback={<div>Loading</div>}>
-          <AttendanceClient
-            systemTodayPromise={Promise.resolve([])}
-            systemHistoryPromise={Promise.resolve(attendancePage())}
-            personalHistoryPromise={Promise.resolve([])}
-            isStaff={true}
-            userId="staff-2"
-          />
-        </Suspense>
-      ));
-      await act(async () => {
-        await Promise.resolve();
-      });
+      const staffRender = await renderClient(withLive(<StaffAttendance initialHistory={attendancePage()} />));
 
       await clickElement(staffRender.container.querySelector('button[aria-haspopup="dialog"]'));
       await clickElement(document.body.querySelector('button[aria-label="Switch camera"]'));
@@ -2518,29 +2433,19 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
       const personalRecords = Array.from({ length: 12 }, (_, i) =>
         makeRecord(`p-${i}`, 'Student Self', '2024-0001', i > 0)
       );
-      const personalRender = await renderClient(withLive(
-        <Suspense fallback={<div>Loading</div>}>
-          <AttendanceClient
-            personalHistoryPromise={Promise.resolve(personalRecords)}
-            isStaff={false}
-            userId="stu-99"
-          />
-        </Suspense>
-      ));
-      await act(async () => {
-        await Promise.resolve();
-      });
+      const personalRender = await renderClient(withLive(<PersonalAttendance records={personalRecords} />));
       expect(personalRender.container).toHaveTextContent('All-Time History');
       expect(personalRender.container).toHaveTextContent('Still in library');
       expect(personalRender.container).toHaveTextContent('Showing 1-10 of 12');
 
-      // Trigger personal realtime refresh (latest subscription belongs to personalRender)
-      mockGetAttendanceHistory.mockResolvedValueOnce(personalRecords.slice(0, 1));
+      // A live change reloads the page data; the screen asks for nothing itself.
+      mockRouterRefresh.mockClear();
       await deliverLive('attendance');
       await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 350));
+        await new Promise((resolve) => setTimeout(resolve, 800));
       });
-      expect(mockGetAttendanceHistory).toHaveBeenCalledWith('stu-99');
+      expect(mockRouterRefresh).toHaveBeenCalledOnce();
+      expect(mockGetMyAttendance).not.toHaveBeenCalled();
     });
   });
 
@@ -2574,13 +2479,6 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
             booksPromise={Promise.resolve({ books, total: 20, hasMore: true })}
             categoriesPromise={Promise.resolve(categories)}
             reservationsPromise={Promise.resolve([])}
-            initialFilters={{
-              q: '',
-              categoryId: 'cat-1',
-              availableOnly: false,
-              page: 1,
-              sortBy: 'newest',
-            }}
           />
         </Suspense>
       ));
@@ -2656,7 +2554,6 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
               booksPromise={Promise.resolve({ books, total: 1, hasMore: false })}
               categoriesPromise={Promise.resolve(categories)}
               reservationsPromise={Promise.resolve([])}
-              initialFilters={{ q: '', categoryId: '', availableOnly: false, page: 1, sortBy: 'newest' }}
             />
           </Suspense>
         </PreferencesProvider>
@@ -2695,7 +2592,6 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
               booksPromise={Promise.resolve({ books, total: 1, hasMore: false })}
               categoriesPromise={Promise.resolve(categories)}
               reservationsPromise={Promise.resolve([{ status: 'READY', queue_position: 1, books: { id: 'sb-tbl-1' } }])}
-              initialFilters={{ q: '', categoryId: '', availableOnly: false, page: 1, sortBy: 'newest' }}
             />
           </Suspense>
         </PreferencesProvider>
@@ -2758,7 +2654,7 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
       await act(async () => {
         img.dispatchEvent(new Event('error'));
       });
-      expect(img.getAttribute('src')).toBe('/images/default-book-cover.png');
+      expect(container.querySelector('img')).toHaveAttribute('src', '/images/default-book-cover.webp');
 
       // Queue reservation state + cancel error toast
       cleanupClients();
@@ -2787,6 +2683,41 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
       await clickElement(findButtonByText(queuedRender.container, 'Cancel Reservation'));
       await clickElement(findButtonByText(document.body, 'Yes, Cancel'));
       expect(mockToastError).toHaveBeenCalledWith('Cancel failed', { id: 'reservation-toast' });
+    });
+  });
+
+  describe('System Configuration page', () => {
+    type Result = { data: unknown; error: unknown };
+    const openPage = async (role: string | null, results: { settings?: Result; categories?: Result } = {}) => {
+      const answers: Record<string, Result> = {
+        system_settings: results.settings ?? { data: [{ key: 'library_closing_time', value: '18:30' }], error: null },
+        categories: results.categories ?? { data: [{ id: 'c1', name: 'Science', slug: 'science', is_active: true }], error: null },
+      };
+      const from = vi.fn((table: string) => ({
+        select: () => Object.assign(Promise.resolve(answers[table]), { order: async () => answers[table] }),
+      }));
+      mockGetMe.mockResolvedValue(role && { role, supabase: { from } });
+      const content = (PoliciesPage().props as { children: React.ReactElement }).children;
+      const element = (content.type as (props: object) => Promise<React.ReactElement>)({});
+      return { from, element };
+    };
+
+    it.each([['patron', '/dashboard'], ['library_staff', '/dashboard'], [null, '/']])('sends %s to %s without reading any setting', async (role, target) => {
+      const { from, element } = await openPage(role);
+      await expect(element).rejects.toThrow(`NEXT_REDIRECT:${target}`);
+      expect(from).not.toHaveBeenCalled();
+    });
+
+    it('shows a librarian the saved settings, without the lifecycle tools', async () => {
+      const { container } = await renderClient(await (await openPage('librarian')).element);
+      expect(container.querySelector('input[aria-label="Library Closing Time"]')).toHaveValue('18:30');
+      expect(findButtonByText(container, 'Lifecycle')).toBeUndefined();
+    });
+
+    it('fails instead of showing the defaults as if they were saved', async () => {
+      const failed = { data: null, error: new Error('database is down') };
+      await expect((await openPage('super_admin', { settings: failed })).element).rejects.toThrow('database is down');
+      await expect((await openPage('super_admin', { categories: failed })).element).rejects.toThrow('database is down');
     });
   });
 });

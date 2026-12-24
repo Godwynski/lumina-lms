@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { ArrowRight, Loader2 } from 'lucide-react';
 import { useState } from 'react';
-import { createClient } from '@/lib/supabase/client';
+import { loadClient } from '@/lib/supabase/lazy-client';
 import { MicrosoftIcon } from '@/components/ui/microsoft-icon';
 import { toast } from 'sonner';
 import { getRoleLabel } from '@/components/common/RoleBadge';
@@ -19,8 +19,8 @@ export function Hero({ user, role }: {
   const handleMicrosoftLogin = async () => {
     if (isLoading) return;
     setIsLoading(true);
-    const supabase = createClient();
     try {
+      const supabase = await loadClient();
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "azure",
         options: {

@@ -2,22 +2,6 @@ import { revalidatePath } from "next/cache";
 import { DEFAULT_POLICIES, isValidPolicyValue } from "@/lib/actions/policy-constants";
 import { withAuthApi, apiSuccess, apiError } from "@/lib/api-utils";
 
-export const GET = withAuthApi(
-  async (request, { supabase }) => {
-    const { data, error } = await supabase
-      .from("system_settings")
-      .select("*")
-      .order("key", { ascending: true });
-
-    if (error) {
-      return apiError(error.message, "DATABASE_ERROR", 400);
-    }
-
-    return apiSuccess(data);
-  },
-  { allowedRoles: ["super_admin", "librarian"] }
-);
-
 export const POST = withAuthApi(
   async (request, { user }) => {
     let body: Record<string, unknown>;
@@ -31,7 +15,7 @@ export const POST = withAuthApi(
     const description =
       typeof body.description === "string"
         ? body.description.trim()
-        : DEFAULT_POLICIES[key as keyof typeof DEFAULT_POLICIES]?.description;
+        : DEFAULT_POLICIES[key]?.description;
     const reason = typeof body.reason === "string" ? body.reason.trim() : null;
 
     if (!key || !value) {
@@ -39,9 +23,8 @@ export const POST = withAuthApi(
     }
 
     if (!isValidPolicyValue(key, value)) {
-      const validationType = DEFAULT_POLICIES[key as keyof typeof DEFAULT_POLICIES]?.validation?.type;
       return apiError(
-        validationType === "time"
+        DEFAULT_POLICIES[key]?.validation.type === "time"
           ? "Invalid time format. Expected 24-hour HH:MM."
           : "Invalid policy value",
         "BAD_REQUEST",

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { Download, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -11,7 +12,11 @@ import { cn } from "@/lib/utils";
 import { CatalogExport, type ExportChoice, type ExportFilters } from "./CatalogExport";
 import { IsbnImport } from "./IsbnImport";
 import { PrintLabelsByAccession, type LabelRange } from "./PrintLabelsByAccession";
-import { SpreadsheetImport } from "./SpreadsheetImport";
+
+const SpreadsheetImport = dynamic(() => import("./SpreadsheetImport").then((module) => module.SpreadsheetImport), {
+  ssr: false,
+  loading: () => <div className="h-40 animate-pulse rounded-xl bg-muted" />,
+});
 
 type Tab = "import" | "export";
 

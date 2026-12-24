@@ -61,7 +61,5 @@ export function createLiveSocket() {
   return socket;
 }
 
-export type LiveSocket = ReturnType<typeof createLiveSocket>;
-
 /** One shared socket per test file: mock '@/lib/supabase/client' with its channel/removeChannel. */
 export const liveSocket = createLiveSocket();

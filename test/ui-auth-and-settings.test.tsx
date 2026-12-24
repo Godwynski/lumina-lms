@@ -47,11 +47,6 @@ vi.mock('@/lib/supabase/server', () => ({
   createClient: () => mockCreateServerClient(),
 }));
 
-const mockGetUserRole = vi.fn();
-vi.mock('@/lib/auth-helpers', () => ({
-  getUserRole: () => mockGetUserRole(),
-}));
-
 const mockGetAcademicPrograms = vi.fn();
 const mockSubmitOnboarding = vi.fn();
 vi.mock('@/lib/actions/onboarding', () => ({
@@ -65,27 +60,23 @@ vi.mock('@/lib/actions/profile', () => ({
   removeAvatar: vi.fn().mockResolvedValue({ success: true }),
 }));
 
+import { createMockSupabaseClient } from './mocks/supabase';
+
 // Components under test
 import { AuthPageShell } from '@/components/auth/auth-page-shell';
 import { AuthButton } from '@/components/auth/AuthButton';
 import { OnboardingForm } from '@/components/auth/OnboardingForm';
 import { AccountPendingScreen } from '@/components/auth/AccountPendingScreen';
-import { SettingsShell } from '@/components/settings/SettingsShell';
-import {
-  Section,
-  AnnualResetTool,
-  RunMaintenanceTool,
-  TestEmailTool,
-} from '@/components/settings/SettingsShared';
+import { NavigationGuard } from '@/components/layout/NavigationGuard';
+import { AnnualResetTool, RunMaintenanceTool, TestEmailTool } from '@/components/admin/policies/LifecycleTools';
 import { ImageCropper } from '@/components/settings/profile/ImageCropper';
 import { AvatarManager } from '@/components/settings/profile/AvatarManager';
 import { PersonalInfoForm } from '@/components/settings/profile/PersonalInfoForm';
 import { ProfileSection } from '@/components/settings/sections/ProfileSection';
-import { PoliciesSection } from '@/components/settings/sections/PoliciesSection';
+import { PolicyLayout } from '@/components/admin/policies/PolicyLayout';
 import { PreferencesProvider } from '@/components/providers/PreferencesProvider';
 import { DEFAULT_POLICIES } from '@/lib/actions/policy-constants';
 import type { Category, PolicySetting } from '@/types/admin';
-import { Shield } from 'lucide-react';
 
 // Polyfill DOM APIs missing in jsdom for Radix primitives & react-easy-crop
 if (typeof globalThis.ResizeObserver === 'undefined') {
@@ -189,42 +180,22 @@ describe('Auth & Settings UI Components', () => {
 
   describe('AuthButton', () => {
     it('returns null when no user is authenticated', async () => {
-      mockCreateServerClient.mockResolvedValue({
-        auth: {
-          getUser: vi.fn().mockResolvedValue({ data: { user: null } }),
-        },
-      });
+      const supabase = createMockSupabaseClient();
+      mockCreateServerClient.mockResolvedValue(supabase.client);
 
-      const ui = await AuthButton();
-      expect(ui).toBeNull();
+      expect(await AuthButton()).toBeNull();
     });
 
-    it('fetches role and profile in parallel and renders UserNav when authenticated', async () => {
-      const singleMock = vi.fn().mockResolvedValue({
-        data: { full_name: 'Maria Clara', avatar_url: null },
-      });
-      const eqMock = vi.fn().mockReturnValue({ single: singleMock });
-      const selectMock = vi.fn().mockReturnValue({ eq: eqMock });
-      const fromMock = vi.fn().mockReturnValue({ select: selectMock });
+    it('renders the account menu for the signed-in user', async () => {
+      const supabase = createMockSupabaseClient();
+      const user = { id: 'u-42', email: 'maria@lumina.edu', app_metadata: {}, user_metadata: {} };
+      supabase.auth.getUser.mockResolvedValue({ data: { user }, error: null });
+      supabase.setTableResponse('profiles', { id: 'u-42', full_name: 'Maria Clara', avatar_url: null, role: 'librarian', status: 'ACTIVE' });
+      mockCreateServerClient.mockResolvedValue(supabase.client);
 
-      mockCreateServerClient.mockResolvedValue({
-        auth: {
-          getUser: vi.fn().mockResolvedValue({
-            data: { user: { id: 'u-42', email: 'maria@lumina.edu' } },
-          }),
-        },
-        from: fromMock,
-      });
-      mockGetUserRole.mockResolvedValue('librarian');
-
-      const ui = await AuthButton();
-      const { container } = await renderClient(ui as React.ReactElement);
-
-      expect(fromMock).toHaveBeenCalledWith('profiles');
-      expect(eqMock).toHaveBeenCalledWith('id', 'u-42');
-      const trigger = container.querySelector('button[aria-label*="Maria Clara"]');
-      expect(trigger).toBeInTheDocument();
-      expect(trigger).toHaveAttribute('aria-label', 'MC — account menu for Maria Clara');
+      const { container } = await renderClient((await AuthButton()) as React.ReactElement);
+      expect(container.querySelector('button[aria-label*="Maria Clara"]'))
+        .toHaveAttribute('aria-label', 'MC — account menu for Maria Clara');
     });
   });
 
@@ -322,7 +293,14 @@ describe('Auth & Settings UI Components', () => {
         patron_type: 'student',
         department: 'BS Information Technology',
       });
-      expect(mockToastError).toHaveBeenCalledWith('Network unavailable');
+      expect(mockToastError).toHaveBeenCalledWith('Failed to submit profile. Check your connection and try again.');
+
+      // The server's own reason is shown as written, and the form stays open.
+      mockSubmitOnboarding.mockResolvedValueOnce({ success: false, error: 'Choose an academic program from the list' });
+      await submitForm(container.querySelector('form'));
+      expect(mockToastError).toHaveBeenLastCalledWith('Choose an academic program from the list');
+      expect(mockToastSuccess).not.toHaveBeenCalled();
+      expect(container.querySelector('#address')).toBeInTheDocument();
     });
 
     it('hides Academic Program when Faculty is selected and submits without department', async () => {
@@ -556,14 +534,15 @@ describe('Auth & Settings UI Components', () => {
     });
   });
 
-  describe('SettingsShell & SettingsShared', () => {
-    it('SettingsShell wires NavigationGuard to intercept internal links only when isDirty is true', async () => {
+  describe('NavigationGuard & lifecycle tools', () => {
+    it('NavigationGuard intercepts internal links only when isDirty is true', async () => {
       const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
 
       const handle = await renderClient(
-        <SettingsShell isDirty={true}>
+        <div>
+          <NavigationGuard isDirty={true} />
           <a href="/dashboard">Go Dashboard</a>
-        </SettingsShell>
+        </div>
       );
 
       const link = handle.container.querySelector('a[href="/dashboard"]') as HTMLAnchorElement;
@@ -584,9 +563,10 @@ describe('Auth & Settings UI Components', () => {
       // Clean state does not prompt confirm
       confirmSpy.mockClear();
       await handle.rerender(
-        <SettingsShell isDirty={false}>
+        <div>
+          <NavigationGuard isDirty={false} />
           <a href="/dashboard">Go Dashboard</a>
-        </SettingsShell>
+        </div>
       );
       await act(async () => {
         const evt = new MouseEvent('click', { bubbles: true, cancelable: true });
@@ -594,18 +574,6 @@ describe('Auth & Settings UI Components', () => {
         clickCancelled = evt.defaultPrevented;
       });
       expect(confirmSpy).not.toHaveBeenCalled();
-    });
-
-    it('Section renders title, icon, and danger styling when specified', async () => {
-      const { container } = await renderClient(
-        <Section title="Danger Zone" icon={Shield} danger hideHeaderOnMobile>
-          <div>Section Body</div>
-        </Section>
-      );
-      const heading = container.querySelector('h2');
-      expect(heading).toHaveTextContent('Danger Zone');
-      expect(heading?.className).toContain('text-red-600');
-      expect(container).toHaveTextContent('Section Body');
     });
 
     it('AnnualResetTool needs the typed RESET phrase (not a browser confirm), then POSTs and handles success/error', async () => {
@@ -663,7 +631,7 @@ describe('Auth & Settings UI Components', () => {
       await clickElement(resetBtn);
       await typeIntoInput(phraseInput(), 'RESET');
       await clickElement(confirmBtn());
-      expect(mockToastError).toHaveBeenCalledWith('Forbidden');
+      expect(mockToastError).toHaveBeenCalledWith('Forbidden', { duration: 8000 });
       expect(document.body).toHaveTextContent('Return all student accounts to Pending?');
       expect(confirmSpy).not.toHaveBeenCalled();
     });
@@ -695,7 +663,7 @@ describe('Auth & Settings UI Components', () => {
         json: async () => ({ error: 'SMTP down' }),
       } as Response);
       await clickElement(runBtn);
-      expect(mockToastError).toHaveBeenCalledWith('SMTP down');
+      expect(mockToastError).toHaveBeenCalledWith('SMTP down', { duration: 8000 });
     });
 
     it('TestEmailTool disables send when email is empty and sends selected email payload', async () => {
@@ -1092,7 +1060,7 @@ describe('Auth & Settings UI Components', () => {
 
   });
 
-  describe('PoliciesSection', () => {
+  describe('System Configuration', () => {
     const baseSettings: PolicySetting[] = [
       { id: 'set-1', key: 'borrow_period_days', value: '5', description: 'Borrowing days', updated_at: '' },
       { id: 'set-2', key: 'max_borrow_limit', value: '2', description: 'Max borrow', updated_at: '' },
@@ -1114,10 +1082,10 @@ describe('Auth & Settings UI Components', () => {
       let handle!: Awaited<ReturnType<typeof renderClient>>;
       await act(async () => {
         handle = await renderClient(
-          <PoliciesSection
+          <PolicyLayout
             role="super_admin"
-            settingsPromise={Promise.resolve(baseSettings)}
-            categoriesPromise={Promise.resolve(baseCategories)}
+            settings={baseSettings}
+            categories={baseCategories}
           />
         );
       });
@@ -1141,7 +1109,7 @@ describe('Auth & Settings UI Components', () => {
       expect(borrowInput).not.toBeNull();
 
       await typeIntoInput(borrowInput, '18:00');
-      expect(handle.container).toHaveTextContent('1 unsaved changes');
+      expect(handle.container).toHaveTextContent('1 unsaved change');
 
       // Attempting to switch category opens Unsaved Policy Changes dialog
       await clickElement(findButtonByText(handle.container, 'Broadcasts'));
@@ -1172,32 +1140,29 @@ describe('Auth & Settings UI Components', () => {
       expect(mockToastSuccess).toHaveBeenCalledWith('Changes synchronized');
     });
 
-    it('hides Lifecycle for non-super_admin and disables policy inputs for students', async () => {
+    it('hides Lifecycle for a librarian', async () => {
       let handle!: Awaited<ReturnType<typeof renderClient>>;
       await act(async () => {
         handle = await renderClient(
-          <PoliciesSection
-            role="patron"
-            settingsPromise={Promise.resolve(baseSettings)}
-            categoriesPromise={Promise.resolve(baseCategories)}
+          <PolicyLayout
+            role="librarian"
+            settings={baseSettings}
+            categories={baseCategories}
           />
         );
       });
 
       expect(handle.container).not.toHaveTextContent('Lifecycle');
-      const inputs = Array.from(handle.container.querySelectorAll('input')) as HTMLInputElement[];
-      expect(inputs.length).toBeGreaterThan(0);
-      expect(inputs.every((inp) => inp.disabled)).toBe(true);
     });
 
     it('switches to Lifecycle tab for super_admin and renders AnnualResetTool, RunMaintenanceTool, and TestEmailTool', async () => {
       let handle!: Awaited<ReturnType<typeof renderClient>>;
       await act(async () => {
         handle = await renderClient(
-          <PoliciesSection
+          <PolicyLayout
             role="super_admin"
-            settingsPromise={Promise.resolve(baseSettings)}
-            categoriesPromise={Promise.resolve(baseCategories)}
+            settings={baseSettings}
+            categories={baseCategories}
           />
         );
       });
@@ -1215,10 +1180,10 @@ describe('Auth & Settings UI Components', () => {
       let handle!: Awaited<ReturnType<typeof renderClient>>;
       await act(async () => {
         handle = await renderClient(
-          <PoliciesSection
+          <PolicyLayout
             role="super_admin"
-            settingsPromise={Promise.resolve(baseSettings)}
-            categoriesPromise={Promise.resolve(baseCategories)}
+            settings={baseSettings}
+            categories={baseCategories}
           />
         );
       });
@@ -1229,7 +1194,7 @@ describe('Auth & Settings UI Components', () => {
 
       // 1. A valid edit counts as one change; an invalid (empty) box disables Review Changes
       await typeIntoInput(closingInput, '18:00');
-      expect(handle.container).toHaveTextContent('1 unsaved changes');
+      expect(handle.container).toHaveTextContent('1 unsaved change');
       expect(findButtonByText(handle.container, 'Review Changes')).not.toBeDisabled();
       await typeIntoInput(closingInput, '');
       expect(findButtonByText(handle.container, 'Review Changes')).toBeDisabled();
@@ -1238,7 +1203,7 @@ describe('Auth & Settings UI Components', () => {
       await typeIntoInput(closingInput, '19:00');
       await clickElement(findButtonByText(handle.container, 'Discard'));
       expect(mockToastSuccess).toHaveBeenCalledWith('All unsaved changes discarded');
-      expect(handle.container).not.toHaveTextContent('unsaved changes');
+      expect(handle.container).not.toHaveTextContent('unsaved change');
 
       // 2. Edit again and Discard & Move to Broadcasts
       const refreshedClosingInput = handle.container.querySelector('input[type="time"]') as HTMLInputElement;
@@ -1261,10 +1226,10 @@ describe('Auth & Settings UI Components', () => {
       );
       await act(async () => {
         await handle.rerender(
-          <PoliciesSection
+          <PolicyLayout
             role="super_admin"
-            settingsPromise={Promise.resolve(updatedSettings)}
-            categoriesPromise={Promise.resolve(baseCategories)}
+            settings={updatedSettings}
+            categories={baseCategories}
           />
         );
       });

@@ -120,7 +120,7 @@ export function InventoryReportPreview({
                 size="sm"
                 onClick={onExportExcel}
                 disabled={isExporting || rows.length === 0 || columnHeaders.length === 0}
-                className="h-9 rounded-xl gap-1.5 text-xs font-bold"
+                className="rounded-xl gap-1.5 text-xs font-bold"
               >
                 {isExporting ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -135,14 +135,14 @@ export function InventoryReportPreview({
                 size="sm"
                 onClick={() => window.print()}
                 disabled={rows.length === 0 || columnHeaders.length === 0}
-                className="h-9 rounded-xl gap-1.5 text-xs font-bold"
+                className="rounded-xl gap-1.5 text-xs font-bold"
               >
                 <Printer className="h-3.5 w-3.5" />
                 Print
               </Button>
             </div>
             <DialogClose asChild>
-              <Button type="button" variant="outline" size="sm" className="h-9 rounded-xl px-4 text-xs font-bold">
+              <Button type="button" variant="outline" size="sm" className="rounded-xl px-4 text-xs font-bold">
                 Close Preview
               </Button>
             </DialogClose>

@@ -1,5 +1,4 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   createMockSupabaseClient,
   createMockQueryBuilder,
@@ -49,11 +48,7 @@ import {
   createSafeClient,
 } from '@/lib/supabase/server';
 import * as catalogFacade from '@/lib/actions/catalog';
-import type {
-  ImportBookRow,
-  GoogleOrOpenLibraryBookDetails,
-  AdminReservationQueueEntry,
-} from '@/lib/actions/catalog';
+import type { AdminReservationQueueEntry } from '@/lib/actions/catalog';
 import { logger } from '@/lib/logger';
 
 const ORIGINAL_ENV = {
@@ -414,43 +409,13 @@ describe('lib/actions/catalog facade', () => {
     restoreSupabaseEnv();
   });
 
-  it('re-exports and executes category functions (getCategories, getOrCreateCategoryByName)', async () => {
+  it('re-exports and executes category functions (getCategories)', async () => {
     const categories = [{ id: 'cat-1', name: 'Computer Science', slug: 'computer-science' }];
     serverHelper.setTableResponse('categories', categories, null);
 
     const fetched = await catalogFacade.getCategories();
     expect(fetched).toEqual(categories);
 
-    // Existing category lookup via explicit supabase client
-    const existingBuilder = createMockQueryBuilder({ id: 'cat-existing' }, null);
-    serverHelper.from.mockImplementationOnce(() => existingBuilder);
-    const existingId = await catalogFacade.getOrCreateCategoryByName(
-      serverHelper.client as unknown as SupabaseClient,
-      '  Computer Science  '
-    );
-    expect(existingId).toBe('cat-existing');
-
-    // Blank category returns null
-    const blankId = await catalogFacade.getOrCreateCategoryByName(
-      serverHelper.client as unknown as SupabaseClient,
-      '   '
-    );
-    expect(blankId).toBeNull();
-
-    // Missing category creates a new one and revalidates tag
-    const selectMissing = createMockQueryBuilder(null, null);
-    const insertCreated = createMockQueryBuilder({ id: 'cat-created' }, null);
-    let catCall = 0;
-    serverHelper.from.mockImplementation(() => {
-      catCall += 1;
-      return catCall === 1 ? selectMissing : insertCreated;
-    });
-    const createdId = await catalogFacade.getOrCreateCategoryByName(
-      serverHelper.client as unknown as SupabaseClient,
-      'Data Structures'
-    );
-    expect(createdId).toBe('cat-created');
-    expect(mockRevalidateTag).toHaveBeenCalledWith('categories', 'max');
   });
 
   it('re-exports and executes book CRUD & lifecycle functions (getBooks, createBook, updateBook, softDeleteBook, restoreBook)', async () => {
@@ -624,7 +589,7 @@ describe('lib/actions/catalog facade', () => {
     expect(adminDetails.queue).toEqual([queueEntry]);
   });
 
-  it('re-exports and executes import/export functions (getBooksForExport, batchImportBooks, lookupAndImportISBN)', async () => {
+  it('re-exports and executes import/export functions (getBooksForExport, batchImportBooks)', async () => {
     // getBooksForExport
     const exportRows = [{ id: 'b-1', title: 'Domain-Driven Design' }];
     serverHelper.setTableResponse('books', exportRows, null);
@@ -640,7 +605,7 @@ describe('lib/actions/catalog facade', () => {
       copyIds,
     }, null, 'apply_catalog_spreadsheet');
 
-    const importRow: ImportBookRow = {
+    const importRow = {
       title: 'Refactoring',
       author: 'Martin Fowler',
       isbn: '9780201485677',
@@ -668,53 +633,6 @@ describe('lib/actions/catalog facade', () => {
       expect.any(Object)
     );
 
-    // lookupAndImportISBN: invalid blank ISBN
-    serverHelper.from.mockImplementation((table: string) => serverHelper.getTableBuilder(table));
-    const invalidIsbnResult = await catalogFacade.lookupAndImportISBN('   ');
-    expect(invalidIsbnResult).toEqual({
-      success: false,
-      isbn: '   ',
-      error: 'Invalid ISBN number provided',
-    });
-
-    // lookupAndImportISBN: valid ISBN queues catalog_import_jobs and schedules worker
-    adminHelper.setRpcResponse(null, null, 'catalog_import_enqueue');
-    const queuedIsbnResult = await catalogFacade.lookupAndImportISBN('978-0-13-235088-4');
-    expect(queuedIsbnResult).toEqual({
-      success: true,
-      status: 'queued',
-      isbn: '9780132350884',
-      jobId: expect.any(String),
-      message: 'ISBN import queued. Metadata and cover progress can be reviewed in batch tasks.',
-    });
-    expect(adminHelper.rpc).toHaveBeenCalledWith('catalog_import_enqueue', {
-      p_job: queuedIsbnResult.jobId,
-      p_actor: 'staff-user-1',
-      p_label: 'ISBN import',
-      p_items: [{ mode: 'create', isbn: '9780132350884', requested_copies: 1 }],
-    });
-    expect(mockScheduleCatalogImport).toHaveBeenCalled();
-
-    // lookupAndImportISBN: enqueue RPC error returns failure
-    adminHelper.setRpcResponse(null, { message: 'Queue unavailable' }, 'catalog_import_enqueue');
-    const failedQueueResult = await catalogFacade.lookupAndImportISBN('978-0-13-235088-4');
-    expect(failedQueueResult).toEqual({
-      success: false,
-      isbn: '9780132350884',
-      error: 'Could not queue ISBN import: Queue unavailable',
-    });
-
-    // Type export sanity check
-    const detailsShape: GoogleOrOpenLibraryBookDetails = {
-      title: 'Test',
-      author: 'Author',
-      publisher: null,
-      published_year: 2024,
-      description: null,
-      dewey_decimal: null,
-      tags: ['CS'],
-    };
-    expect(detailsShape.tags).toEqual(['CS']);
   });
 });
 

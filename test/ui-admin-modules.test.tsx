@@ -12,7 +12,6 @@ const mockGetMe = vi.fn();
 const mockGetUsers = vi.fn();
 const mockGetUserBorrowingHistory = vi.fn();
 const mockRecordAttendanceByCard = vi.fn();
-const mockGetAttendanceHistory = vi.fn();
 const mockGetAnalyticsSummary = vi.fn();
 
 vi.mock('next/navigation', () => ({
@@ -40,7 +39,6 @@ vi.mock('@/lib/actions/history', () => ({
 
 vi.mock('@/lib/actions/attendance', () => ({
   recordAttendanceByCard: (...args: unknown[]) => mockRecordAttendanceByCard(...args),
-  getAttendanceHistory: (...args: unknown[]) => mockGetAttendanceHistory(...args),
   getAttendanceHistoryPage: vi.fn(async () => attendancePage()),
 }));
 
@@ -104,10 +102,12 @@ vi.mock('recharts', () => {
 
 import { UsersContent } from '@/app/(authenticated)/users/UsersContent';
 import { UserDetailClient } from '@/app/(authenticated)/users/[id]/UserDetailClient';
-import { AttendanceClient } from '@/app/(authenticated)/attendance/AttendanceClient';
+import { PersonalAttendance } from '@/app/(authenticated)/attendance/PersonalAttendance';
+import { StaffAttendance } from '@/app/(authenticated)/attendance/StaffAttendance';
 import { TrendChart, CategoryPieChart, PeakHoursBarChart } from '@/app/(authenticated)/analytics/AnalyticsCharts';
 import { AnalyticsClient } from '@/app/(authenticated)/analytics/AnalyticsClient';
 import { AuditLogClient } from '@/components/admin/AuditLogClient';
+import { readAuditFilters } from '@/components/admin/audit-filters';
 import { AuditLogExportModal } from '@/components/admin/AuditLogExportModal';
 import type { User } from '@/lib/types';
 
@@ -156,7 +156,7 @@ describe('B6 Admin Modules (Users, Attendance, Analytics, Audit)', () => {
     const { container } = await renderClient(
       <React.StrictMode>
         <UsersContent
-          usersPromise={Promise.resolve({ users: sampleUsers, count: 1 })}
+          users={sampleUsers} count={1}
           currentRole="librarian"
         />
       </React.StrictMode>
@@ -210,7 +210,7 @@ describe('B6 Admin Modules (Users, Attendance, Analytics, Audit)', () => {
     expect(document.body).toHaveTextContent('ID Verification');
   });
 
-  it('F23 & F24: AttendanceClient exposes gate controls and full patron details to staff, with personal history for patrons', async () => {
+  it('F23 & F24: Attendance exposes gate controls and full patron details to staff, with personal history for patrons', async () => {
     const records = [
       {
         id: 'att-1',
@@ -222,15 +222,7 @@ describe('B6 Admin Modules (Users, Attendance, Analytics, Audit)', () => {
       },
     ];
 
-    const staffHandle = await renderClient(
-      <AttendanceClient
-        systemTodayPromise={Promise.resolve(records)}
-        systemHistoryPromise={Promise.resolve(attendancePage(records))}
-        personalHistoryPromise={Promise.resolve([])}
-        isStaff={true}
-        userId="staff-1"
-      />
-    );
+    const staffHandle = await renderClient(<StaffAttendance initialHistory={attendancePage(records)} />);
 
     const staffView = staffHandle.container;
     const gateForm = staffView.querySelector('form[aria-label="Log attendance"]');
@@ -245,13 +237,7 @@ describe('B6 Admin Modules (Users, Attendance, Analytics, Audit)', () => {
 
     cleanupClients();
 
-    const patronHandle = await renderClient(
-      <AttendanceClient
-        personalHistoryPromise={Promise.resolve(records)}
-        isStaff={false}
-        userId="u-1"
-      />
-    );
+    const patronHandle = await renderClient(<PersonalAttendance records={records} />);
 
     const patronView = patronHandle.container;
     expect(patronView).toHaveTextContent('All-Time History');
@@ -429,7 +415,7 @@ describe('B6 Admin Modules (Users, Attendance, Analytics, Audit)', () => {
     cleanupClients();
 
     await renderClient(
-      <AuditLogExportModal isOpen={true} onClose={vi.fn()} currentFilters={{}} />
+      <AuditLogExportModal onClose={vi.fn()} sort="newest" filters={readAuditFilters(new URLSearchParams())} />
     );
 
     const formatBtns = Array.from(document.body.querySelectorAll('button[aria-pressed]')).filter((b) =>

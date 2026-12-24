@@ -1,12 +1,13 @@
-function manilaDateDayNumber(value: string | number | Date): number {
-  const formatted = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Manila",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date(value));
-  const [y, m, d] = formatted.split("-").map(Number);
-  return Math.floor(Date.UTC(y, m - 1, d) / 86_400_000);
+import { libraryDate } from "@/lib/date-range";
+
+const libraryDayNumber = (value: number) => Date.parse(libraryDate(value)) / 86_400_000;
+
+const DEFAULT_FINE_RATE = 5;
+
+/** The saved `overdue_fine_per_day` setting as a number; a missing or broken value means the default. */
+export function parseFineRate(value: unknown): number {
+  const rate = value == null || value === "" ? DEFAULT_FINE_RATE : Number(value);
+  return Number.isFinite(rate) ? rate : DEFAULT_FINE_RATE;
 }
 
 /**
@@ -15,7 +16,7 @@ function manilaDateDayNumber(value: string | number | Date): number {
  */
 export function computeOverdueFine(
   record: { due_date: string; returned_at: string | null; status?: string; fine_amount?: number | string | null },
-  fineRate = 5
+  fineRate = DEFAULT_FINE_RATE
 ): number {
   if (record.fine_amount != null) return Number(record.fine_amount);
   if (record.returned_at != null) return 0;
@@ -23,6 +24,6 @@ export function computeOverdueFine(
   if (Number.isNaN(dueMs)) return 0;
   const now = Date.now();
   if (now <= dueMs && record.status?.toUpperCase() !== "OVERDUE") return 0;
-  const days = Math.max(1, manilaDateDayNumber(now) - manilaDateDayNumber(dueMs));
+  const days = Math.max(1, libraryDayNumber(now) - libraryDayNumber(dueMs));
   return Number((days * fineRate).toFixed(2));
 }

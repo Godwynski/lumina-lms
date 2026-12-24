@@ -1,9 +1,9 @@
 'use client';
 
 import * as React from 'react';
-import Image from 'next/image';
 import { UserCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -21,9 +21,8 @@ import { staffCancelReservation } from '@/lib/actions/reservations';
 
 export type ReservationQueueEntry = Awaited<ReturnType<typeof getBookAdminDetails>>['queue'][number];
 
-export function formatRelativeTime(dateStr: string | null, mounted: boolean): string {
-  if (!dateStr || !mounted) return '...';
-  const diff = new Date(dateStr).getTime() - Date.now();
+export function formatTimeLeft(until: string): string {
+  const diff = new Date(until).getTime() - Date.now();
   if (diff <= 0) return 'Expired';
   const d = Math.floor(diff / 86400000);
   const h = Math.floor((diff % 86400000) / 3600000);
@@ -32,29 +31,25 @@ export function formatRelativeTime(dateStr: string | null, mounted: boolean): st
   return 'Less than 1h';
 }
 
-export interface ReservationQueuePanelProps {
+/** The server and the browser may render this a moment apart. */
+export const HoldTimeLeft = ({ until }: { until: string }) => <span suppressHydrationWarning>{formatTimeLeft(until)}</span>;
+
+interface ReservationQueuePanelProps {
   queue: ReservationQueueEntry[];
-  mounted: boolean;
-  className?: string;
   /** Shows a Cancel button on each reservation; called after one is cancelled. */
   onCancelled?: () => void | Promise<void>;
 }
 
 const MIN_REASON = 5;
 
-export function ReservationQueuePanel({
-  queue,
-  mounted,
-  className,
-  onCancelled,
-}: ReservationQueuePanelProps) {
+export function ReservationQueuePanel({ queue, onCancelled }: ReservationQueuePanelProps) {
   const [cancelling, setCancelling] = React.useState<ReservationQueueEntry | null>(null);
   const [reason, setReason] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
   const reasonId = React.useId();
 
-  if (!queue || queue.length === 0) return null;
+  if (!queue.length) return null;
 
   const reserver = (entry: ReservationQueueEntry) => {
     const p = entry.profiles;
@@ -67,7 +62,7 @@ export function ReservationQueuePanel({
   };
 
   return (
-    <div className={cn("rounded-xl border border-border/40 bg-muted/5 flex flex-col h-full transition-all", className)}>
+    <div className="flex h-full flex-col rounded-xl border border-border/40 bg-muted/5">
       <div className="px-3 py-2 border-b border-border/40 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2">
           <span className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">Queue</span>
@@ -76,21 +71,16 @@ export function ReservationQueuePanel({
           </Badge>
         </div>
       </div>
-      <div className="divide-y divide-border/20 overflow-y-auto custom-scrollbar flex-1 max-h-[160px]">
+      <div className="divide-y divide-border/20 overflow-y-auto flex-1 max-h-[160px]">
         {queue.map((entry) => {
           const r = reserver(entry);
           return (
             <div key={entry.id} className="px-3 py-2.5 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="relative h-6 w-6 shrink-0 overflow-hidden rounded-full border border-border/40">
-                  {r?.avatar_url ? (
-                    <Image src={r.avatar_url} alt="" fill className="object-cover" unoptimized />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center bg-muted/40">
-                      <UserCircle2 size={10} className="text-muted-foreground/40" />
-                    </div>
-                  )}
-                </div>
+                <Avatar size="sm">
+                  <AvatarImage src={r?.avatar_url ?? undefined} alt="" className="object-cover" />
+                  <AvatarFallback><UserCircle2 size={12} /></AvatarFallback>
+                </Avatar>
                 <div className="min-w-0">
                   <p className="text-[11px] font-medium truncate leading-tight text-foreground">{r?.full_name ?? 'Unknown'}</p>
                   <p className="text-[11px] text-muted-foreground">Position {entry.queue_position}</p>
@@ -104,14 +94,14 @@ export function ReservationQueuePanel({
                   {entry.status === 'READY' ? 'Ready' : 'Waiting'}
                 </span>
                 {entry.hold_expires_at && entry.status === 'READY' && (
-                  <p className="text-[11px] font-medium text-amber-500/80 mt-0.5">{formatRelativeTime(entry.hold_expires_at, mounted)}</p>
+                  <p className="mt-0.5 text-[11px] font-medium text-amber-700"><HoldTimeLeft until={entry.hold_expires_at} /></p>
                 )}
                 {onCancelled && (
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="mt-1 h-7 px-2 text-[11px] text-destructive hover:text-destructive"
+                    className="mt-1 h-7 px-2 text-xs text-destructive hover:text-destructive"
                     aria-label={`Cancel reservation for ${r?.full_name ?? 'this student'}`}
                     onClick={() => { setCancelling(entry); setReason(''); setError(null); }}
                   >

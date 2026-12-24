@@ -6,7 +6,9 @@ import { Input } from '@/components/ui/input';
 import { FieldGroup } from '@/components/common/FieldGroup';
 import { CopyAcquisitionFields, CopyLifecycleSelect } from '@/components/catalog/CopyAcquisitionFields';
 import { recordCopyDisposition, updateCopyAcquisition, updateCopyDetails } from '@/lib/actions/catalog';
-import { copyAcquisitionSchema, copyDispositionSchema, libraryDate, type CopyAcquisition } from '@/lib/copy-acquisition';
+import type { CopyAcquisition } from '@/lib/copy-acquisition';
+import { libraryDate } from '@/lib/date-range';
+import { copyAcquisitionSchema, copyDispositionSchema } from '@/lib/validations/copies';
 import { copyDetailsSchema } from '@/lib/validations/catalog';
 import {
   blockNonDecimalKeys,
@@ -197,7 +199,7 @@ export function CopyDetails({ copy, title, canManage, reportLost, editAcquisitio
     <div className="space-y-3">
       {editingAcquisition ? (
         <form aria-label={`Acquisition for ${copyIdentifier}`} noValidate onSubmit={saveAcquisition} className="space-y-3">
-          <h4 ref={acquisitionHeading} tabIndex={-1} className="break-words text-sm font-semibold">Acquisition for {copyIdentifier}</h4>
+          <h4 ref={acquisitionHeading} tabIndex={-1} className="break-words text-sm font-semibold outline-none">Acquisition for {copyIdentifier}</h4>
           <CopyAcquisitionFields value={acquisition} onChange={(value) => { setAcquisition(value); setError(null); }} disabled={busy} />
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <div className="flex flex-wrap gap-2">

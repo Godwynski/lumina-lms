@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GET, POST } from '@/app/api/catalog/import-jobs/route';
 import { POST as process } from '@/app/api/catalog/import-jobs/process/route';
 import { getMe } from '@/lib/auth-helpers';
-import { createMockQueryBuilder, createMockSupabaseClient } from '@/test/mocks/supabase';
+import { createMockSupabaseClient } from '@/test/mocks/supabase';
 
 const mocks = vi.hoisted(() => ({ rpc: vi.fn(), update: vi.fn(), wake: vi.fn() }));
 vi.mock('@/lib/auth-helpers', () => ({ getMe: vi.fn() }));
@@ -87,17 +87,8 @@ describe('/api/catalog/import-jobs & /process', () => {
     const job2 = { id: 'job-2', label: 'Enrichment', created_at: '2026-11-13T00:00:00Z' };
     const items1 = [{ id: 'it-1', isbn: '9781492040347', status: 'complete' }];
 
-    supaMock.setTableResponse('catalog_import_jobs', [job1, job2], null);
-    const itemsBuilder1 = createMockQueryBuilder(items1, null);
-    const itemsBuilder2 = createMockQueryBuilder(null, null);
-    let itemCalls = 0;
-    supaMock.from.mockImplementation((table: string) => {
-      if (table === 'catalog_import_items') {
-        itemCalls += 1;
-        return itemCalls === 1 ? itemsBuilder1 : itemsBuilder2;
-      }
-      return supaMock.getTableBuilder(table);
-    });
+    supaMock.setTableResponse('catalog_import_jobs', [{ ...job1, items: items1 }, { ...job2, items: [] }], null);
+    supaMock.from.mockClear();
 
     const okRes = await GET(new Request('http://localhost/api/catalog/import-jobs'));
     expect(okRes.status).toBe(200);
@@ -107,21 +98,13 @@ describe('/api/catalog/import-jobs & /process', () => {
         { ...job2, items: [] },
       ],
     });
+    // Polled every few seconds during an import, so the jobs and their items come back in one query.
+    expect(supaMock.from.mock.calls).toEqual([['catalog_import_jobs']]);
 
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     supaMock.setTableResponse('catalog_import_jobs', null, { message: 'Jobs query failed' });
     const jobsErr = await GET(new Request('http://localhost/api/catalog/import-jobs'));
     expect(jobsErr.status).toBe(500);
-
-    supaMock.setTableResponse('catalog_import_jobs', [job1], null);
-    supaMock.from.mockImplementation((table: string) => {
-      if (table === 'catalog_import_items') {
-        return createMockQueryBuilder(null, { message: 'Items query failed' });
-      }
-      return supaMock.getTableBuilder(table);
-    });
-    const itemsErr = await GET(new Request('http://localhost/api/catalog/import-jobs'));
-    expect(itemsErr.status).toBe(500);
     errSpy.mockRestore();
   });
 

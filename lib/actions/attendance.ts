@@ -4,9 +4,11 @@ import { getMe } from "@/lib/auth-helpers";
 import { revalidatePath } from "next/cache";
 import { createSafeAction } from "./action-utils";
 import { z } from "zod";
+import { libraryDate } from "@/lib/date-range";
 import { toIdentifier } from "@/lib/identifiers";
 import { logger } from "@/lib/logger";
 import { sendNotification } from "@/lib/notifications";
+import { formatDisplayTime } from "@/lib/utils";
 import { isValidPolicyValue } from "./policy-constants";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -42,50 +44,62 @@ export interface AttendanceActionResult {
 
 const RECENT_CHECKIN_WINDOW_MS = 60_000;
 const DEFAULT_CLOSING_TIME = "17:00";
-const STALE_CHECKOUT_NOTES = "No Log Out";
+const NO_LOG_OUT = "No Log Out";
 const attendanceDateRange = z.object({ from: z.iso.date().optional(), to: z.iso.date().optional() })
   .refine(({ from, to }) => !from || !to || from <= to);
 
-function getManilaDateString(date: Date): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Manila",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(date);
+/** Finds the active patron behind a library card number or a student ID. */
+async function findPatron(supabase: SupabaseClient, cardNumber: string, isManual: boolean) {
+  const { data: card, error: cardError } = await supabase
+    .from("library_cards")
+    .select("user_id, profiles(full_name, status)")
+    .eq("card_number", cardNumber)
+    .ilike("status", "active")
+    .maybeSingle();
+  if (cardError) {
+    logger.error("Attendance", "Failed to query library card", { cardNumber }, cardError);
+    throw new Error("Database error while checking library card.");
+  }
+
+  let patron: { id: string; full_name?: string | null; status?: string | null };
+  if (card) {
+    const profile = Array.isArray(card.profiles) ? card.profiles[0] : card.profiles;
+    patron = { ...(profile as { full_name: string | null; status: string | null } | null), id: card.user_id };
+  } else {
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("id, full_name, status")
+      .eq("student_id", cardNumber)
+      .maybeSingle();
+    if (error) {
+      logger.error("Attendance", "Failed to query profile by student ID", { studentId: cardNumber }, error);
+      throw new Error("Database error while checking student ID.");
+    }
+    if (!data) {
+      throw new Error(isManual
+        ? "The identifier is not recognized by the system. Please ensure the user has an active account."
+        : "Invalid or inactive library card. Please ensure the card is activated in the system.");
+    }
+    patron = data;
+  }
+
+  if (patron.status?.toUpperCase() !== "ACTIVE") {
+    throw new Error(`User account is ${patron.status?.toLowerCase() || "inactive"}. Attendance restricted.`);
+  }
+  return { userId: patron.id, userName: patron.full_name || "User" };
 }
 
-async function getLibraryClosingTime(supabase: SupabaseClient): Promise<string> {
-  const { data, error } = await supabase
+/** When a visit nobody checked out ends: closing time that day, but never before the check-in. */
+async function forgottenVisitEnd(supabase: SupabaseClient, checkInAt: string): Promise<string> {
+  const { data } = await supabase
     .from("system_settings")
     .select("value")
     .eq("key", "library_closing_time")
     .maybeSingle();
-
-  const raw = typeof data?.value === "string" ? data.value.trim() : "";
-  if (!error && raw && isValidPolicyValue("library_closing_time", raw)) {
-    return raw;
-  }
-  return DEFAULT_CLOSING_TIME;
-}
-
-/**
- * Determines whether an open attendance session is stale (from an earlier Manila day) and
- * computes GREATEST(check_in_at, closing_time) for it. A same-day session stays open after
- * closing time so evening check-outs and repeat scans behave normally (P4-ATT-003/006).
- */
-function computeStaleAttendanceState(
-  checkInIso: string,
-  nowMs: number,
-  closingTimeHHMM: string
-): { isStale: boolean; staleCheckOutAt: string } {
-  const checkInDate = new Date(checkInIso);
-  const checkInManilaDate = getManilaDateString(checkInDate);
-  const nowManilaDate = getManilaDateString(new Date(nowMs));
-  const closingAtMs = new Date(`${checkInManilaDate}T${closingTimeHHMM}:00+08:00`).getTime();
-  const staleCheckOutAt = new Date(Math.max(checkInDate.getTime(), closingAtMs)).toISOString();
-  const isStale = checkInManilaDate < nowManilaDate;
-  return { isStale, staleCheckOutAt };
+  const saved = typeof data?.value === "string" ? data.value.trim() : "";
+  const closingTime = isValidPolicyValue("library_closing_time", saved) ? saved : DEFAULT_CLOSING_TIME;
+  const closingAt = Date.parse(`${libraryDate(checkInAt)}T${closingTime}:00+08:00`);
+  return new Date(Math.max(Date.parse(checkInAt), closingAt)).toISOString();
 }
 
 /**
@@ -100,59 +114,10 @@ export const recordAttendanceByCard = createSafeAction(
   }),
   async ({ cardNumber, mode, isManual }, { supabase }): Promise<AttendanceActionResult> => {
     // Card numbers and patron IDs are saved in capitals; a typed lowercase ID is the same ID.
-    const cleanCardNumber = toIdentifier(cardNumber);
+    const patron = await findPatron(supabase, toIdentifier(cardNumber), isManual);
+    const { userId, userName } = patron;
 
-    // 1. Find user by card number
-    const { data: card, error: cardError } = await supabase
-      .from("library_cards")
-      .select("user_id, profiles(full_name, status)")
-      .eq("card_number", cleanCardNumber)
-      .ilike("status", "active")
-      .maybeSingle();
-
-    if (cardError) {
-      logger.error("Attendance", "Failed to query library card", { cardNumber: cleanCardNumber }, cardError);
-      throw new Error("Database error while checking library card.");
-    }
-
-    let userId: string;
-    let profile: { id?: string; full_name: string | null; status: string | null } | null;
-
-    if (!card) {
-      // Fallback: Check if it's a student ID in profiles
-      const { data: profileData, error: profileError } = await supabase
-        .from("profiles")
-        .select("id, full_name, status")
-        .eq("student_id", cleanCardNumber)
-        .maybeSingle();
-
-      if (profileError) {
-        logger.error("Attendance", "Failed to query profile by student ID", { studentId: cleanCardNumber }, profileError);
-        throw new Error("Database error while checking student ID.");
-      }
-
-      if (!profileData) {
-        const errorMessage = isManual
-          ? "The identifier is not recognized by the system. Please ensure the user has an active account."
-          : "Invalid or inactive library card. Please ensure the card is activated in the system.";
-        throw new Error(errorMessage);
-      }
-
-      userId = profileData.id;
-      profile = profileData;
-    } else {
-      userId = card.user_id;
-      profile = Array.isArray(card.profiles) ? card.profiles[0] : card.profiles;
-    }
-
-    if (profile?.status?.toUpperCase() !== "ACTIVE") {
-      throw new Error(`User account is ${profile?.status?.toLowerCase() || "inactive"}. Attendance restricted.`);
-    }
-
-    const fullName = profile?.full_name || "User";
-
-    // 2. Check for active attendance record
-    const { data: activeRecord, error: activeError } = await supabase
+    const { data: open, error: openError } = await supabase
       .from("attendance")
       .select("id, check_in_at")
       .eq("user_id", userId)
@@ -160,187 +125,111 @@ export const recordAttendanceByCard = createSafeAction(
       .order("check_in_at", { ascending: false })
       .limit(1)
       .maybeSingle();
-
-    if (activeError) {
-      logger.error("Attendance", "Failed to query active record", { userId }, activeError);
+    if (openError) {
+      logger.error("Attendance", "Failed to query active record", { userId }, openError);
       throw new Error("Database error while checking active sessions.");
     }
 
-    const nowMs = Date.now();
-    const recordedAt = new Date(nowMs).toISOString();
-    const staleState = activeRecord
-      ? computeStaleAttendanceState(
-          activeRecord.check_in_at,
-          nowMs,
-          await getLibraryClosingTime(supabase)
-        )
+    const now = new Date().toISOString();
+    // Set when the open visit is from an earlier day. A visit from today stays open after closing
+    // time, so evening check-outs and repeat scans behave normally (P4-ATT-003/006).
+    const forgottenEnd = open && libraryDate(open.check_in_at) < libraryDate(now)
+      ? await forgottenVisitEnd(supabase, open.check_in_at)
       : null;
 
-    if (mode === "in") {
-      if (activeRecord && staleState?.isStale) {
-        const { error: closeStaleError } = await supabase
-          .from("attendance")
-          .update({
-            check_out_at: staleState.staleCheckOutAt,
-            notes: STALE_CHECKOUT_NOTES,
-          })
-          .eq("id", activeRecord.id);
+    const saved = async (result: Omit<AttendanceActionResult, "userId" | "userName">, notice?: { title: string; content: string }) => {
+      if (notice) await sendNotification({ userId, ...notice, type: "SYSTEM", priority: "medium" });
+      revalidatePath("/attendance", "page");
+      revalidatePath("/dashboard", "page");
+      return { ...result, ...patron };
+    };
 
-        if (closeStaleError) {
-          throw new Error("Failed to close previous attendance session.");
-        }
-      } else if (activeRecord) {
-        const ageMs = nowMs - new Date(activeRecord.check_in_at).getTime();
-        if (ageMs < RECENT_CHECKIN_WINDOW_MS) {
-          const { error: updateError } = await supabase
-            .from("attendance")
-            .update({ check_in_at: recordedAt })
-            .eq("id", activeRecord.id);
-
-          if (updateError) throw new Error("Failed to update Time In.");
-
-          revalidatePath("/attendance", "page");
-          revalidatePath("/dashboard", "page");
-
-          return {
-            status: "IN",
-            outcome: "UPDATED",
-            recordedAt,
-            message: `Check-in updated for ${fullName}.`,
-            description: "Check-in time updated.",
-            userName: fullName,
-            userId,
-          };
-        }
-
+    if (mode === "out") {
+      if (!open) {
         return {
-          status: "ALREADY_IN",
-          outcome: "ALREADY_IN",
-          recordedAt: activeRecord.check_in_at,
-          message: "You are already checked in",
-          description: `${fullName} is already checked in.`,
-          userName: fullName,
-          userId,
+          status: "NOT_CHECKED_IN",
+          outcome: "NOT_CHECKED_IN",
+          recordedAt: null,
+          message: `${userName} is not currently checked in.`,
+          description: "No active check-in session found.",
+          ...patron,
         };
       }
 
-      const { error: inError } = await supabase
+      const endedAt = forgottenEnd ?? now;
+      const { error } = await supabase
         .from("attendance")
-        .insert({
-          user_id: userId,
-          check_in_at: recordedAt,
-        });
+        .update({ check_out_at: endedAt, ...(forgottenEnd && { notes: NO_LOG_OUT }) })
+        .eq("id", open.id);
+      if (error) throw new Error("Failed to register Time Out.");
 
-      if (inError) {
-        if (inError.code === "23505" || inError.message?.includes("duplicate key") || inError.message?.includes("attendance_user_active_idx")) {
-          throw new Error("An active attendance session is already in progress for this card.");
-        }
-        throw new Error("Failed to register Time In.");
-      }
-
-      await sendNotification({
-        userId,
-        title: "Attendance: Time In",
-        content: `You have successfully recorded your Time In at ${new Date(nowMs).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true, timeZone: "Asia/Manila" })}.`,
-        type: "SYSTEM",
-        priority: "medium",
-      });
-
-      revalidatePath("/attendance", "page");
-      revalidatePath("/dashboard", "page");
-
-      return {
-        status: "IN",
-        outcome: "CHECKED_IN",
-        recordedAt,
-        message: `Welcome, ${fullName}!`,
-        description: "Timed in successfully.",
-        userName: fullName,
-        userId,
-      };
-    }
-
-    // mode === "out"
-    if (!activeRecord) {
-      return {
-        status: "NOT_CHECKED_IN",
-        outcome: "NOT_CHECKED_IN",
-        recordedAt: null,
-        message: `${fullName} is not currently checked in.`,
-        description: "No active check-in session found.",
-        userName: fullName,
-        userId,
-      };
-    }
-
-    if (staleState?.isStale) {
-      const { error: outError } = await supabase
-        .from("attendance")
-        .update({
-          check_out_at: staleState.staleCheckOutAt,
-          notes: STALE_CHECKOUT_NOTES,
-        })
-        .eq("id", activeRecord.id);
-
-      if (outError) throw new Error("Failed to register Time Out.");
-
-      await sendNotification({
-        userId,
-        title: "Attendance: Time Out",
-        content: `Your previous attendance session was closed as No Log Out at ${new Date(staleState.staleCheckOutAt).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true, timeZone: "Asia/Manila" })}.`,
-        type: "SYSTEM",
-        priority: "medium",
-      });
-
-      revalidatePath("/attendance", "page");
-      revalidatePath("/dashboard", "page");
-
-      return {
+      return saved({
         status: "OUT",
         outcome: "CHECKED_OUT",
-        recordedAt: staleState.staleCheckOutAt,
-        message: `Previous check-in for ${fullName} closed as No Log Out.`,
-        description: "Closed previous session as No Log Out.",
-        userName: fullName,
-        userId,
-      };
+        recordedAt: endedAt,
+        message: forgottenEnd ? `Previous check-in for ${userName} closed as No Log Out.` : `Goodbye, ${userName}!`,
+        description: forgottenEnd ? "Closed previous session as No Log Out." : "Timed out successfully.",
+      }, {
+        title: "Attendance: Time Out",
+        content: forgottenEnd
+          ? `Your previous attendance session was closed as No Log Out at ${formatDisplayTime(endedAt)}.`
+          : `You have successfully recorded your Time Out at ${formatDisplayTime(endedAt)}.`,
+      });
     }
 
-    const { error: outError } = await supabase
-      .from("attendance")
-      .update({ check_out_at: recordedAt })
-      .eq("id", activeRecord.id);
+    if (open && !forgottenEnd) {
+      if (Date.parse(now) - Date.parse(open.check_in_at) >= RECENT_CHECKIN_WINDOW_MS) {
+        return {
+          status: "ALREADY_IN",
+          outcome: "ALREADY_IN",
+          recordedAt: open.check_in_at,
+          message: "You are already checked in",
+          description: `${userName} is already checked in.`,
+          ...patron,
+        };
+      }
+      const { error } = await supabase.from("attendance").update({ check_in_at: now }).eq("id", open.id);
+      if (error) throw new Error("Failed to update Time In.");
+      return saved({
+        status: "IN",
+        outcome: "UPDATED",
+        recordedAt: now,
+        message: `Check-in updated for ${userName}.`,
+        description: "Check-in time updated.",
+      });
+    }
 
-    if (outError) throw new Error("Failed to register Time Out.");
+    if (open) {
+      const { error } = await supabase
+        .from("attendance")
+        .update({ check_out_at: forgottenEnd, notes: NO_LOG_OUT })
+        .eq("id", open.id);
+      if (error) throw new Error("Failed to close previous attendance session.");
+    }
 
-    await sendNotification({
-      userId,
-      title: "Attendance: Time Out",
-      content: `You have successfully recorded your Time Out at ${new Date(nowMs).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true, timeZone: "Asia/Manila" })}.`,
-      type: "SYSTEM",
-      priority: "medium",
+    const { error } = await supabase.from("attendance").insert({ user_id: userId, check_in_at: now });
+    if (error) {
+      // Another desk checked them in first: one open visit per person is allowed.
+      throw new Error(error.code === "23505"
+        ? "An active attendance session is already in progress for this card."
+        : "Failed to register Time In.");
+    }
+    return saved({
+      status: "IN",
+      outcome: "CHECKED_IN",
+      recordedAt: now,
+      message: `Welcome, ${userName}!`,
+      description: "Timed in successfully.",
+    }, {
+      title: "Attendance: Time In",
+      content: `You have successfully recorded your Time In at ${formatDisplayTime(now)}.`,
     });
-
-    revalidatePath("/attendance", "page");
-    revalidatePath("/dashboard", "page");
-
-    return {
-      status: "OUT",
-      outcome: "CHECKED_OUT",
-      recordedAt,
-      message: `Goodbye, ${fullName}!`,
-      description: "Timed out successfully.",
-      userName: fullName,
-      userId,
-    };
   },
   {
     allowedRoles: ["super_admin", "librarian", "library_staff"],
     allowedPermissions: ["manage_attendance"],
   }
 );
-
-
 
 const staffAttendanceSorts = {
   'checkin-desc': ['check_in_at', false],
@@ -354,8 +243,7 @@ const staffAttendanceSorts = {
 export type AttendanceSort = keyof typeof staffAttendanceSorts;
 
 type AttendanceHistoryOptions = {
-  range?: 'today' | 'all';
-  limit?: number;
+  page: number;
   search?: string;
   dateRange?: { from?: string; to?: string };
   sort?: string;
@@ -368,29 +256,22 @@ export type AttendanceHistoryPage = {
   pageSize: number;
 };
 
-function canReadSystemAttendance(me: NonNullable<Awaited<ReturnType<typeof getMe>>>) {
-  return me.role === 'super_admin' || me.role === 'librarian' ||
-    (me.role === 'library_staff' && me.profile?.status?.toUpperCase() === 'ACTIVE' &&
-      me.profile.permissions?.manage_attendance);
-}
-
-function staffHistoryQuery(supabase: SupabaseClient, options?: AttendanceHistoryOptions, withCount = false) {
-  const sort = options?.sort ?? 'checkin-desc';
+function staffHistoryQuery(supabase: SupabaseClient, options: AttendanceHistoryOptions) {
+  const sort = options.sort ?? 'checkin-desc';
   if (!Object.hasOwn(staffAttendanceSorts, sort)) throw new Error('Invalid attendance sort');
-  const dates = attendanceDateRange.safeParse(options?.dateRange === undefined ? {} : options.dateRange);
+  const dates = attendanceDateRange.safeParse(options.dateRange ?? {});
   if (!dates.success) throw new Error('Invalid date range');
-  const range = options?.range ?? (options?.dateRange ? 'all' : 'today');
-  const today = range === 'today' ? getManilaDateString(new Date()) : '';
-  const from = dates.data.from && dates.data.from > today ? dates.data.from : today;
-  const end = dates.data.to ? new Date(`${dates.data.to}T00:00:00+08:00`) : null;
-  if (end) end.setUTCDate(end.getUTCDate() + 1);
-  const search = options?.search?.replace(/[,()%*\\:]/g, " ").trim();
+  const { from, to } = dates.data;
+  const search = options.search?.replace(/[,()%*\\:]/g, " ").trim();
   const profiles = search ? 'profiles!inner(full_name, student_id)' : 'profiles(full_name, student_id)';
-  const fields = `id, check_in_at, check_out_at, user_id, notes, ${profiles}` as const;
-  const table = supabase.from('attendance');
-  let query = withCount ? table.select(fields, { count: 'exact' }) : table.select(fields);
+  let query = supabase.from('attendance')
+    .select(`id, check_in_at, check_out_at, user_id, notes, ${profiles}` as const, { count: 'exact' });
   if (from) query = query.gte('check_in_at', `${from}T00:00:00+08:00`);
-  if (end) query = query.lt('check_in_at', end.toISOString());
+  if (to) {
+    const end = new Date(`${to}T00:00:00+08:00`);
+    end.setUTCDate(end.getUTCDate() + 1);
+    query = query.lt('check_in_at', end.toISOString());
+  }
   if (search) {
     query = query.or(`full_name.ilike.%${search}%,student_id.ilike.%${search}%`, { referencedTable: 'profiles' });
   }
@@ -398,122 +279,59 @@ function staffHistoryQuery(supabase: SupabaseClient, options?: AttendanceHistory
   return query.order(column, { ascending, nullsFirst: false }).order('id', { ascending: false });
 }
 
-function normalizeHistory(records: Record<string, unknown>[]): AttendanceRecord[] {
-  return records.map((record) => ({
-    ...record,
-    profiles: Array.isArray(record.profiles) ? record.profiles[0] : record.profiles,
-  })) as unknown as AttendanceRecord[];
-}
-
-export async function getAttendanceHistoryPage(
-  options: Pick<AttendanceHistoryOptions, 'search' | 'dateRange' | 'sort'> & { page: number },
-): Promise<AttendanceHistoryPage> {
+/** One page of everyone's visits, for people who manage attendance. */
+export async function getAttendanceHistoryPage(options: AttendanceHistoryOptions): Promise<AttendanceHistoryPage> {
   const me = await getMe();
   if (!me) throw new Error('Unauthorized');
-  if (!canReadSystemAttendance(me)) throw new Error('Forbidden');
+  if (!me.hasPermission('manage_attendance')) throw new Error('Forbidden');
   const pageSize = 10;
   let page = options.page;
   if (!Number.isSafeInteger(page) || page < 1 || page > Math.floor(Number.MAX_SAFE_INTEGER / pageSize)) {
     throw new Error('Invalid attendance page');
   }
 
-  const query = () => staffHistoryQuery(me.supabase, { ...options, range: 'all' }, true);
-  const readPage = (target: number) => query().range((target - 1) * pageSize, target * pageSize - 1);
+  const readPage = (target: number) =>
+    staffHistoryQuery(me.supabase, options).range((target - 1) * pageSize, target * pageSize - 1);
   let result = await readPage(page);
   if (page > 1 && result.error?.code === 'PGRST103') {
     // The total can shrink between the count the caller saw and this request.
-    const probe = await query().limit(1);
+    const probe = await staffHistoryQuery(me.supabase, options).limit(1);
     if (probe.error) throw probe.error;
     page = Math.max(1, Math.ceil((probe.count ?? 0) / pageSize));
     result = await readPage(page);
   }
   if (result.error) throw result.error;
-  return { page, pageSize, total: result.count ?? 0, records: normalizeHistory(result.data ?? []) };
+  return {
+    page,
+    pageSize,
+    total: result.count ?? 0,
+    records: (result.data ?? []).map(({ profiles, ...record }) => ({
+      ...record,
+      profiles: Array.isArray(profiles) ? profiles[0] : profiles,
+    })) as AttendanceRecord[],
+  };
 }
 
-export async function getAttendanceHistory(
-  userId?: string, 
-  options?: AttendanceHistoryOptions,
-) {
+const MY_ATTENDANCE_BATCH = 1000; // PostgREST returns at most 1,000 rows per request
+const MY_ATTENDANCE_LIMIT = 10_000;
+
+/** The signed-in person's own visits, newest first. */
+export async function getMyAttendance(): Promise<AttendanceRecord[]> {
   const me = await getMe();
   if (!me) throw new Error("Unauthorized");
 
-  const { supabase } = me;
-  
-  const isStaff = canReadSystemAttendance(me);
-
-  const PAGE_SIZE = 1000;
-  const MAX_ROWS = 10000;
-  if ((options?.sort !== undefined || options?.dateRange !== undefined) && (!isStaff || userId)) {
-    throw new Error('Forbidden');
-  }
-
-  // If no userId provided and is staff, show system records (today or all)
-  if (!userId && isStaff) {
-    const limit = options?.limit ? Math.min(options.limit, MAX_ROWS) : MAX_ROWS;
-
-    const allData: Record<string, unknown>[] = [];
-    for (let offset = 0; offset < limit; offset += PAGE_SIZE) {
-      const batchSize = Math.min(PAGE_SIZE, limit - offset);
-      const query = staffHistoryQuery(supabase, options);
-      const { data: pageData, error } = await (limit <= PAGE_SIZE
-        ? query.limit(limit)
-        : query.range(offset, offset + batchSize - 1));
-
-      if (error) throw error;
-      const batch = (pageData || []) as Record<string, unknown>[];
-      allData.push(...batch);
-      if (batch.length < batchSize) break;
-    }
-
-    return normalizeHistory(allData);
-  }
-
-  // Otherwise show specific user's history (defaulting to current user)
-  const targetId = userId || me.user.id;
-
-  if (targetId !== me.user.id && !isStaff) {
-    throw new Error("Forbidden");
-  }
-
-  if (options?.limit) {
-    const { data, error } = await supabase
+  const records: AttendanceRecord[] = [];
+  while (records.length < MY_ATTENDANCE_LIMIT) {
+    const { data, error } = await me.supabase
       .from("attendance")
-      .select("id, check_in_at, check_out_at, user_id, notes, profiles(full_name, student_id)")
-      .eq("user_id", targetId)
+      .select("id, check_in_at, check_out_at, user_id, notes")
+      .eq("user_id", me.user.id)
       .order("check_in_at", { ascending: false })
       .order("id", { ascending: false })
-      .limit(options.limit);
-
+      .range(records.length, records.length + MY_ATTENDANCE_BATCH - 1);
     if (error) throw error;
-    return (data || []).map(record => ({
-      ...record,
-      profiles: Array.isArray(record.profiles) ? record.profiles[0] : record.profiles
-    })) as unknown as AttendanceRecord[];
+    records.push(...data);
+    if (data.length < MY_ATTENDANCE_BATCH) break;
   }
-
-  const allUserRecords: Record<string, unknown>[] = [];
-  for (let offset = 0; offset < MAX_ROWS; offset += PAGE_SIZE) {
-    const { data: pageData, error } = await supabase
-      .from("attendance")
-      .select("id, check_in_at, check_out_at, user_id, notes, profiles(full_name, student_id)")
-      .eq("user_id", targetId)
-      .order("check_in_at", { ascending: false })
-      .order("id", { ascending: false })
-      .range(offset, offset + PAGE_SIZE - 1);
-
-    if (error) throw error;
-    const batch = (pageData || []) as Record<string, unknown>[];
-    allUserRecords.push(...batch);
-    if (batch.length < PAGE_SIZE) break;
-  }
-
-  return allUserRecords.map(record => ({
-    ...record,
-    profiles: Array.isArray(record.profiles) ? record.profiles[0] : record.profiles
-  })) as unknown as AttendanceRecord[];
+  return records;
 }
-
-
-
-

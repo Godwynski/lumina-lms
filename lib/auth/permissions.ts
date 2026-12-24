@@ -1,5 +1,3 @@
-import type { ComponentType } from "react";
-
 export type Role = "patron" | "library_staff" | "librarian" | "super_admin" | null;
 
 export interface Profile {
@@ -23,65 +21,25 @@ export const ROLE_RANKS: Record<Exclude<Role, null>, number> = {
   super_admin: 4,
 };
 
-export type NavItem = {
-  href: string;
-  label: string;
-  icon?: ComponentType<{ className?: string }>;
+/** A Librarian or Super Admin. */
+export const isManager = (role?: string | null) => role === "super_admin" || role === "librarian";
+
+/** The lowest role that may use something, and the permission a Student Assistant also needs for it. */
+export type AccessRule = {
   minRole?: Exclude<Role, null>;
-  exactRoles?: Exclude<Role, null>[];
-  excludeRoles?: Exclude<Role, null>[];
-  permissionKey?: "manage_circulation" | "manage_attendance" | "view_admin_dashboard" | "manage_inventory";
+  permissionKey?: keyof NonNullable<Profile["permissions"]>;
 };
 
-export function hasPermission(
-  userRole: Role,
-  item: NavItem,
-  profile?: Profile | null
-): boolean {
-  const { minRole, exactRoles, permissionKey, excludeRoles } = item;
-  const isDeactivatedSA = userRole === "library_staff" && profile?.status?.toUpperCase() !== "ACTIVE";
-
-  if (excludeRoles && userRole && excludeRoles.includes(userRole)) {
-    return false;
-  }
-
-  // 1. Exact role match (highest priority)
-  if (exactRoles && exactRoles.length > 0) {
-    if (userRole && exactRoles.includes(userRole)) return true;
-    // If exactRoles is specified and no match, and no minRole fallback, deny access
-    if (!minRole) return false;
-  }
-
-  // 2. Minimum rank check
-  if (!userRole) return false;
-  const roleRank = ROLE_RANKS[userRole];
-  const minRank = minRole ? ROLE_RANKS[minRole] : 0;
-
-  if (roleRank < minRank) return false;
-
-  // 3. Specific permission requirement for staff/admin tools
-  if (permissionKey) {
-    if (userRole === "super_admin" || userRole === "librarian") return true;
-    const permissions = profile?.permissions;
-    if (!permissions || !permissions[permissionKey as keyof typeof permissions]) {
-      return false;
-    }
-  }
-
-  // 4. Deactivation check
-  if (isDeactivatedSA && (minRole !== "patron" || permissionKey)) {
-    return false;
-  }
-
-  return true;
+export function hasPermission(role: Role, { minRole, permissionKey }: AccessRule, profile?: Profile | null): boolean {
+  if (!role || (minRole && ROLE_RANKS[role] < ROLE_RANKS[minRole])) return false;
+  if (isManager(role)) return true;
+  if (permissionKey && !profile?.permissions?.[permissionKey]) return false;
+  // A deactivated Student Assistant keeps only what every patron has.
+  return role !== "library_staff" || isStaff(role, profile) || (minRole === "patron" && !permissionKey);
 }
 
 export function isStaff(role: Role, profile?: Profile | null): boolean {
-  return (
-    role === "super_admin" ||
-    role === "librarian" ||
-    (role === "library_staff" && profile?.status?.toUpperCase() === "ACTIVE")
-  );
+  return isManager(role) || (role === "library_staff" && profile?.status?.toUpperCase() === "ACTIVE");
 }
 
 // Only ACTIVE accounts may use the app. The schema also allows PENDING, INACTIVE, SUSPENDED,

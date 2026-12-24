@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { QRPrinterModal } from "@/components/qr-printer-modal";
-import { getLabelsByAccession, getLabelsForSelection } from "@/lib/actions/catalog";
+import { getLabelsForCopies, getLabelsForSelection } from "@/lib/actions/catalog";
 
 type Selection = Extract<Awaited<ReturnType<typeof getLabelsForSelection>>, { success: true }>;
 type Preview = { labels: Selection["labels"]; missing?: Selection["missing"] };
@@ -23,8 +23,8 @@ export function PrintLabelsByAccession({ range, onFindBook }: { range?: LabelRan
     setPreview(null);
     setError("");
     try {
-      const result = importedIds && range
-        ? { ...await getLabelsByAccession(range.first, range.last, importedIds), missing: undefined }
+      const result = importedIds
+        ? { ...await getLabelsForCopies(importedIds), missing: undefined }
         : await getLabelsForSelection(selection);
       if (result.success) setPreview(result);
       else setError(result.error);

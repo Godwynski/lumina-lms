@@ -1,5 +1,5 @@
 import { after } from 'next/server';
-import { revalidateTag } from 'next/cache';
+import { refreshCatalog } from '@/lib/catalog-cache';
 import { createHmac } from 'node:crypto';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { processCatalogImportChunk } from '@/lib/catalog-import-worker';
@@ -16,7 +16,7 @@ export function scheduleCatalogImport(continuation = false) {
     try {
       const client = createAdminClient();
       const { processed } = await processCatalogImportChunk(client);
-      if (processed || continuation) for (const tag of ['catalog', 'books', 'public-books']) revalidateTag(tag, { expire: 0 });
+      if (processed || continuation) refreshCatalog();
       // Browser polling can wake a job, but must not spawn idle continuation chains.
       if (!processed && !continuation) return;
       const { count, error: activeError } = await client.from('catalog_import_items').select('id', { count: 'exact', head: true }).eq('status', 'processing').gt('lease_until', new Date().toISOString());

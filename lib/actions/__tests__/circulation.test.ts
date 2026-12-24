@@ -63,7 +63,6 @@ function makeStaffContext(
     role,
     isStaff: role !== 'patron',
     isAdmin: role === 'super_admin',
-    isDeactivatedSA,
     hasPermission: (perm: string) => {
       if (role === 'super_admin' || role === 'librarian') return true;
       return perm === 'manage_circulation' ? hasCirculationPerm : false;
@@ -119,7 +118,7 @@ describe('circulation server actions', () => {
       const res = await checkoutBook({ condition: GOOD_CONDITION, studentCardQr: 'LIB-001', bookQr: 'BK-001' });
       expect(res).toEqual({
         success: false,
-        error: 'Access denied: Staff account is currently deactivated.',
+        error: 'This account is not active. Please contact the library.',
       });
     });
 
@@ -391,8 +390,7 @@ describe('circulation server actions', () => {
 
     it('commits checkout, checks eligibility, logs audit, notifies student, and revalidates paths/tags', async () => {
       const futureDue = new Date(Date.now() + 5 * 86_400_000).toISOString();
-      supaMock.setTableResponse('library_cards', { user_id: 'student-1' });
-      supaMock.setTableResponse('profiles', { status: 'ACTIVE', full_name: 'Maria Clara' });
+      supaMock.setTableResponse('library_cards', { user_id: 'student-1', profiles: { status: 'ACTIVE' } });
       supaMock.setTableResponse('borrowing_records', [
         {
           id: 'b-active-clean',
@@ -455,13 +453,11 @@ describe('circulation server actions', () => {
         })
       );
       expect(mockRevalidatePath).toHaveBeenCalledWith('/circulation', 'page');
-      expect(mockRevalidateTag).toHaveBeenCalledWith('catalog', 'max');
-      expect(mockRevalidateTag).toHaveBeenCalledWith('public-books', 'max');
+      expect(mockRevalidateTag).toHaveBeenCalledWith('public-books', { expire: 0 });
     });
 
     it('blocks checkout when student account is inactive or has overdue books', async () => {
-      supaMock.setTableResponse('library_cards', { user_id: 'student-1' });
-      supaMock.setTableResponse('profiles', { status: 'SUSPENDED', full_name: 'Maria Clara' });
+      supaMock.setTableResponse('library_cards', { user_id: 'student-1', profiles: { status: 'SUSPENDED' } });
 
       const inactiveRes = await checkoutBook({ condition: GOOD_CONDITION,
         studentCardQr: 'LIB-1001',
@@ -474,7 +470,7 @@ describe('circulation server actions', () => {
       expect(adminMock.rpc).not.toHaveBeenCalled();
 
       const pastDue = new Date(Date.now() - 2 * 86_400_000).toISOString();
-      supaMock.setTableResponse('profiles', { status: 'ACTIVE', full_name: 'Maria Clara' });
+      supaMock.setTableResponse('library_cards', { user_id: 'student-1', profiles: { status: 'ACTIVE' } });
       supaMock.setTableResponse('borrowing_records', [
         {
           id: 'b-1',
@@ -505,9 +501,19 @@ describe('circulation server actions', () => {
       expect(adminMock.rpc).not.toHaveBeenCalled();
     });
 
+    it('saves nothing when the card or the borrowing history cannot be read', async () => {
+      const input = { condition: GOOD_CONDITION, studentCardQr: 'LIB-1001', bookQr: 'COPY-001' };
+      supaMock.setTableResponse('library_cards', null, { message: 'connection lost' });
+      expect((await checkoutBook(input)).success).toBe(false);
+
+      supaMock.setTableResponse('library_cards', { user_id: 'student-1', profiles: { status: 'ACTIVE' } });
+      supaMock.setTableResponse('borrowing_records', null, { message: 'connection lost' });
+      expect(await checkoutBook(input)).toEqual({ success: false, error: 'Failed to verify borrowing history.' });
+      expect(adminMock.rpc).not.toHaveBeenCalled();
+    });
+
     it('counts an unreturned LOST borrow as overdue, but not one already returned', async () => {
-      supaMock.setTableResponse('library_cards', { user_id: 'student-1' });
-      supaMock.setTableResponse('profiles', { status: 'ACTIVE', full_name: 'Maria Clara' });
+      supaMock.setTableResponse('library_cards', { user_id: 'student-1', profiles: { status: 'ACTIVE' } });
       const future = new Date(Date.now() + 5 * 86_400_000).toISOString();
       supaMock.setTableResponse('borrowing_records', [
         { id: 'b-1', status: 'LOST', due_date: future, returned_at: null, fine_amount: null, fine_settled_at: null },
@@ -657,8 +663,7 @@ describe('circulation server actions', () => {
 
     it('blocks checkout for past-due ACTIVE and receivable fines when no overrideReason is provided', async () => {
       const twoDaysAgo = new Date(Date.now() - 2 * 86_400_000).toISOString();
-      supaMock.setTableResponse('library_cards', { user_id: 'student-1' });
-      supaMock.setTableResponse('profiles', { status: 'ACTIVE', full_name: 'Maria Clara' });
+      supaMock.setTableResponse('library_cards', { user_id: 'student-1', profiles: { status: 'ACTIVE' } });
       supaMock.setTableResponse('system_settings', { value: '5' });
 
       // Past-due ACTIVE + unsettled receivable
@@ -708,8 +713,7 @@ describe('circulation server actions', () => {
 
     it('enforces overrideReason validation, role permissions, and writes checkout_override audit row', async () => {
       const twoDaysAgo = new Date(Date.now() - 2 * 86_400_000).toISOString();
-      supaMock.setTableResponse('library_cards', { user_id: 'student-1' });
-      supaMock.setTableResponse('profiles', { status: 'ACTIVE', full_name: 'Maria Clara' });
+      supaMock.setTableResponse('library_cards', { user_id: 'student-1', profiles: { status: 'ACTIVE' } });
       supaMock.setTableResponse('system_settings', { value: '5' });
       supaMock.setTableResponse('borrowing_records', [
         {
@@ -951,8 +955,7 @@ describe('circulation server actions', () => {
       );
       expect(mockRevalidatePath).toHaveBeenCalledWith('/circulation', 'page');
       expect(mockRevalidatePath).toHaveBeenCalledWith('/history');
-      expect(mockRevalidateTag).toHaveBeenCalledWith('catalog', 'max');
-      expect(mockRevalidateTag).toHaveBeenCalledWith('public-books', 'max');
+      expect(mockRevalidateTag).toHaveBeenCalledWith('public-books', { expire: 0 });
     });
 
     it('passes settleFine and PAID resolution atomically to process_qr_return', async () => {
@@ -1077,6 +1080,21 @@ describe('circulation server actions', () => {
       expect(adminMock.rpc).toHaveBeenCalledWith('process_qr_return', expect.objectContaining({ p_settle_fine: false }));
     });
 
+    it('does not send the borrow notice again on a replayed checkout', async () => {
+      supaMock.setTableResponse('library_cards', { user_id: 'student-1', profiles: { status: 'ACTIVE' } });
+      supaMock.setTableResponse('borrowing_records', []);
+      const saved = { ok: true, borrowing_id: 'borrow-9', book_title: 'Refactoring', due_date: '2026-12-30T00:00:00Z' };
+      const checkout = () => checkoutBook({ condition: GOOD_CONDITION, studentCardQr: 'LIB-1', bookQr: 'COPY-9', idempotencyKey: 'key-9' });
+
+      adminMock.setRpcResponse(saved, null, 'process_qr_checkout');
+      expect((await checkout()).success).toBe(true);
+      expect(mockSendNotification).toHaveBeenCalledTimes(1);
+
+      adminMock.setRpcResponse({ ...saved, idempotent: true }, null, 'process_qr_checkout');
+      expect((await checkout()).success).toBe(true);
+      expect(mockSendNotification).toHaveBeenCalledTimes(1);
+    });
+
     it('does not notify or revalidate on an idempotent replayed return', async () => {
       supaMock.setTableResponse('book_copies', { id: 'copy-2', book_id: 'book-2' });
       supaMock.setTableResponse('borrowing_records', { user_id: 'next-borrower' });
@@ -1199,8 +1217,7 @@ describe('circulation server actions', () => {
     };
 
     beforeEach(() => {
-      supaMock.setTableResponse('library_cards', { user_id: 'student-1' });
-      supaMock.setTableResponse('profiles', { status: 'ACTIVE', full_name: 'Maria Clara' });
+      supaMock.setTableResponse('library_cards', { user_id: 'student-1', profiles: { status: 'ACTIVE' } });
       supaMock.setTableResponse('borrowing_records', []);
     });
 
