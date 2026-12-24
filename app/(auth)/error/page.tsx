@@ -99,7 +99,7 @@ async function ErrorBody({
                     key={format}
                     className="flex items-center gap-3 p-3 rounded-xl bg-muted/40 border border-border/60"
                   >
-                    <div className="hidden min-[360px]:flex shrink-0 w-8 h-8 rounded-lg bg-background items-center justify-center border border-border/60">
+                    <div className="hidden min-[22.5rem]:flex shrink-0 w-8 h-8 rounded-lg bg-background items-center justify-center border border-border/60">
                       <LogIn className="w-4 h-4 text-muted-foreground" />
                     </div>
                     {/* The whole address must stay readable: it may wrap, preferably before the "@". */}

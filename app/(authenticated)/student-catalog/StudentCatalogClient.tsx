@@ -60,7 +60,7 @@ const byBook = (rows: ReservationRow[]) => new Map<string, ReservationInfo>(rows
   return book ? [[book.id, { status: row.status, queuePosition: row.queue_position, holdExpiresAt: row.hold_expires_at }]] : [];
 }));
 
-const filterLabel = "block text-[11px] font-black uppercase tracking-widest text-muted-foreground";
+const filterLabel = "block text-[0.6875rem] font-black uppercase tracking-widest text-muted-foreground";
 
 export function StudentCatalogClient({ 
   booksPromise, 
@@ -175,13 +175,13 @@ export function StudentCatalogClient({
                     <span>Filters &amp; Sort</span>
                   </span>
                   {activeFilterCount > 0 && (
-                    <Badge className="ml-2 h-5 min-w-5 px-1.5 rounded-full text-[11px] bg-primary text-primary-foreground">
+                    <Badge className="ml-2 h-5 min-w-5 px-1.5 rounded-full text-[0.6875rem] bg-primary text-primary-foreground">
                       {activeFilterCount}
                     </Badge>
                   )}
                 </Button>
               </SheetTrigger>
-              <SheetContent side="right" responsiveBottom className="p-0 overflow-hidden flex flex-col">
+              <SheetContent side="right" responsiveBottom className="p-0 overflow-hidden flex flex-col [@media(max-height:20rem)]:overflow-y-auto">
                 <div className="p-5 pb-4 border-b border-border/10">
                   <SheetTitle className="text-lg font-bold">Catalog Filters</SheetTitle>
                   <SheetDescription className="text-xs text-muted-foreground">
@@ -189,7 +189,7 @@ export function StudentCatalogClient({
                   </SheetDescription>
                 </div>
 
-                <div className="p-5 space-y-6 flex-1 overflow-y-auto">
+                <div className="p-5 space-y-6 flex-1 overflow-y-auto [@media(max-height:20rem)]:flex-none [@media(max-height:20rem)]:overflow-visible">
                   <div className="space-y-2.5">
                     <span className={filterLabel}>Availability</span>
                     <Button

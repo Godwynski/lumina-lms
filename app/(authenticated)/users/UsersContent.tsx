@@ -157,14 +157,14 @@ export function UsersContent({ users: initialUsers, count, currentRole, initialT
                   )}
                 </Button>
               </SheetTrigger>
-              <SheetContent side="right" responsiveBottom className="sm:max-w-[400px] p-0 overflow-hidden flex flex-col">
+              <SheetContent side="right" responsiveBottom className="sm:max-w-[400px] p-0 overflow-hidden flex flex-col [@media(max-height:20rem)]:overflow-y-auto">
                 <SheetHeader className="p-5 pb-3 border-b border-border/10">
                   <SheetTitle>Filter Users</SheetTitle>
                   <SheetDescription>
                     Filter the user directory by role, pending review, or archive status.
                   </SheetDescription>
                 </SheetHeader>
-                <div className="grid gap-2 p-5 overflow-y-auto">
+                <div className="grid gap-2 p-5 overflow-y-auto [@media(max-height:20rem)]:shrink-0 [@media(max-height:20rem)]:overflow-visible">
                   {visibleTabs.map((tab) => (
                     <Button
                       key={tab}

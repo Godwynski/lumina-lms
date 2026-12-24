@@ -470,11 +470,11 @@ describe("Report workspace layout", () => {
     await refreshPreview();
     const setup = container.querySelector('[data-pane="setup"]');
     const preview = container.querySelector('[data-pane="preview"]');
-    expect(setup).toHaveClass("max-xl:hidden", "max-[359px]:px-3");
+    expect(setup).toHaveClass("max-xl:hidden", "max-[22.4375rem]:px-3");
     expect(preview).not.toHaveClass("max-xl:hidden");
     // Settings nest inside the setup pane, so each box gives up side room on the narrowest phones.
-    expect(setup?.querySelector('[aria-label="Selected section settings"]')).toHaveClass("max-[379px]:px-2");
-    expect(findButtonByText(container, "Download Excel")).toHaveClass("max-[379px]:px-2");
+    expect(setup?.querySelector('[aria-label="Selected section settings"]')).toHaveClass("max-[23.6875rem]:px-2");
+    expect(findButtonByText(container, "Download Excel")).toHaveClass("max-[23.6875rem]:px-2");
     // A long title wraps beside "Change report"; the export bar is pinned only where the report still shows above it.
     expect(findButtonByText(container, "Change report")).toHaveClass("shrink-0");
     expect(container.querySelector('[aria-label="Report export"]')).toHaveClass("[@media(min-height:37.5rem)]:max-xl:sticky");

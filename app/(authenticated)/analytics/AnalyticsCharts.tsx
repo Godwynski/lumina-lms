@@ -43,11 +43,11 @@ const CustomTooltip = ({ active, payload, label }: CustomTooltipProps) => {
   if (active && payload && payload.length) {
     return (
       <div className="bg-background/95 backdrop-blur-md border border-border/50 p-3 shadow-2xl rounded-lg">
-        <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground mb-1">{label}</p>
+        <p className="text-[0.6875rem] font-bold uppercase tracking-widest text-muted-foreground mb-1">{label}</p>
         <div className="flex items-center gap-2">
           <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: payload[0].stroke }} />
           <p className="text-sm font-black tracking-tight text-foreground">
-            {payload[0].value} <span className="text-[11px] font-bold text-muted-foreground">units</span>
+            {payload[0].value} <span className="text-[0.6875rem] font-bold text-muted-foreground">units</span>
           </p>
         </div>
       </div>
@@ -265,11 +265,11 @@ const CustomBarTooltip = ({ active, payload, label }: CustomBarTooltipProps) => 
   if (active && payload && payload.length) {
     return (
       <div className="bg-background/95 backdrop-blur-md border border-border/50 p-3 shadow-2xl rounded-lg">
-        <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground mb-1">{label}</p>
+        <p className="text-[0.6875rem] font-bold uppercase tracking-widest text-muted-foreground mb-1">{label}</p>
         <div className="flex items-center gap-2">
           <div className="w-1.5 h-1.5 rounded-full bg-primary" />
           <p className="text-sm font-black tracking-tight text-foreground">
-            {payload[0].value} <span className="text-[11px] font-bold text-muted-foreground">visits</span>
+            {payload[0].value} <span className="text-[0.6875rem] font-bold text-muted-foreground">visits</span>
           </p>
         </div>
       </div>

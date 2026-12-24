@@ -232,7 +232,7 @@ export function OnboardingForm({ initialData, activeAccount = false }: Onboardin
               ) : (
                 <>
                   {activeAccount ? "Save and Continue" : "Submit for Approval"}
-                  <ArrowRight className="ml-2 max-[299px]:ml-0 w-5 h-5 group-hover:translate-x-1 transition-transform" />
+                  <ArrowRight className="ml-2 max-[18.6875rem]:ml-0 w-5 h-5 group-hover:translate-x-1 transition-transform" />
                 </>
               )}
             </Button>

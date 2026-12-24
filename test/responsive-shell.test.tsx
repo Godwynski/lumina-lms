@@ -18,7 +18,7 @@ import { FineSettlementDialog } from '@/components/common/FineSettlementDialog';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
+import { StatusBadge } from '@/components/common/StatusBadge';
 import { ToolbarSearchField } from '@/components/common/ToolbarSearchField';
 import CatalogLoading from '@/app/(authenticated)/student-catalog/loading';
 
@@ -34,7 +34,7 @@ function setWidth(width: number) {
     writable: true,
     configurable: true,
     value: (query: string) => ({
-      matches: width <= Number(/max-width: (\d+)/.exec(query)?.[1] ?? -1),
+      matches: width <= Number(/max-width: ([\d.]+)rem/.exec(query)?.[1] ?? -1) * 16,
       media: query,
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
@@ -67,7 +67,7 @@ async function cssFor(classes: string) {
 describe('touch: variant', () => {
   it('covers phone width and any finger-driven screen, such as a tablet', async () => {
     expect(await cssFor('touch:min-h-11')).toEqual([
-      ['(max-width: 639.98px), (pointer: coarse)', 'min-height: 2.75rem'],
+      ['(max-width: 39.998rem), (pointer: coarse)', 'min-height: 2.75rem'],
     ]);
   });
 
@@ -314,7 +314,7 @@ describe('shared pieces', () => {
     ]).process('@tailwind utilities', { from: undefined });
     // One column first, then three, but only inside both the window rule and the page-width rule.
     expect(css.replace(/\s+/g, ' ')).toMatch(
-      /repeat\(1, .*@media \(min-width: 1024px\) ?\{ ?@container ?\(min-width:42rem\) ?\{[^{]*\{ ?grid-template-columns: repeat\(3, /,
+      /repeat\(1, .*@media \(min-width: 64rem\) ?\{ ?@container ?\(min-width:42rem\) ?\{[^{]*\{ ?grid-template-columns: repeat\(3, /,
     );
   });
 
@@ -332,21 +332,30 @@ describe('shared pieces', () => {
     expect(hidden).toEqual(['input[type="search"]::-webkit-search-decoration', 'input[type="search"]::-webkit-search-cancel-button']);
   });
 
-  it('lets button labels wrap and text boxes grow only where very large text fills a small phone', async () => {
-    const { container } = await renderClient(<><Button size="sm">Reset student accounts</Button><Textarea /></>);
-    const button = container.querySelector('button')!;
-    const classes = button.className.split(/\s+/).filter((name) => /^(h-|whitespace-)|max-width:14\.5rem/.test(name)).join(' ');
-    // The browser reads "rem" here as its own text size: 232px at normal text, 348px at 150%.
-    const { css } = await postcss([
-      tailwindcss({ ...tailwindConfig, content: [{ raw: `<i class="${classes}"></i>` }] }),
-    ]).process('@tailwind utilities', { from: undefined });
-    const large = css.replace(/\s+/g, ' ').match(/@media ?\(max-width:14\.5rem\) ?\{(?:[^{}]*\{[^{}]*\})+ ?\}/g)!.join(' ');
-    expect(large).toContain('height: auto');
-    expect(large).toContain('white-space: normal');
-    // These come last, so they win over the button's fixed height.
-    expect(css.lastIndexOf('height: auto')).toBeGreaterThan(css.search(/height: 2\.?\d*rem/));
-    expect(button).toHaveClass('whitespace-nowrap');
-    expect(container.querySelector('textarea')).toHaveClass('min-h-16', '[@media(max-width:14.5rem)]:min-h-44');
+  it('gives larger browser text the layout of a narrower window, and leaves normal text where it was', async () => {
+    // In a media query a browser reads "rem" as its text-size setting, so 24px text on a 1366px laptop
+    // counts as 57rem and gets the tablet layout. At the normal 16px these are Tailwind's usual widths.
+    const widths = { sm: 640, md: 768, lg: 1024, xl: 1280, '2xl': 1536 };
+    for (const [name, px] of Object.entries(widths)) {
+      expect(await cssFor(`${name}:p-1`)).toEqual([[`(min-width: ${px / 16}rem)`, 'padding: 0.25rem']]);
+    }
+  });
+
+  it('sizes small labels in the unit that follows the browser text size', async () => {
+    const { container } = await renderClient(<StatusBadge status="ACTIVE" />);
+    const badge = container.querySelector('span')!;
+    const size = badge.className.split(/\s+/).find((name) => name.startsWith('text-['))!;
+    expect(await cssFor(size)).toEqual([['', 'font-size: 0.6875rem']]); // 11px at normal text
+  });
+
+  it('lets large text grow only as far as a small phone has room for', () => {
+    const sizes: string[] = [];
+    postcss.parse(globalStyles).walkRules('html', (rule) => rule.walkDecls('font-size', (decl) => { sizes.push(decl.value); }));
+    expect(sizes).toEqual(['min(100%, 6.7vw)']);
+    const shown = (setting: number, width: number) => Math.min(setting, width * 0.067);
+    for (const width of [240, 280, 320, 360, 1366]) expect(shown(16, width)).toBe(16);
+    for (const width of [360, 390, 1024]) expect(shown(24, width)).toBe(24);
+    expect(shown(24, 320)).toBeCloseTo(21.4, 1);
   });
 
   it('gives date fields the room Chrome keeps empty before the calendar icon', () => {
@@ -355,6 +364,16 @@ describe('shared pieces', () => {
       rule.walkDecls('margin-inline-start', (declaration) => { margins.push(declaration.value); });
     });
     expect(margins).toEqual(['0']);
+    // On a small phone with very large text the icon is pinned to the edge, so the box never cuts it off.
+    const pinned: string[] = [];
+    postcss.parse(globalStyles).walkAtRules('media', (media) => {
+      if (media.params === '(max-width: 15rem)') media.walkDecls((decl) => { pinned.push(`${(decl.parent as Rule).selector} { ${String(decl)} }`); });
+    });
+    expect(pinned).toEqual([
+      'input[type="date"] { position: relative }',
+      'input[type="date"]::-webkit-calendar-picker-indicator { position: absolute }',
+      'input[type="date"]::-webkit-calendar-picker-indicator { inset-inline-end: 0.5rem }',
+    ]);
   });
 
   it.each([
@@ -371,10 +390,10 @@ describe('shared pieces', () => {
 
   it.each<[ButtonProps['size']]>([['default'], ['sm'], ['lg']])('gives a %s button label the padding room on a folded 280px phone', async (size) => {
     const { container } = await renderClient(<Button size={size}>Download 2 rows not imported</Button>);
-    expect(container.querySelector('button')).toHaveClass('max-[299px]:px-2');
-    expect(await cssFor('px-4 max-[299px]:px-2')).toEqual([
+    expect(container.querySelector('button')).toHaveClass('max-[18.6875rem]:px-2');
+    expect(await cssFor('px-4 max-[18.6875rem]:px-2')).toEqual([
       ['', 'padding-left: 1rem;padding-right: 1rem'],
-      ['(max-width: 299px)', 'padding-left: 0.5rem;padding-right: 0.5rem'],
+      ['(max-width: 18.6875rem)', 'padding-left: 0.5rem;padding-right: 0.5rem'],
     ]);
   });
 
@@ -383,7 +402,7 @@ describe('shared pieces', () => {
     await renderClient(<ImageCropper image="data:image/png;base64,AA==" onCancel={onCancel} onCropComplete={vi.fn()} />);
     const buttons = [...document.querySelectorAll('[data-slot="dialog-footer"] button')];
     expect(buttons.map((item) => item.textContent)).toEqual(['Cancel', 'Save Changes']);
-    for (const item of buttons) expect(item).toHaveClass('flex-auto', 'max-[299px]:tracking-normal');
+    for (const item of buttons) expect(item).toHaveClass('flex-auto', 'max-[18.6875rem]:tracking-normal');
     await clickElement(buttons[0]);
     expect(onCancel).toHaveBeenCalledTimes(1);
   });

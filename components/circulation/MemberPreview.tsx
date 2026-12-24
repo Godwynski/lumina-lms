@@ -43,12 +43,12 @@ export function MemberPreview({ student, overrideReason }: MemberPreviewProps) {
         <div className="flex-1 min-w-0 basis-32">
           <div className="flex flex-wrap items-center gap-2">
             <p className="min-w-0 max-w-full text-xs font-bold [overflow-wrap:anywhere]">{student.fullName}</p>
-            <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[11px] font-bold uppercase tracking-wider">
+            <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[0.6875rem] font-bold uppercase tracking-wider">
               {student.status}
             </span>
             {blocked && (
               <span
-                className={`px-2 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider ${
+                className={`px-2 py-0.5 rounded-full text-[0.6875rem] font-bold uppercase tracking-wider ${
                   isOverridden
                     ? 'bg-amber-500/15 text-amber-700'
                     : 'bg-destructive/15 text-destructive'
@@ -58,7 +58,7 @@ export function MemberPreview({ student, overrideReason }: MemberPreviewProps) {
               </span>
             )}
           </div>
-          <p className="text-[11px] text-muted-foreground flex items-center gap-1.5 mt-0.5">
+          <p className="text-[0.6875rem] text-muted-foreground flex items-center gap-1.5 mt-0.5">
             <Bookmark className="h-3 w-3" />
             {student.studentId}
           </p>

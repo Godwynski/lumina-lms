@@ -49,7 +49,7 @@ export function AttendanceTable({
         cell: (record) => (
           <div className="flex items-center gap-3">
             <Avatar aria-hidden="true" className="h-8 w-8">
-              <AvatarFallback className="bg-muted text-muted-foreground text-[11px] font-bold">
+              <AvatarFallback className="bg-muted text-muted-foreground text-[0.6875rem] font-bold">
                 {(record.profiles?.full_name || "Student").charAt(0)}
               </AvatarFallback>
             </Avatar>
@@ -162,7 +162,7 @@ export function AttendanceTable({
 
 function NoLogOutBadge() {
   return (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap text-amber-800 font-bold uppercase tracking-wider text-[11px] bg-amber-500/15 px-2 py-0.5 rounded-full border border-amber-500/30">
+    <span className="inline-flex items-center gap-1 whitespace-nowrap text-amber-800 font-bold uppercase tracking-wider text-[0.6875rem] bg-amber-500/15 px-2 py-0.5 rounded-full border border-amber-500/30">
       No Log Out
     </span>
   );
@@ -170,7 +170,7 @@ function NoLogOutBadge() {
 
 function StillInLibraryBadge() {
   return (
-    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-emerald-700 font-bold uppercase tracking-wider text-[11px] bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-emerald-700 font-bold uppercase tracking-wider text-[0.6875rem] bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
       <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
       Still in library
     </span>

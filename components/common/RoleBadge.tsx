@@ -33,7 +33,7 @@ export function RoleBadge({ role, className }: RoleBadgeProps) {
   const displayName = ROLE_LABELS[normalized] || role;
   
   return (
-    <span className={cn("text-[11px] uppercase tracking-tight", roleStyles[normalized] || "text-muted-foreground", className)}>
+    <span className={cn("text-[0.6875rem] uppercase tracking-tight", roleStyles[normalized] || "text-muted-foreground", className)}>
       {displayName}
     </span>
   );

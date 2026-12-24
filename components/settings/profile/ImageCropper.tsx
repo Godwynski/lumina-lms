@@ -101,8 +101,8 @@ export function ImageCropper({ image, onCropComplete, onCancel }: ImageCropperPr
           </div>
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-black uppercase tracking-widest text-muted-foreground">Zoom Level</span>
-              <span className="text-[11px] font-bold text-primary">{Math.round(zoom * 100)}%</span>
+              <span className="text-[0.6875rem] font-black uppercase tracking-widest text-muted-foreground">Zoom Level</span>
+              <span className="text-[0.6875rem] font-bold text-primary">{Math.round(zoom * 100)}%</span>
             </div>
             <Slider
               value={[zoom]}
@@ -120,14 +120,14 @@ export function ImageCropper({ image, onCropComplete, onCancel }: ImageCropperPr
             <Button 
               variant="outline" 
               onClick={onCancel}
-              className="flex-auto rounded-2xl font-bold uppercase tracking-widest max-[299px]:tracking-normal text-[11px] border-border/40"
+              className="flex-auto rounded-2xl font-bold uppercase tracking-widest max-[18.6875rem]:tracking-normal text-[0.6875rem] border-border/40"
             >
               Cancel
             </Button>
             <Button 
               onClick={handleSave}
               disabled={isProcessing}
-              className="flex-auto rounded-2xl font-bold uppercase tracking-widest max-[299px]:tracking-normal text-[11px] shadow-lg shadow-primary/20"
+              className="flex-auto rounded-2xl font-bold uppercase tracking-widest max-[18.6875rem]:tracking-normal text-[0.6875rem] shadow-lg shadow-primary/20"
             >
               {isProcessing ? (
                 <><Loader2 className="h-3 w-3 animate-spin" /> Saving</>

@@ -70,7 +70,7 @@ describe('onboarding form on small screens', () => {
     const { container } = await renderClient(<OnboardingForm />);
     const submit = byText(container, 'button', 'Submit for Approval')!;
     expect(submit).toHaveClass('px-2', 'h-auto', 'min-h-12', 'whitespace-normal');
-    expect(submit.querySelector('svg')).toHaveClass('max-[299px]:ml-0');
+    expect(submit.querySelector('svg')).toHaveClass('max-[18.6875rem]:ml-0');
   });
 
   it('still refuses to submit an empty form', async () => {
@@ -166,7 +166,7 @@ describe('demo access', () => {
     const { container } = await renderClient(<DemoAccess />);
     const buttons = container.querySelectorAll('button');
     expect(buttons).toHaveLength(4);
-    expect(buttons[0].parentElement).toHaveClass('grid-cols-1', 'min-[320px]:grid-cols-2');
+    expect(buttons[0].parentElement).toHaveClass('grid-cols-1', 'min-[20rem]:grid-cols-2');
     await clickElement(buttons[0]);
     await flush();
     expect(mocks.toastError).toHaveBeenCalledWith('Demo is off');
@@ -176,7 +176,7 @@ describe('demo access', () => {
 
   it('posts to the hosted demo with the same layout', async () => {
     const { container } = await renderClient(<DemoAccess demoLoginUrl="https://demo.example/api/demo-login" />);
-    expect(container.querySelector('form')).toHaveClass('grid-cols-1', 'min-[320px]:grid-cols-2');
+    expect(container.querySelector('form')).toHaveClass('grid-cols-1', 'min-[20rem]:grid-cols-2');
   });
 });
 

@@ -74,11 +74,11 @@ export function PersonalDashboard({ card, deskPermissions, borrows, reservations
         <LazyMyCard card={card} />
         {activeVisit && (
           <div className="flex items-center justify-between rounded-xl border border-green-500/20 bg-green-500/[0.03] px-3 py-2.5">
-            <span className="flex items-center gap-3 text-[11px] font-bold uppercase tracking-widest text-green-700">
+            <span className="flex items-center gap-3 text-[0.6875rem] font-bold uppercase tracking-widest text-green-700">
               <span className="h-2 w-2 animate-pulse rounded-full bg-green-500" aria-hidden="true" />
               Currently Timed In
             </span>
-            <span className="text-[11px] font-bold text-green-700">Since {formatDisplayTime(activeVisit.check_in_at)}</span>
+            <span className="text-[0.6875rem] font-bold text-green-700">Since {formatDisplayTime(activeVisit.check_in_at)}</span>
           </div>
         )}
       </Card>

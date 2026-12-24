@@ -89,7 +89,7 @@ describe('circulation desk layout', () => {
     );
     expect(byText(container, 'span', 'QR-1').innerHTML).toBe('QR-<wbr>1');
     const id = byText(container, 'p', 'FAC-DEMO.GALANG');
-    has(id, 'break-words', 'text-base', 'min-[400px]:text-xl');
+    has(id, 'break-words', 'text-base', 'min-[25rem]:text-xl');
     has(id.parentElement!.parentElement, 'h-full');
     // A long name breaks inside its card instead of widening it past the screen.
     has(byText(container, 'p', 'Ben'), '[overflow-wrap:anywhere]');

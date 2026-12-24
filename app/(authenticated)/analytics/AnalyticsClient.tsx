@@ -203,10 +203,10 @@ export function AnalyticsClient({ statsPromise, initialSummaryPromise, initialDa
             <div className="absolute top-4 right-4 text-muted-foreground group-hover:text-primary/60 transition-colors">
               <stat.icon aria-hidden="true" className="size-5 sm:size-6" strokeWidth={2.5} />
             </div>
-            <p className="mb-4 pr-7 text-[11px] font-black uppercase tracking-wider text-muted-foreground sm:tracking-[0.2em]">{stat.label}</p>
+            <p className="mb-4 pr-7 text-[0.6875rem] font-black uppercase tracking-wider text-muted-foreground sm:tracking-[0.2em]">{stat.label}</p>
             <div className="flex flex-col gap-0.5">
               <p className="text-3xl font-black text-foreground tracking-tighter">{stat.value}</p>
-              <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-tight">{stat.desc}</p>
+              <p className="text-[0.6875rem] font-bold text-muted-foreground uppercase tracking-tight">{stat.desc}</p>
             </div>
           </Link>
         ))}
@@ -286,8 +286,8 @@ export function AnalyticsClient({ statsPromise, initialSummaryPromise, initialDa
         {/* Popular List */}
         <div className="lg:col-span-7 bg-muted/5 border border-border/40 rounded-2xl overflow-hidden flex flex-col">
           <div className="p-6 flex items-center justify-between gap-3 border-b border-border/5">
-            <p className="text-[11px] font-black uppercase tracking-wider text-muted-foreground sm:tracking-[0.3em]">High Demand Catalog</p>
-            <span className="text-[11px] font-black text-muted-foreground uppercase tracking-widest">Top Performance</span>
+            <p className="text-[0.6875rem] font-black uppercase tracking-wider text-muted-foreground sm:tracking-[0.3em]">High Demand Catalog</p>
+            <span className="text-[0.6875rem] font-black text-muted-foreground uppercase tracking-widest">Top Performance</span>
           </div>
           
           <div className="flex-1">
@@ -304,7 +304,7 @@ export function AnalyticsClient({ statsPromise, initialSummaryPromise, initialDa
                     className="w-full text-left flex items-center justify-between py-5 px-6 hover:bg-primary/[0.04] transition-colors group focus-visible:-outline-offset-2 focus:bg-primary/[0.04]"
                   >
                     <div className="flex items-center gap-4 flex-1 min-w-0">
-                      <span className="text-[11px] font-black text-muted-foreground w-4 shrink-0 group-hover:text-primary/40 transition-colors">0{i + 1}</span>
+                      <span className="text-[0.6875rem] font-black text-muted-foreground w-4 shrink-0 group-hover:text-primary/40 transition-colors">0{i + 1}</span>
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-bold text-foreground break-words group-hover:text-primary transition-colors">{book.title}</p>
                         {/* Author (and ISBN) tell apart books that share a title. */}
@@ -329,7 +329,7 @@ export function AnalyticsClient({ statsPromise, initialSummaryPromise, initialDa
                   </button>
                 )) : (
                   <div className="flex items-center justify-center py-20">
-                    <p className="text-[11px] uppercase tracking-[0.2em] font-black text-muted-foreground italic">No circulation data recorded</p>
+                    <p className="text-[0.6875rem] uppercase tracking-[0.2em] font-black text-muted-foreground italic">No circulation data recorded</p>
                   </div>
                 )}
               </div>

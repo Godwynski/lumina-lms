@@ -65,8 +65,8 @@ export function ReservationQueuePanel({ queue, onCancelled }: ReservationQueuePa
     <div className="flex h-full flex-col rounded-xl border border-border/40 bg-muted/5">
       <div className="px-3 py-2 border-b border-border/40 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2">
-          <span className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">Queue</span>
-          <Badge variant="secondary" className="h-4 px-1.5 text-[11px] bg-indigo-500/10 text-indigo-500 hover:bg-indigo-500/10 border-none">
+          <span className="text-[0.6875rem] font-bold uppercase tracking-widest text-muted-foreground">Queue</span>
+          <Badge variant="secondary" className="h-4 px-1.5 text-[0.6875rem] bg-indigo-500/10 text-indigo-500 hover:bg-indigo-500/10 border-none">
             {queue.length}
           </Badge>
         </div>
@@ -82,19 +82,19 @@ export function ReservationQueuePanel({ queue, onCancelled }: ReservationQueuePa
                   <AvatarFallback><UserCircle2 size={12} /></AvatarFallback>
                 </Avatar>
                 <div className="min-w-0">
-                  <p className="text-[11px] font-medium truncate leading-tight text-foreground">{r?.full_name ?? 'Unknown'}</p>
-                  <p className="text-[11px] text-muted-foreground">Position {entry.queue_position}</p>
+                  <p className="text-[0.6875rem] font-medium truncate leading-tight text-foreground">{r?.full_name ?? 'Unknown'}</p>
+                  <p className="text-[0.6875rem] text-muted-foreground">Position {entry.queue_position}</p>
                 </div>
               </div>
               <div className="text-right shrink-0">
                 <span className={cn(
-                  "text-[11px] font-bold uppercase tracking-wider",
+                  "text-[0.6875rem] font-bold uppercase tracking-wider",
                   entry.status === 'READY' ? "text-emerald-500" : "text-muted-foreground"
                 )}>
                   {entry.status === 'READY' ? 'Ready' : 'Waiting'}
                 </span>
                 {entry.hold_expires_at && entry.status === 'READY' && (
-                  <p className="mt-0.5 text-[11px] font-medium text-amber-700"><HoldTimeLeft until={entry.hold_expires_at} /></p>
+                  <p className="mt-0.5 text-[0.6875rem] font-medium text-amber-700"><HoldTimeLeft until={entry.hold_expires_at} /></p>
                 )}
                 {onCancelled && (
                   <Button

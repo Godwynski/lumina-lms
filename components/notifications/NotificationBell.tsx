@@ -62,7 +62,7 @@ export function NotificationBell() {
         aria-describedby={undefined}
         className="max-h-[90dvh] w-[calc(100vw-2rem)] sm:max-w-sm p-0 gap-0 overflow-y-auto rounded-2xl border-border/40 shadow-2xl backdrop-blur-md bg-card/95"
       >
-        <div className="pl-5 pr-12 py-4 flex items-center justify-between bg-muted/5">
+        <div className="pl-5 pr-12 py-4 flex flex-wrap items-center justify-between gap-x-3 bg-muted/5">
           <div className="flex flex-col gap-0.5">
             <DialogTitle className="text-sm font-bold text-foreground">Notifications</DialogTitle>
             {unreadCount > 0 && (

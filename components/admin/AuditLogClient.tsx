@@ -106,7 +106,7 @@ export function AuditLogClient() {
                   <SlidersHorizontal aria-hidden="true" />
                   <span>Filters</span>
                   {dialogFilterCount > 0 && (
-                    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-bold text-primary-foreground">{dialogFilterCount}</span>
+                    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[0.6875rem] font-bold text-primary-foreground">{dialogFilterCount}</span>
                   )}
                 </Button>
                 <TableSortSelect value={sort} onChange={changeSort} options={sortOptions} className="shrink-0 max-sm:order-last max-sm:grow xl:hidden" />

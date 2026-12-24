@@ -228,7 +228,7 @@ export default function MyCardContainer({ card }: { card: LibraryCard }) {
           </div>
           <div className="flex flex-col items-center gap-1">
             <p className="font-mono text-base font-black tracking-tighter text-foreground sm:text-lg">{card.cardNumber}</p>
-            <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">Card Number</p>
+            <p className="text-[0.6875rem] font-bold uppercase tracking-widest text-muted-foreground">Card Number</p>
           </div>
         </DialogContent>
       </Dialog>

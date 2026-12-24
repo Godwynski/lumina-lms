@@ -149,7 +149,7 @@ export function ModernInventoryClient({
             </form>
 
             {canManage && (
-              <Button asChild className="app-toolbar-control shrink-0 px-3.5 max-[359px]:px-2.5">
+              <Button asChild className="app-toolbar-control shrink-0 px-3.5 max-[22.4375rem]:px-2.5">
                 <Link href="/inventory/add" aria-label="Add Book">
                   <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
                   <span>Add<span className="hidden sm:inline"> Book</span></span>
@@ -165,11 +165,11 @@ export function ModernInventoryClient({
                 variant="outline"
                 aria-label={activeFilterCount > 0 ? `Filters (${activeFilterCount} active)` : "Filters"}
                 className={cn(
-                  "app-toolbar-control flex-1 touch:min-w-fit justify-center gap-2 border-border/50 bg-background px-3.5 max-[359px]:px-2 md:flex-none",
+                  "app-toolbar-control flex-1 touch:min-w-fit justify-center gap-2 border-border/50 bg-background px-3.5 max-[22.4375rem]:px-2 md:flex-none",
                   activeFilterCount > 0 && "border-primary/30 bg-primary/5 text-primary"
                 )}
               >
-                <SlidersHorizontal className="h-4 w-4 sm:h-3.5 sm:w-3.5 text-muted-foreground shrink-0 max-[299px]:hidden" />
+                <SlidersHorizontal className="h-4 w-4 sm:h-3.5 sm:w-3.5 text-muted-foreground shrink-0 max-[18.6875rem]:hidden" />
                 <span>Filters</span>
                 {activeFilterCount > 0 && (
                   <Badge className="h-5 min-w-5 rounded-full bg-primary px-1.5 text-xs text-primary-foreground">
@@ -178,14 +178,14 @@ export function ModernInventoryClient({
                 )}
               </Button>
             </SheetTrigger>
-            <SheetContent showCloseButton={false} side="right" responsiveBottom className="w-full sm:max-w-md sm:rounded-l-2xl border-l-border/40 bg-background p-0 overflow-hidden flex flex-col">
+            <SheetContent showCloseButton={false} side="right" responsiveBottom className="w-full sm:max-w-md sm:rounded-l-2xl border-l-border/40 bg-background p-0 overflow-hidden flex flex-col [@media(max-height:20rem)]:overflow-y-auto">
               <div className="absolute top-0 right-0 p-3 sm:p-4 z-10">
                 <SheetClose aria-label="Close filters" className="rounded-lg h-8 w-8 touch:h-11 touch:w-11 flex items-center justify-center bg-muted/40 text-muted-foreground hover:bg-muted transition-colors">
                    <X className="h-4 w-4" />
                 </SheetClose>
               </div>
 
-              <div className="p-5 sm:p-8 space-y-6 sm:space-y-8 flex-1 overflow-y-auto [@media(max-height:31.25rem)]:!space-y-4 [@media(max-height:31.25rem)]:!p-4">
+              <div className="p-5 sm:p-8 space-y-6 sm:space-y-8 flex-1 overflow-y-auto [@media(max-height:20rem)]:flex-none [@media(max-height:20rem)]:overflow-visible [@media(max-height:31.25rem)]:!space-y-4 [@media(max-height:31.25rem)]:!p-4">
                 <div className="space-y-1 pr-10">
                   <SheetTitle className="text-xl font-bold tracking-tight text-foreground flex items-center gap-2">
                     Filters

@@ -26,7 +26,7 @@ export function CatalogBookDetails({ book, availability, isAvailabilityLoading, 
       <section aria-label="Book overview" className="rounded-xl border border-border bg-card p-4 sm:p-5">
         <div className="flex min-w-0 items-start gap-4">
           <div className={cn(
-            'relative aspect-[2/3] w-16 max-[299px]:w-12 shrink-0 overflow-hidden rounded-lg border border-border bg-muted',
+            'relative aspect-[2/3] w-16 max-[18.6875rem]:w-12 shrink-0 overflow-hidden rounded-lg border border-border bg-muted',
             fullPage ? 'sm:w-28 lg:w-32' : 'sm:w-24',
           )}>
             <BookCover
@@ -36,7 +36,7 @@ export function CatalogBookDetails({ book, availability, isAvailabilityLoading, 
             />
           </div>
           <div className="min-w-0 flex-1 space-y-1">
-            <h2 className={cn("break-words text-lg font-semibold leading-tight tracking-tight min-[360px]:text-xl sm:text-2xl", fullPage && "lg:text-3xl")}>{book.title}</h2>
+            <h2 className={cn("break-words text-lg font-semibold leading-tight tracking-tight min-[22.5rem]:text-xl sm:text-2xl", fullPage && "lg:text-3xl")}>{book.title}</h2>
             <p className="break-words text-sm text-muted-foreground">{book.author}</p>
             {tags.length > 0 && (
               <div className="flex flex-wrap gap-1.5 pt-2">
@@ -98,7 +98,7 @@ export function CatalogBookDetails({ book, availability, isAvailabilityLoading, 
         </p>
       </section>
 
-      <dl className="grid grid-cols-2 gap-4 border-t border-border pt-4 max-[299px]:grid-cols-1 sm:grid-cols-3">
+      <dl className="grid grid-cols-2 gap-4 border-t border-border pt-4 max-[18.6875rem]:grid-cols-1 sm:grid-cols-3">
         {[
           { label: 'ISBN', value: book.isbn || 'N/A' },
           { label: 'Call number', value: [book.dewey_decimal, book.author_number].filter(Boolean).join(' ') || 'N/A' },

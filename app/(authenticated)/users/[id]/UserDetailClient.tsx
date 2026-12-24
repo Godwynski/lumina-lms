@@ -195,16 +195,16 @@ export function UserDetailClient({
             <div className="w-full space-y-3">
               <div className="px-1 text-center">
                 <p className="text-sm font-bold leading-tight text-foreground">{form.name}</p>
-                <p className="mt-1 break-words text-[11px] text-muted-foreground"><EmailText email={user.email} /></p>
+                <p className="mt-1 break-words text-[0.6875rem] text-muted-foreground"><EmailText email={user.email} /></p>
               </div>
               <div className="space-y-1.5 pt-1">
-                <p className="text-center text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Institutional ID</p>
+                <p className="text-center text-[0.6875rem] font-semibold uppercase tracking-wider text-muted-foreground">Institutional ID</p>
                 <div className="flex items-center justify-center gap-2 rounded-lg border border-border bg-background px-3 py-2 shadow-sm">
                   <Hash className="h-3 w-3 shrink-0 text-muted-foreground/40" />
                   <span className="font-mono text-xs font-bold text-foreground">{user.student_id || "—"}</span>
                 </div>
               </div>
-              <div className="flex items-center justify-center gap-2 pt-1 text-[11px] text-muted-foreground">
+              <div className="flex items-center justify-center gap-2 pt-1 text-[0.6875rem] text-muted-foreground">
                 <Calendar className="h-3 w-3" />
                 <span>Since {user.joined || "N/A"}</span>
               </div>
@@ -265,7 +265,7 @@ export function UserDetailClient({
           </div>
           <div className="min-w-0 space-y-0.5">
             <p className="text-xs font-bold text-foreground">{isDirty ? "Pending Changes" : "No Unsaved Changes"}</p>
-            <p className="truncate text-[11px] text-muted-foreground">
+            <p className="truncate text-[0.6875rem] text-muted-foreground">
               Role <span className="font-medium text-foreground">{getRoleLabel(form.role)}</span> · Status <span className="font-medium text-foreground">{form.status}</span>
             </p>
           </div>

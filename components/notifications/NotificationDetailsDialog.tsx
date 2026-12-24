@@ -36,12 +36,12 @@ export function NotificationDetailsDialog({ notification, onClose }: Notificatio
           <>
             <DialogHeader className="text-left">
               <div className="flex flex-wrap items-center gap-2 pr-10">
-                <span className={cn("inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider", config.bg, config.color)}>
+                <span className={cn("inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[0.6875rem] font-semibold uppercase tracking-wider", config.bg, config.color)}>
                   <Icon className="h-3.5 w-3.5" />
                   {shown.type.replace(/_/g, ' ')}
                 </span>
                 {shown.priority && (
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <span className="text-[0.6875rem] font-semibold uppercase tracking-wider text-muted-foreground">
                     {shown.priority} priority
                   </span>
                 )}

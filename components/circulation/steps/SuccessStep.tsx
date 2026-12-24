@@ -34,16 +34,16 @@ export function SuccessStep({ title, message, nextLabel, onReset, reservationRea
             <Bookmark className="h-5 w-5 fill-primary/20" />
           </div>
           <div className="text-left">
-            <p className="text-[11px] font-bold uppercase tracking-widest text-primary">Hold Fulfillment</p>
-            <p className="text-[11px] font-black text-primary leading-tight mt-0.5 uppercase">Place on Hold Shelf</p>
-            <p className="text-[11px] font-medium text-primary break-words">{reservedFor || 'Reserved Patron'}</p>
+            <p className="text-[0.6875rem] font-bold uppercase tracking-widest text-primary">Hold Fulfillment</p>
+            <p className="text-[0.6875rem] font-black text-primary leading-tight mt-0.5 uppercase">Place on Hold Shelf</p>
+            <p className="text-[0.6875rem] font-medium text-primary break-words">{reservedFor || 'Reserved Patron'}</p>
           </div>
         </div>
       )}
 
       <Button 
         onClick={onReset}
-        className="h-11 rounded-xl px-8 bg-primary shadow-lg shadow-primary/20 font-bold text-[11px] uppercase tracking-widest"
+        className="h-11 rounded-xl px-8 bg-primary shadow-lg shadow-primary/20 font-bold text-[0.6875rem] uppercase tracking-widest"
       >
         <RefreshCcw className="mr-2 h-3.5 w-3.5" />
         {nextLabel}

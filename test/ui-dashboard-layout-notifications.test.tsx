@@ -1858,6 +1858,7 @@ describe('Notification Components', () => {
     // Reopen the list, then mark all read
     await clickElement(bellBtn);
     const markAllBtn = findButtonByText(document.body, 'Mark all read');
+    expect(markAllBtn!.parentElement).toHaveClass('flex-wrap'); // drops under the title when the two do not fit
     await clickElement(markAllBtn);
     expect(sb.from).toHaveBeenCalledWith('notifications');
 

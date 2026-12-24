@@ -811,12 +811,13 @@ describe('Custom Hooks Behavioral Suite', () => {
     it('tracks viewport width and responds to matchMedia change events', async () => {
       let changeListener: (() => void) | null = null;
       const removeEventListenerMock = vi.fn();
-      Object.defineProperty(window, 'innerWidth', { value: 500, writable: true, configurable: true });
+      let matches = true;
+      const queries: string[] = [];
       Object.defineProperty(window, 'matchMedia', {
         writable: true,
         configurable: true,
         value: vi.fn().mockImplementation((query: string) => ({
-          matches: true,
+          get matches() { queries.push(query); return matches; },
           media: query,
           addEventListener: (_evt: string, cb: () => void) => { changeListener = cb; },
           removeEventListener: removeEventListenerMock,
@@ -826,7 +827,10 @@ describe('Custom Hooks Behavioral Suite', () => {
       const handle = await renderClient(<MobileHarness />);
       expect(handle.container.querySelector('[data-testid="mobile"]')?.textContent).toBe('true');
 
-      Object.defineProperty(window, 'innerWidth', { value: 1024, writable: true, configurable: true });
+      // Just under the 64rem where the sidebar column appears, in the unit that follows the browser's text size.
+      expect(new Set(queries)).toEqual(new Set(['(max-width: 63.998rem)']));
+
+      matches = false;
       await act(async () => {
         changeListener?.();
       });

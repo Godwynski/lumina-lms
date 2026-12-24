@@ -8,6 +8,9 @@ export default {
     "./app/**/*.{js,ts,jsx,tsx,mdx}",
   ],
   theme: {
+    // Tailwind's own widths (640, 768, 1024, 1280, 1536px) written in rem, which a browser reads as its
+    // text-size setting. With larger text the page takes the layout of a narrower window instead of spilling.
+    screens: { sm: "40rem", md: "48rem", lg: "64rem", xl: "80rem", "2xl": "96rem" },
     extend: {
       aria: { invalid: 'invalid="true"' },
       colors: {
@@ -99,6 +102,6 @@ export default {
   plugins: [
     tailwindcssAnimate,
     // Phone width, or a finger at any width: a tablet needs 44px targets as much as a phone does.
-    plugin(({ addVariant }) => addVariant("touch", "@media (max-width: 639.98px), (pointer: coarse)")),
+    plugin(({ addVariant }) => addVariant("touch", "@media (max-width: 39.998rem), (pointer: coarse)")),
   ],
 } satisfies Config;

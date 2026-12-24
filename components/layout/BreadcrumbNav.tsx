@@ -64,7 +64,7 @@ export function BreadcrumbNav() {
   const clean = pathname.replace(/\?.*$/, "");
   if (clean === "/dashboard" || clean === "/dashboard/") {
     return (
-      <div className="flex items-center gap-2">
+      <div className="flex min-w-0 items-center gap-2">
         <h1 className="text-base font-bold tracking-tight text-foreground md:text-xl">Dashboard</h1>
       </div>
     );
@@ -106,7 +106,7 @@ export function BreadcrumbNav() {
           <span className="hidden whitespace-nowrap lg:inline">{backLabel}</span>
         </Link>
       )}
-      <h1 className="line-clamp-2 min-w-0 break-words text-base font-bold leading-tight tracking-tight text-foreground [@media(max-width:14.5rem)]:text-xs md:text-xl md:leading-tight">
+      <h1 className="line-clamp-2 min-w-0 break-words text-base font-bold leading-tight tracking-tight text-foreground md:text-xl md:leading-tight">
         {title}
       </h1>
     </nav>

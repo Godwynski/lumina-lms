@@ -45,7 +45,7 @@ function ReportPreviewTable({
             <th
               key={header}
               scope="col"
-              className="py-2.5 px-3 font-bold uppercase tracking-wider text-[11px] text-muted-foreground whitespace-nowrap"
+              className="py-2.5 px-3 font-bold uppercase tracking-wider text-[0.6875rem] text-muted-foreground whitespace-nowrap"
             >
               {header}
             </th>

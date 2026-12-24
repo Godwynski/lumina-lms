@@ -53,7 +53,7 @@ export function StatusBanner({
         <div className="min-w-0 flex-1">
           <p className="text-sm font-black text-emerald-700 uppercase tracking-tight leading-tight">Copy Ready for Pickup</p>
           {deadline && (
-            <p className="mt-0.5 text-[11px] font-bold text-emerald-600/70">
+            <p className="mt-0.5 text-[0.6875rem] font-bold text-emerald-600/70">
               Claim at the desk by <span className="text-emerald-700 font-black underline decoration-emerald-500/30 underline-offset-2">{deadline}</span>
             </p>
           )}
@@ -88,7 +88,7 @@ export function StatusBanner({
           <p className="text-sm font-black text-primary uppercase tracking-tight leading-tight">
             Queue Position #{availability.queuePosition}
           </p>
-          <p className="mt-0.5 text-[11px] font-bold text-muted-foreground">
+          <p className="mt-0.5 text-[0.6875rem] font-bold text-muted-foreground">
             We&apos;ll notify you when a copy is assigned to you.
           </p>
         </div>
@@ -120,7 +120,7 @@ export function StatusBanner({
           <p className="text-sm font-black text-emerald-700 uppercase tracking-tight leading-tight">
             {book.available_copies} {book.available_copies === 1 ? 'copy' : 'copies'} on shelf
           </p>
-          <p className="mt-0.5 text-[11px] font-bold text-muted-foreground">
+          <p className="mt-0.5 text-[0.6875rem] font-bold text-muted-foreground">
             Reserve to secure this title for your next visit.
           </p>
         </div>
@@ -169,7 +169,7 @@ export function StatusBanner({
       </div>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-black text-amber-700 uppercase tracking-tight leading-tight">Currently Unavailable</p>
-        <p className="mt-0.5 text-[11px] font-bold text-amber-600/70">
+        <p className="mt-0.5 text-[0.6875rem] font-bold text-amber-600/70">
           {returnDate ? (
             <>Estimated availability <span className="text-amber-700 font-black">{returnDate}</span></>
           ) : (

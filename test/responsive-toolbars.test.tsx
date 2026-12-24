@@ -234,10 +234,25 @@ describe('inventory and catalog bars', () => {
     expect(batch).toHaveClass('hidden', 'xl:inline-flex');
     await clickElement(batch);
     expect(document.querySelector('[role="dialog"]')).toHaveTextContent('Batch Operations');
-    // At very large text on a small phone the tabs keep their words and drop their icons.
-    const tabs = [...document.querySelectorAll('[role="dialog"] [role="tab"]')];
-    expect(tabs.map((tab) => tab.textContent)).toEqual(['Import', 'Export']);
-    for (const tab of tabs) expect(tab.querySelector('svg')).toHaveClass('[@media(max-width:14.5rem)]:hidden');
+    expect([...document.querySelectorAll('[role="dialog"] [role="tab"]')].map((tab) => tab.textContent)).toEqual(['Import', 'Export']);
+  });
+
+  it('scrolls each whole filter window where large text leaves too little height, so its last button stays reachable', async () => {
+    const person = { id: 'u1', name: 'Maria Santos', email: 'm@x.ph', role: 'patron', status: 'ACTIVE', joined: 'Aug 2026' } as unknown as User;
+    const windows: [React.ReactElement, string, string][] = [
+      [<UsersContent key="u" users={[person]} count={1} currentRole="super_admin" />, 'Filters', 'overflow-y-auto'],
+      [inPreferences('librarian', <BatchTaskProvider><ModernInventoryClient books={[]} totalItems={0} categories={[]} canManage /></BatchTaskProvider>), 'Filters', 'overflow-y-auto'],
+      [inPreferences('patron', <StudentCatalogClient booksPromise={Promise.resolve({ books: [], total: 0, hasMore: false })} categoriesPromise={Promise.resolve([])} reservationsPromise={Promise.resolve([])} />), 'Catalog filters', 'overflow-y-auto'],
+    ];
+    for (const [ui, label, body] of windows) {
+      const { container, unmount } = await renderClient(ui);
+      await settle();
+      await clickElement(container.querySelector(`button[aria-label="${label}"]`) ?? button(container, label));
+      const sheet = document.querySelector('[role="dialog"]')!;
+      expect(sheet).toHaveClass('overflow-hidden', '[@media(max-height:20rem)]:overflow-y-auto');
+      expect([...sheet.children].find((part) => part.classList.contains(body))).toHaveClass('[@media(max-height:20rem)]:overflow-visible');
+      unmount();
+    }
   });
 
   it('fits the "Filters" and "Find shelf" words on the narrowest phone', async () => {
@@ -245,8 +260,8 @@ describe('inventory and catalog bars', () => {
       <BatchTaskProvider><ModernInventoryClient books={[]} totalItems={0} categories={[]} sections={['Filipiniana, Theses and Special Collections']} canManage /></BatchTaskProvider>));
     await settle();
     const filters = button(container, 'Filters');
-    expect(filters).toHaveClass('max-[359px]:px-2');
-    expect(filters.querySelector('svg')).toHaveClass('max-[299px]:hidden');
+    expect(filters).toHaveClass('max-[22.4375rem]:px-2');
+    expect(filters.querySelector('svg')).toHaveClass('max-[18.6875rem]:hidden');
     await clickElement(filters);
     expect(button(document.body, 'Find shelf')).toHaveClass('shrink-0');
     // Section names come from the library and can be long; the toolbar's fixed height would squeeze two lines.

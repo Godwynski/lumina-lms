@@ -68,7 +68,7 @@ export function ReviewStep({
                  <ShieldAlert className="h-3 w-3" />
                  Patron ID
                </p>
-               <p className="mt-1 break-words font-mono text-base font-bold tracking-wide text-foreground min-[400px]:text-xl min-[400px]:tracking-widest">
+               <p className="mt-1 break-words font-mono text-base font-bold tracking-wide text-foreground min-[25rem]:text-xl min-[25rem]:tracking-widest">
                  {studentId}
                </p>
             </div>}

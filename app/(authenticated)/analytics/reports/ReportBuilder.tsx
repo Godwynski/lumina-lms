@@ -180,8 +180,8 @@ export function ReportBuilder({ datasets, accountId, initialDates }: {
             }}>Change report</Button>
           </div>
           <div aria-label="Report export" role="group" className="max-xl:bottom-0 max-xl:z-20 [@media(min-height:37.5rem)]:max-xl:sticky max-xl:order-last max-xl:rounded-b-xl max-xl:border-t max-xl:bg-card max-xl:px-4 max-xl:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-xl:pt-3 xl:shrink-0">
-            <div className="flex flex-wrap items-center gap-2 max-[359px]:flex-col max-[359px]:items-stretch xl:justify-end">
-              <div role="group" aria-label="File format" className="flex shrink-0 rounded-lg border bg-muted/50 p-0.5 max-[359px]:grid max-[359px]:grid-cols-3">
+            <div className="flex flex-wrap items-center gap-2 max-[22.4375rem]:flex-col max-[22.4375rem]:items-stretch xl:justify-end">
+              <div role="group" aria-label="File format" className="flex shrink-0 rounded-lg border bg-muted/50 p-0.5 max-[22.4375rem]:grid max-[22.4375rem]:grid-cols-3">
                 {(["excel", "pdf", "csv"] as const).map(value => (
                   <button key={value} type="button" data-export-format={value} aria-pressed={format === value} disabled={exporting}
                     title={FORMATS[value].scope} onClick={() => {
@@ -193,7 +193,7 @@ export function ReportBuilder({ datasets, accountId, initialDates }: {
                   </button>
                 ))}
               </div>
-              <Button type="button" className="min-w-fit px-3 touch:min-w-fit max-xl:flex-1 max-[379px]:px-2 max-[359px]:flex-none sm:px-4" onClick={() => void exportReport()} disabled={!canPreview || !result || exporting}>
+              <Button type="button" className="min-w-fit px-3 touch:min-w-fit max-xl:flex-1 max-[23.6875rem]:px-2 max-[22.4375rem]:flex-none sm:px-4" onClick={() => void exportReport()} disabled={!canPreview || !result || exporting}>
                 <Download aria-hidden="true" /> {exporting ? "Preparing…" : format === "pdf" ? "Print / Save PDF" : "Download " + FORMATS[format].label}
               </Button>
             </div>
@@ -216,7 +216,7 @@ export function ReportBuilder({ datasets, accountId, initialDates }: {
         </div>
 
         <div className="min-w-0 xl:grid xl:grid-cols-[22rem_minmax(0,1fr)]">
-          <div data-pane="setup" className={cn("min-w-0 space-y-5 p-4 pt-0 max-[359px]:px-3 xl:border-r xl:p-5", pane !== "setup" && "max-xl:hidden")}>
+          <div data-pane="setup" className={cn("min-w-0 space-y-5 p-4 pt-0 max-[22.4375rem]:px-3 xl:border-r xl:p-5", pane !== "setup" && "max-xl:hidden")}>
             <ReportScope config={config} usesDates={usesDates} overdue={overdue} today={today} overdueDateError={overdueDateError}
               departments={departments} onChange={setConfig} onOverdueChange={changeOverdue} />
 
@@ -238,7 +238,7 @@ export function ReportBuilder({ datasets, accountId, initialDates }: {
                   <span className="min-w-0 [overflow-wrap:anywhere]">Edit {sectionName(active)}</span>
                   <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
                 </summary>
-                <section aria-label="Selected section settings" className="border-t p-3 max-[379px]:px-2">
+                <section aria-label="Selected section settings" className="border-t p-3 max-[23.6875rem]:px-2">
                   <SectionSettings key={active.id} section={active} datasets={datasets} dates={{ from: config.from, to: config.to }} change={changeSection} />
                 </section>
               </details>

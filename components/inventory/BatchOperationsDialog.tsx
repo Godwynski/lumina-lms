@@ -69,8 +69,8 @@ export function BatchOperationsDialog({ open, onOpenChange, filters, filterSumma
         </DialogHeader>
         <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)} className="min-h-0 flex-1 gap-4">
           <TabsList aria-label="Batch tasks" className="h-auto min-h-11 w-full shrink-0">
-            <TabsTrigger value="import" className="min-h-11"><Upload aria-hidden className="[@media(max-width:14.5rem)]:hidden" />Import</TabsTrigger>
-            <TabsTrigger value="export" className="min-h-11"><Download aria-hidden className="[@media(max-width:14.5rem)]:hidden" />Export</TabsTrigger>
+            <TabsTrigger value="import" className="min-h-11"><Upload aria-hidden />Import</TabsTrigger>
+            <TabsTrigger value="export" className="min-h-11"><Download aria-hidden />Export</TabsTrigger>
           </TabsList>
           {/* Both tabs stay mounted, so a chosen file or a running import is not lost when switching. */}
           <TabsContent value="import" forceMount hidden={tab !== "import"} className="-mx-2 -my-1 min-h-0 space-y-3 overflow-y-auto px-2 py-1">

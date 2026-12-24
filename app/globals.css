@@ -51,6 +51,8 @@
     border-color: hsl(var(--border));
   }
   html {
+    /* The browser's own text size, up to what the window has room for: 24px on a 360px phone, 21px on a 320px one. Normal 16px text is never reduced on a real screen (it would take a window under 239px). */
+    font-size: min(100%, 6.7vw);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -73,6 +75,16 @@
   /* Chrome pushes the calendar icon 24px away from the date, room a narrow field needs for the year. */
   input::-webkit-calendar-picker-indicator {
     margin-inline-start: 0;
+  }
+  /* A small phone with very large text: pin the icon to the edge, over the empty end of the date, so it is never cut. */
+  @media (max-width: 15rem) {
+    input[type="date"] {
+      position: relative;
+    }
+    input[type="date"]::-webkit-calendar-picker-indicator {
+      position: absolute;
+      inset-inline-end: 0.5rem;
+    }
   }
   /* Safari keeps room for these even when they are unstyled, which cuts the hint text. */
   input[type="search"]::-webkit-search-decoration,

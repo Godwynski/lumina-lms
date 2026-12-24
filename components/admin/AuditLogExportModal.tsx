@@ -121,7 +121,7 @@ export function AuditLogExportModal({ filters, sort, totalCount, onClose }: {
                       key={label}
                       type="button"
                       onClick={() => setDates(range)}
-                      className="rounded-lg border border-border/40 bg-background/70 px-2 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground touch:min-h-11"
+                      className="rounded-lg border border-border/40 bg-background/70 px-2 py-1 text-[0.6875rem] font-medium text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground touch:min-h-11"
                     >
                       {label}
                     </button>
@@ -129,7 +129,7 @@ export function AuditLogExportModal({ filters, sort, totalCount, onClose }: {
                 </div>
               </div>
               <div className="date-pair">
-                <label className="min-w-0 space-y-1 text-[11px] text-muted-foreground">
+                <label className="min-w-0 space-y-1 text-[0.6875rem] text-muted-foreground">
                   From
                   <Input
                     id="export-start-date"
@@ -140,7 +140,7 @@ export function AuditLogExportModal({ filters, sort, totalCount, onClose }: {
                     className="min-w-0 px-2 text-xs h-9"
                   />
                 </label>
-                <label className="min-w-0 space-y-1 text-[11px] text-muted-foreground">
+                <label className="min-w-0 space-y-1 text-[0.6875rem] text-muted-foreground">
                   To
                   <Input
                     id="export-end-date"
@@ -199,14 +199,14 @@ export function AuditLogExportModal({ filters, sort, totalCount, onClose }: {
                   />
                   <span className="min-w-0">
                     <span className="block text-xs font-bold">{label}</span>
-                    <span className="block text-[11px] leading-tight text-muted-foreground">{description}</span>
+                    <span className="block text-[0.6875rem] leading-tight text-muted-foreground">{description}</span>
                   </span>
                 </label>
               ))}
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-2xl border border-border/5 bg-muted/15 p-3.5 text-[11px] text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-2xl border border-border/5 bg-muted/15 p-3.5 text-[0.6875rem] text-muted-foreground">
             <span className="font-bold uppercase tracking-wider">Active Filters:</span>
             {included.map(({ key, name, value }) => <span key={key}>{name}: {key === "query" ? `"${value}"` : value}</span>)}
             {(startDate || endDate) && <span>{startDate || "..."} to {endDate || "..."}</span>}

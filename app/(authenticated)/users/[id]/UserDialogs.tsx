@@ -48,7 +48,7 @@ export function PermissionsDialog({ permissions, disabled, onChange, ...dialog }
             <div key={key} className="flex items-start justify-between gap-4 rounded-xl border border-border/40 bg-card px-3 py-3.5 transition-all hover:bg-muted/50">
               <div className="space-y-1 pr-2">
                 <p id={`perm-${key}-label`} className="text-xs font-bold text-foreground">{label}</p>
-                <p id={`perm-${key}-desc`} className="text-[11px] leading-normal text-muted-foreground">{desc}</p>
+                <p id={`perm-${key}-desc`} className="text-[0.6875rem] leading-normal text-muted-foreground">{desc}</p>
               </div>
               <Switch
                 aria-labelledby={`perm-${key}-label`}
@@ -62,7 +62,7 @@ export function PermissionsDialog({ permissions, disabled, onChange, ...dialog }
           ))}
           <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/20 bg-amber-500/10 p-3">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-            <p className="text-[11px] font-medium leading-normal text-amber-800">
+            <p className="text-[0.6875rem] font-medium leading-normal text-amber-800">
               <strong>Attention:</strong> These switches take effect after you click <strong>&quot;Save Changes&quot;</strong> at the bottom of the profile page.
             </p>
           </div>
@@ -78,7 +78,7 @@ export function PermissionsDialog({ permissions, disabled, onChange, ...dialog }
 function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="min-w-0 space-y-1">
-      <p className="text-[11px] font-semibold uppercase text-muted-foreground">{label}</p>
+      <p className="text-[0.6875rem] font-semibold uppercase text-muted-foreground">{label}</p>
       <p className="break-words text-sm font-medium text-foreground">{children}</p>
     </div>
   );
@@ -100,12 +100,12 @@ export function VerifyDialog({ form, isSaving, onConfirm, ...dialog }: DialogPro
           <DialogDescription>Verify patron identity via physical ID card presentation.</DialogDescription>
         </DialogHeader>
         <div className="space-y-2">
-          <h4 className="px-1 text-[11px] font-bold uppercase tracking-widest text-muted-foreground">Identity Preview</h4>
-          <div className="grid grid-cols-2 gap-4 rounded-xl border border-border bg-muted/20 p-4 max-[359px]:grid-cols-1">
+          <h4 className="px-1 text-[0.6875rem] font-bold uppercase tracking-widest text-muted-foreground">Identity Preview</h4>
+          <div className="grid grid-cols-2 gap-4 rounded-xl border border-border bg-muted/20 p-4 max-[22.4375rem]:grid-cols-1">
             <Detail label="Full Name">{form.name}</Detail>
             <Detail label="Patron ID"><span className="font-mono">{form.student_id || "—"}</span></Detail>
             <div className="col-span-full border-t border-border/40 pt-3"><Detail label="Program / Department">{form.department || "General"}</Detail></div>
-            <div className="col-span-full grid grid-cols-2 gap-4 border-t border-border/40 pt-3 max-[359px]:grid-cols-1">
+            <div className="col-span-full grid grid-cols-2 gap-4 border-t border-border/40 pt-3 max-[22.4375rem]:grid-cols-1">
               <Detail label="Phone">{form.phone || "—"}</Detail>
               <Detail label="Address">{form.address || "—"}</Detail>
             </div>
@@ -126,7 +126,7 @@ export function VerifyDialog({ form, isSaving, onConfirm, ...dialog }: DialogPro
 function InfoCard({ title, rows }: { title: string; rows: Array<[label: string, value: ReactNode]> }) {
   return (
     <div className="space-y-2">
-      <h4 className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">{title}</h4>
+      <h4 className="text-[0.6875rem] font-bold uppercase tracking-widest text-muted-foreground">{title}</h4>
       <dl className="space-y-3 rounded-xl border border-border bg-muted/20 p-4 text-xs">
         {rows.map(([label, value]) => (
           <div key={label} className="flex items-center justify-between gap-3">
@@ -158,7 +158,7 @@ export function OtherInformationDialog({ user, ...dialog }: DialogProps & { user
         ]} />
         <InfoCard title="System Metadata" rows={[
           ["Onboarding Status", (
-            <Badge key="onboarding" variant={user.onboarding_completed ? "default" : "secondary"} className="h-5 text-[11px] font-bold uppercase">
+            <Badge key="onboarding" variant={user.onboarding_completed ? "default" : "secondary"} className="h-5 text-[0.6875rem] font-bold uppercase">
               {user.onboarding_completed ? "Completed" : "Pending"}
             </Badge>
           )],

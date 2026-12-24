@@ -109,7 +109,7 @@ function ScannerPanel({ desk: { mode, setMode, isProcessing, isBlocked, warning,
         {(isProcessing || isInitializing) && (
           <div role="status" className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-background/60 backdrop-blur-sm">
             <Loader2 className="h-8 w-8 text-primary animate-spin mb-3" aria-hidden="true" />
-            <span className="text-[11px] font-bold uppercase tracking-widest text-primary animate-pulse">
+            <span className="text-[0.6875rem] font-bold uppercase tracking-widest text-primary animate-pulse">
               {isInitializing ? 'Initializing...' : 'Recording...'}
             </span>
           </div>

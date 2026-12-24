@@ -125,7 +125,7 @@ export function CopiesPanel({ book, copies, canManage, onChanged }: CopiesPanelP
         ) : !shown.length ? (
           <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border/20 bg-muted/5 py-16">
             <SearchX size={24} className="mb-3 text-muted-foreground/20" />
-            <p className="text-[11px] font-medium uppercase tracking-widest text-muted-foreground">No matching copies</p>
+            <p className="text-[0.6875rem] font-medium uppercase tracking-widest text-muted-foreground">No matching copies</p>
           </div>
         ) : shown.map((copy) => (
           <CopyRow
@@ -233,7 +233,7 @@ function CopyRow({ book, copy, canManage, expanded, notice, onOpen, onClose, onA
             <AvatarImage src={reserver.avatar_url ?? undefined} alt="" className="object-cover" />
             <AvatarFallback><UserCircle2 size={12} /></AvatarFallback>
           </Avatar>
-          <div className="min-w-0 flex-1 text-[11px]">
+          <div className="min-w-0 flex-1 text-[0.6875rem]">
             <p className="truncate font-semibold uppercase tracking-tight text-indigo-600">
               Reserved by {reserver.full_name ?? 'Unknown User'}
             </p>

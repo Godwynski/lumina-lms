@@ -72,9 +72,9 @@ export function CoverUploader({ coverPreviewUrl, coverUrl, onCoverSelected }: Co
           >
             Upload File
           </Button>
-          <p className="text-[11px] text-muted-foreground text-center font-medium">Supported: JPG, PNG, WEBP, GIF (Max 5MB)</p>
+          <p className="text-[0.6875rem] text-muted-foreground text-center font-medium">Supported: JPG, PNG, WEBP, GIF (Max 5MB)</p>
           {uploadError && (
-            <p role="alert" className="text-center text-[11px] font-semibold text-destructive">{uploadError}</p>
+            <p role="alert" className="text-center text-[0.6875rem] font-semibold text-destructive">{uploadError}</p>
           )}
         </div>
       </div>

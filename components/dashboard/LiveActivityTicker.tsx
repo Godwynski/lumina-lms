@@ -36,7 +36,7 @@ function ToastItem({ event, onDismiss }: ToastItemProps) {
          event.type === 'return' ? <History size={14} /> : <Zap size={14} />}
       </div>
       <div className="flex-1 min-w-0 pr-1">
-         <p className="text-[11px] font-black uppercase tracking-widest opacity-50">
+         <p className="text-[0.6875rem] font-black uppercase tracking-widest opacity-50">
             {event.type === 'borrow' ? 'Borrow Processed' : 
              event.type === 'return' ? 'Return Confirmed' : 'New Arrival'}
          </p>

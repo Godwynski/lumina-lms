@@ -88,7 +88,7 @@ export function StaffDashboard({ stats, card }: StaffDashboardProps) {
           <CardLink
             key={label}
             href={href}
-            className="group flex flex-col justify-between border-border/40 p-4 transition-all max-[299px]:p-3 hover:border-primary/30 hover:shadow-md sm:p-5"
+            className="group flex flex-col justify-between border-border/40 p-4 transition-all max-[18.6875rem]:p-3 hover:border-primary/30 hover:shadow-md sm:p-5"
           >
             <span className="mb-3 flex items-start justify-between gap-1 sm:mb-4">
               <span className="text-xs font-semibold text-muted-foreground transition-colors group-hover:text-foreground">{label}</span>

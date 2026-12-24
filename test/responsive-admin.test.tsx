@@ -407,7 +407,7 @@ describe('account dialogs', () => {
     const dialog = document.querySelector('[role="dialog"]')!;
     const grids = [...dialog.querySelectorAll('.grid-cols-2')];
     expect(grids).toHaveLength(2);
-    for (const grid of grids) expect(classesOf(grid)).toContain('max-[359px]:grid-cols-1');
+    for (const grid of grids) expect(classesOf(grid)).toContain('max-[22.4375rem]:grid-cols-1');
     await clickElement([...dialog.querySelectorAll('button')].find((b) => b.textContent === 'Confirm & Activate'));
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });

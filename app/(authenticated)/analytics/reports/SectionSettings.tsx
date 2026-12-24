@@ -108,7 +108,7 @@ export function SectionSettings({ section, datasets, dates, change }: {
           <span>Filters {section.search.trim() || section.filter !== Object.keys(definition.filters)[0] || section.dates ? "· Applied" : ""}</span>
           <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
         </summary>
-        <div className="grid grid-cols-1 gap-3 border-t p-3 max-[379px]:px-2">
+        <div className="grid grid-cols-1 gap-3 border-t p-3 max-[23.6875rem]:px-2">
           <Field label="Status">
             <select className={selectClass} value={section.filter} onChange={event => change({ ...section, filter: event.target.value })}>
               {Object.entries(definition.filters).map(([key, text]) => <option key={key} value={key}>{text}</option>)}

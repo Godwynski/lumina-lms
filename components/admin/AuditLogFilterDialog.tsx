@@ -39,12 +39,12 @@ function OptionSelect({ id, label, anyLabel, value, groups, onChange }: {
           <SelectItem value="all" className="px-3 py-2.5 text-xs font-semibold">{anyLabel}</SelectItem>
           {groups.map((group) => (
             <SelectGroup key={group.name ?? label}>
-              {group.name && <SelectLabel className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{group.name}</SelectLabel>}
+              {group.name && <SelectLabel className="px-3 py-1.5 text-[0.6875rem] font-bold uppercase tracking-wider text-muted-foreground">{group.name}</SelectLabel>}
               {group.items.map((item) => (
                 <SelectItem key={item.value} value={item.value} className="cursor-pointer px-3 py-2 transition-colors hover:bg-muted/50">
                   <div className="flex flex-col text-left">
                     <span className="text-xs font-semibold text-foreground">{item.label}</span>
-                    <span className="truncate text-[11px] text-muted-foreground">{item.description}</span>
+                    <span className="truncate text-[0.6875rem] text-muted-foreground">{item.description}</span>
                   </div>
                 </SelectItem>
               ))}

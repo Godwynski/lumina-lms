@@ -138,7 +138,7 @@ function ValueChanges({ oldValue, newValue }: { oldValue: Values | null; newValu
       <div className={cn("grid grid-cols-1 gap-x-6 gap-y-2 rounded-2xl border p-4 sm:grid-cols-2", newValue ? "border-primary/10 bg-primary/[0.03]" : "border-border/5 bg-muted/20")}>
         {shownFields(newValue ?? oldValue ?? {}).map(([name, value]) => (
           <div key={name} className={cn("flex min-w-0 flex-col gap-1", !newValue && "line-through decoration-muted-foreground/30")}>
-            <span className="text-[11px] font-black uppercase tracking-widest text-muted-foreground">{fieldLabel(name)}</span>
+            <span className="text-[0.6875rem] font-black uppercase tracking-widest text-muted-foreground">{fieldLabel(name)}</span>
             <span className={cn("break-words", newValue ? "font-bold text-primary" : "font-medium text-muted-foreground")}>{formatValue(value)}</span>
           </div>
         ))}
@@ -151,7 +151,7 @@ function ValueChanges({ oldValue, newValue }: { oldValue: Values | null; newValu
       {shownFields({ ...oldValue, ...newValue })
         .filter(([name]) => JSON.stringify(oldValue[name]) !== JSON.stringify(newValue[name]))
         .map(([name]) => (
-          <div key={name} className="flex flex-col gap-2 border-b border-border/5 py-1 font-mono text-[11px] last:border-0 sm:flex-row sm:items-center">
+          <div key={name} className="flex flex-col gap-2 border-b border-border/5 py-1 font-mono text-[0.6875rem] last:border-0 sm:flex-row sm:items-center">
             <span className="w-32 shrink-0 break-words font-bold text-muted-foreground">{fieldLabel(name)}</span>
             <div className="flex min-w-0 flex-1 flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-2">
               <span className="min-w-0 max-w-[200px] break-words text-muted-foreground line-through"><PatronId id={formatValue(oldValue[name])} /></span>
