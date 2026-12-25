@@ -141,7 +141,7 @@ function ScannerPanel({ desk: { mode, setMode, isProcessing, isBlocked, warning,
           </div>
         )}
       </div>
-      {cameraIssue && !cameraOpen && !isInitializing && <p role="alert" className="sr-only">{cameraIssue}</p>}
+      {cameraIssue && !cameraOpen && !isInitializing && <p role="alert" className="status-danger rounded-xl border p-3 text-xs font-medium">{cameraIssue}</p>}
 
       {pending && (
         <div className="w-full space-y-3 rounded-xl border border-border p-3">

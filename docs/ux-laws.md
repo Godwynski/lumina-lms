@@ -90,9 +90,11 @@ On a local copy with made-up data, at phone (390 px) and laptop (1366 px) width,
 
 The buttons and links on these pages were also checked for a spoken name that contains the words they show (WCAG 2.5.3).
 
-One thing left as it is: when the camera cannot start, the attendance scanner shows "Retry camera" and only screen readers get the reason. A commit of 2026-11-21 removed the visible message on purpose.
+When the camera cannot start, the attendance scanner now shows the reason beside "Retry camera", as the Circulation Desk does. Before, only screen readers got it.
 
-Not checked: real phones, camera scanning, emails that are really sent, live updates between two people, and the live site.
+Camera scanning was tested in Chrome with a simulated camera that showed real QR codes. Library cards and book labels were read in about 0.2 seconds, also tilted and blurred, on the Circulation Desk; the attendance scanner read a card and waited for confirmation. A card that is not active and an unknown code each gave their reason under the field. One perfectly still picture of one label was not read; the same label was read at every other size, tilt and blur.
+
+Not checked: real phones and their cameras, emails that are really sent, live updates between two people, and signed-in pages on the live site.
 
 ## Kept on purpose
 

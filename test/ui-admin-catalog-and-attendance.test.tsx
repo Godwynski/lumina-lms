@@ -270,12 +270,13 @@ describe('Admin, Catalog & Attendance UI Components', () => {
       expect(container.querySelector('[aria-label="Attendance controls"] [role="status"]')).toHaveTextContent('Check-in updated · Checked in Ana Cruz');
     });
 
-    it('on camera failure shows only Retry camera and announces the reason to screen readers', async () => {
+    it('on camera failure shows the reason to everyone, with Retry camera', async () => {
       const { container } = await renderStaffAttendance();
       await clickElement(findButtonByText(container, 'Scan QR'));
       const dialog = () => document.querySelector('[role="dialog"]')!;
       await vi.waitFor(() => expect(dialog().querySelector('[role="alert"]')).toHaveTextContent('Camera unavailable'));
-      expect(dialog().querySelector('[role="alert"]')).toHaveClass('sr-only');
+      expect(dialog().querySelector('[role="alert"]')).toBeVisible();
+      expect(dialog().querySelector('[role="alert"]')).not.toHaveClass('sr-only');
       expect(findButtonByText(dialog(), 'Enter ID instead')).toBeFalsy();
       expect(findButtonByText(dialog(), 'Retry camera')).toBeTruthy();
       expect(mockRecordAttendanceByCard).not.toHaveBeenCalled();
