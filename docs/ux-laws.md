@@ -94,6 +94,10 @@ When the camera cannot start, the attendance scanner now shows the reason beside
 
 Camera scanning was tested in Chrome with a simulated camera that showed real QR codes. Library cards and book labels were read in about 0.2 seconds, also tilted and blurred, on the Circulation Desk; the attendance scanner read a card and waited for confirmation. A card that is not active and an unknown code each gave their reason under the field. One perfectly still picture of one label was not read; the same label was read at every other size, tilt and blur.
 
+Saving was tested on the local copy by pressing the real buttons, with the mouse and with the keyboard only: a category, a new copy, acquisition details, book information, the library closing time (kept after a reload), check-in and check-out, a refused ID, and a return with its fine marked as paid. Programs and FAQs were added up to the unsaved-changes bar. That run found and fixed: a pop-up whose field takes the focus first did not give it back to the button that opened it; the copy and book forms lost the focus when they opened and closed; the attendance box did not go back to the ID field after an entry; and "Program added" showed in green before anything was saved.
+
+Not pressed on screen, and covered by automated tests only: saving a report template, sending an announcement, and most buttons that archive, remove, reset or send.
+
 Not checked: real phones and their cameras, emails that are really sent, live updates between two people, and signed-in pages on the live site.
 
 ## Kept on purpose

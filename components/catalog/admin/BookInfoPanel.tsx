@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Archive, Edit3, Loader2, RotateCw, Save } from 'lucide-react';
 import { toast } from 'sonner';
@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { useReturnFocus } from '@/hooks/use-return-focus';
 import { actionErrorMessage, errorText } from '@/lib/action-error';
 import { getCategories, restoreBook, softDeleteBook, updateBook } from '@/lib/actions/catalog';
 import { bookTypeLabel } from '@/lib/borrow-period';
@@ -53,6 +54,8 @@ interface BookInfoPanelProps {
 
 export function BookInfoPanel({ book, canManage, onChanged, onArchived }: BookInfoPanelProps) {
   const [isEditing, setIsEditing] = useState(false);
+  const editButton = useRef<HTMLButtonElement>(null);
+  useReturnFocus(isEditing, editButton);
   if (canManage && isEditing) {
     return <EditBookForm book={book} onChanged={onChanged} onArchived={onArchived} onClose={() => setIsEditing(false)} />;
   }
@@ -74,7 +77,7 @@ export function BookInfoPanel({ book, canManage, onChanged, onArchived }: BookIn
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-base font-semibold">Book information</h3>
         {canManage && (
-          <Button type="button" variant="outline" className="min-h-11" onClick={() => setIsEditing(true)}>
+          <Button ref={editButton} type="button" variant="outline" className="min-h-11" onClick={() => setIsEditing(true)}>
             <Edit3 aria-hidden="true" /> Edit book information
           </Button>
         )}
@@ -99,6 +102,8 @@ export function BookInfoPanel({ book, canManage, onChanged, onArchived }: BookIn
 
 function EditBookForm({ book, onChanged, onArchived, onClose }: Omit<BookInfoPanelProps, 'canManage'> & { onClose: () => void }) {
   const router = useRouter();
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), []);
   const [draft, setDraft] = useState(() => draftOf(book));
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -197,7 +202,7 @@ function EditBookForm({ book, onChanged, onArchived, onClose }: Omit<BookInfoPan
   return (
     <form aria-label="Edit book information" onSubmit={submit} noValidate className="rounded-xl border border-border bg-card">
       <div className="space-y-5 p-4 sm:p-5">
-        <h3 className="text-base font-semibold">Edit book information</h3>
+        <h3 ref={heading} tabIndex={-1} className="text-base font-semibold outline-none">Edit book information</h3>
 
         <fieldset disabled={busy !== null} className="min-w-0">
           <legend className="mb-3 text-sm font-semibold">Catalog details</legend>

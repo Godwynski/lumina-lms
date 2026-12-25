@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DEFAULT_POLICIES } from "@/lib/actions/policy-constants";
+import { count } from "@/lib/format-count";
 import { cn } from "@/lib/utils";
 import type { Category, PolicySetting } from "@/types/admin";
 import { CategoryManagement } from "../CategoryManagement";
@@ -75,6 +76,7 @@ export function PolicyLayout({ settings, role, categories }: {
   const { changedKeys, conflictKeys } = edits;
   const hasDraft = hasAnnouncementText(announcement);
   const isDirty = changedKeys.length > 0 || hasDraft;
+  const unsaved = changedKeys.length > 0 ? count(changedKeys.length, "unsaved change") : "";
 
   // Live: settings and categories edited elsewhere.
   useLiveRefresh(['system_settings', 'categories']);
@@ -166,6 +168,8 @@ export function PolicyLayout({ settings, role, categories }: {
         ) : fields}
       </div>
 
+      {/* The bar is not on the page until something changes, so screen readers hear it from here. */}
+      <p role="status" className="sr-only">{unsaved}</p>
       {changedKeys.length > 0 && (
         <div className="fixed inset-x-0 bottom-4 z-50 mx-auto w-full max-w-md space-y-2 px-3 sm:bottom-8 sm:px-4">
           {conflictKeys.length > 0 && (
@@ -184,7 +188,7 @@ export function PolicyLayout({ settings, role, categories }: {
           )}
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-background p-2.5 pl-4 shadow-xl">
             <span className="text-xs font-medium text-foreground">
-              {changedKeys.length} unsaved {changedKeys.length === 1 ? "change" : "changes"}
+              {unsaved}
             </span>
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="outline" size="sm" disabled={edits.isSaving} onClick={() => { edits.discard(); toast.success("All unsaved changes discarded"); }}>Discard</Button>

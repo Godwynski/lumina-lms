@@ -48,6 +48,8 @@ export function ManualEntry({ desk: { mode, setMode, isProcessing, isBlocked, wa
     const { ok, message, entry } = outcome;
     setFeedback({ ok, message: entry?.outcome === "UPDATED" ? `Check-in updated · ${message}` : message });
     if (ok) setCardNumber("");
+    // Back to the ID, to correct it or type the next one, unless they already moved on to something else.
+    if (document.activeElement === document.body) input.current?.focus();
   };
 
   const FeedbackIcon = feedback?.ok ? CircleCheck : AlertTriangle;

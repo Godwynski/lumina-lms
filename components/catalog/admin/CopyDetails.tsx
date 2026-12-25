@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { FieldGroup } from '@/components/common/FieldGroup';
 import { FittingInput } from '@/components/common/FittingInput';
 import { CopyAcquisitionFields, CopyLifecycleSelect } from '@/components/catalog/CopyAcquisitionFields';
+import { useReturnFocus } from '@/hooks/use-return-focus';
 import { recordCopyDisposition, updateCopyAcquisition, updateCopyDetails } from '@/lib/actions/catalog';
 import type { CopyAcquisition } from '@/lib/copy-acquisition';
 import { libraryDate } from '@/lib/date-range';
@@ -98,11 +99,14 @@ export function CopyDetails({ copy, title, canManage, reportLost, editAcquisitio
   const recordingDisposition = options.length > 0 && mode === 'disposition';
   const copyIdentifier = copy.accession_number || copy.qr_string;
   const recordLabel = copy.status === 'BORROWED' ? 'Report lost' : copy.status === 'LOST' ? 'Add loss date' : 'Record sale, donation, or loss';
-  const acquisitionHeading = useRef<HTMLHeadingElement>(null);
+  const details = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
 
+  // The accession form puts the focus in its first field itself.
   useEffect(() => {
-    if (editingAcquisition) acquisitionHeading.current?.focus();
-  }, [editingAcquisition]);
+    if (mode) heading.current?.focus();
+  }, [mode]);
+  useReturnFocus(mode !== null, details);
 
   function startRecording() {
     setStatus(options.length === 1 ? options[0] : '');
@@ -198,10 +202,10 @@ export function CopyDetails({ copy, title, canManage, reportLost, editAcquisitio
   }
 
   return (
-    <div className="space-y-3">
+    <div ref={details} tabIndex={-1} className="space-y-3 outline-none">
       {editingAcquisition ? (
         <form aria-label={`Acquisition for ${copyIdentifier}`} noValidate onSubmit={saveAcquisition} className="space-y-3">
-          <h4 ref={acquisitionHeading} tabIndex={-1} className="break-words text-sm font-semibold outline-none">Acquisition for {copyIdentifier}</h4>
+          <h4 ref={heading} tabIndex={-1} className="break-words text-sm font-semibold outline-none">Acquisition for {copyIdentifier}</h4>
           <CopyAcquisitionFields value={acquisition} onChange={(value) => { setAcquisition(value); setError(null); }} disabled={busy} />
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <div className="flex flex-wrap gap-2">
@@ -258,7 +262,7 @@ export function CopyDetails({ copy, title, canManage, reportLost, editAcquisitio
       {recordingDisposition && (
         <div>
           <form noValidate onSubmit={saveDisposition} className="space-y-3">
-            <h4 className="text-sm font-semibold">Record status change</h4>
+            <h4 ref={heading} tabIndex={-1} className="text-sm font-semibold outline-none">Record status change</h4>
             <fieldset disabled={busy} className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(max(9.5rem,30%),1fr))]">
               <FieldGroup label="New status">
                 <CopyLifecycleSelect value={status} required onChange={(event) => {

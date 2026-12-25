@@ -282,6 +282,41 @@ describe('Admin, Catalog & Attendance UI Components', () => {
       expect(mockRecordAttendanceByCard).not.toHaveBeenCalled();
     });
 
+    it('is ready for the next ID after an entry, unless the desk moved on to something else', async () => {
+      mockRecordAttendanceByCard.mockResolvedValue({ success: true, data: { status: 'IN', message: 'Welcome, Maria Clara!', userId: 'stu-1', userName: 'Maria Clara' } });
+      const { container } = await renderStaffAttendance();
+      const field = container.querySelector('#attendance-card-id') as HTMLInputElement;
+      const enter = async (id: string) => {
+        await typeIntoInput(field, id);
+        // The button that was pressed is disabled while it records, which drops the focus.
+        (document.activeElement as HTMLElement).blur();
+        await submitForm(field.form!);
+        expect(container).toHaveTextContent('Welcome, Maria Clara!');
+        expect(field).toHaveValue('');
+      };
+      await enter('LIB-1001');
+      expect(document.activeElement).toBe(field);
+
+      // A refused ID stays, ready to be corrected
+      mockRecordAttendanceByCard.mockResolvedValueOnce({ success: false, error: 'Not recognized.' });
+      await typeIntoInput(field, 'LIB-9');
+      field.blur();
+      await submitForm(field.form!);
+      expect(container.querySelector('[role="alert"]')).toHaveTextContent('Not recognized.');
+      expect(field).toHaveValue('LIB-9');
+      expect(document.activeElement).toBe(field);
+
+      const search = container.querySelector('input[type="search"]') as HTMLInputElement;
+      let finish = (_: unknown) => {};
+      mockRecordAttendanceByCard.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+      await typeIntoInput(field, 'LIB-1002');
+      await submitForm(field.form!);
+      search.focus();
+      await act(async () => finish({ success: true, data: { status: 'OUT', message: 'Goodbye!', userId: 'stu-2', userName: 'Jose' } }));
+      expect(container).toHaveTextContent('Goodbye!');
+      expect(document.activeElement).toBe(search);
+    });
+
     it('keeps the toolbar compact and switches between manual entry and filters without losing a draft', async () => {
       const { container } = await renderStaffAttendance();
       const disclosure = findButtonByText(container, 'Enter ID')!;

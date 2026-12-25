@@ -315,6 +315,72 @@ describe('physical copy details', () => {
   });
 });
 
+describe('keyboard and screen reader focus', () => {
+  it('moves into a copy form and back to the copy when it closes', async () => {
+    actions.updateCopyAcquisition.mockResolvedValue({ success: true });
+    const { container } = await renderInventory();
+    const open = async (label: string) => {
+      const control = button(container, label)!;
+      control.focus();
+      await clickElement(control);
+    };
+    const details = () => container.querySelector('#copy-details-copy-1 > div');
+
+    await open('Edit acquisition for ACC-1');
+    expect(document.activeElement).toHaveTextContent('Acquisition for ACC-1');
+    await open('Cancel');
+    expect(document.activeElement).toBe(details());
+
+    await open('Edit acquisition for ACC-1');
+    await open('Save acquisition');
+    expect(container).toHaveTextContent('Acquisition details saved.');
+    expect(document.activeElement).toBe(details());
+
+    await open('Record sale, donation, or loss');
+    expect(document.activeElement).toHaveTextContent('Record status change');
+    await open('Cancel');
+    expect(document.activeElement).toBe(details());
+  });
+
+  it('moves into Add copies and back to its button, after Cancel and after adding', async () => {
+    const { container } = await renderInventory();
+    const open = async (label: string) => {
+      const control = button(container, label)!;
+      control.focus();
+      await clickElement(control);
+    };
+    for (const finish of ['Cancel', 'Add 1 copy']) {
+      await open('Add Copies');
+      expect(document.activeElement).toHaveAccessibleName('Add copies');
+      await open(finish);
+      expect(container.querySelector('form[aria-label="Add copies"]')).toBeNull();
+      expect(document.activeElement).toBe(button(container, 'Add Copies'));
+    }
+    expect(actions.addBookCopies).toHaveBeenCalledTimes(1);
+  });
+
+  it('moves into the book form and back, but leaves someone who already went elsewhere', async () => {
+    const { container } = await renderInventory();
+    await pressKey(container.querySelector('[role="tab"][aria-selected="true"]'), 'ArrowRight');
+    // The tabs move the focus on a later tick.
+    await vi.waitFor(() => expect(document.activeElement).toBe(container.querySelector('[role="tab"][aria-selected="true"]')));
+    expect(document.activeElement).toHaveTextContent('Book information');
+    const edit = () => button(container, 'Edit book information')!;
+    edit().focus();
+    await clickElement(edit());
+    expect(document.activeElement?.tagName).toBe('H3');
+    button(container, 'Cancel')!.focus();
+    await clickElement(button(container, 'Cancel'));
+    expect(document.activeElement).toBe(edit());
+
+    await clickElement(edit());
+    const tab = container.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')!;
+    tab.focus();
+    await clickElement(button(container, 'Cancel'));
+    expect(document.activeElement).toBe(tab);
+  });
+});
+
 describe('acquisition details for new copies', () => {
   it('sends one optional acquisition for all initial copies and discards the price when changed to Donated', async () => {
     const { container } = await renderClient(<AddBookClient />);

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   AlertCircle, Banknote, CheckCircle2, ChevronDown, Clock, Gift, History, Plus, SearchX, UserCircle2, Wrench, type LucideIcon,
@@ -13,6 +13,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { CompactPagination } from '@/components/ui/compact-pagination';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useReturnFocus } from '@/hooks/use-return-focus';
 import { updateBookCopyStatus } from '@/lib/actions/catalog';
 import type { Book, BookCopyWithReservation } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -53,6 +54,8 @@ interface CopiesPanelProps {
 export function CopiesPanel({ book, copies, canManage, onChanged }: CopiesPanelProps) {
   const router = useRouter();
   const [isAdding, setIsAdding] = useState(false);
+  const addButton = useRef<HTMLButtonElement>(null);
+  useReturnFocus(isAdding, addButton);
   const [filter, setFilter] = useState('ALL');
   const [chosenPage, setChosenPage] = useState(1);
   const [expanded, setExpanded] = useState<Expanded | null>(null);
@@ -99,7 +102,7 @@ export function CopiesPanel({ book, copies, canManage, onChanged }: CopiesPanelP
             />
           )}
           {canManage && !isAdding && (
-            <Button size="sm" onClick={() => setIsAdding(true)} className="min-h-11 px-3 text-sm">
+            <Button ref={addButton} size="sm" onClick={() => setIsAdding(true)} className="min-h-11 px-3 text-sm">
               <Plus className="h-3.5 w-3.5" /> Add Copies
             </Button>
           )}

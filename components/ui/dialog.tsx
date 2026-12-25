@@ -55,6 +55,7 @@ function DialogContent({
   portalContainer,
   onOpenAutoFocus,
   onCloseAutoFocus,
+  onFocusCapture,
   onInteractOutside,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
@@ -68,18 +69,26 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         onOpenAutoFocus={(event) => {
-          opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+          const active = document.activeElement
+          if (active instanceof HTMLElement && !(event.currentTarget as HTMLElement).contains(active)) opener.current = active
           onOpenAutoFocus?.(event)
+        }}
+        onFocusCapture={(event) => {
+          // An autoFocus field takes the focus before onOpenAutoFocus runs; this is the control it took it from.
+          const from = event.relatedTarget
+          if (!opener.current && from instanceof HTMLElement && !event.currentTarget.contains(from)) opener.current = from
+          onFocusCapture?.(event)
         }}
         onCloseAutoFocus={(event) => {
           onCloseAutoFocus?.(event)
+          const target = opener.current
+          opener.current = null
           // The page may already have moved on, for example to a field that needs correcting.
           const active = document.activeElement
           if (active && active !== document.body && !(event.currentTarget as HTMLElement).contains(active)) {
             event.preventDefault()
             return
           }
-          const target = opener.current
           if (!event.defaultPrevented && target?.isConnected && target !== document.body && target.getClientRects().length) {
             target.focus()
             if (document.activeElement === target) event.preventDefault()

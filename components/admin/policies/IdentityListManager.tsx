@@ -33,13 +33,13 @@ export function IdentityListManager({ value, initialValue, onChange, disabled }:
   const [nameProblem, setNameProblem] = useState("");
   const isNew = editingIndex === null;
 
-  const store = (next: string[], done: string) => {
+  // Nothing is saved yet: the bar at the bottom says so and leads to the review.
+  const store = (next: string[]) => {
     if (next.length > MAX_PROGRAMS) {
       toast.error(`The list can hold up to ${MAX_PROGRAMS} programs.`);
       return false;
     }
     onChange(JSON.stringify(next));
-    toast.success(done);
     return true;
   };
 
@@ -48,7 +48,7 @@ export function IdentityListManager({ value, initialValue, onChange, disabled }:
     for (const row of rows ?? []) {
       if (row.trim() && !unique.has(programKey(row))) unique.set(programKey(row), row.trim());
     }
-    if (store([...unique.values()], `Updated ${unique.size} academic programs`)) setRows(null);
+    if (store([...unique.values()])) setRows(null);
   };
 
   const openDialog = (index: number | null) => {
@@ -71,7 +71,7 @@ export function IdentityListManager({ value, initialValue, onChange, disabled }:
       return;
     }
     const next = isNew ? [...programs, name.trim()] : programs.map((program, index) => index === editingIndex ? name.trim() : program);
-    if (store(next, isNew ? "Program added" : "Program updated")) setDialogOpen(false);
+    if (store(next)) setDialogOpen(false);
   };
 
   return (
@@ -157,7 +157,7 @@ export function IdentityListManager({ value, initialValue, onChange, disabled }:
                     type="button"
                     variant="ghost"
                     size="icon"
-                    onClick={() => store(programs.filter((_, i) => i !== index), "Program removed")}
+                    onClick={() => store(programs.filter((_, i) => i !== index))}
                     disabled={disabled}
                     className="hover:bg-destructive/10 hover:text-destructive"
                     aria-label="Remove program"

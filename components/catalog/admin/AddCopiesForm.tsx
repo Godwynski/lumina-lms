@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { FieldGroup } from '@/components/common/FieldGroup';
@@ -21,6 +21,9 @@ export function AddCopiesForm({ bookId, onAdded, onClose }: { bookId: string; on
   const [acquisition, setAcquisition] = useState(EMPTY_ACQUISITION);
   const [error, setError] = useState<string | null>(null);
   const [isAdding, setIsAdding] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+
+  useEffect(() => form.current?.focus(), []);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -57,11 +60,13 @@ export function AddCopiesForm({ bookId, onAdded, onClose }: { bookId: string; on
 
   return (
     <form
+      ref={form}
+      tabIndex={-1}
       aria-label="Add copies"
       noValidate
       onSubmit={submit}
       onChange={() => setError(null)}
-      className="space-y-3 rounded-xl border border-border bg-card p-4"
+      className="space-y-3 rounded-xl border border-border bg-card p-4 outline-none"
     >
       <div className="flex flex-wrap items-end justify-between gap-3">
         <FieldGroup label="Number of copies to add">

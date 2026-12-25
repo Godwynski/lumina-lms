@@ -226,7 +226,6 @@ describe('Admin & Policies UI Components', () => {
       expect(onChange).toHaveBeenCalledWith(
         JSON.stringify(['BS Computer Science', 'BS Information Systems'])
       );
-      expect(mockToastSuccess).toHaveBeenCalledWith('Program added');
 
       // Edit existing entry
       const editBtn = handle.container.querySelector('button[aria-label="Edit program name"]');
@@ -244,13 +243,36 @@ describe('Admin & Policies UI Components', () => {
       expect(saveChangesBtn).not.toBeDisabled();
       await clickElement(saveChangesBtn);
       expect(onChange).toHaveBeenCalledWith(JSON.stringify(['BS Computer Engineering']));
-      expect(mockToastSuccess).toHaveBeenCalledWith('Program updated');
 
       // Remove entry
       const removeBtn = handle.container.querySelector('button[aria-label="Remove program"]');
       await clickElement(removeBtn);
       expect(onChange).toHaveBeenCalledWith(JSON.stringify([]));
-      expect(mockToastSuccess).toHaveBeenCalledWith('Program removed');
+      // Nothing is saved until the changes are reviewed, so no step claims success
+      expect(mockToastSuccess).not.toHaveBeenCalled();
+    });
+
+    it('gives the focus back to the button that opened the pop-up, also when a field takes it first', async () => {
+      const handle = await renderClient(
+        <IdentityListManager value="[]" initialValue="[]" onChange={vi.fn()} disabled={false} />
+      );
+      const add = findButtonByText(handle.container, 'Add Program')!;
+      // jsdom has no layout; the dialog only returns to a control that is on screen.
+      add.getClientRects = () => [{ width: 100, height: 36 }] as unknown as DOMRectList;
+      const field = () => document.body.querySelector('[role="dialog"] input') as HTMLInputElement;
+
+      add.focus();
+      await clickElement(add);
+      expect(document.activeElement).toBe(field());
+      await typeIntoInput(field(), 'BS Nursing');
+      await act(async () => field().form!.requestSubmit());
+      await vi.waitFor(() => expect(document.activeElement).toBe(add));
+
+      // Again, closed without saving
+      await clickElement(add);
+      expect(document.activeElement).toBe(field());
+      await pressKey(field(), 'Escape');
+      await vi.waitFor(() => expect(document.activeElement).toBe(add));
     });
 
     it('supports bulk editing: add row, edit, remove, discard, and save deduplicated', async () => {
@@ -290,7 +312,7 @@ describe('Admin & Policies UI Components', () => {
       expect(findButtonByText(handle.container, 'Save Changes')).toBeEnabled();
       await clickElement(findButtonByText(handle.container, 'Save Changes'));
       expect(onChange).toHaveBeenCalledWith(JSON.stringify(['BSCS', 'BSIT', 'BSIS']));
-      expect(mockToastSuccess).toHaveBeenCalledWith('Updated 3 academic programs');
+      expect(mockToastSuccess).not.toHaveBeenCalled();
     });
 
     it('treats names differing only in letter case as the same program, like the server does', async () => {
@@ -325,7 +347,6 @@ describe('Admin & Policies UI Components', () => {
       await typeIntoInput(input(), 'BS COMPUTER SCIENCE');
       await clickElement(dialogBtn('Save Changes'));
       expect(onChange).toHaveBeenCalledWith(JSON.stringify(['BSIT', 'BS COMPUTER SCIENCE']));
-      expect(mockToastSuccess).toHaveBeenCalledWith('Program updated');
 
       // Bulk save keeps only the first of case-only duplicates.
       await clickElement(findButtonByText(handle.container, 'Bulk Management'));
@@ -336,7 +357,7 @@ describe('Admin & Policies UI Components', () => {
       await typeIntoInput(rows[3] as HTMLInputElement, 'BS Nursing');
       await clickElement(findButtonByText(handle.container, 'Save Changes'));
       expect(onChange).toHaveBeenLastCalledWith(JSON.stringify(['BSIT', 'BS Computer Science', 'BS Nursing']));
-      expect(mockToastSuccess).toHaveBeenLastCalledWith('Updated 3 academic programs');
+      expect(mockToastSuccess).not.toHaveBeenCalled();
     });
   });
 
@@ -651,6 +672,7 @@ describe('Admin & Policies UI Components', () => {
       await typeIntoInput(closingInput, '18:00');
 
       expect(handle.container).toHaveTextContent('1 unsaved change');
+      expect(handle.container.querySelector('p[role="status"].sr-only')).toHaveTextContent('1 unsaved change');
 
       // Trying to switch section prompts Unsaved Policy Changes dialog
       await clickElement(findButtonByText(handle.container, 'Broadcasts'));
