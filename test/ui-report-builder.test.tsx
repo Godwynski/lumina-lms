@@ -320,6 +320,61 @@ describe("Analytics Report Builder", () => {
   });
 });
 
+describe("Report Builder keyboard focus", () => {
+  async function press(container: HTMLElement, label: string) {
+    const button = findButtonByText(container, label)!;
+    button.focus();
+    await clickElement(button);
+  }
+
+  it("types a new template name straight away and never loses the keyboard's place", async () => {
+    localStorage.setItem("lumina-report-templates:staff", JSON.stringify([
+      { ...range, title: "Monthly activity", sections: [createReportSection("attendance", "monthly")] },
+    ]));
+    const { container } = await renderClient(<ReportBuilder datasets={["attendance"]} accountId="staff" initialDates={range} />);
+    await openTemplate(container, "Monthly activity");
+
+    await press(container, "Rename");
+    const name = document.activeElement as HTMLInputElement;
+    expect(name.labels?.[0]).toHaveTextContent("Template name");
+    await typeIntoInput(name, "Library monthly");
+    await submitForm(name.form);
+    expect(localStorage.getItem("lumina-report-templates:staff")).toContain("Library monthly");
+    expect(document.activeElement).toBe(findButtonByText(container, "Update template"));
+
+    await press(container, "Remove");
+    expect(document.activeElement).toHaveTextContent("Remove “Library monthly” from saved templates?");
+    await press(container, "Cancel");
+    expect(document.activeElement).toBe(findButtonByText(container, "Update template"));
+
+    await press(container, "Remove");
+    await press(container, "Remove template");
+    expect(document.activeElement).toBe(findButtonByText(container, "Save template"));
+  });
+
+  it("returns from a new section to the section list, even when the report is now full", async () => {
+    const { container } = await renderClient(<ReportBuilder datasets={["attendance"]} accountId="staff" initialDates={range} />);
+    await press(container, "Create a custom report");
+    expect(document.activeElement).toHaveTextContent("What should the first section show?");
+    await press(container, "Cancel");
+    expect(document.activeElement).toBe(findButtonByText(container, "Create a custom report"));
+
+    await startCustom(container);
+    await press(container, "Add section");
+    expect(document.activeElement).toHaveTextContent("Add a section");
+    await press(container, "Cancel");
+    expect(document.activeElement?.tagName).toBe("H3");
+    expect(document.activeElement).toHaveTextContent("Sections");
+
+    for (let count = 1; count < 8; count++) {
+      await press(container, "Add section");
+      await press(container, "Add to report");
+    }
+    expect(findButtonByText(container, "Add section")).toBeDisabled();
+    expect(document.activeElement).toHaveTextContent("Sections");
+  });
+});
+
 describe("Report starters", () => {
   it("shows only the chooser first, then one main download action and returns to the chooser", async () => {
     const { container } = await renderClient(<ReportBuilder datasets={["attendance", "inventory"]} accountId="staff" initialDates={range} />);

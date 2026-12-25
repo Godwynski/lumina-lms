@@ -5,6 +5,7 @@ import { createPortal, flushSync } from "react-dom";
 import { ChevronDown, Download, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useReturnFocus } from "@/hooks/use-return-focus";
 import { requestReport } from "@/lib/actions/reports";
 import { analyticsDates } from "@/lib/analytics-dates";
 import { downloadCsv } from "@/lib/download";
@@ -45,6 +46,9 @@ export function ReportBuilder({ datasets, accountId, initialDates }: {
   const [reportOpen, setReportOpen] = useState(false);
   const [hasDraft, setHasDraft] = useState(false);
   const [addingSection, setAddingSection] = useState(false);
+  // Not "Add section": it is disabled once the report is full.
+  const sectionsHeading = useRef<HTMLHeadingElement>(null);
+  useReturnFocus(addingSection, sectionsHeading);
   const [customizing, setCustomizing] = useState(false);
   // Below xl only one pane shows at a time; from xl up both are visible.
   const [pane, setPane] = useState<"setup" | "preview">("preview");
@@ -224,7 +228,7 @@ export function ReportBuilder({ datasets, accountId, initialDates }: {
             <section aria-label="Section workspace" className="space-y-3 border-t pt-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="font-semibold">Sections</h3>
+                  <h3 ref={sectionsHeading} tabIndex={-1} className="font-semibold outline-none">Sections</h3>
                   <p className="text-xs tabular-nums text-muted-foreground">{config.sections.length} of {REPORT_SECTION_LIMIT} sections</p>
                 </div>
                 <Button variant="outline" type="button" size="sm" disabled={config.sections.length >= REPORT_SECTION_LIMIT || addingSection}

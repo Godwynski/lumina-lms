@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useReturnFocus } from "@/hooks/use-return-focus";
+import { focusOnOpen } from "@/lib/focus-field";
 import { reportConfigSchema, withSharedOverdueScope, type ReportConfig } from "@/lib/report-builder";
 import { Field, summaryClass } from "./SectionSettings";
 
@@ -75,6 +77,8 @@ export function TemplatesPanel({ config, template, disabled, usesDates, update, 
   const [action, setAction] = useState<"rename" | "remove" | null>(null);
   const [nameDraft, setNameDraft] = useState("");
   const [message, setMessage] = useState<{ error?: boolean; text: string }>();
+  const saveButton = useRef<HTMLButtonElement>(null);
+  useReturnFocus(action !== null, saveButton);
 
   function openAction(next: typeof action) {
     setMessage(undefined);
@@ -126,7 +130,7 @@ export function TemplatesPanel({ config, template, disabled, usesDates, update, 
           Use the last 30 days when opened. Section overrides keep their dates.
         </label>}
         <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={save} disabled={disabled || !!action}>
+          <Button ref={saveButton} type="button" variant="outline" size="sm" onClick={save} disabled={disabled || !!action}>
             {template ? "Update template" : "Save template"}
           </Button>
           {template && !action && <>
@@ -137,7 +141,7 @@ export function TemplatesPanel({ config, template, disabled, usesDates, update, 
         {template && action === "rename" && (
           <form className="max-w-xs space-y-2" onSubmit={event => { event.preventDefault(); rename(template.name); }}>
             <Field label="Template name">
-              <Input maxLength={100} required value={nameDraft} onChange={event => setNameDraft(event.target.value)} />
+              <Input autoFocus maxLength={100} required value={nameDraft} onChange={event => setNameDraft(event.target.value)} />
             </Field>
             <div className="flex flex-wrap gap-1">
               <Button type="submit" size="sm">Save name</Button>
@@ -147,7 +151,7 @@ export function TemplatesPanel({ config, template, disabled, usesDates, update, 
         )}
         {template && action === "remove" && (
           <div className="space-y-2">
-            <p className="break-words text-sm text-muted-foreground">Remove “{template.name}” from saved templates? Your open report will stay here.</p>
+            <p ref={focusOnOpen} tabIndex={-1} className="break-words text-sm text-muted-foreground outline-none">Remove “{template.name}” from saved templates? Your open report will stay here.</p>
             <div className="flex flex-wrap gap-1">
               <Button type="button" variant="destructive" size="sm"
                 onClick={() => apply(saved => saved.filter(item => item.name !== template.name), "Template removed.", "")}>Remove template</Button>

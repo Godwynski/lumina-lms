@@ -96,7 +96,9 @@ Camera scanning was tested in Chrome with a simulated camera that showed real QR
 
 Saving was tested on the local copy by pressing the real buttons, with the mouse and with the keyboard only: a category, a new copy, acquisition details, book information, the library closing time (kept after a reload), check-in and check-out, a refused ID, and a return with its fine marked as paid. Programs and FAQs were added up to the unsaved-changes bar. That run found and fixed: a pop-up whose field takes the focus first did not give it back to the button that opened it; the copy and book forms lost the focus when they opened and closed; the attendance box did not go back to the ID field after an entry; and "Program added" showed in green before anything was saved.
 
-Not pressed on screen, and covered by automated tests only: saving a report template, sending an announcement, and most buttons that archive, remove, reset or send.
+Saving, renaming and updating a report template were then done by keyboard in Chrome, Safari's engine and Firefox, at phone and laptop size, and the template was still there after a reload. Rename used to lose the keyboard's place, so a new name typed right away went nowhere. The same fault was fixed in Remove template, Add section, Create a custom report, the "Archive this book?" question and Edit Info on the activation screen; the last two and Remove were checked with automated tests, not on screen.
+
+Not pressed on screen, and covered by automated tests only: sending an announcement, and most buttons that archive, remove, reset or send.
 
 Not checked: real phones and their cameras, emails that are really sent, live updates between two people, and signed-in pages on the live site.
 
@@ -107,4 +109,4 @@ Not checked: real phones and their cameras, emails that are really sent, live up
 
 ## Tests
 
-The behaviour above is covered in `test/ui-circulation-and-history.test.tsx`, `test/ui-dashboard-layout-notifications.test.tsx`, `test/ui-catalog-and-inventory.test.tsx`, `test/ui-settings-notifications.test.tsx`, `test/user-detail-save.test.tsx`, `test/ui-book-type.test.tsx`, `test/ui-admin-and-policies.test.tsx`, `test/ui-auth-and-settings.test.tsx`, `test/input-validation-hardening.test.tsx`, `test/hooks.test.tsx`, `test/responsive-public.test.tsx`, `test/responsive-toolbars.test.tsx`, `test/app-pages-and-clients.test.tsx`, `test/analytics-modal-pagination.test.tsx`, `test/compact-pagination.test.tsx`, `test/ui-copy-lifecycle.test.tsx`, `test/api-catalog-and-circulation-routes.test.ts` and `lib/__tests__/focus-field.test.ts`.
+The behaviour above is covered in `test/ui-circulation-and-history.test.tsx`, `test/ui-dashboard-layout-notifications.test.tsx`, `test/ui-catalog-and-inventory.test.tsx`, `test/ui-settings-notifications.test.tsx`, `test/user-detail-save.test.tsx`, `test/ui-book-type.test.tsx`, `test/ui-admin-and-policies.test.tsx`, `test/ui-auth-and-settings.test.tsx`, `test/input-validation-hardening.test.tsx`, `test/hooks.test.tsx`, `test/responsive-public.test.tsx`, `test/responsive-toolbars.test.tsx`, `test/app-pages-and-clients.test.tsx`, `test/analytics-modal-pagination.test.tsx`, `test/compact-pagination.test.tsx`, `test/ui-copy-lifecycle.test.tsx`, `test/ui-report-builder.test.tsx`, `test/api-catalog-and-circulation-routes.test.ts` and `lib/__tests__/focus-field.test.ts`.

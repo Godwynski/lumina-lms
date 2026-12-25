@@ -499,16 +499,21 @@ describe('Auth & Settings UI Components', () => {
       expect(reloadSpy).toHaveBeenCalledTimes(1);
 
       // Edit Info toggles to OnboardingForm + Cancel and Return
+      findButtonByText(container, 'Edit Info')!.focus();
       await clickElement(findButtonByText(container, 'Edit Info'));
       await act(async () => {
         await Promise.resolve();
       });
       expect(container).toHaveTextContent('Complete Your Profile');
+      expect(document.activeElement).not.toBe(document.body);
+      expect(document.activeElement).toHaveTextContent('Complete Your Profile');
       const cancelBtn = findButtonByText(container, 'Cancel and Return');
       expect(cancelBtn).toBeInTheDocument();
 
+      cancelBtn!.focus();
       await clickElement(cancelBtn);
       expect(container).toHaveTextContent('Activation Required');
+      expect(document.activeElement).toBe(findButtonByText(container, 'Edit Info'));
 
       // Sign Out button invokes supabase.auth.signOut and shows loading label
       vi.useFakeTimers();

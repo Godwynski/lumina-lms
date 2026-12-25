@@ -13,6 +13,7 @@ import { useReturnFocus } from '@/hooks/use-return-focus';
 import { actionErrorMessage, errorText } from '@/lib/action-error';
 import { getCategories, restoreBook, softDeleteBook, updateBook } from '@/lib/actions/catalog';
 import { bookTypeLabel } from '@/lib/borrow-period';
+import { focusOnOpen } from '@/lib/focus-field';
 import { coverFileError } from '@/lib/cover-files';
 import { blockNonIntegerKeys, sanitizeIntegerInput, sanitizeIsbnInput } from '@/lib/input-sanitizers';
 import { cleanIsbn, isValidIsbn } from '@/lib/isbn';
@@ -109,6 +110,8 @@ function EditBookForm({ book, onChanged, onArchived, onClose }: Omit<BookInfoPan
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<'saving' | 'archiving' | 'restoring' | null>(null);
   const [isConfirmingArchive, setIsConfirmingArchive] = useState(false);
+  const archiveArea = useRef<HTMLDivElement>(null);
+  useReturnFocus(isConfirmingArchive || busy === 'restoring', archiveArea);
   // The book's own category until the full list arrives.
   const [categories, setCategories] = useState<{ id: string; name: string }[]>(
     book.category_id ? [{ id: book.category_id, name: getCategoryName(book.categories) ?? 'Current category' }] : [],
@@ -188,6 +191,7 @@ function EditBookForm({ book, onChanged, onArchived, onClose }: Omit<BookInfoPan
       router.refresh();
     } catch (err) {
       toast.error(errorText(err, archive ? 'Archive failed' : 'Restore failed'));
+      setIsConfirmingArchive(false);
     } finally {
       setBusy(null);
     }
@@ -296,7 +300,7 @@ function EditBookForm({ book, onChanged, onArchived, onClose }: Omit<BookInfoPan
           </div>
         </fieldset>
 
-        <div className="border-t border-border pt-3">
+        <div ref={archiveArea} tabIndex={-1} className="border-t border-border pt-3 outline-none">
           {!book.is_active ? (
             <Button type="button" variant="outline" onClick={() => setArchived(false)} disabled={busy !== null} className="min-h-11">
               {busy === 'restoring' ? <Loader2 aria-hidden="true" className="animate-spin" /> : <RotateCw aria-hidden="true" />}
@@ -304,7 +308,7 @@ function EditBookForm({ book, onChanged, onArchived, onClose }: Omit<BookInfoPan
             </Button>
           ) : isConfirmingArchive ? (
             <div className="flex flex-wrap items-center gap-2">
-              <p className="text-sm font-medium">Archive this book?</p>
+              <p ref={focusOnOpen} tabIndex={-1} className="text-sm font-medium outline-none">Archive this book?</p>
               <Button type="button" onClick={() => setArchived(true)} disabled={busy !== null} variant="destructive" className="min-h-11">Yes, archive</Button>
               <Button type="button" variant="ghost" onClick={() => setIsConfirmingArchive(false)} className="min-h-11">Keep book</Button>
             </div>

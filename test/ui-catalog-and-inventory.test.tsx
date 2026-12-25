@@ -1255,6 +1255,28 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       expect(onClose).not.toHaveBeenCalled();
     });
 
+    it('keeps the keyboard at the archive question and returns there after Keep book or a refusal', async () => {
+      mockSoftDeleteBook.mockResolvedValueOnce({ success: false, error: 'A copy is still borrowed.' });
+      const { container } = await renderClient(<AdminManagementContent initialBook={makeBook({ is_active: true })} initialCopies={[]} initialQueue={[]} onClose={vi.fn()} />);
+      await pressKey(container.querySelector('[role="tab"][id$="-trigger-book"]'), 'Enter');
+      await clickElement(findButtonByText(container, 'Edit book information'));
+      const press = async (label: string) => {
+        const control = findButtonByText(container, label)!;
+        control.focus();
+        await clickElement(control);
+        await flushPromises();
+      };
+      for (const answer of ['Keep book', 'Yes, archive']) {
+        await press('Archive book');
+        expect(document.activeElement).toHaveTextContent('Archive this book?');
+        await press(answer);
+        expect(container).not.toHaveTextContent('Archive this book?');
+        expect(document.activeElement).toBe(findButtonByText(container, 'Archive book')!.parentElement);
+      }
+      expect(mockSoftDeleteBook).toHaveBeenCalledTimes(1);
+      expect(mockToastError).toHaveBeenCalledWith('A copy is still borrowed.');
+    });
+
     it('hides management controls when canManage is false', async () => {
       const book = makeBook();
       const copies = [makeCopy()];

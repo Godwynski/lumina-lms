@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeftRight, ArrowRight, BookCopy, CalendarCheck, LayoutTemplate, Library, TimerOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useReturnFocus } from "@/hooks/use-return-focus";
 import { analyticsDates } from "@/lib/analytics-dates";
 import { createReportSection, type ReportConfig, type ReportDataset, type ReportSection } from "@/lib/report-builder";
 import { formatDisplayDate } from "@/lib/utils";
@@ -57,6 +58,8 @@ export function ReportStart({ datasets, dates, templates, openTitle, onResume, o
   onCreate: (section: ReportSection) => void;
 }) {
   const [creating, setCreating] = useState(false);
+  const createButton = useRef<HTMLButtonElement>(null);
+  useReturnFocus(creating, createButton);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
 
@@ -112,7 +115,7 @@ export function ReportStart({ datasets, dates, templates, openTitle, onResume, o
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-muted-foreground">Need something different?</p>
-            <Button type="button" variant="outline" className="max-sm:w-full" onClick={() => setCreating(true)}>Create a custom report</Button>
+            <Button ref={createButton} type="button" variant="outline" className="max-sm:w-full" onClick={() => setCreating(true)}>Create a custom report</Button>
           </div>
         )}
       </div>

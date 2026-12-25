@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { 
   ShieldAlert, 
   MapPin, 
@@ -13,6 +13,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { useLogout } from "@/hooks/use-logout";
+import { useReturnFocus } from "@/hooks/use-return-focus";
+import { focusOnOpen } from "@/lib/focus-field";
 import Link from "next/link";
 import { Home } from "lucide-react";
 import { OnboardingForm } from "./OnboardingForm";
@@ -47,6 +49,8 @@ export function AccountPendingScreen({
 }: AccountPendingScreenProps) {
   const { logout, isLoggingOut } = useLogout();
   const [isEditing, setIsEditing] = useState(false);
+  const editButton = useRef<HTMLButtonElement>(null);
+  useReturnFocus(isEditing, editButton);
   const accountStatus = (status ?? "PENDING").trim().toUpperCase();
   const isActive = accountStatus === "ACTIVE";
 
@@ -106,7 +110,11 @@ export function AccountPendingScreen({
 
   if (needsOnboarding || isEditing) {
     return (
-      <div className="min-h-svh flex flex-col items-center justify-center p-4 bg-gradient-to-b from-background to-muted/20 gap-6">
+      <div
+        ref={isEditing ? focusOnOpen : undefined}
+        tabIndex={-1}
+        className="min-h-svh flex flex-col items-center justify-center p-4 bg-gradient-to-b from-background to-muted/20 gap-6 outline-none"
+      >
         <OnboardingForm initialData={profile} activeAccount={isActive} />
         {isEditing && (
           <Button 
@@ -197,6 +205,7 @@ export function AccountPendingScreen({
               <ArrowRight className="ml-2 w-4 h-4 group-hover:translate-x-1 transition-transform" />
             </Button>
             <Button 
+              ref={editButton}
               variant="outline" 
               className="w-full h-11 rounded-xl group border-primary/20 hover:bg-primary/5 font-semibold shadow-sm transition-all"
               onClick={() => setIsEditing(true)}
