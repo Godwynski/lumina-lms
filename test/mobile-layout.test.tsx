@@ -330,8 +330,8 @@ describe('Mobile Layout & Progressive Disclosure Behavioral Tests', () => {
       await Promise.resolve();
     });
 
-    const filterTrigger = container.querySelector('button[aria-label="Catalog filters (2 active)"]') as HTMLButtonElement;
-    expect(filterTrigger).toBeInTheDocument();
+    const filterTrigger = container.querySelector('button[aria-label^="Filters"]') as HTMLButtonElement;
+    expect(filterTrigger).toHaveAccessibleName('Filters & Sort (2 active)');
     expect(filterTrigger).toHaveTextContent('2');
 
     filterTrigger.focus();
@@ -663,7 +663,7 @@ describe('Mobile Layout & Progressive Disclosure Behavioral Tests', () => {
     const archive = findButtonByText(adminHandle.container, 'Archive')!;
     expect(archive).not.toHaveClass('hidden');
     await clickElement(archive);
-    expect(document.body).toHaveTextContent('Archive Identity');
+    expect(document.body).toHaveTextContent('Archive account?');
   });
 
   it('AuditLogClient mobile overflow menu offers Export only', async () => {

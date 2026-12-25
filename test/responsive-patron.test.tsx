@@ -48,7 +48,7 @@ describe('library card on small screens', () => {
 describe('dashboard activity', () => {
   const book = { id: 'b1', title: 'A very long title that needs a second line', cover_url: null };
 
-  it('lets titles take two lines and keeps the cover button working', async () => {
+  it('lets titles take two lines and opens a reserved book from its title', async () => {
     const onOpenBook = vi.fn();
     const { container } = await renderClient(
       <ActivitySection
@@ -63,11 +63,11 @@ describe('dashboard activity', () => {
     const titles = [...container.querySelectorAll('p')].filter((p) => p.textContent === book.title);
     expect(titles).toHaveLength(2);
     titles.forEach((title) => expect(title.className).toContain('line-clamp-2'));
-    const covers = [...container.querySelectorAll<HTMLButtonElement>('button')]
-      .filter((b) => b.getAttribute('aria-label') === `Open details for ${book.title}`);
-    const cover = covers.find((b) => !b.textContent)!;
-    expect(cover.className).toContain('touch:w-11');
-    await act(async () => cover.click());
+    // Its button is stretched over the whole card, so the title itself needs no minimum size.
+    const open = titles[1].querySelector('button')!;
+    expect(open).toHaveAccessibleName(`Open details for ${book.title}`);
+    expect(open).toHaveClass('after:absolute', 'after:inset-0');
+    await act(async () => open.click());
     expect(onOpenBook).toHaveBeenCalledWith('b1');
   });
 });

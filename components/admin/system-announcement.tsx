@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { errorText } from "@/lib/action-error";
 import { sendJson } from "@/lib/send-json";
 
 export interface AnnouncementDraft {
@@ -54,7 +55,7 @@ export function SystemAnnouncement({ draft, onDraftChange }: {
       setConfirmOpen(false);
       setSentCount(count!);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to send announcement");
+      toast.error(errorText(error, "Failed to send announcement"));
     } finally {
       setLoading(false);
     }
@@ -93,8 +94,8 @@ export function SystemAnnouncement({ draft, onDraftChange }: {
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Confirm Announcement Broadcast</DialogTitle>
-            <DialogDescription>Verify the announcement before sending.</DialogDescription>
+            <DialogTitle>Send this announcement?</DialogTitle>
+            <DialogDescription>Check it first. It cannot be edited after it is sent.</DialogDescription>
           </DialogHeader>
           <dl className="space-y-1.5 break-words rounded-xl border border-border/50 bg-muted/40 p-3.5 text-xs">
             <div><dt className="inline font-semibold">Subject: </dt><dd className="inline text-muted-foreground">{draft.title}</dd></div>
@@ -112,7 +113,7 @@ export function SystemAnnouncement({ draft, onDraftChange }: {
         <DialogContent className="justify-items-center text-center sm:max-w-sm">
           <CheckCircle2 className="h-10 w-10 text-emerald-600" aria-hidden="true" />
           <DialogTitle>Announcement Sent</DialogTitle>
-          <DialogDescription>Successfully broadcasted to {sentCount} {sentCount === 1 ? "user" : "users"}</DialogDescription>
+          <DialogDescription>Sent to {sentCount} {sentCount === 1 ? "user" : "users"}</DialogDescription>
           <Button type="button" className="w-full" onClick={() => setSentCount(null)}>Done</Button>
         </DialogContent>
       </Dialog>

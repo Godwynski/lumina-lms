@@ -27,12 +27,14 @@ export function AttendanceTable({
   history, 
   sort,
   onSortChange,
-  isPersonal = false
+  isPersonal = false,
+  isFiltered = false
 }: { 
   history: AttendanceRecord[],
   sort: AttendanceSort,
   onSortChange: (sort: AttendanceSort) => void,
-  isPersonal?: boolean
+  isPersonal?: boolean,
+  isFiltered?: boolean
 }) {
   const columns = useMemo<LuminaColumn<AttendanceRecord>[]>(() => {
     const cols: LuminaColumn<AttendanceRecord>[] = [];
@@ -117,10 +119,15 @@ export function AttendanceTable({
       className={isPersonal ? "record-table-head" : undefined}
       noBorder
       layoutClasses={isPersonal ? undefined : { compact: toolbarStyles.compactLogs, table: toolbarStyles.logTable }}
-      emptyState={{
+      emptyState={isFiltered ? {
         title: "No logs found",
-        description: "There are no attendance records matching this view.",
+        description: "No visits match your search or dates.",
         icon: Clock
+      } : {
+        title: "No visits yet",
+        description: isPersonal ? "Your library visits will appear here after you check in." : "Visits will appear here after a patron checks in.",
+        icon: Clock,
+        variant: "first-use"
       }}
       renderMobileRow={(record) => (
         <article className="space-y-3 text-sm">

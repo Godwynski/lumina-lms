@@ -25,7 +25,9 @@ export function CategoryDialog({ isOpen, onOpenChange, editingId, formData, setF
   loading: boolean;
   isChanged?: boolean;
 }) {
-  const canSave = !loading && formData.name.trim() !== "" && (!editingId || isChanged);
+  // Such as "???": nothing in it can be part of a web address.
+  const unusableName = formData.name.trim() !== "" && !toSlug(formData.slug || formData.name);
+  const canSave = !loading && formData.name.trim() !== "" && !unusableName && (!editingId || isChanged);
 
   // A new category's slug follows its name until the slug is edited by hand. A saved slug
   // never changes by itself, so links to the category keep working.
@@ -44,11 +46,12 @@ export function CategoryDialog({ isOpen, onOpenChange, editingId, formData, setF
               {editingId ? "Update existing category details." : "Create a new book category or classification."}
             </DialogDescription>
           </DialogHeader>
-          <FieldGroup label="Category Name" htmlFor="name" hint="The public name for this book category or genre." count={{ used: formData.name.length, max: CATEGORY_NAME_MAX }}>
+          <FieldGroup label="Category Name" htmlFor="name" hint="The public name for this book category or genre." count={{ used: formData.name.length, max: CATEGORY_NAME_MAX }}
+            error={unusableName ? "Use at least one letter or number." : null}>
             <FittingInput autoFocus maxLength={CATEGORY_NAME_MAX} placeholder="e.g. Theoretical Physics" shortPlaceholder="e.g. Physics"
               value={formData.name} disabled={loading} onChange={(event) => changeName(event.target.value)} />
           </FieldGroup>
-          <FieldGroup label="Slug (URL Identifier)" htmlFor="slug" hint="The web address text for this category (e.g. theoretical-physics). It is made from the category name." count={{ used: formData.slug.length, max: CATEGORY_SLUG_MAX }}>
+          <FieldGroup label="Web Link Text" htmlFor="slug" hint="The end of this category's web address (e.g. theoretical-physics). It is made from the category name." count={{ used: formData.slug.length, max: CATEGORY_SLUG_MAX }}>
             <FittingInput maxLength={CATEGORY_SLUG_MAX} placeholder="e.g. theoretical-physics" shortPlaceholder="e.g. physics" className="font-mono text-xs"
               value={formData.slug} disabled={loading} onChange={(event) => setFormData((form) => ({ ...form, slug: toSlug(event.target.value) }))} />
           </FieldGroup>

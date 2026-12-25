@@ -44,7 +44,7 @@ export function CopyAcquisitionFields({ value, onChange, disabled }: Acquisition
           const method = event.target.value === 'PURCHASED' ? 'PURCHASED' : event.target.value === 'DONATED' ? 'DONATED' : null;
           onChange({ ...value, method, purchasePrice: method === 'PURCHASED' ? value.purchasePrice : null });
         }}>
-          <option value="">Unknown</option>
+          <option value="">Not recorded</option>
           <option value="PURCHASED">Bought</option>
           <option value="DONATED">Donated</option>
         </CopyLifecycleSelect>
@@ -80,7 +80,7 @@ export function OptionalCopyAcquisition(props: AcquisitionFieldsProps) {
         type="button"
         variant="ghost"
         size="sm"
-        className="gap-2 px-0 text-sm font-medium hover:bg-transparent hover:text-primary h-auto max-w-full flex-wrap whitespace-normal"
+        className="gap-2 px-0 text-sm font-medium hover:bg-transparent hover:text-primary h-auto min-h-6 max-w-full flex-wrap whitespace-normal"
         aria-label="Acquisition details"
         aria-expanded={open}
         aria-controls={detailsId}

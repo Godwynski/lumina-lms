@@ -55,4 +55,14 @@ describe("CatalogBookDetails borrowing period", () => {
     const other = await renderClient(<CatalogBookDetails book={base} availability={avail} isAvailabilityLoading={false} />);
     expect(other.container).toHaveTextContent("Borrowing periodNon-fiction (3 days)");
   });
+
+  it("puts the reserve button with the availability it depends on, and says what is not recorded", async () => {
+    const { container } = await renderClient(<CatalogBookDetails book={base} availability={avail} isAvailabilityLoading={false} fullPage actions={<button>Reserve</button>} />);
+    const overview = container.querySelector("section")!;
+    expect(overview).toHaveTextContent("Noli Me Tangere");
+    expect(overview).toContainElement(container.querySelector("button") as HTMLElement);
+    expect(container).toHaveTextContent("ISBNNot recorded");
+    expect(container).toHaveTextContent("Call numberNot recorded");
+    expect(container).not.toHaveTextContent("N/A");
+  });
 });

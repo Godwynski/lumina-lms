@@ -102,16 +102,11 @@ export function historyColumns({
             <BookCover src={record.books?.cover_url} sizes="32px" />
           </div>
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <p className="line-clamp-2 break-words text-sm font-semibold text-foreground">
-                {record.books?.title || "Unknown Title"}
-              </p>
-              {record.status?.toUpperCase() === 'RETURNED' && (
-                <CheckCircle2 size={14} className="text-emerald-500 shrink-0" />
-              )}
-            </div>
+            <p className="line-clamp-2 break-words text-sm font-semibold text-foreground">
+              {record.books?.title || "Unknown Title"}
+            </p>
             <p className="line-clamp-2 break-words text-xs text-muted-foreground">
-              {record.books?.author || "Internal Entity"}
+              {record.books?.author || "Unknown author"}
             </p>
           </div>
         </button>

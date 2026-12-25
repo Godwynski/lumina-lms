@@ -536,6 +536,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
 
         expect(mockQRToDataURL).toHaveBeenCalledWith('QR-COPY-99', { width: 128, margin: 1 });
         expect(document.body).toHaveTextContent('Print QR Label');
+        expect(document.body).toHaveTextContent('Print one QR label for this copy.');
         expect(document.body).toHaveTextContent('Refactoring');
         expect(document.body).toHaveTextContent('QR-COPY-99');
         const img = document.body.querySelector('img[alt="QR Code for Refactoring"]') as HTMLImageElement;
@@ -615,7 +616,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       );
 
       const input = handle.container.querySelector('input') as HTMLInputElement;
-      const fetchBtn = findButtonByText(handle.container, 'Fetch Data')!;
+      const fetchBtn = findButtonByText(handle.container, 'Get Details')!;
       expect(fetchBtn).toBeDisabled();
 
       // Enter key when empty does not trigger fetch
@@ -633,7 +634,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
           isbnLoading={false}
         />
       );
-      const enabledBtn = findButtonByText(handle.container, 'Fetch Data')!;
+      const enabledBtn = findButtonByText(handle.container, 'Get Details')!;
       expect(enabledBtn).not.toBeDisabled();
       await clickElement(enabledBtn);
       expect(onFetchData).toHaveBeenCalledTimes(1);
@@ -805,6 +806,34 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       expect(container.querySelector('input[placeholder="e.g. Robert C. Martin"]')).toHaveAttribute('aria-invalid', 'true');
     });
 
+    it('says what is missing and goes to the first field to correct', async () => {
+      const { container } = await renderClient(<AddBookClient />);
+      const field = (placeholder: string) => container.querySelector(`input[placeholder="${placeholder}"]`) as HTMLInputElement;
+      const alerts = () => [...container.querySelectorAll('form [role="alert"]')].map((alert) => alert.textContent);
+      expect(container).toHaveTextContent('Fields marked * are required.');
+      expect(alerts()).toEqual([]);
+
+      await submitForm(container.querySelector('form'));
+      expect(mockCreateBook).not.toHaveBeenCalled();
+      expect(alerts().slice(0, 2)).toEqual(['Enter the book title.', 'Enter the author.']);
+      expect(document.activeElement).toBe(field('e.g. Clean Code'));
+
+      await typeIntoInput(field('e.g. Clean Code'), 'SICP');
+      expect(alerts()[0]).toBe('Enter the author.');
+      await submitForm(container.querySelector('form'));
+      expect(document.activeElement).toBe(field('e.g. Robert C. Martin'));
+
+      // Numbers out of range are explained too.
+      await typeIntoInput(field('e.g. Robert C. Martin'), 'Abelson');
+      await typeIntoInput(field('When available from the ISBN lookup'), '12');
+      const copies = container.querySelector('input[max="100"]') as HTMLInputElement;
+      await typeIntoInput(copies, '0');
+      await submitForm(container.querySelector('form'));
+      expect(alerts()).toEqual([`Enter a year from 1000 to ${new Date().getFullYear() + 1}.`, 'Enter 1 to 100 copies.']);
+      expect(document.activeElement).toBe(field('When available from the ISBN lookup'));
+      expect(mockCreateBook).not.toHaveBeenCalled();
+    });
+
     it('matches categories on ISBN lookup, handles lookup exceptions/stale requests, and uploads HTTP cover URLs', async () => {
       mockFetchISBNDetails.mockResolvedValueOnce({
         success: true,
@@ -830,7 +859,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
 
       const isbnInput = container.querySelector('input[placeholder="Enter ISBN-10 or ISBN-13"]') as HTMLInputElement;
       await typeIntoInput(isbnInput, '9780134494166');
-      await clickElement(findButtonByText(container, 'Fetch Data'));
+      await clickElement(findButtonByText(container, 'Get Details'));
       await flushPromises();
 
       expect(mockToastSuccess).toHaveBeenCalledWith('Book details retrieved. Review them before saving.');
@@ -856,7 +885,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
 
       // Lookup rejection displays error toast; stale lookup ignored when ISBN changes mid-flight
       mockFetchISBNDetails.mockRejectedValueOnce(new Error('API timeout'));
-      await clickElement(findButtonByText(container, 'Fetch Data'));
+      await clickElement(findButtonByText(container, 'Get Details'));
       await flushPromises();
       expect(mockToastError).toHaveBeenCalledWith(
         'Could not retrieve book details. Retry or enter them manually.'
@@ -866,7 +895,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       mockFetchISBNDetails.mockImplementationOnce(
         () => new Promise((resolve) => { resolveStale = resolve; })
       );
-      await clickElement(findButtonByText(container, 'Fetch Data'));
+      await clickElement(findButtonByText(container, 'Get Details'));
       await typeIntoInput(isbnInput, '9780132350884');
       await act(async () => {
         resolveStale({
@@ -1076,14 +1105,14 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
           published_year: 2020,
         }),
       });
-      expect(mockToastSuccess).toHaveBeenCalledWith('Book metadata updated');
+      expect(mockToastSuccess).toHaveBeenCalledWith('Book information saved');
 
       // Add copies
       await pressKey(handle.container.querySelector('[role="tab"][id$="-trigger-copies"]'), 'Enter');
       await clickElement(findButtonByText(handle.container, 'Add Copies'));
       const addCopiesInput = handle.container.querySelector('input[type="number"]') as HTMLInputElement;
       await typeIntoInput(addCopiesInput, '2');
-      await clickElement(findButtonByText(handle.container, 'Confirm'));
+      await clickElement(findButtonByText(handle.container, 'Add 2 copies'));
       await flushPromises();
       expect(mockAddBookCopies).toHaveBeenCalledWith({ bookId: 'book-1', copiesCount: 2 });
       expect(mockToastSuccess).toHaveBeenCalledWith('Successfully added 2 copies');
@@ -1101,7 +1130,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       await clickElement(findButtonByText(handle.container, 'Edit book information'));
       await clickElement(findButtonByText(handle.container, 'Archive book'));
       expect(handle.container).toHaveTextContent('Archive this book?');
-      await clickElement(findButtonByText(handle.container, 'Confirm'));
+      await clickElement(findButtonByText(handle.container, 'Yes, archive'));
       await flushPromises();
       expect(mockSoftDeleteBook).toHaveBeenCalledWith('book-1');
       expect(onClose).toHaveBeenCalledTimes(1);
@@ -1220,7 +1249,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       await pressKey(container.querySelector('[role="tab"][id$="-trigger-book"]'), 'Enter');
       await clickElement(findButtonByText(container, 'Edit book information'));
       await clickElement(findButtonByText(container, 'Archive book'));
-      await clickElement(findButtonByText(container, 'Confirm'));
+      await clickElement(findButtonByText(container, 'Yes, archive'));
       await flushPromises();
       expect(mockToastError).toHaveBeenCalledWith('A copy is still borrowed.');
       expect(onClose).not.toHaveBeenCalled();
@@ -1496,11 +1525,11 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
 
       expect(handle.container).toHaveTextContent('Clean Architecture');
       expect(handle.container).toHaveTextContent('by Robert C. Martin');
-      // No copy on the shelf: both the cover stamp and the badge say Out of Stock.
+      // No copy on the shelf: the badge says so, once.
       expect(handle.container).not.toHaveTextContent('Borrowed');
       expect(handle.container).not.toHaveTextContent(/OUT/);
-      expect(handle.container).not.toHaveTextContent('In Pool');
-      expect(handle.container.textContent?.match(/Out of Stock/g)).toHaveLength(2);
+      expect(handle.container).not.toHaveTextContent('available');
+      expect(handle.container.textContent?.match(/Out of Stock/g)).toHaveLength(1);
       const metadata = handle.container.querySelector('dl')!;
       expect(Array.from(metadata.querySelectorAll('dt'), (label) => label.textContent?.trim())).toEqual(['Location:', 'ISBN:', 'Call no.:']);
       expect(metadata.querySelector('dd')).toHaveTextContent('Shelf A-2');
@@ -1522,7 +1551,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       await handle.rerender(
           <ModernBookCard book={makeBook({ available_copies: 2, total_copies: 3 })} />
       );
-      expect(handle.container).toHaveTextContent('2 / 3 In Pool');
+      expect(handle.container).toHaveTextContent('2 / 3 available');
       expect(handle.container).not.toHaveTextContent('Out of Stock');
 
       // Archived book renders Archived badge
@@ -1554,7 +1583,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       );
 
       expect(container).toHaveTextContent('Ready');
-      expect(container).toHaveTextContent('1 available / 2 total copies');
+      expect(container).toHaveTextContent('1 / 2 left1 of 2 copies available');
 
       const titleBtn = container.querySelector('button[aria-label="View details for Clean Architecture"]');
       await clickElement(titleBtn);
@@ -1572,12 +1601,12 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       const footer = card?.querySelector('footer');
       expect(card).toHaveClass('border', 'border-input/60', 'hover:border-primary/40');
       expect(footer).toHaveClass('border-t', 'border-border');
-      expect(footer).not.toHaveTextContent('0 available / 1 total copies');
+      expect(footer).not.toHaveTextContent('copies available');
       expect(footer?.firstElementChild).toHaveTextContent('Out of Stock');
       expect(footer?.firstElementChild).toHaveClass('bg-destructive');
       expect(footer?.querySelector('button')).toBeNull();
       const ready = footer?.querySelector('[role="status"]');
-      expect(ready).toHaveTextContent('Ready (Until 4 Dec)');
+      expect(ready).toHaveTextContent('Ready (until Dec 4)');
       expect(ready).toHaveClass('status-success');
       expect(ready).not.toHaveClass('animate-pulse');
       expect(container.querySelector('article > div')).not.toHaveTextContent('Ready');
@@ -1693,7 +1722,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
 
       // Open Filters Sheet
       await clickElement(container.querySelector('button[aria-label="Filters"]'));
-      expect(document.body).toHaveTextContent('Availability Status');
+      expect(document.body).toHaveTextContent('Catalog status');
 
       await clickElement(findButtonByText(document.body, 'Archived'));
       expect(mockRouterReplace).toHaveBeenCalledWith(expect.stringContaining('status=ARCHIVED'), { scroll: false });
@@ -1709,7 +1738,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       await clickElement(findButtonByText(document.body, 'Reset All'));
       expect(mockRouterReplace).toHaveBeenLastCalledWith('?', { scroll: false });
 
-      await clickElement(findButtonByText(document.body, 'Apply Filters'));
+      await clickElement(findButtonByText(document.body, 'Done'));
       await flushPromises();
 
       // Pagination
@@ -1984,16 +2013,16 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       await flushPromises(350);
       expect(mockRouterReplace).toHaveBeenCalledWith('?q=design&categoryId=cat-1', { scroll: false });
 
-      // Filter sheet: Sort select (includes Best Match when q is present) + category toggle + All Items
+      // Filter sheet: Sort select (includes Best Match when q is present) + category toggle + All Categories
       await clickElement(container.querySelector('button[aria-label^="Filters"]'));
-      await selectRadixOption(document.body.querySelector('button[aria-label="Sorting order"]'), 'Title A-Z');
+      await selectRadixOption(document.body.querySelector('button[aria-label="Sort by"]'), 'Title A-Z');
       expect(mockRouterReplace).toHaveBeenCalledWith(expect.stringContaining('sort=title_asc'), { scroll: false });
 
       await clickElement(findButtonByText(document.body, 'Computer Science'));
       expect(mockRouterReplace).toHaveBeenCalledWith(expect.not.stringContaining('categoryId='), { scroll: false });
-      await clickElement(findButtonByText(document.body, 'All Items'));
+      await clickElement(findButtonByText(document.body, 'All Categories'));
       expect(mockRouterReplace).toHaveBeenCalled();
-      await clickElement(findButtonByText(document.body, 'Apply Filters'));
+      await clickElement(findButtonByText(document.body, 'Done'));
       await flushPromises();
 
       // Open Batch Operations modal
@@ -2010,23 +2039,24 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
 
       // Unsupported extension
       await uploadFile(new File(['hello'], 'notes.txt', { type: 'text/plain' }));
-      expect(mockToastError).toHaveBeenCalledWith('Unsupported file format.');
+      expect(document.body.querySelector('[role="dialog"] [role="alert"]')).toHaveTextContent('notes.txt: Unsupported file format. Choose an Excel, CSV or JSON file.');
 
       // Empty JSON array
       await uploadFile(new File(['[]'], 'empty.json', { type: 'application/json' }));
-      expect(mockToastError).toHaveBeenCalledWith('The file appears to be empty.');
+      expect(document.body.querySelector('[role="dialog"] [role="alert"]')).toHaveTextContent('empty.json: The file appears to be empty.');
 
       // Missing title/author rows
       await uploadFile(new File([JSON.stringify([{ isbn: '123' }])], 'no-title.json', { type: 'application/json' }));
-      expect(mockToastError).toHaveBeenCalledWith('No rows with both a title and an author were found.');
+      expect(document.body.querySelector('[role="dialog"] [role="alert"]')).toHaveTextContent('no-title.json: No rows with both a title and an author were found.');
 
       // Invalid JSON syntax
       await uploadFile(new File(['{bad-json'], 'broken.json', { type: 'application/json' }));
-      expect(mockToastError).toHaveBeenCalledWith(expect.stringContaining('Error reading file:'));
+      expect(document.body.querySelector('[role="dialog"] [role="alert"]')).toHaveTextContent('broken.json: The JSON in this file is not valid.');
 
       // A file with an accession column opens the register import instead of the title list
       await uploadFile(new File(['Accession No.,Book Title,Author\n4622,Noli Me Tangere,Jose Rizal\n6367a,Noli Me Tangere,Jose Rizal\n'], 'register.csv', { type: 'text/csv' }));
       await flushPromises(50);
+      expect(document.body.querySelector('[role="dialog"] [role="alert"]')).toBeNull();
       expect(document.body).toHaveTextContent('Accession register found');
       expect(document.body).toHaveTextContent('2 register rows');
       expect(document.body).not.toHaveTextContent('Check before importing');
@@ -2034,7 +2064,7 @@ describe('Catalog, Inventory, Library & QR UI Components', () => {
       await clickElement(findButtonByText(document.body, 'Remove file'));
       expect(document.body).not.toHaveTextContent('Accession register found');
       await uploadFile(new File(['Accession No.,Book Title\n'], 'empty.csv', { type: 'text/csv' }));
-      expect(mockToastError).toHaveBeenCalledWith('The register has no rows below its headings.');
+      expect(document.body.querySelector('[role="dialog"] [role="alert"]')).toHaveTextContent('empty.csv: The register has no rows below its headings.');
 
       // Valid CSV import with Remove File and addCopiesToDuplicates toggle
       mockPreviewBatchImport.mockImplementation(async (books) => outcomesFor(books));

@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { AuthPageShell } from "@/components/auth/auth-page-shell";
 
 function getErrorSubtitle(errorCode?: string): string {
-  if (!errorCode) return "An unexpected sign-in error occurred.";
+  if (!errorCode) return "Something went wrong while signing you in.";
   if (errorCode === "archived_account") {
     return "This account is currently archived and cannot sign in.";
   }
@@ -20,7 +20,7 @@ function getErrorSubtitle(errorCode?: string): string {
   ) {
     return "Your sign-in session timed out or was interrupted.";
   }
-  return "Something interrupted your authentication request.";
+  return "Something went wrong while signing you in.";
 }
 
 async function ErrorBody({
@@ -43,7 +43,7 @@ async function ErrorBody({
         <div className="mx-auto w-12 h-12 rounded-xl bg-destructive/10 flex items-center justify-center mb-1">
           <ShieldAlert className="w-6 h-6 text-destructive" />
         </div>
-        <h1 className="text-xl font-bold tracking-tight text-foreground">Authentication Error</h1>
+        <h1 className="text-xl font-bold tracking-tight text-foreground">Could not sign you in</h1>
         <CardDescription className="text-sm text-muted-foreground">
           {subtitle}
         </CardDescription>
@@ -65,7 +65,7 @@ async function ErrorBody({
               </h2>
               <div className="p-4 rounded-xl bg-muted/40 border border-border/60 space-y-3">
                 <p className="text-xs text-muted-foreground leading-relaxed">
-                  Archived accounts cannot access system resources or borrow books. Your data is preserved for records but active access is disabled.
+                  Archived accounts cannot sign in or borrow books. Your records are kept.
                 </p>
                 <div className="pt-2 border-t border-border/50">
                   <p className="text-xs font-semibold text-foreground mb-1">Need assistance?</p>
@@ -88,13 +88,13 @@ async function ErrorBody({
 
             <div className="space-y-2.5">
               <h2 className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground px-1">
-                Required email formats
+                What your school email looks like
               </h2>
               <div className="space-y-2">
                 {[
-                  "firstname.lastname@alabang.sti.edu.ph",
-                  "lastname.id.@alabang.sti.edu.ph",
-                ].map((format) => (
+                  ["Student", "lastname.studentnumber@alabang.sti.edu.ph"],
+                  ["Faculty", "firstname.lastname@alabang.sti.edu.ph"],
+                ].map(([who, format]) => (
                   <div
                     key={format}
                     className="flex items-center gap-3 p-3 rounded-xl bg-muted/40 border border-border/60"
@@ -103,6 +103,7 @@ async function ErrorBody({
                       <LogIn className="w-4 h-4 text-muted-foreground" />
                     </div>
                     {/* The whole address must stay readable: it may wrap, preferably before the "@". */}
+                    <span className="shrink-0 text-xs text-muted-foreground">{who}</span>
                     <code className="min-w-0 text-xs font-medium text-foreground [overflow-wrap:anywhere]">
                       {format.split("@")[0]}
                       <wbr />@{format.split("@")[1]}
@@ -117,7 +118,7 @@ async function ErrorBody({
             <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 flex gap-3 items-start">
               <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
               <p className="text-xs text-foreground leading-relaxed font-medium">
-                Your login session timed out or the verification state was interrupted.
+                Your sign-in was not finished. Your account is fine.
               </p>
             </div>
 
@@ -126,10 +127,10 @@ async function ErrorBody({
                 Why this happens
               </h2>
               <div className="p-4 rounded-xl bg-muted/40 border border-border/60 space-y-2 text-xs text-muted-foreground leading-relaxed">
-                <p>• The authentication flow took too long to complete, or the verification cookie was blocked.</p>
+                <p>• Signing in took too long, or the browser blocked cookies.</p>
                 <p>• Signing in was started in one tab or app window and completed in another.</p>
                 <p className="pt-1 font-medium text-foreground">
-                  Please click below to return to the sign-in page and try again.
+                  Go back to the sign-in page and try again.
                 </p>
               </div>
             </div>
@@ -141,10 +142,10 @@ async function ErrorBody({
             </div>
             <div className="w-full min-w-0 space-y-1 [overflow-wrap:anywhere]">
               <p className="text-sm font-semibold text-foreground">
-                {params?.error ? `Error: ${params.error}` : "An unspecified error occurred"}
+                Go back and sign in again.
               </p>
               <p className="text-xs text-muted-foreground">
-                Please contact the system administrator if this persists.
+                If it keeps happening, contact the library staff{params?.error ? <> and give them this message: <span className="font-medium text-foreground">{params.error}</span></> : "."}
               </p>
             </div>
           </div>
@@ -168,7 +169,7 @@ async function ErrorBody({
 }
 
 export const metadata = {
-  title: "Authentication Error",
+  title: "Could not sign you in",
 };
 
 export default function Page({

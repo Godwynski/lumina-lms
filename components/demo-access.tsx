@@ -6,6 +6,7 @@ import { BookOpen, GraduationCap, Loader2, ShieldCheck, UserCheck } from 'lucide
 import { toast } from 'sonner';
 import { ROLE_LABELS } from '@/components/common/RoleBadge';
 import { Button } from '@/components/ui/button';
+import { errorText } from '@/lib/action-error';
 import { DEMO_ACCOUNTS } from '@/lib/demo/accounts';
 
 // Only labels and emails live in the browser. Passwords stay on the server (/api/demo-login).
@@ -33,7 +34,7 @@ export function DemoAccess({ demoLoginUrl }: { demoLoginUrl?: string }) {
       router.push('/dashboard');
       router.refresh();
     } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : 'Demo sign-in failed');
+      toast.error(errorText(error, 'Demo sign-in failed'));
       setLoadingEmail(null);
     }
   };

@@ -268,14 +268,20 @@ describe('Hardened UI input behaviors', () => {
     const form = handle.container.querySelector('form') as HTMLFormElement;
     await submitForm(form);
     expect(mockSubmitOnboarding).not.toHaveBeenCalled();
-    expect(mockToastError).toHaveBeenCalledWith('Please fill in all required fields');
 
     const addressInput = handle.container.querySelector('#address') as HTMLInputElement;
+    const problem = (id: string) => handle.container.querySelector(`#${id}-error`);
+    expect(problem('address')).toHaveTextContent('Enter your home address.');
+    expect(problem('phone')).toHaveTextContent('Contact number must start with 09 and have 11 digits.');
+    expect(document.activeElement).toBe(addressInput);
+    expect(addressInput).toHaveAttribute('aria-invalid', 'true');
     expect(addressInput.maxLength).toBe(250);
     await typeIntoInput(addressInput, '123 Real St');
+    expect(problem('address')).toBeNull();
     await submitForm(form);
     expect(mockSubmitOnboarding).not.toHaveBeenCalled();
-    expect(mockToastError).toHaveBeenCalledWith('Contact number must start with 09 and have 11 digits.');
+    expect(problem('phone')).toHaveTextContent('Contact number must start with 09 and have 11 digits.');
+    expect(document.activeElement).toBe(handle.container.querySelector('#phone'));
     await handle.unmount();
   });
 
@@ -290,7 +296,7 @@ describe('Hardened UI input behaviors', () => {
     await typeIntoInput(phone, '08171234567');
     await submitForm(handle.container.querySelector('form') as HTMLFormElement);
     expect(mockSubmitOnboarding).not.toHaveBeenCalled();
-    expect(mockToastError).toHaveBeenCalledWith('Contact number must start with 09 and have 11 digits.');
+    expect(handle.container.querySelector('#phone-error')).toHaveTextContent('Contact number must start with 09 and have 11 digits.');
 
     await typeIntoInput(phone, '+63 917 123 4567');
     expect(phone.value).toBe('09171234567');
@@ -310,7 +316,17 @@ describe('Hardened UI input behaviors', () => {
     ) as HTMLButtonElement;
     await clickElement(sendBtn);
     expect(fetchSpy).not.toHaveBeenCalled();
-    expect(mockToastError).toHaveBeenCalledWith('Please enter a valid email address.');
+    expect(handle.container.querySelector('#test-email-problem')).toHaveTextContent('Enter a full email address, such as name@example.com.');
+    expect(emailInput).toHaveAttribute('aria-invalid', 'true');
+    expect(emailInput).toHaveAttribute('aria-describedby', 'test-email-problem');
+    expect(emailInput.nextElementSibling).toHaveAttribute('id', 'test-email-problem');
+    expect(document.activeElement).toBe(emailInput);
+
+    // Correcting it clears the message and sends.
+    await typeIntoInput(emailInput, 'reader@example.com');
+    expect(handle.container.querySelector('#test-email-problem')).toBeNull();
+    await clickElement(sendBtn);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
     await handle.unmount();
   });
 
@@ -431,7 +447,7 @@ describe('Input number fields snap into range', () => {
     await handle.unmount();
   });
 
-  it('clamps the real Initial Copies box in BookDetailsForm to 100', async () => {
+  it('clamps the real Number of copies box in BookDetailsForm to 100', async () => {
     const onUpdate = vi.fn();
     const handle = await renderClient(
       <BookDetailsForm

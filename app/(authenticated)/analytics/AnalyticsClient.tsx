@@ -170,14 +170,14 @@ export function AnalyticsClient({ statsPromise, initialSummaryPromise, initialDa
             label: "Visits",
             value: isPeriodCurrent && summary ? summary.attendanceTrends.reduce((total, item) => total + item.count, 0) : "—",
             icon: Clock, 
-            desc: "Check-ins in selected period",
+            desc: "In selected period",
             href: "/attendance"
           },
           { 
             label: "Books borrowed",
             value: isPeriodCurrent && summary ? summary.borrowingTrends.reduce((total, item) => total + item.count, 0) : "—",
             icon: BookOpen, 
-            desc: "Books borrowed in selected period",
+            desc: "In selected period",
             href: "/history?view=logs"
           },
           { 
@@ -287,7 +287,7 @@ export function AnalyticsClient({ statsPromise, initialSummaryPromise, initialDa
         <div className="lg:col-span-7 bg-muted/5 border border-border/40 rounded-2xl overflow-hidden flex flex-col">
           <div className="p-6 flex items-center justify-between gap-3 border-b border-border/5">
             <p className="text-[0.6875rem] font-black uppercase tracking-wider text-muted-foreground sm:tracking-[0.3em]">High Demand Catalog</p>
-            <span className="text-[0.6875rem] font-black text-muted-foreground uppercase tracking-widest">Top Performance</span>
+            <span className="text-[0.6875rem] font-black text-muted-foreground uppercase tracking-widest">Most borrowed</span>
           </div>
           
           <div className="flex-1">
@@ -329,7 +329,7 @@ export function AnalyticsClient({ statsPromise, initialSummaryPromise, initialDa
                   </button>
                 )) : (
                   <div className="flex items-center justify-center py-20">
-                    <p className="text-[0.6875rem] uppercase tracking-[0.2em] font-black text-muted-foreground italic">No circulation data recorded</p>
+                    <p className="text-[0.6875rem] uppercase tracking-[0.2em] font-black text-muted-foreground italic">No borrowing in this period</p>
                   </div>
                 )}
               </div>

@@ -29,7 +29,14 @@ export function sameField(key: keyof ProfileForm, left: ProfileForm, right: Prof
   return normalize(left[key]) === normalize(right[key]);
 }
 
-export const sameForm = (left: ProfileForm, right: ProfileForm) => formKeys.every(key => sameField(key, left, right));
+const FIELD_NAMES: Record<keyof ProfileForm, string> = {
+  name: "Display name", role: "System role", patron_type: "Patron type", status: "Account status", department: "Department / Program",
+  student_id: "Institutional ID", address: "Home address", phone: "Phone number", permissions: "Permissions",
+};
+
+/** The names of the fields that differ, as the save bar lists them. */
+export const changedFields = (left: ProfileForm, right: ProfileForm) =>
+  formKeys.filter(key => !sameField(key, left, right)).map(key => FIELD_NAMES[key]);
 
 /** Takes newly saved values, except in the fields edited since `before`. */
 export function keepEdits(current: ProfileForm, before: ProfileForm, saved: ProfileForm) {

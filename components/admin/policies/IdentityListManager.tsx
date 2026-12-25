@@ -30,6 +30,7 @@ export function IdentityListManager({ value, initialValue, onChange, disabled }:
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [name, setName] = useState("");
+  const [nameProblem, setNameProblem] = useState("");
   const isNew = editingIndex === null;
 
   const store = (next: string[], done: string) => {
@@ -53,18 +54,20 @@ export function IdentityListManager({ value, initialValue, onChange, disabled }:
   const openDialog = (index: number | null) => {
     setEditingIndex(index);
     setName(index === null ? "" : programs[index]);
+    setNameProblem("");
     setDialogOpen(true);
   };
 
   const canSave = !disabled && name.trim() !== "" && name.length <= MAX_PROGRAM_LENGTH && (isNew || name.trim() !== programs[editingIndex]);
-  const saveName = (event: FormEvent) => {
+  const saveName = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     // The dialog is drawn inside this screen's tree, so its submit must not reach a form around it.
     event.stopPropagation();
     if (!canSave) return;
     const clash = programs.find((other, index) => index !== editingIndex && programKey(other) === programKey(name));
     if (clash) {
-      toast.error(`"${clash}" is already in the list`);
+      setNameProblem(`"${clash}" is already in the list`);
+      event.currentTarget.querySelector("input")?.focus();
       return;
     }
     const next = isNew ? [...programs, name.trim()] : programs.map((program, index) => index === editingIndex ? name.trim() : program);
@@ -84,7 +87,7 @@ export function IdentityListManager({ value, initialValue, onChange, disabled }:
           {rows ? (
             <>
               <Button type="button" variant="ghost" size="sm" onClick={() => setRows(null)} disabled={disabled}><X /> Discard</Button>
-              <Button type="button" size="sm" onClick={saveRows} disabled={disabled}><Check /> Save Changes</Button>
+              <Button type="button" size="sm" onClick={saveRows} disabled={disabled || rows.join("\n") === programs.join("\n")}><Check /> Save Changes</Button>
             </>
           ) : (
             <>
@@ -177,8 +180,8 @@ export function IdentityListManager({ value, initialValue, onChange, disabled }:
                 {isNew ? "Add a new degree program for student onboarding and filtering." : "Update the academic program title."}
               </DialogDescription>
             </DialogHeader>
-            <FieldGroup label="Program Name" count={{ used: name.length, max: MAX_PROGRAM_LENGTH }}>
-              <FittingInput {...HINTS} value={name} onChange={(event) => setName(event.target.value)} disabled={disabled} autoFocus />
+            <FieldGroup label="Program Name" count={{ used: name.length, max: MAX_PROGRAM_LENGTH }} error={nameProblem}>
+              <FittingInput {...HINTS} value={name} aria-invalid={Boolean(nameProblem)} onChange={(event) => { setName(event.target.value); setNameProblem(""); }} disabled={disabled} autoFocus />
             </FieldGroup>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>

@@ -188,6 +188,7 @@ describe('B8 — Auth, Landing & Public Pages UI', () => {
     const { container } = await renderClient(<DemoPage />);
     expect(container).toHaveTextContent('Demo sign-in is unavailable.');
     expect(container.querySelector('button')).toBeNull();
+    expect(container.querySelector('a[href="/"]')).toHaveTextContent('Back to Home');
   });
 
   it('reports a demo sign-in failure and lets the visitor retry', async () => {
@@ -217,7 +218,7 @@ describe('B8 — Auth, Landing & Public Pages UI', () => {
     });
     expect(generic.container).toHaveTextContent('Lumina LMS');
     expect(generic.container).toHaveTextContent('© 2026 Lumina LMS');
-    expect(generic.container).toHaveTextContent('An unexpected sign-in error occurred.');
+    expect(generic.container).toHaveTextContent('Something went wrong while signing you in.');
     expect(generic.container.textContent).not.toContain('Lumina LMS Security Protocol');
     generic.unmount();
 

@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { actionErrorMessage } from '@/lib/action-error';
+import { actionErrorMessage, errorText } from '@/lib/action-error';
 import { getCategories, restoreBook, softDeleteBook, updateBook } from '@/lib/actions/catalog';
 import { bookTypeLabel } from '@/lib/borrow-period';
 import { coverFileError } from '@/lib/cover-files';
@@ -160,12 +160,12 @@ function EditBookForm({ book, onChanged, onArchived, onClose }: Omit<BookInfoPan
     setError(null);
     try {
       await save();
-      toast.success('Book metadata updated');
+      toast.success('Book information saved');
       await onChanged();
       router.refresh();
       onClose();
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Update failed';
+      const message = errorText(err, 'Update failed');
       setError(message);
       toast.error(message);
       setBusy(null);
@@ -182,7 +182,7 @@ function EditBookForm({ book, onChanged, onArchived, onClose }: Omit<BookInfoPan
       else await onChanged();
       router.refresh();
     } catch (err) {
-      toast.error(err instanceof Error && err.message ? err.message : archive ? 'Archive failed' : 'Restore failed');
+      toast.error(errorText(err, archive ? 'Archive failed' : 'Restore failed'));
     } finally {
       setBusy(null);
     }
@@ -300,7 +300,7 @@ function EditBookForm({ book, onChanged, onArchived, onClose }: Omit<BookInfoPan
           ) : isConfirmingArchive ? (
             <div className="flex flex-wrap items-center gap-2">
               <p className="text-sm font-medium">Archive this book?</p>
-              <Button type="button" onClick={() => setArchived(true)} disabled={busy !== null} variant="destructive" className="min-h-11">Confirm</Button>
+              <Button type="button" onClick={() => setArchived(true)} disabled={busy !== null} variant="destructive" className="min-h-11">Yes, archive</Button>
               <Button type="button" variant="ghost" onClick={() => setIsConfirmingArchive(false)} className="min-h-11">Keep book</Button>
             </div>
           ) : (

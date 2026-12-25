@@ -20,8 +20,10 @@ import { useUrlFilters } from "@/hooks/use-url-filters";
 import { settleBorrowingFine, type BorrowingRecord, type FineResolution } from "@/lib/actions/history";
 import type { UserRole } from "@/lib/auth-helpers";
 import { describeBookCondition, type BookConditionInput } from "@/lib/book-condition";
+import { count } from "@/lib/format-count";
 import { cn } from "@/lib/utils";
 import { exportHistoryToExcel } from "./export-history";
+import { errorText } from "@/lib/action-error";
 import { historyColumns } from "./history-columns";
 
 interface HistoryContentProps {
@@ -201,13 +203,13 @@ export default function HistoryContent({
   const exportExcel = async () => {
     setIsExporting(true);
     try {
-      const count = await exportHistoryToExcel(
+      const exported = await exportHistoryToExcel(
         { status: statusFilter, resolution, search: searchQuery, scope: "personal" }, report.sheet, report.fileName,
       );
-      if (count) toast.success(`Exported ${count} record(s) to Excel.`);
+      if (exported) toast.success(`Exported ${count(exported, "record")} to Excel.`);
       else toast.info("No records match the current filters.");
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Export failed");
+      toast.error(errorText(err, "Export failed"));
     } finally {
       setIsExporting(false);
     }
@@ -235,7 +237,7 @@ export default function HistoryContent({
           >
             <ToolbarSearchField
               label="Search borrowing history"
-              placeholder="Search timeline, borrower, book, barcode..."
+              placeholder={isPrivileged ? "Search borrower, book, barcode, or date" : "Search book, barcode, or date"}
               shortPlaceholder="Search history"
               value={search.text}
               onChange={search.type}
@@ -333,15 +335,22 @@ export default function HistoryContent({
           className={canExport ? "record-table-head" : undefined}
           layoutClasses={{ compact: "xl:hidden", table: "hidden min-w-[59rem] table-fixed xl:table" }}
           onRowClick={isPrivileged && records.some(isReceivable) ? (record) => { if (isReceivable(record)) setSettling(record); } : undefined}
-          emptyState={{
-            title: hasFilters ? "No matches found" : "Timeline empty",
-            description: hasFilters
-              ? "Try searching for a book title, borrower name, date (e.g. 'Oct' or '2026'), or barcode."
-              : isPrivileged
-                ? "No borrowing records exist in the system yet."
-                : "Your borrowing history will appear here.",
+          emptyState={hasFilters && !searchQuery ? {
+            title: "No records with this status",
+            description: "Choose another status, or clear the filters to see every record.",
             icon: BookOpen,
             action: { label: "Clear All Filters", onClick: () => update({ q: search.clear(), status: "", resolution: "" }) },
+          } : hasFilters ? {
+            title: "No matches found",
+            description: `Try searching for a book title, ${isPrivileged ? "borrower name, " : ""}date (e.g. 'Oct' or '2026'), or barcode.`,
+            icon: BookOpen,
+            action: { label: "Clear All Filters", onClick: () => update({ q: search.clear(), status: "", resolution: "" }) },
+          } : {
+            title: "No borrowing records yet",
+            description: isPrivileged ? "Books borrowed at the Circulation Desk will appear here." : "Books you borrow at the library will appear here.",
+            icon: BookOpen,
+            variant: "first-use",
+            action: isPrivileged ? undefined : { label: "Browse Catalog", href: "/student-catalog" },
           }}
         />
       </AdminTableShell>

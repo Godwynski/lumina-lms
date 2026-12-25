@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Loader2, CheckCircle2, AlertCircle, Clock, X, ChevronUp, ChevronDown, ListPlus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { MAX_ISBNS } from "@/lib/isbn";
+import { errorText } from "@/lib/action-error";
 import { usePreferences } from "@/components/providers/PreferencesProvider";
 
 interface ImportItem {
@@ -86,7 +87,7 @@ export function BatchTaskProvider({ children }: { children: ReactNode }) {
       await request("/api/catalog/import-jobs/process", {});
     } catch (error) {
       if (epoch !== accessEpoch.current) return;
-      setQueueError(error instanceof Error ? error.message : "Could not wake the import worker. The job remains saved.");
+      setQueueError(errorText(error, "Could not wake the import worker. The job remains saved."));
     }
   }, [canManageImports]);
 
@@ -114,7 +115,7 @@ export function BatchTaskProvider({ children }: { children: ReactNode }) {
       if (jobId) { setSelectedId(jobId); void wakeWorker(); }
     } catch (error) {
       if (epoch !== accessEpoch.current) return;
-      setQueueError(error instanceof Error ? error.message : "Could not load import jobs. Please try again.");
+      setQueueError(errorText(error, "Could not load import jobs. Please try again."));
     }
   }, [router, wakeWorker, canManageImports]);
 
@@ -194,7 +195,7 @@ export function BatchTaskProvider({ children }: { children: ReactNode }) {
       return true;
     } catch (error) {
       if (epoch !== accessEpoch.current) return false;
-      toast.error(error instanceof Error ? error.message : "Could not queue the import. Please try again.");
+      toast.error(errorText(error, "Could not queue the import. Please try again."));
       return false;
     } finally {
       if (epoch === accessEpoch.current) { submitting.current = false; setIsSubmitting(false); }

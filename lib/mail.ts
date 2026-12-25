@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer';
+import { count } from './format-count';
 import { logger } from './logger';
 
 const transporter = nodemailer.createTransport({
@@ -172,7 +173,7 @@ export async function sendOverdueEmail({
       from: getFromAddress(),
       to,
       subject,
-      text: `Hi ${userName}, your borrowed book "${bookTitle}" is ${overdueDays} day(s) overdue. Please return it immediately.`,
+      text: `Hi ${userName}, your borrowed book "${bookTitle}" is ${count(overdueDays, 'day')} overdue. Please return it immediately.`,
       html,
     });
     return { success: true, messageId: info.messageId };

@@ -66,11 +66,12 @@ export function BorrowingBlockPanel({ canOverride, onOverride, onReset }: {
       )}
 
       <div className="flex flex-wrap items-center justify-end gap-2 pt-2 max-sm:[&>*]:flex-auto max-sm:[&>*]:px-3">
-        <Button type="button" variant="outline" onClick={onReset} className="rounded-lg px-5">Start over</Button>
+        {/* Stopping is the usual way out, so it is the strong button until an override is being written. */}
+        <Button type="button" variant={isWriting ? 'outline' : 'default'} onClick={onReset} className="rounded-lg px-5">Start over</Button>
         {isWriting ? (
           <Button type="button" onClick={submit} className="rounded-lg px-6">Continue</Button>
         ) : canOverride && (
-          <Button type="button" onClick={() => setIsWriting(true)} className="gap-2 rounded-lg px-6">
+          <Button type="button" variant="outline" onClick={() => setIsWriting(true)} className="gap-2 rounded-lg px-6">
             <ShieldAlert className="h-3.5 w-3.5" />
             Override
           </Button>

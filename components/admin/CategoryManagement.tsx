@@ -9,6 +9,7 @@ import { sendJson } from "@/lib/send-json";
 import { toSlug } from "@/lib/utils";
 import type { Category } from "@/types/admin";
 import { CategoryDialog, type CategoryFields } from "./categories/CategoryDialog";
+import { errorText } from "@/lib/action-error";
 import { CategoryItem, CategoryRowEditor } from "./categories/CategoryItem";
 
 const fieldsOf = (category?: Category): CategoryFields =>
@@ -49,7 +50,7 @@ export function CategoryManagement({ initialCategories }: { initialCategories: C
       toast.success(done);
       return true;
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not save the category");
+      toast.error(errorText(error, "Could not save the category"));
       return false;
     } finally {
       setLoading(false);
@@ -65,10 +66,6 @@ export function CategoryManagement({ initialCategories }: { initialCategories: C
 
   const saveDialog = async () => {
     const slug = toSlug(formData.slug || formData.name);
-    if (!slug) {
-      toast.error("Label and identifier are required");
-      return;
-    }
     // No is_active here: editing an archived category must not restore it.
     const saved = await run(
       () => save(editingId, { ...formData, slug }, editingId ? "Failed to update category" : "Failed to create category"),

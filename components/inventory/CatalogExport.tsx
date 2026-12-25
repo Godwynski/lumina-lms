@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { getBooksForExport, getCopyRecordsForExport } from "@/lib/actions/catalog";
 import { AVAILABLE_BOOK_COLUMNS, exportJson, exportRows, saveRowsAsExcel, type ExportBook, type ExportRow } from "@/lib/catalog-export";
 import { toCsv } from "@/lib/csv";
+import { errorText } from "@/lib/action-error";
 import { downloadCsv, downloadFile } from "@/lib/download";
 
 export type ExportFilters = NonNullable<Parameters<typeof getBooksForExport>[0]>;
@@ -44,7 +45,7 @@ export function CatalogExport({ filters, filterSummary, onReport, choice, onChoi
       const done = await work();
       if (done) toast.success(done);
     } catch (error) {
-      toast.error(`${name} failed: ${error instanceof Error ? error.message : "Please try again."}`);
+      toast.error(`${name} failed: ${errorText(error, "Please try again.")}`);
     } finally {
       setRunning("");
     }

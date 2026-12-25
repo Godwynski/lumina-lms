@@ -108,7 +108,7 @@ export function InventoryTable({
         variant: "no-results" as const,
         icon: SearchX,
         title: "No matches found",
-        description: "No inventory items match your current search or filters.",
+        description: "No books match your search or filters.",
         action: onClearFilters
           ? { label: "Clear all filters", onClick: onClearFilters }
           : undefined,
@@ -117,7 +117,7 @@ export function InventoryTable({
         variant: "first-use" as const,
         icon: PackageSearch,
         title: "No books in inventory yet",
-        description: "No physical assets have been added to the catalog yet.",
+        description: "Books added to the library will appear here.",
         action: canManage
           ? { href: "/inventory/add", label: "Add Book", icon: Plus }
           : undefined,

@@ -326,8 +326,8 @@ describe('B6 Admin Modules (Users, Attendance, Analytics, Audit)', () => {
     await vi.waitFor(() => expect(container.querySelector('table')).toBeInTheDocument());
     const table = container.querySelector('table')!;
     expect(table).toHaveTextContent('borrow');
-    expect(table).toHaveTextContent('semestral reset');
-    expect(table).toHaveTextContent('update copy details');
+    expect(table).toHaveTextContent('Semestral reset');
+    expect(table).toHaveTextContent('Update copy details');
     expect(table).not.toHaveTextContent(/checkout|annual/i);
   });
 
@@ -342,8 +342,8 @@ describe('B6 Admin Modules (Users, Attendance, Analytics, Audit)', () => {
     const { container } = await renderClient(<SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}><AuditLogClient /></SWRConfig>);
     await vi.waitFor(() => expect(container.querySelector('table')).toBeInTheDocument());
     const table = container.querySelector('table')!;
-    expect(table).toHaveTextContent('update copy details');
-    expect(table).toHaveTextContent('register import');
+    expect(table).toHaveTextContent('Update copy details');
+    expect(table).toHaveTextContent('Register import');
     const names: (string | undefined)[] = [];
     for (const action of ['update_copy_details', 'register_import']) {
       await clickElement(table.querySelector(`button[aria-label^="View details for ${action.replace(/_/g, " ")}"]`));

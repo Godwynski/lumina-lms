@@ -215,11 +215,11 @@ describe('Auth & Settings UI Components', () => {
       await typeIntoInput(phoneInput, '091234567899');
       expect(phoneInput.value).toBe('09123456789');
 
-      // Submit without address / department -> toast error, no server action call
+      // Submit without address / department -> message at the field, no server action call
       await typeIntoInput(container.querySelector('#address') as HTMLInputElement, '');
       await submitForm(container.querySelector('form'));
 
-      expect(mockToastError).toHaveBeenCalledWith('Please fill in all required fields');
+      expect(container.querySelector('#address-error')).toHaveTextContent('Enter your home address.');
       expect(mockSubmitOnboarding).not.toHaveBeenCalled();
     });
 
@@ -426,7 +426,9 @@ describe('Auth & Settings UI Components', () => {
 
       await submitForm(container.querySelector('form'));
 
-      expect(mockToastError).toHaveBeenCalledWith('Please fill in all required fields');
+      expect(container.querySelector('#program-error')).toHaveTextContent('Select your program.');
+      expect(trigger).toHaveAttribute('aria-invalid', 'true');
+      expect(document.activeElement).toBe(trigger);
       expect(mockSubmitOnboarding).not.toHaveBeenCalled();
     });
   });
@@ -588,7 +590,7 @@ describe('Auth & Settings UI Components', () => {
       expect(container).toHaveTextContent('Faculty accounts stay active');
       expect(container).toHaveTextContent('Returns all student patron accounts to Pending');
       expect(container).not.toHaveTextContent(/suspend/i);
-      const resetBtn = findButtonByText(container, 'Execute Reset')!;
+      const resetBtn = findButtonByText(container, 'Start reset')!;
       const confirmBtn = () => findButtonByText(document.body, 'Reset student accounts') as HTMLButtonElement;
       const phraseInput = () => document.getElementById('annual-reset-phrase') as HTMLInputElement;
 
@@ -643,12 +645,12 @@ describe('Auth & Settings UI Components', () => {
       } as Response);
 
       const { container } = await renderClient(<RunMaintenanceTool />);
-      const runBtn = findButtonByText(container, 'Run Task')!;
+      const runBtn = findButtonByText(container, 'Send reminders now')!;
       await clickElement(runBtn);
 
       expect(fetchSpy).toHaveBeenCalledWith('/api/notifications/maintenance', { method: 'POST' });
       expect(mockToastSuccess).toHaveBeenCalledWith(
-        'Dispatch complete: 3 reminders and 2 overdue notices processed.'
+        'Done: 3 reminders and 2 overdue notices processed.'
       );
 
       fetchSpy.mockResolvedValueOnce({
@@ -656,7 +658,7 @@ describe('Auth & Settings UI Components', () => {
         json: async () => ({ remindersSent: 1, overdueTagged: 0, errors: ['Mail timeout'] }),
       } as Response);
       await clickElement(runBtn);
-      expect(mockToastError).toHaveBeenCalledWith('Dispatch completed with errors: Mail timeout');
+      expect(mockToastError).toHaveBeenCalledWith('Some emails were not sent: Mail timeout', { duration: 8000 });
 
       fetchSpy.mockResolvedValueOnce({
         ok: false,
@@ -859,7 +861,7 @@ describe('Auth & Settings UI Components', () => {
           await Promise.resolve();
         });
 
-        expect(container).toHaveTextContent('Profile Identity');
+        expect(container).toHaveTextContent('Profile photo');
         expect(container).toHaveTextContent('Click to update photo');
 
         const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
@@ -870,7 +872,7 @@ describe('Auth & Settings UI Components', () => {
           Object.defineProperty(fileInput, 'files', { value: [textFile], configurable: true });
           fileInput.dispatchEvent(new Event('change', { bubbles: true }));
         });
-        expect(mockToastError).toHaveBeenCalledWith('Please upload an image file.');
+        expect(container.querySelector('[role="alert"]')).toHaveTextContent('Please upload an image file.');
         expect(document.body.querySelector('[role="dialog"]')).toBeNull();
 
         // 1b. A renamed non-image (right name and type, wrong bytes) is refused before the cropper opens
@@ -880,7 +882,7 @@ describe('Auth & Settings UI Components', () => {
           fileInput.dispatchEvent(new Event('change', { bubbles: true }));
           await new Promise((r) => setTimeout(r, 30));
         });
-        expect(mockToastError).toHaveBeenCalledWith('This file is not a readable image. Choose a JPG, PNG, GIF or WebP photo.');
+        expect(container.querySelector('[role="alert"]')).toHaveTextContent('This file is not a readable image. Choose a JPG, PNG, GIF or WebP photo.');
         expect(document.body.querySelector('[role="dialog"]')).toBeNull();
         expect(fileInput.value).toBe('');
 
@@ -1051,7 +1053,7 @@ describe('Auth & Settings UI Components', () => {
       // Two equal-height cards: identity (photo, membership, access) beside details
       expect(grid.className).not.toContain('items-start');
       expect(grid.children).toHaveLength(2);
-      expect(grid.children[0]).toHaveTextContent('Profile Identity');
+      expect(grid.children[0]).toHaveTextContent('Profile photo');
       expect(grid.children[0]).toHaveTextContent('Current Membership');
       expect(grid.children[0]).toHaveTextContent('Account Access');
       expect(grid.children[1].querySelector('dl')).toHaveTextContent('admin@lumina.edu');
@@ -1143,7 +1145,7 @@ describe('Auth & Settings UI Components', () => {
           headers: { 'Content-Type': 'application/json' },
         })
       );
-      expect(mockToastSuccess).toHaveBeenCalledWith('Changes synchronized');
+      expect(mockToastSuccess).toHaveBeenCalledWith('Changes saved');
     });
 
     it('hides Lifecycle for a librarian', async () => {
@@ -1175,11 +1177,11 @@ describe('Auth & Settings UI Components', () => {
 
       await clickElement(findButtonByText(handle.container, 'Lifecycle'));
       expect(handle.container).toHaveTextContent('Semestral Account Reset');
-      // Archive Old Records was removed: Lifecycle has only the reset, email dispatch and email test tools.
+      // Archive Old Records was removed: Lifecycle has only the reset, reminder email and test email tools.
       expect(handle.container).not.toHaveTextContent('Archive Old Records');
       expect(handle.container.querySelector('#archive-cutoff-date')).toBeNull();
-      expect(handle.container).toHaveTextContent('Email Dispatch');
-      expect(handle.container).toHaveTextContent('Email Configuration Test');
+      expect(handle.container).toHaveTextContent('Reminder Emails');
+      expect(handle.container).toHaveTextContent('Test Email');
     });
 
     it('supports discarding policy edits, Discard & Move across categories, and resolving realtime conflicts', async () => {
@@ -1218,7 +1220,7 @@ describe('Auth & Settings UI Components', () => {
       const unsavedDialog = document.body.querySelector('[role="dialog"]')!;
       await clickElement(findButtonByText(unsavedDialog, 'Discard & Move'));
       expect(mockToastSuccess).toHaveBeenCalledWith('Changes discarded');
-      expect(handle.container).toHaveTextContent('Trigger Policies');
+      expect(handle.container).toHaveTextContent('Automatic Reminders');
       expect(handle.container).not.toHaveTextContent('Simulation Engine');
 
       // 3. Conflict resolution when server value updates while an edit is open

@@ -47,7 +47,7 @@ const CustomTooltip = ({ active, payload, label }: CustomTooltipProps) => {
         <div className="flex items-center gap-2">
           <div className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: payload[0].stroke }} />
           <p className="text-sm font-black tracking-tight text-foreground">
-            {payload[0].value} <span className="text-[0.6875rem] font-bold text-muted-foreground">units</span>
+            {payload[0].value} <span className="text-[0.6875rem] font-bold text-muted-foreground">{payload[0].value === 1 ? 'borrow' : 'borrows'}</span>
           </p>
         </div>
       </div>
@@ -77,28 +77,24 @@ export function TrendChart({ data, title, color, onSelect }: TrendChartProps) {
   const content = (
     <div className={cn(
       "w-full h-[280px] flex flex-col group/chart border border-border/40 rounded-2xl p-4 bg-muted/[0.02] relative overflow-hidden transition-all duration-300",
-      onSelect && "hover:bg-muted/10 hover:border-primary/20 cursor-pointer active:scale-[0.99]"
+      onSelect && "hover:bg-muted/10 hover:border-primary/20"
     )}>
       {/* Subtle background glow */}
       {onSelect && <div className="absolute inset-0 bg-gradient-to-tr from-primary/[0.01] to-transparent pointer-events-none" />}
       
-      <div className="flex items-center justify-between mb-6 px-1 relative z-10">
+      <div className="flex items-center justify-between gap-3 mb-6 px-1 relative z-10">
         <div className="flex flex-col gap-0.5">
           <p className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">{title}</p>
           <div className="h-0.5 w-4 bg-primary/40 group-hover/chart:w-8 transition-all duration-500" />
         </div>
-        {onSelect && (
-          <span className="text-xs font-semibold text-primary flex items-center gap-1 select-none">
-            View Details →
-          </span>
-        )}
+        {onSelect && hasData && <p className="text-right text-xs text-muted-foreground">Select a point for details</p>}
       </div>
       
       <div className="flex-1 w-full relative z-10 min-h-0">
         <div className={cn("w-full h-full transition-all duration-300", !hasData && "grayscale")}>
           {mounted && (
             <ResponsiveContainer width="100%" height="100%" debounce={100} minWidth={0} minHeight={0} initialDimension={{ width: 100, height: 100 }}>
-              <LineChart onClick={(state) => { if (state.activeTooltipIndex == null) return; const point = data[Number(state.activeTooltipIndex)]; if (point) onSelect?.(point); }} data={ghostData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+              <LineChart style={{ cursor: onSelect && hasData ? "pointer" : undefined }} onClick={(state) => { if (state.activeTooltipIndex == null) return; const point = data[Number(state.activeTooltipIndex)]; if (point) onSelect?.(point); }} data={ghostData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                 <CartesianGrid 
                   strokeDasharray="8 8" 
                   vertical={true} 
@@ -237,7 +233,7 @@ export function CategoryPieChart({ data, title, onSelect }: CategoryPieChartProp
           </button>
         )) : (
           <div className="flex items-center gap-2">
-            <span className="text-xs font-medium text-muted-foreground italic">Waiting for activity...</span>
+            <span className="text-xs font-medium text-muted-foreground italic">No borrowing in this period</span>
           </div>
         )}
 
@@ -269,7 +265,7 @@ const CustomBarTooltip = ({ active, payload, label }: CustomBarTooltipProps) => 
         <div className="flex items-center gap-2">
           <div className="w-1.5 h-1.5 rounded-full bg-primary" />
           <p className="text-sm font-black tracking-tight text-foreground">
-            {payload[0].value} <span className="text-[0.6875rem] font-bold text-muted-foreground">visits</span>
+            {payload[0].value} <span className="text-[0.6875rem] font-bold text-muted-foreground">{payload[0].value === 1 ? 'visit' : 'visits'}</span>
           </p>
         </div>
       </div>
@@ -290,11 +286,12 @@ export function PeakHoursBarChart({ data, title, color, onSelect }: PeakHoursBar
   return (
     <>
     <div className="w-full h-[280px] flex flex-col group/chart border border-border/40 rounded-2xl p-4 bg-muted/[0.02] relative overflow-hidden transition-all duration-300">
-      <div className="flex items-center justify-between mb-6 px-1 relative z-10">
+      <div className="flex items-center justify-between gap-3 mb-6 px-1 relative z-10">
         <div className="flex flex-col gap-0.5">
           <p className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">{title}</p>
           <div className="h-0.5 w-4 bg-primary/40 group-hover/chart:w-8 transition-all duration-500" />
         </div>
+        {onSelect && hasData && <p className="text-right text-xs text-muted-foreground">Select a bar for details</p>}
       </div>
       
       <div className="flex-1 w-full relative z-10 min-h-0">

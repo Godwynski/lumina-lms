@@ -73,6 +73,12 @@ function DialogContent({
         }}
         onCloseAutoFocus={(event) => {
           onCloseAutoFocus?.(event)
+          // The page may already have moved on, for example to a field that needs correcting.
+          const active = document.activeElement
+          if (active && active !== document.body && !(event.currentTarget as HTMLElement).contains(active)) {
+            event.preventDefault()
+            return
+          }
           const target = opener.current
           if (!event.defaultPrevented && target?.isConnected && target !== document.body && target.getClientRects().length) {
             target.focus()

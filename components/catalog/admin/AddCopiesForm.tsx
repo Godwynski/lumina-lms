@@ -8,8 +8,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { addBookCopies } from '@/lib/actions/catalog';
 import { hasCopyAcquisition } from '@/lib/copy-acquisition';
+import { count as countOf } from '@/lib/format-count';
 import { blockNonIntegerKeys, sanitizeAccessionInput, sanitizeIntegerInput } from '@/lib/input-sanitizers';
 import { copyAcquisitionSchema } from '@/lib/validations/copies';
+import { errorText } from '@/lib/action-error';
 import { EMPTY_ACQUISITION, OptionalCopyAcquisition } from '../CopyAcquisitionFields';
 
 export function AddCopiesForm({ bookId, onAdded, onClose }: { bookId: string; onAdded: () => Promise<void>; onClose: () => void }) {
@@ -45,10 +47,10 @@ export function AddCopiesForm({ bookId, onAdded, onClose }: { bookId: string; on
       if (!result.success) throw new Error(result.error);
       await onAdded();
       router.refresh();
-      toast.success(`Successfully added ${copiesCount} ${copiesCount === 1 ? 'copy' : 'copies'}`);
+      toast.success(`Successfully added ${countOf(copiesCount, 'copy', 'copies')}`);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to add copies');
+      setError(errorText(err, 'Failed to add copies'));
       setIsAdding(false);
     }
   };
@@ -89,7 +91,7 @@ export function AddCopiesForm({ bookId, onAdded, onClose }: { bookId: string; on
         </FieldGroup>
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="ghost" size="sm" onClick={onClose} disabled={isAdding}>Cancel</Button>
-          <Button type="submit" size="sm" disabled={isAdding}>{isAdding ? 'Adding…' : 'Confirm'}</Button>
+          <Button type="submit" size="sm" disabled={isAdding}>{isAdding ? 'Adding…' : Number(count) > 0 ? `Add ${countOf(Number(count), 'copy', 'copies')}` : 'Add copies'}</Button>
         </div>
       </div>
       <OptionalCopyAcquisition value={acquisition} onChange={(value) => { setAcquisition(value); setError(null); }} disabled={isAdding} />

@@ -242,7 +242,7 @@ describe('inventory and catalog bars', () => {
     const windows: [React.ReactElement, string, string][] = [
       [<UsersContent key="u" users={[person]} count={1} currentRole="super_admin" />, 'Filters', 'overflow-y-auto'],
       [inPreferences('librarian', <BatchTaskProvider><ModernInventoryClient books={[]} totalItems={0} categories={[]} canManage /></BatchTaskProvider>), 'Filters', 'overflow-y-auto'],
-      [inPreferences('patron', <StudentCatalogClient booksPromise={Promise.resolve({ books: [], total: 0, hasMore: false })} categoriesPromise={Promise.resolve([])} reservationsPromise={Promise.resolve([])} />), 'Catalog filters', 'overflow-y-auto'],
+      [inPreferences('patron', <StudentCatalogClient booksPromise={Promise.resolve({ books: [], total: 0, hasMore: false })} categoriesPromise={Promise.resolve([])} reservationsPromise={Promise.resolve([])} />), 'Filters & Sort', 'overflow-y-auto'],
     ];
     for (const [ui, label, body] of windows) {
       const { container, unmount } = await renderClient(ui);
@@ -283,11 +283,13 @@ describe('inventory and catalog bars', () => {
       <StudentCatalogClient booksPromise={Promise.resolve({ books: [], total: 0, hasMore: false })} categoriesPromise={Promise.resolve([])} reservationsPromise={Promise.resolve([])} sectionsPromise={Promise.resolve(['Filipiniana, Theses and Special Collections'])} />));
     await settle();
     expect(container.querySelector('input[aria-label="Search the catalog"]')!.parentElement).toHaveClass('max-md:basis-full');
-    const filters = container.querySelector('button[aria-label="Catalog filters"]')!;
+    const filters = container.querySelector('button[aria-label^="Filters"]')!;
     expect(filters.parentElement).toHaveClass('flex-1', 'md:flex-none', 'lg:hidden');
+    // Voice control finds a button by the words it shows
+    expect(filters).toHaveAccessibleName(filters.textContent!.trim());
     await clickElement(filters);
     expect(document.querySelector('[role="dialog"]')).toHaveTextContent('Catalog Filters');
-    expect(document.querySelector('[role="dialog"] [aria-label="Section (mobile)"]')).toHaveClass('h-auto', 'min-h-11', 'whitespace-normal', 'w-full');
+    expect(document.querySelector('[role="dialog"] [aria-label="Section"]')).toHaveClass('h-auto', 'min-h-11', 'whitespace-normal', 'w-full');
   });
 });
 

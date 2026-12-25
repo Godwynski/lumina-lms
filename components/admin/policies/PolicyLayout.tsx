@@ -21,11 +21,11 @@ import { usePolicyEdits } from "./use-policy-edits";
 type SectionId = "circulation" | "reservations" | "identity" | "categories" | "broadcasts" | "support" | "lifecycle";
 
 const GROUPS: { label: string; sections: { id: SectionId; label: string; icon: LucideIcon; superAdminOnly?: boolean }[] }[] = [
-  { label: "System Core", sections: [
+  { label: "Borrowing Rules", sections: [
     { id: "circulation", label: "Circulation", icon: History },
     { id: "reservations", label: "Reservations", icon: Ticket },
   ] },
-  { label: "System Data", sections: [
+  { label: "Records", sections: [
     { id: "identity", label: "Identity", icon: User },
     { id: "categories", label: "Categories", icon: Tag },
   ] },
@@ -146,12 +146,12 @@ export function PolicyLayout({ settings, role, categories }: {
       <div className="min-w-0 max-w-3xl">
         {section === "broadcasts" ? (
           <div className="space-y-10">
-            <Block icon={Megaphone} title="Global Announcement" description="Broadcast an immediate notification message to all student dashboards." badge={hasDraft ? "Unsaved Draft" : undefined}>
+            <Block icon={Megaphone} title="Announcement" description="Sends a notification right away to the people you choose." badge={hasDraft ? "Unsaved Draft" : undefined}>
               <div className="rounded-xl border border-border/60 bg-card p-4 sm:p-6">
                 <SystemAnnouncement draft={announcement} onDraftChange={setAnnouncement} />
               </div>
             </Block>
-            <Block icon={ShieldCheck} title="Trigger Policies" description="Set the rules for automated system alerts and borrowing reminders.">
+            <Block icon={ShieldCheck} title="Automatic Reminders" description="Set when the system reminds borrowers by email.">
               {fields}
             </Block>
           </div>

@@ -302,6 +302,10 @@ describe('B7 — Settings, Policies, Profile & Notifications UI', () => {
       (b) => b.textContent?.trim() === 'Clear unread'
     );
     expect(clearBtn).toBeDefined();
+    // The Unread tab says how many, and the button says what it does.
+    const unreadTab = Array.from(popHandle.container.querySelectorAll('button')).find((b) => b.textContent?.startsWith('Unread'));
+    expect(unreadTab).toHaveTextContent('Unread1');
+    expect(clearBtn).toHaveAttribute('title', 'Mark all as read. Nothing is deleted.');
     // Clear unread sits inside the same toolbar container as the search input
     const searchInput = popHandle.container.querySelector('input[type="search"]') as HTMLInputElement;
     expect(clearBtn?.parentElement?.contains(searchInput)).toBe(true);
@@ -317,7 +321,7 @@ describe('B7 — Settings, Policies, Profile & Notifications UI', () => {
     expect(popHandle.container).toHaveTextContent('Book Overdue');
   });
 
-  it('NotificationsPage filters by type, opens details with priority, and Clear read deletes only own read rows after confirm', async () => {
+  it('NotificationsPage filters by type, opens details, marks only high priority, and Clear read deletes only own read rows after confirm', async () => {
     const base = { user_id: 'user-1', metadata: {}, created_at: new Date().toISOString() };
     const onDelete = vi.fn();
     const sb = makeNotificationsSupabaseMock({
@@ -342,10 +346,20 @@ describe('B7 — Settings, Policies, Profile & Notifications UI', () => {
     expect(handle.container).toHaveTextContent('Hold Ready');
     expect(handle.container).not.toHaveTextContent('Library Closed');
 
-    // Clicking a row opens the details dialog with its priority.
-    const row = Array.from(handle.container.querySelectorAll('[role="button"], button')).find(b => b.textContent?.includes('Hold Ready'));
-    await clickElement(row as HTMLElement);
-    expect(document.body).toHaveTextContent('medium priority');
+    // Clicking a row opens the details dialog. Only a high priority is worth naming.
+    const open = (title: string) => clickElement(Array.from(handle.container.querySelectorAll('[role="button"], button')).find(b => b.textContent?.includes(title)) as HTMLElement);
+    await open('Hold Ready');
+    expect(document.body).toHaveTextContent('Pick it up.');
+    expect(document.body).not.toHaveTextContent(/priority/i);
+    const target = document.querySelector('[role="dialog"] a');
+    expect(target).toHaveTextContent('Open Catalog');
+    expect(target).toHaveAttribute('href', '/student-catalog');
+    await clickElement(Array.from(document.querySelectorAll('[role="dialog"] button')).find(b => b.textContent === 'Close') as HTMLElement);
+    await clickElement(trigger);
+    await clickElement(Array.from(document.querySelectorAll('[role="option"]')).find(o => o.textContent === 'Circulation') as HTMLElement);
+    await open('Book Overdue');
+    expect(document.body).toHaveTextContent('High priority');
+    expect(document.querySelector('[role="dialog"] a')).toHaveTextContent('Open My Borrowing');
 
     // Clear read: cancel does nothing, confirm deletes the caller's read rows.
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);

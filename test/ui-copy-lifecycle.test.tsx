@@ -139,6 +139,25 @@ describe('physical copy details', () => {
     expect(container).toHaveTextContent('Feb 3, 2025');
   });
 
+  it('says "Not recorded" for each missing acquisition detail, in the panel and in the form', async () => {
+    const bought = { ...copy(1), lifecycle: {
+      acquisition_method: 'PURCHASED' as const, acquired_on: null, purchase_price: null,
+      disposition_on: null, sale_amount: null, last_lost_on: null,
+    } };
+    const { container } = await renderInventory([bought, copy(2)]);
+    const toggle = button(container, 'Copy actions for ACC-1');
+    await clickElement(toggle);
+    const panel = document.getElementById(toggle!.getAttribute('aria-controls')!)!;
+    const detail = (term: string) => Array.from(panel.querySelectorAll('dt')).find((dt) => dt.textContent === term)?.nextElementSibling?.textContent;
+    expect(detail('Method')).toBe('Bought');
+    expect(detail('Acquisition date')).toBe('Not recorded');
+    expect(detail('Price per copy')).toBe('Not recorded');
+    expect(container).not.toHaveTextContent('Unknown');
+    await clickElement(button(container, 'Edit acquisition for ACC-2'));
+    const method = container.querySelector('form[aria-label="Acquisition for ACC-2"] select') as HTMLSelectElement;
+    expect(method.selectedOptions[0]).toHaveTextContent('Not recorded');
+  });
+
   it('expands only one copy and saves a bought acquisition at zero pesos with inline feedback', async () => {
     const { container } = await renderInventory();
     const first = button(container, 'Copy actions for ACC-1');
@@ -303,7 +322,7 @@ describe('acquisition details for new copies', () => {
     await clickElement(button(container, 'Acquisition details'));
     await typeIntoInput(input(container, 'Book Title *'), 'Chemistry');
     await typeIntoInput(input(container, 'Author *'), 'Jose Luna');
-    await typeIntoInput(input(container, 'Initial Copies'), '3');
+    await typeIntoInput(input(container, 'Number of copies'), '3');
     await changeSelect(container, 'Acquisition method', 'PURCHASED');
     await typeIntoInput(input(container, 'Price per copy (₱)'), '100.50');
     await changeSelect(container, 'Acquisition method', 'DONATED');
@@ -333,7 +352,7 @@ describe('acquisition details for new copies', () => {
     await typeIntoInput(input(container, 'Price per copy (₱)'), '15.25');
     actions.addBookCopies.mockResolvedValueOnce({ success: false, error: 'Copy allocation failed.' });
 
-    await clickElement(button(container, 'Confirm'));
+    await clickElement(button(container, 'Add 50 copies'));
 
     expect(actions.addBookCopies).toHaveBeenCalledWith({ bookId: book.id, copiesCount: 50, acquisition: { method: 'PURCHASED', acquiredOn: null, purchasePrice: '15.25' } });
     expect(container.querySelector('[role="alert"]')).toHaveTextContent('Copy allocation failed.');
@@ -345,7 +364,7 @@ describe('acquisition details for new copies', () => {
     await clickElement(button(container, 'Add Copies'));
     await typeIntoInput(input(container, 'Number of copies to add'), '2');
     await typeIntoInput(input(container, 'First accession number'), ' 8986 ');
-    await clickElement(button(container, 'Confirm'));
+    await clickElement(button(container, 'Add 2 copies'));
     expect(actions.addBookCopies).toHaveBeenCalledWith({ bookId: book.id, copiesCount: 2, firstAccession: '8986' });
     await clickElement(button(container, 'Add Copies'));
     expect(input(container, 'First accession number')).toHaveValue('');

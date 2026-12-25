@@ -61,7 +61,7 @@ describe('CatalogTable desktop layout', () => {
     ]);
     const { container } = await render([book({ available_copies: 0, total_copies: 1 })], reserved);
     const status = container.querySelector('table tbody [role="status"]')!;
-    expect(status).toHaveTextContent('Ready (Until 4 Dec)');
+    expect(status).toHaveTextContent('Ready (until Dec 4)');
     expect(status).toHaveClass('whitespace-nowrap');
     expect(status.closest('td')?.querySelector('button')).toBeNull();
   });

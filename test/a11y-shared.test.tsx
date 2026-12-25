@@ -233,7 +233,7 @@ describe('A11y fixes (shared, layout, dashboard, settings)', () => {
       />
     );
 
-    for (const label of ['Category Name info', 'Slug (URL Identifier) info', 'Description info']) {
+    for (const label of ['Category Name info', 'Web Link Text info', 'Description info']) {
       const btn = document.body.querySelector(`button[aria-label="${label}"]`);
       expect(btn).not.toBeNull();
       expect(btn?.className).toContain('size-6');

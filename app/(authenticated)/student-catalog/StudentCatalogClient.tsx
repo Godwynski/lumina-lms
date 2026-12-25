@@ -164,7 +164,7 @@ export function StudentCatalogClient({
                 <Button
                   type="button"
                   variant="outline"
-                  aria-label={activeFilterCount > 0 ? `Catalog filters (${activeFilterCount} active)` : "Catalog filters"}
+                  aria-label={activeFilterCount > 0 ? `Filters & Sort (${activeFilterCount} active)` : "Filters & Sort"}
                   className={cn(
                     "app-toolbar-control flex-1 min-w-0 justify-center border-border/50 bg-background px-3.5",
                     activeFilterCount > 0 && "border-primary/30 bg-primary/5 text-primary"
@@ -207,7 +207,7 @@ export function StudentCatalogClient({
                   <div className="space-y-2.5">
                     <span className={filterLabel}>Sort by</span>
                     <Select value={sortBy} onValueChange={changeSort}>
-                      <SelectTrigger aria-label="Sort books (mobile)" className="app-toolbar-control min-h-11 w-full border-border/50 bg-background">
+                      <SelectTrigger aria-label="Sort books" className="app-toolbar-control min-h-11 w-full border-border/50 bg-background">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -219,7 +219,7 @@ export function StudentCatalogClient({
                   {sections.length > 0 && (
                     <div className="space-y-2.5">
                       <span className={filterLabel}>Section</span>
-                      {sectionSelect('Section (mobile)', 'w-full')}
+                      {sectionSelect('Section', 'w-full')}
                     </div>
                   )}
 

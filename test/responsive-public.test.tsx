@@ -73,10 +73,18 @@ describe('onboarding form on small screens', () => {
     expect(submit.querySelector('svg')).toHaveClass('max-[18.6875rem]:ml-0');
   });
 
+  it('tells a new account what comes after the form', async () => {
+    const waiting = await renderClient(<OnboardingForm />);
+    expect(waiting.container).toHaveTextContent('All fields are required. Next, show your school ID at the library desk to activate your account.');
+    const approved = await renderClient(<OnboardingForm activeAccount />);
+    expect(approved.container).toHaveTextContent('All fields are required. Your library card opens right after.');
+  });
+
   it('still refuses to submit an empty form', async () => {
     const { container } = await renderClient(<OnboardingForm />);
     await submitForm(container.querySelector('form'));
-    expect(mocks.toastError).toHaveBeenCalledWith('Please fill in all required fields');
+    expect([...container.querySelectorAll('[role="alert"]')].map((alert) => alert.id)).toEqual(['address-error', 'phone-error', 'program-error']);
+    expect(document.activeElement).toBe(container.querySelector('#address'));
     expect(mocks.submitOnboarding).not.toHaveBeenCalled();
   });
 });
@@ -114,9 +122,10 @@ describe('sign-in error page', () => {
     const container = await renderError('unauthorized_domain');
     const codes = Array.from(container.querySelectorAll('code'));
     expect(codes.map((c) => c.textContent)).toEqual([
+      'lastname.studentnumber@alabang.sti.edu.ph',
       'firstname.lastname@alabang.sti.edu.ph',
-      'lastname.id.@alabang.sti.edu.ph',
     ]);
+    expect(codes.map((c) => c.previousElementSibling?.textContent)).toEqual(['Student', 'Faculty']);
     for (const code of codes) {
       expect(code).not.toHaveClass('truncate');
       expect(code.querySelector('wbr')?.nextSibling?.textContent).toBe('@');
@@ -126,8 +135,8 @@ describe('sign-in error page', () => {
   it('lets an unbroken error code from the address bar wrap inside the card', async () => {
     const code = 'x'.repeat(120);
     const container = await renderError(code);
-    const line = byText(container, 'p', `Error: ${code}`)!;
-    expect(line.parentElement).toHaveClass('[overflow-wrap:anywhere]', 'min-w-0');
+    const line = byText(container, 'span', code)!;
+    expect(line.closest('div')).toHaveClass('[overflow-wrap:anywhere]', 'min-w-0');
   });
 });
 
@@ -150,7 +159,7 @@ describe('public book page', () => {
     expect(byText(container, 'span', 'ISBN:')).toHaveClass('shrink-0');
     expect(byText(container, 'span', 'Category:')).toHaveClass('shrink-0');
     expect(container).toHaveTextContent('Currently Borrowed');
-    expect(container).toHaveTextContent('Unknown');
+    expect(container).toHaveTextContent('ISBN:Not recorded');
   });
 
   it('still says when the book does not exist', async () => {

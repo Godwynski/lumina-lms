@@ -1,7 +1,7 @@
 "use client";
 
+import { useState } from "react";
 import { Filter } from "lucide-react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -67,13 +67,15 @@ export function AuditLogFilterDialog({ open, onOpenChange, filters, onChange, on
 }) {
   const { startDate, endDate, bookId, studentId, copyId, userId } = filters;
   const today = libraryDate();
+  const [dateProblem, setDateProblem] = useState("");
 
   const changeDate = (key: "startDate" | "endDate", value: string) => {
     const next = { startDate, endDate, [key]: value };
     if (next.startDate && next.endDate && next.startDate > next.endDate) {
-      toast.error(key === "startDate" ? "Start date cannot be after end date" : "End date cannot be before start date");
+      setDateProblem(key === "startDate" ? "Start date cannot be after end date" : "End date cannot be before start date");
       return;
     }
+    setDateProblem("");
     onChange({ [key]: value });
   };
 
@@ -110,9 +112,11 @@ export function AuditLogFilterDialog({ open, onOpenChange, filters, onChange, on
             <h3 id="audit-date-heading" className="text-sm font-semibold">Date range <span className="font-normal text-muted-foreground">· Manila time</span></h3>
             <div className="flex flex-wrap gap-2" role="group" aria-label="Quick date ranges">
               {quickDateRanges().map(({ label, ...range }) => (
-                <Button key={label} type="button" variant="outline" size="sm" onClick={() => onChange(range)}>{label}</Button>
+                <Button key={label} type="button" variant="outline" size="sm" onClick={() => { setDateProblem(""); onChange(range); }}>{label}</Button>
               ))}
             </div>
+            {/* Above the boxes: below them it would sit under the bottom edge of the pop-up. */}
+            {dateProblem && <p role="alert" className="text-xs font-medium text-destructive">{dateProblem}</p>}
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="min-w-0 space-y-1.5">
                 <label htmlFor="audit-start-date" className="text-xs text-muted-foreground">From</label>

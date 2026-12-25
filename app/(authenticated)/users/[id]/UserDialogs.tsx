@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { AlertCircle, CheckCircle2, Key, Trash2 } from "lucide-react";
+import { AlertCircle, Archive, CheckCircle2, Key } from "lucide-react";
 import { PatronId } from "@/components/common/PatronId";
 import { StatusBadge } from "@/components/common/StatusBadge";
 import { Badge } from "@/components/ui/badge";
@@ -68,7 +68,7 @@ export function PermissionsDialog({ permissions, disabled, onChange, ...dialog }
           </div>
         </div>
         <DialogFooter>
-          <DialogClose asChild><Button className={buttonClass}>Confirm & Close</Button></DialogClose>
+          <DialogClose asChild><Button className={buttonClass}>Done</Button></DialogClose>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -97,10 +97,10 @@ export function VerifyDialog({ form, isSaving, onConfirm, ...dialog }: DialogPro
             <CheckCircle2 className="h-4 w-4 text-primary" />
             ID Verification
           </DialogTitle>
-          <DialogDescription>Verify patron identity via physical ID card presentation.</DialogDescription>
+          <DialogDescription>Check these details with the physical ID card.</DialogDescription>
         </DialogHeader>
         <div className="space-y-2">
-          <h4 className="px-1 text-[0.6875rem] font-bold uppercase tracking-widest text-muted-foreground">Identity Preview</h4>
+          <h4 className="px-1 text-[0.6875rem] font-bold uppercase tracking-widest text-muted-foreground">Details on file</h4>
           <div className="grid grid-cols-2 gap-4 rounded-xl border border-border bg-muted/20 p-4 max-[22.4375rem]:grid-cols-1">
             <Detail label="Full Name">{form.name}</Detail>
             <Detail label="Patron ID"><span className="font-mono">{form.student_id || "—"}</span></Detail>
@@ -149,15 +149,15 @@ export function OtherInformationDialog({ user, ...dialog }: DialogProps & { user
             <AlertCircle className="h-4 w-4" />
             Other Information
           </DialogTitle>
-          <DialogDescription>Secondary identity details and system metadata.</DialogDescription>
+          <DialogDescription>Library card and account details.</DialogDescription>
         </DialogHeader>
-        <InfoCard title="Library Identity" rows={[
+        <InfoCard title="Library card" rows={[
           ["Card Number", <span key="number" className="font-mono font-bold"><PatronId id={card?.card_number || "None"} /></span>],
           ["Card Status", <StatusBadge key="status" status={card?.status || "None"} />],
-          ["Expires At", card?.expires_at ? formatDisplayDate(card.expires_at) : "N/A"],
+          ["Expires", card?.expires_at ? formatDisplayDate(card.expires_at) : "—"],
         ]} />
-        <InfoCard title="System Metadata" rows={[
-          ["Onboarding Status", (
+        <InfoCard title="Account" rows={[
+          ["Profile form", (
             <Badge key="onboarding" variant={user.onboarding_completed ? "default" : "secondary"} className="h-5 text-[0.6875rem] font-bold uppercase">
               {user.onboarding_completed ? "Completed" : "Pending"}
             </Badge>
@@ -182,11 +182,11 @@ export function ArchiveDialog({ name, isSaving, onConfirm, ...dialog }: DialogPr
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle className="flex items-center justify-center gap-2 text-base sm:justify-start font-bold text-destructive">
-            <Trash2 className="h-4 w-4" />
-            Archive Identity
+            <Archive className="h-4 w-4" />
+            Archive account?
           </DialogTitle>
           <DialogDescription>
-            Are you sure? This hides <span className="font-bold text-foreground">{name}</span> from directories and blocks the account.
+            This hides <span className="font-bold text-foreground">{name}</span> from directories and blocks the account. You can set it back to Active later.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

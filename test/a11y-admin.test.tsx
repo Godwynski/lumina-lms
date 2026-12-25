@@ -256,9 +256,9 @@ describe('Accessibility A1 fixes (admin, policies, catalog, inventory)', () => {
       expect(th).toHaveAttribute('scope', 'col');
     }
 
-    expect(container.querySelector('.status-success')).toHaveTextContent('create');
-    expect(container.querySelector('.status-warning')).toHaveTextContent('archive');
-    expect(container.querySelector('.status-danger')).toHaveTextContent('delete');
+    expect(container.querySelector('.status-success')).toHaveTextContent('Create');
+    expect(container.querySelector('.status-warning')).toHaveTextContent('Archive');
+    expect(container.querySelector('.status-danger')).toHaveTextContent('Delete');
     expect(container.querySelector('.text-green-600')).toBeNull();
     expect(container.querySelector('.text-amber-600')).toBeNull();
     expect(container.querySelector('.text-red-600')).toBeNull();
@@ -283,7 +283,7 @@ describe('Accessibility A1 fixes (admin, policies, catalog, inventory)', () => {
     await vi.waitFor(() => expect(container.querySelectorAll('table tbody tr')).toHaveLength(1));
 
     const diffHeader = Array.from(container.querySelectorAll('table thead th')).at(-1)!;
-    expect(diffHeader).toHaveTextContent('Diff');
+    expect(diffHeader).toHaveTextContent('Details');
     expect(diffHeader).toHaveClass('sticky', 'right-0');
     const diffCell = container.querySelector('table tbody tr td:last-child')!;
     expect(diffCell).toHaveClass('sticky', 'right-0');
@@ -327,8 +327,7 @@ describe('Accessibility A1 fixes (admin, policies, catalog, inventory)', () => {
     expect(comboboxes[0]).toHaveAttribute('aria-label', 'Filter copies by status');
     expect(comboboxes[1]).toHaveAttribute('aria-label', 'Copy status for ACC-001');
 
-    const availableTexts = container.querySelectorAll('.text-emerald-800');
-    expect(availableTexts.length).toBeGreaterThanOrEqual(2);
+    expect(container.querySelector('.text-emerald-800')).toHaveTextContent(/^\d+ available$/);
     expect(container.querySelector('.text-emerald-500\\/60')).toBeNull();
 
     await clickElement(findButtonByText(container, 'Add Copies'));

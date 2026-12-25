@@ -30,7 +30,7 @@ export function InventoryGrid({ books, canManage = true, hasActiveFilters = fals
       variant="no-results"
       icon={SearchX}
       title="No matches found"
-      description="No inventory items match your current search or filters."
+      description="No books match your search or filters."
       action={onClearFilters ? { label: "Clear all filters", onClick: onClearFilters } : undefined}
       contentClassName="min-h-[380px]"
     />
@@ -39,7 +39,7 @@ export function InventoryGrid({ books, canManage = true, hasActiveFilters = fals
       variant="first-use"
       icon={PackageSearch}
       title="No books in inventory yet"
-      description="No physical assets have been added to the catalog yet."
+      description="Books added to the library will appear here."
       action={canManage ? { href: "/inventory/add", label: "Add Book", icon: Plus } : undefined}
       contentClassName="min-h-[420px]"
     />

@@ -36,6 +36,7 @@ export function ToolbarSearchField({
       <Input
         {...hint}
         type="search"
+        autoComplete="off"
         maxLength={120}
         aria-label={label}
         value={value}

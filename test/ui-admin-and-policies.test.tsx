@@ -211,11 +211,13 @@ describe('Admin & Policies UI Components', () => {
       expect(document.body).toHaveTextContent('61/60');
       expect(submitAddBtn).toBeDisabled();
 
-      // Duplicate entry shows toast.error and does not call onChange
+      // A duplicate is explained under the field and does not call onChange
       await typeIntoInput(dialogInput, 'BS Computer Science');
       expect(submitAddBtn).not.toBeDisabled();
       await clickElement(submitAddBtn);
-      expect(mockToastError).toHaveBeenCalledWith('"BS Computer Science" is already in the list');
+      expect(document.body.querySelector('[role="dialog"] [role="alert"]')).toHaveTextContent('"BS Computer Science" is already in the list');
+      expect(dialogInput).toHaveAttribute('aria-invalid', 'true');
+      expect(document.activeElement).toBe(dialogInput);
       expect(onChange).not.toHaveBeenCalled();
 
       // Valid new entry; Enter submits the form
@@ -267,6 +269,9 @@ describe('Admin & Policies UI Components', () => {
       await clickElement(findButtonByText(handle.container, 'Bulk Management'));
       expect(handle.container).toHaveTextContent('Edit course and program names directly');
 
+      // Nothing to save until something changes, as in Categories
+      expect(findButtonByText(handle.container, 'Save Changes')).toBeDisabled();
+
       // Add a blank row and type a duplicate + discard
       await clickElement(findButtonByText(handle.container, 'Add Row'));
       let inputs = handle.container.querySelectorAll('input');
@@ -282,6 +287,7 @@ describe('Admin & Policies UI Components', () => {
       await typeIntoInput(inputs[2] as HTMLInputElement, '  BSCS  ');
       await typeIntoInput(inputs[3] as HTMLInputElement, '  BSIS  ');
 
+      expect(findButtonByText(handle.container, 'Save Changes')).toBeEnabled();
       await clickElement(findButtonByText(handle.container, 'Save Changes'));
       expect(onChange).toHaveBeenCalledWith(JSON.stringify(['BSCS', 'BSIT', 'BSIS']));
       expect(mockToastSuccess).toHaveBeenCalledWith('Updated 3 academic programs');
@@ -301,7 +307,7 @@ describe('Admin & Policies UI Components', () => {
       await clickElement(findButtonByText(handle.container, 'Add Program'));
       await typeIntoInput(input(), '  bsit ');
       await clickElement(dialogBtn('Add Program'));
-      expect(mockToastError).toHaveBeenCalledWith('"BSIT" is already in the list');
+      expect(document.body.querySelector('[role="dialog"] [role="alert"]')).toHaveTextContent('"BSIT" is already in the list');
       expect(onChange).not.toHaveBeenCalled();
       expect(document.body).toHaveTextContent('Add Academic Program');
       await pressKey(input(), 'Escape');
@@ -309,9 +315,10 @@ describe('Admin & Policies UI Components', () => {
       // Edit: renaming one program onto another (different case) is refused.
       const editBtns = handle.container.querySelectorAll('button[aria-label="Edit program name"]');
       await clickElement(editBtns[1]);
+      expect(document.body.querySelector('[role="dialog"] [role="alert"]')).toBeNull();
       await typeIntoInput(input(), 'Bsit');
       await clickElement(dialogBtn('Save Changes'));
-      expect(mockToastError).toHaveBeenLastCalledWith('"BSIT" is already in the list');
+      expect(document.body.querySelector('[role="dialog"] [role="alert"]')).toHaveTextContent('"BSIT" is already in the list');
       expect(onChange).not.toHaveBeenCalled();
 
       // Edit: fixing the case of the same program is allowed.
@@ -357,10 +364,10 @@ describe('Admin & Policies UI Components', () => {
         />
       );
 
-      expect(handle.container).toHaveTextContent('2 entries registered');
+      expect(handle.container).toHaveTextContent('2 questions');
       expect(handle.container).toHaveTextContent('Edited');
       expect(handle.container).toHaveTextContent('New');
-      expect(handle.container).toHaveTextContent('Pending Removal');
+      expect(handle.container).toHaveTextContent('Removed when you save');
       expect(handle.container).toHaveTextContent('Q: What is the fine?');
       // Edit and Remove drop below the answer before they push the row off a narrow screen.
       const row = handle.container.querySelector('button[aria-label="Edit FAQ"]')!.closest('li')!;
@@ -370,7 +377,7 @@ describe('Admin & Policies UI Components', () => {
       await handle.rerender(
         <SupportFAQManager value="[]" initialValue="[]" onChange={vi.fn()} disabled={false} />
       );
-      expect(handle.container).toHaveTextContent('No entries found');
+      expect(handle.container).toHaveTextContent('No FAQs yet. Add a question that patrons often ask.');
     });
 
     it('adds, edits, removes, and restores FAQ entries with validation', async () => {
@@ -385,7 +392,7 @@ describe('Admin & Policies UI Components', () => {
       );
 
       // Add FAQ
-      await clickElement(findButtonByText(handle.container, 'Add Entry'));
+      await clickElement(findButtonByText(handle.container, 'Add FAQ'));
       const qInput = document.body.querySelector(
         'input[placeholder="How do I borrow a book?"]'
       ) as HTMLInputElement;
@@ -393,7 +400,7 @@ describe('Admin & Policies UI Components', () => {
         'textarea[placeholder="Enter the detailed answer here..."]'
       ) as HTMLTextAreaElement;
       const modalAddBtn = Array.from(document.body.querySelectorAll('button')).find(
-        (b) => b.textContent?.trim() === 'Add Entry' && b.closest('[role="dialog"]')
+        (b) => b.textContent?.trim() === 'Add FAQ' && b.closest('[role="dialog"]')
       ) as HTMLButtonElement;
 
       expect(modalAddBtn).toBeDisabled();
@@ -446,7 +453,7 @@ describe('Admin & Policies UI Components', () => {
         />
       );
 
-      expect(findButtonByText(handle.container, 'Add Entry')).toBeUndefined();
+      expect(findButtonByText(handle.container, 'Add FAQ')).toBeUndefined();
       expect(handle.container.querySelector('button[aria-label="Edit FAQ"]')).toBeNull();
       expect(handle.container.querySelector('button[aria-label="Remove FAQ"]')).toBeNull();
       expect(handle.container.querySelector('button[aria-label="Restore FAQ"]')).toBeNull();
@@ -589,10 +596,10 @@ describe('Admin & Policies UI Components', () => {
       expect(handle.container).toHaveTextContent('1 Registered Category');
       expect(handle.container).toHaveTextContent('Science');
 
-      // Switch to Broadcasts -> Global Announcement + Trigger Policies
+      // Switch to Broadcasts -> Announcement + Automatic Reminders
       await clickElement(findButtonByText(handle.container, 'Broadcasts'));
-      expect(handle.container).toHaveTextContent('Global Announcement');
-      expect(handle.container).toHaveTextContent('Trigger Policies');
+      expect(handle.container).toHaveTextContent('Sends a notification right away to the people you choose.');
+      expect(handle.container).toHaveTextContent('Automatic Reminders');
 
       // Rerender as super_admin -> Lifecycle becomes visible
       await handle.rerender(withLive(
@@ -673,7 +680,7 @@ describe('Admin & Policies UI Components', () => {
         })
       );
       expect(mockRouterRefresh).toHaveBeenCalled();
-      expect(mockToastSuccess).toHaveBeenCalledWith('Changes synchronized');
+      expect(mockToastSuccess).toHaveBeenCalledWith('Changes saved');
     });
 
     it('asks before a link leaves unsaved edits, and does not call its own saved value a conflict', async () => {
@@ -821,8 +828,18 @@ describe('Admin & Policies UI Components', () => {
 
       const handle = await renderAuditLogs();
       await vi.waitFor(() => {
+        expect(handle.container).toHaveTextContent('No entries yet');
+      });
+      // Nothing is filtered yet, so there is nothing to adjust or clear
+      expect(handle.container).not.toHaveTextContent('Try adjusting');
+      expect(findButtonByText(handle.container, 'Clear all filters')).toBeFalsy();
+
+      await typeIntoInput(handle.container.querySelector<HTMLInputElement>('input[type="search"]')!, 'zzz');
+      await vi.waitFor(() => {
         expect(handle.container).toHaveTextContent('No Entries Found');
       });
+      expect(handle.container).toHaveTextContent('Try adjusting your search or filters.');
+      expect(findButtonByText(handle.container, 'Clear all filters')).toBeTruthy();
 
       cleanupClients();
 
@@ -837,7 +854,7 @@ describe('Admin & Policies UI Components', () => {
       await renderAuditLogs();
       await vi.waitFor(() => {
         expect(mockToastError).toHaveBeenCalledWith(
-          'Access Denied: Please ensure your session is active and you have administrative permissions.'
+          'Your session may have ended, or your account cannot view audit logs. Sign in again.'
         );
       });
     });
@@ -879,13 +896,16 @@ describe('Admin & Policies UI Components', () => {
 
       await typeIntoInput(startInput, '2026-11-10');
       await typeIntoInput(endInput, '2026-11-05');
-      expect(mockToastError).toHaveBeenCalledWith('End date cannot be before start date');
+      expect(document.body.querySelector('[role="dialog"] [role="alert"]')).toHaveTextContent('End date cannot be before start date');
 
       await typeIntoInput(endInput, '2026-11-14');
+      expect(document.body.querySelector('[role="dialog"] [role="alert"]')).toBeNull();
 
       // Clear all filters via modal Clear all button, then close modal
       await clickElement(findButtonByText(document.body, 'Clear all'));
-      expect(mockToastSuccess).toHaveBeenCalledWith('All filters cleared');
+      expect(startInput).toHaveValue('');
+      expect(endInput).toHaveValue('');
+      expect(mockToastSuccess).not.toHaveBeenCalled();
       await clickElement(findButtonByText(document.body, 'Done'));
 
       // Open Export modal
@@ -934,12 +954,12 @@ describe('Admin & Policies UI Components', () => {
       expect(document.body).toHaveTextContent('2026-11-01 to 2026-11-15');
       expect(document.body).toHaveTextContent('Custom date range selected');
 
-      // Clear columns disables Download Backup File; Select All re-enables it
+      // Clear columns disables Download; Select All re-enables it
       await clickElement(
         Array.from(document.body.querySelectorAll('button')).find((b) => b.textContent === 'Clear')
       );
       expect(document.body).toHaveTextContent('Customize Columns (0 / 16)');
-      expect(findButtonByText(document.body, 'Download Backup File')).toBeDisabled();
+      expect(findButtonByText(document.body, 'Download')).toBeDisabled();
 
       await clickElement(findButtonByText(document.body, 'Select All'));
       expect(document.body).toHaveTextContent('Customize Columns (16 / 16)');
@@ -956,7 +976,7 @@ describe('Admin & Policies UI Components', () => {
         return el;
       });
 
-      await clickElement(findButtonByText(document.body, 'Download Backup File'));
+      await clickElement(findButtonByText(document.body, 'Download'));
       expect(capturedHref).toContain('format=json');
       expect(capturedHref).toContain('sort=oldest');
       expect(capturedHref).toContain('startDate=2026-11-01');
@@ -972,7 +992,7 @@ describe('Admin & Policies UI Components', () => {
       await renderClient(
         <AuditLogExportModal onClose={vi.fn()} sort="newest" filters={auditFilters()} />
       );
-      expect(document.body).toHaveTextContent('Download Backup File');
+      expect(document.body).toHaveTextContent('Download');
       expect(document.body).not.toHaveTextContent('Import');
       expect(document.body).not.toHaveTextContent('Restoration');
       expect(document.body.querySelector('input[type="file"]')).toBeNull();
@@ -1220,7 +1240,7 @@ describe('Admin & Policies UI Components', () => {
       expect(sendBtn).not.toBeDisabled();
 
       await clickElement(sendBtn);
-      expect(document.body).toHaveTextContent('Confirm Announcement Broadcast');
+      expect(document.body).toHaveTextContent('Send this announcement?');
       expect(document.body).toHaveTextContent('Library Hours');
       expect(document.body).toHaveTextContent('Patrons & Library Staff');
 
@@ -1241,7 +1261,7 @@ describe('Admin & Policies UI Components', () => {
         })
       );
       expect(document.body).toHaveTextContent('Announcement Sent');
-      expect(document.body).toHaveTextContent('Successfully broadcasted to 42 users');
+      expect(document.body).toHaveTextContent('Sent to 42 users');
 
       await clickElement(findButtonByText(document.body, 'Done'));
       expect(subjectInput.value).toBe('');
@@ -1454,7 +1474,7 @@ describe('Admin & Policies UI Components', () => {
 
       const startInput = document.body.querySelector('#audit-start-date') as HTMLInputElement;
       await typeIntoInput(startInput, '2026-12-31');
-      expect(mockToastError).toHaveBeenCalledWith('Start date cannot be after end date');
+      expect(document.body.querySelector('[role="dialog"] [role="alert"]')).toHaveTextContent('Start date cannot be after end date');
 
       await clickElement(findButtonByText(document.body, 'Done'));
 
@@ -1727,7 +1747,7 @@ describe('Admin & Policies UI Components', () => {
         />
       );
 
-      const bulkSlug = itemHandle.container.querySelector('input[placeholder="slug-identifier"]') as HTMLInputElement;
+      const bulkSlug = itemHandle.container.querySelector('input[placeholder="e.g. physics"]') as HTMLInputElement;
       const bulkDesc = itemHandle.container.querySelector('input[placeholder="Optional description"]') as HTMLInputElement;
       await typeIntoInput(bulkSlug, 'new-fiction');
       await typeIntoInput(bulkDesc, 'Updated desc');
@@ -1755,6 +1775,23 @@ describe('Admin & Policies UI Components', () => {
 
       await clickElement(findButtonByText(document.body, 'Cancel'));
       expect(onOpenChange).toHaveBeenCalledWith(false);
+    });
+
+    it('explains a category name that cannot make a web link, and does not save it', async () => {
+      const onSave = vi.fn();
+      const dialog = (name: string, slug = '') => (
+        <CategoryDialog isOpen onOpenChange={vi.fn()} editingId={null} formData={{ name, slug, description: '' }} setFormData={vi.fn()} onSave={onSave} loading={false} />
+      );
+      const view = await renderClient(dialog('???'));
+      expect(document.body.querySelector('[role="dialog"] [role="alert"]')).toHaveTextContent('Use at least one letter or number.');
+      expect(findButtonByText(document.body, 'Add Category')).toBeDisabled();
+      await act(async () => (document.body.querySelector('[role="dialog"] form') as HTMLFormElement).requestSubmit());
+      expect(onSave).not.toHaveBeenCalled();
+
+      await view.rerender(dialog('Sci-Fi', 'sci-fi'));
+      expect(document.body.querySelector('[role="dialog"] [role="alert"]')).toBeNull();
+      await clickElement(findButtonByText(document.body, 'Add Category'));
+      expect(onSave).toHaveBeenCalledTimes(1);
     });
   });
 });

@@ -58,7 +58,8 @@ export function StudentBookCard({ book, priority, reservedInfo, onReserveSuccess
               </Badge>
             ) : (
               <Badge variant="secondary" className="justify-self-start whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold tracking-tight tabular-nums">
-                {book.available_copies}<span className="sr-only"> available</span> / {book.total_copies}<span className="sr-only"> total copies</span>
+                <span aria-hidden="true">{book.available_copies} / {book.total_copies} left</span>
+                <span className="sr-only">{book.available_copies} of {book.total_copies} copies available</span>
               </Badge>
             )}
             

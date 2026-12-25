@@ -6,8 +6,8 @@ import { FieldControlIdContext } from '@/components/ui/field-context';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 
-/** A label with the control it names, and optionally a "?" explanation and a character count. */
-export function FieldGroup({ label, children, className, htmlFor, hint, count }: {
+/** A label with the control it names, and optionally a "?" explanation, a character count and what to correct. */
+export function FieldGroup({ label, children, className, htmlFor, hint, count, error }: {
   label: string;
   children: ReactNode;
   className?: string;
@@ -15,6 +15,8 @@ export function FieldGroup({ label, children, className, htmlFor, hint, count }:
   htmlFor?: string;
   hint?: string;
   count?: { used: number; max: number };
+  /** What is wrong with the value, shown right under the control. */
+  error?: string | null;
 }) {
   const generatedId = useId();
   const controlId = htmlFor ?? generatedId;
@@ -34,6 +36,7 @@ export function FieldGroup({ label, children, className, htmlFor, hint, count }:
         </div>
       ) : labelText}
       <FieldControlIdContext.Provider value={controlId}>{children}</FieldControlIdContext.Provider>
+      {error && <p role="alert" className="text-xs font-medium text-destructive">{error}</p>}
     </div>
   );
 }

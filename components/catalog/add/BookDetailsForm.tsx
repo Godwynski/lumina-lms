@@ -62,18 +62,28 @@ export function BookDetailsForm({
   formData, onUpdate, categories, hideIsbnField = false, validationAttempted = false,
   acquisition, onAcquisitionChange, acquisitionError,
 }: BookDetailsFormProps) {
+  const year = Number(formData.published_year);
+  const latestYear = new Date().getFullYear() + 1;
+  const problems = validationAttempted ? {
+    title: formData.title.trim() ? null : "Enter the book title.",
+    author: formData.author.trim() ? null : "Enter the author.",
+    year: formData.published_year && (year < 1000 || year > latestYear) ? `Enter a year from 1000 to ${latestYear}.` : null,
+    copies: formData.copies >= 1 && formData.copies <= 100 ? null : "Enter 1 to 100 copies.",
+  } : {};
+
   return (
     <div className="space-y-8">
+      <p className="text-xs text-muted-foreground">Fields marked * are required.</p>
       {/* 1. Basic Information */}
       <section className="space-y-4">
         <SectionHeader icon={BookText} title="Basic Information" />
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <FieldGroup label="Book Title *">
+          <FieldGroup label="Book Title *" error={problems.title}>
             <Input
               type="text"
               required
               maxLength={MAX_BOOK_TITLE_LENGTH}
-              aria-invalid={validationAttempted && !formData.title.trim() ? true : undefined}
+              aria-invalid={problems.title ? true : undefined}
               value={formData.title}
               onChange={e => onUpdate({ title: e.target.value })}
               placeholder="e.g. Clean Code"
@@ -81,12 +91,12 @@ export function BookDetailsForm({
             />
           </FieldGroup>
 
-          <FieldGroup label="Author *">
+          <FieldGroup label="Author *" error={problems.author}>
             <Input
               type="text"
               required
               maxLength={255}
-              aria-invalid={validationAttempted && !formData.author.trim() ? true : undefined}
+              aria-invalid={problems.author ? true : undefined}
               value={formData.author}
               onChange={e => onUpdate({ author: e.target.value })}
               placeholder="e.g. Robert C. Martin"
@@ -106,12 +116,13 @@ export function BookDetailsForm({
             <Input value={formData.copyright_text} maxLength={40} onChange={event => onUpdate({ copyright_text: event.target.value })} placeholder="e.g. 1998-99" className={UNIFIED_INPUT_CLASS} />
           </FieldGroup>
 
-          <FieldGroup label="Publication Year">
+          <FieldGroup label="Published year" error={problems.year}>
             <FittingInput
               type="number"
               inputMode="numeric"
               min="1000"
-              max={new Date().getFullYear() + 1}
+              max={latestYear}
+              aria-invalid={problems.year ? true : undefined}
               value={formData.published_year}
               onKeyDown={blockNonIntegerKeys}
               onChange={event => onUpdate({ published_year: sanitizeIntegerInput(event.target.value, 4) })}
@@ -172,7 +183,7 @@ export function BookDetailsForm({
           </FieldGroup>
 
           {!hideIsbnField && (
-            <FieldGroup label="ISBN Reference">
+            <FieldGroup label="ISBN">
               <Input
                 type="text"
                 maxLength={17}
@@ -185,7 +196,7 @@ export function BookDetailsForm({
           )}
         </div>
 
-        <FieldGroup label="Subject Tags (Comma Separated)">
+        <FieldGroup label="Subject tags, separated by commas">
           <div className="relative group">
             <Tag className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground group-focus-within:text-primary transition-colors" aria-hidden="true" />
             <FittingInput
@@ -217,7 +228,7 @@ export function BookDetailsForm({
             />
           </FieldGroup>
 
-          <FieldGroup label="Exact Location">
+          <FieldGroup label="Shelf location">
             <Input
               type="text"
               maxLength={80}
@@ -228,12 +239,13 @@ export function BookDetailsForm({
             />
           </FieldGroup>
 
-          <FieldGroup label="Initial Copies">
+          <FieldGroup label="Number of copies" error={problems.copies}>
             <Input
               type="number"
               inputMode="numeric"
               min="1"
               max="100"
+              aria-invalid={problems.copies ? true : undefined}
               value={formData.copies}
               onKeyDown={blockNonIntegerKeys}
               onChange={e => {

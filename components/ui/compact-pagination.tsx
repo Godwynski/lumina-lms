@@ -79,14 +79,14 @@ export function CompactPagination({
       <p className="whitespace-nowrap text-xs font-medium text-muted-foreground">
         <span className="max-sm:sr-only">Showing </span>
         <span className="font-semibold text-foreground">{start}-{end}</span> of{" "}
-        <span className="font-semibold text-foreground">{totalItems}</span> {itemLabel}
+        <span className="font-semibold text-foreground">{totalItems}</span> {totalItems === 1 ? itemLabel.replace(/ies$/, "y").replace(/s$/, "") : itemLabel}
       </p>
 
       {pageSizeOptions && onPageSizeChange ? (
         <div className="flex items-center gap-2 sm:ml-auto">
           <span className="text-xs font-medium text-muted-foreground">Per page</span>
           <Select value={String(pageSize)} onValueChange={(value) => onPageSizeChange(Number(value))} disabled={disabled}>
-            <SelectTrigger aria-label="Items per page" className="h-9 w-16 rounded-lg border-border/50 bg-background hover:bg-muted/30 transition-colors text-xs font-semibold shadow-none focus:ring-1">
+            <SelectTrigger aria-label="Items per page" className="h-9 shrink-0 rounded-lg border-border/50 bg-background hover:bg-muted/30 transition-colors text-xs font-semibold shadow-none focus:ring-1">
               <SelectValue />
             </SelectTrigger>
             <SelectContent className="min-w-[5rem] rounded-xl border-border/40 shadow-xl">

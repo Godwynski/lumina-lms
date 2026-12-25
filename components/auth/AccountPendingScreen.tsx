@@ -139,7 +139,7 @@ export function AccountPendingScreen({
         <CardContent className="space-y-6 px-3 pt-4 min-[22.5rem]:px-6">
           <div className="space-y-4">
             <h4 className="text-[0.6875rem] font-bold uppercase tracking-widest text-muted-foreground text-center px-4">
-              Verification Protocol
+              How to activate your account
             </h4>
             
             <div className="space-y-3 px-1">

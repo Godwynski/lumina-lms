@@ -63,8 +63,8 @@ export function CategoryRowEditor({ fields, isChanged, disabled, onChange }: {
         <Input maxLength={CATEGORY_NAME_MAX} placeholder="Category Name" value={fields.name} disabled={disabled}
           onChange={(event) => onChange({ name: event.target.value })} />
       </FieldGroup>
-      <FieldGroup label="Slug (URL Identifier)">
-        <Input maxLength={CATEGORY_SLUG_MAX} placeholder="slug-identifier" className="font-mono text-xs" value={fields.slug} disabled={disabled}
+      <FieldGroup label="Web Link Text">
+        <Input maxLength={CATEGORY_SLUG_MAX} placeholder="e.g. physics" className="font-mono text-xs" value={fields.slug} disabled={disabled}
           onChange={(event) => onChange({ slug: toSlug(event.target.value) })} />
       </FieldGroup>
       <FieldGroup label="Description">

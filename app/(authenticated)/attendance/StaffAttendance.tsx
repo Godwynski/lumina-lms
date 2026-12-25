@@ -92,7 +92,7 @@ export function StaffAttendance({ initialHistory }: { initialHistory: Attendance
             <Loader2 className="size-8 animate-spin" aria-hidden="true" />
           </div>
         ) : (!hasFailed || response.total > 0) && (
-          <AttendanceTable history={response.records} sort={request.sort} onSortChange={sortBy} />
+          <AttendanceTable history={response.records} sort={request.sort} onSortChange={sortBy} isFiltered={Boolean(request.search || request.from || request.to)} />
         )}
       </div>
       <p role="status" className="sr-only">

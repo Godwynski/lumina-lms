@@ -166,7 +166,8 @@ describe('Import file', () => {
     expect(actions.previewBatchImport).toHaveBeenCalledWith([expect.objectContaining({ title: 'Library Maps' })], expect.anything());
     expect(actions.getSavedRegisterCopies).not.toHaveBeenCalled();
     await json('[null, 42]');
-    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('JSON rows must be objects'));
+    expect(document.querySelector('[role="dialog"] [role="alert"]')).toHaveTextContent(/^titles\.json: .*JSON rows must be objects/);
+    expect(document.body).toHaveTextContent('Choose an Excel, CSV or JSON file');
   });
 
   const csv = 'Title,Author,ISBN,Copies,Remarks\nNew,A,,2,x\nOld,B,,1,\n,C,,1,\nChanged,D,123,90,\n';

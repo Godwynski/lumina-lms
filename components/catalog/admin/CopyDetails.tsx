@@ -15,6 +15,7 @@ import {
   blockNonDecimalKeys,
   sanitizeDecimalInput,
 } from '@/lib/input-sanitizers';
+import { errorText } from '@/lib/action-error';
 import type { Book, BookCopyWithReservation } from '@/lib/types';
 
 const DISPOSITION_LABELS = { SOLD: 'Sold', DONATED_OUT: 'Donated out', LOST: 'Lost' } as const;
@@ -24,7 +25,7 @@ const DATE_FORMAT = new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', time
 const PRICE_FORMAT = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' });
 
 function dateReadout(value: string | null | undefined) {
-  return value ? DATE_FORMAT.format(new Date(`${value}T00:00:00Z`)) : 'Unknown';
+  return value ? DATE_FORMAT.format(new Date(`${value}T00:00:00Z`)) : 'Not recorded';
 }
 
 function acquisitionFromCopy(copy: BookCopyWithReservation): CopyAcquisition {
@@ -86,7 +87,7 @@ export function CopyDetails({ copy, title, canManage, reportLost, editAcquisitio
   const [error, setError] = useState<string | null>(null);
 
   const savedAcquisition = acquisitionFromCopy(copy);
-  const acquisitionLabel = savedAcquisition.method === 'PURCHASED' ? 'Bought' : savedAcquisition.method === 'DONATED' ? 'Donated' : 'Unknown';
+  const acquisitionLabel = savedAcquisition.method === 'PURCHASED' ? 'Bought' : savedAcquisition.method === 'DONATED' ? 'Donated' : 'Not recorded';
   const hasAcquisitionDetails = savedAcquisition.method || savedAcquisition.acquiredOn || savedAcquisition.purchasePrice !== null;
   const lifecycle = copy.lifecycle;
   const isDisposed = copy.status === 'SOLD' || copy.status === 'DONATED_OUT';
@@ -133,7 +134,7 @@ export function CopyDetails({ copy, title, canManage, reportLost, editAcquisitio
       closeForm();
       await onSaved('Acquisition details saved.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save acquisition details.');
+      setError(errorText(err, 'Could not save acquisition details.'));
     } finally {
       setBusy(false);
     }
@@ -155,7 +156,7 @@ export function CopyDetails({ copy, title, canManage, reportLost, editAcquisitio
       closeForm();
       await onSaved(validation.data.accession_number === copy.accession_number ? 'Copy details saved.' : 'Copy details saved. Print a new label; the QR code still works.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save the copy details.');
+      setError(errorText(err, 'Could not save the copy details.'));
     } finally {
       setBusy(false);
     }
@@ -190,7 +191,7 @@ export function CopyDetails({ copy, title, canManage, reportLost, editAcquisitio
       closeForm();
       await onSaved(`Copy status recorded as ${DISPOSITION_LABELS[status]}.${result.data?.queueWaiting ? ' A reservation is still waiting.' : ''}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not record the copy status.');
+      setError(errorText(err, 'Could not record the copy status.'));
     } finally {
       setBusy(false);
     }
@@ -213,7 +214,7 @@ export function CopyDetails({ copy, title, canManage, reportLost, editAcquisitio
           <div><dt className="text-xs text-muted-foreground">Method</dt><dd>{acquisitionLabel}</dd></div>
           <div><dt className="text-xs text-muted-foreground">Acquisition date</dt><dd>{dateReadout(savedAcquisition.acquiredOn)}</dd></div>
           {savedAcquisition.method === 'PURCHASED' && (
-            <div><dt className="text-xs text-muted-foreground">Price per copy</dt><dd className="tabular-nums">{lifecycle?.purchase_price == null ? 'Unknown' : PRICE_FORMAT.format(lifecycle.purchase_price)}</dd></div>
+            <div><dt className="text-xs text-muted-foreground">Price per copy</dt><dd className="tabular-nums">{lifecycle?.purchase_price == null ? 'Not recorded' : PRICE_FORMAT.format(lifecycle.purchase_price)}</dd></div>
           )}
         </dl>
       ) : null}
@@ -249,7 +250,7 @@ export function CopyDetails({ copy, title, canManage, reportLost, editAcquisitio
       {(isDisposed || lifecycle?.last_lost_on) && (
         <dl className="flex flex-wrap gap-x-8 gap-y-2 text-sm">
           {isDisposed && <div><dt className="text-xs text-muted-foreground">{copy.status === 'SOLD' ? 'Sold on' : 'Donated out on'}</dt><dd>{dateReadout(lifecycle?.disposition_on)}</dd></div>}
-          {copy.status === 'SOLD' && <div><dt className="text-xs text-muted-foreground">Sale amount</dt><dd className="tabular-nums">{lifecycle?.sale_amount == null ? 'Unknown' : PRICE_FORMAT.format(lifecycle.sale_amount)}</dd></div>}
+          {copy.status === 'SOLD' && <div><dt className="text-xs text-muted-foreground">Sale amount</dt><dd className="tabular-nums">{lifecycle?.sale_amount == null ? 'Not recorded' : PRICE_FORMAT.format(lifecycle.sale_amount)}</dd></div>}
           {lifecycle?.last_lost_on && <div><dt className="text-xs text-muted-foreground">Last reported lost</dt><dd>{dateReadout(lifecycle.last_lost_on)}</dd></div>}
         </dl>
       )}

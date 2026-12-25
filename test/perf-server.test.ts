@@ -424,8 +424,8 @@ describe('P1 Server Data & Caching Optimizations', () => {
     // Server-prefetched summary and stats are rendered immediately
     expect(container).toHaveTextContent('Dune');
     expect(container).toHaveTextContent('Frank Herbert');
-    expect(container).toHaveTextContent('Visits10Check-ins in selected period');
-    expect(container).toHaveTextContent('Books borrowed5Books borrowed in selected period');
+    expect(container).toHaveTextContent('Visits10In selected period');
+    expect(container).toHaveTextContent('Books borrowed5In selected period');
     expect(container).toHaveTextContent('Inventory520Physical copies in collection');
     // Only the 1 server RPC call ran — no extra client round-trip after hydration!
     const rpcCallsBeforeSwitch = serverSupa.rpc.mock.calls.filter(
@@ -459,7 +459,7 @@ describe('P1 Server Data & Caching Optimizations', () => {
     );
     expect(rpcCallsAfterSwitch).toHaveLength(2);
     expect(btn7d).toHaveAttribute('aria-pressed', 'true');
-    expect(container).toHaveTextContent('No circulation data recorded');
+    expect(container).toHaveTextContent('No borrowing in this period');
 
     // Fallback: when initialSummaryPromise resolves to null, AnalyticsClient fetches on mount
     cleanupClients();

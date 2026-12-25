@@ -15,6 +15,7 @@ import { MemberPreview } from './MemberPreview';
 import { useCirculationWizard } from '@/hooks/use-circulation-wizard';
 import { usePreferences } from '@/components/providers/PreferencesProvider';
 import { isManager } from '@/lib/auth/permissions';
+import { count } from '@/lib/format-count';
 import type { UserRole } from '@/lib/types';
 import styles from './CirculationWizard.module.css';
 
@@ -38,6 +39,8 @@ export function CirculationWizard({ userRole }: { userRole?: UserRole | null } =
     isProcessing,
     isCommitting,
     isConfirmed,
+    error,
+    clearError,
     reservationData,
     switchMode,
     handleReset: resetWizard,
@@ -54,11 +57,14 @@ export function CirculationWizard({ userRole }: { userRole?: UserRole | null } =
   const canNavigate = !isConfirmed && !isProcessing && !isCommitting;
 
   const [isSettleModalOpen, setIsSettleModalOpen] = useState(false);
+  const [penaltyOutcome, setPenaltyOutcome] = useState('');
   const stageId = useId();
   const headerRef = useRef<HTMLElement>(null);
 
   const goToStep = (id: number) => {
-    if (canNavigate && id >= 1 && id <= reachedStep) setViewStep(id < reachedStep ? id : null);
+    if (!canNavigate || id < 1 || id > reachedStep) return;
+    clearError();
+    setViewStep(id < reachedStep ? id : null);
   };
   const handleReset = () => {
     setViewStep(null);
@@ -113,8 +119,9 @@ export function CirculationWizard({ userRole }: { userRole?: UserRole | null } =
   const showBack = step > 1 && !isConfirmed;
   const showReset = !isConfirmed && (reachedStep > 1 || isProcessing);
 
+  const penalty = Number(pendingReturn?.fineAmount ?? 0);
   const handleConfirmClick = () => {
-    if (mode === 'return' && (pendingReturn?.fineAmount ?? 0) > 0) {
+    if (mode === 'return' && penalty > 0) {
       setIsSettleModalOpen(true);
       return;
     }
@@ -162,9 +169,12 @@ export function CirculationWizard({ userRole }: { userRole?: UserRole | null } =
           {isConfirmed ? (
             <SuccessStep 
               title={mode === 'checkout' ? 'Borrow Complete' : 'Return Complete'}
-              message={mode === 'checkout' 
-                ? `The resource has been successfully assigned to ${activeStudent?.fullName}.`
-                : `The resource has been successfully returned.`}
+              message={mode === 'checkout'
+                ? `${activeStudent?.fullName} borrowed “${pendingCheckout?.bookTitle}”.`
+                : `${pendingReturn?.studentName} returned “${pendingReturn?.bookTitle}”.`}
+              details={mode === 'checkout'
+                ? [{ label: 'Return by', value: pendingCheckout?.dueDate ?? 'N/A' }]
+                : penalty > 0 ? [{ label: 'Overdue penalty', value: `₱${penalty.toFixed(2)} · ${penaltyOutcome}` }] : []}
               nextLabel={mode === 'checkout' ? 'New borrow' : 'New return'}
               onReset={handleReset}
               reservationReady={reservationData.ready}
@@ -196,7 +206,12 @@ export function CirculationWizard({ userRole }: { userRole?: UserRole | null } =
                         : `${activeStudent?.fullName} verified. Scan the QR on the physical item.`
                   }
                   label={isCardStep ? 'Card or Patron ID' : 'Item QR code'}
-                  placeholder={isCardStep ? 'e.g. LIB-2026-0001' : 'e.g. BK-0001-01'}
+                  placeholder={isCardStep ? 'e.g. LIB-2026-A1B2C3D4' : 'e.g. QR-6010'}
+                  hint={isCardStep
+                    ? 'Scan the card, or type the card number or patron ID and press Enter.'
+                    : 'Scan the QR label, or type its code or the accession number and press Enter.'}
+                  error={error}
+                  onEdit={clearError}
                   onScan={handleScan}
                   isProcessing={isProcessing}
                   actionLabel={step === 1 ? 'Process' : 'Verify'}
@@ -235,7 +250,8 @@ export function CirculationWizard({ userRole }: { userRole?: UserRole | null } =
                 disabled={isProcessing}
               />
               
-              <div className="flex flex-wrap gap-3 justify-end pt-6 border-t border-border/20">
+              <div className="flex flex-wrap items-center gap-3 justify-end pt-6 border-t border-border/20">
+                  {error && <p role="alert" className="mr-auto min-w-0 text-sm font-medium text-destructive">{error}</p>}
                   <Button 
                     onClick={handleConfirmClick} 
                     disabled={isProcessing || !isBookConditionComplete(bookCondition)}
@@ -252,24 +268,26 @@ export function CirculationWizard({ userRole }: { userRole?: UserRole | null } =
                 title="Overdue Penalty Settlement"
                 description={
                   <>
-                    This book is {pendingReturn?.overdueDays || 1} day(s) overdue with a penalty of{' '}
+                    This book is {count(pendingReturn?.overdueDays || 1, 'day')} overdue with a penalty of{' '}
                     <span className="font-bold text-destructive tabular-nums">
-                      ₱{Number(pendingReturn?.fineAmount ?? 0).toFixed(2)}
+                      ₱{penalty.toFixed(2)}
                     </span>
                     {canOverrideBlock
                       ? '. Mark as Paid, Mark as Condoned, or return unpaid (Receivable) to settle later from Borrowing Logs.'
                       : '. Mark as Paid, or return unpaid (Receivable) to settle later from Borrowing Logs.'}
                   </>
                 }
-                fineAmount={Number(pendingReturn?.fineAmount ?? 0)}
+                fineAmount={penalty}
                 isSubmitting={isProcessing}
                 allowReturnOnly
                 onReturnOnly={() => {
                   setIsSettleModalOpen(false);
+                  setPenaltyOutcome('to pay later');
                   void confirmAction(false);
                 }}
                 onResolve={(resolution, remarks) => {
                   setIsSettleModalOpen(false);
+                  setPenaltyOutcome(resolution === 'PAID' ? 'paid' : 'condoned');
                   void confirmAction(true, resolution, remarks);
                 }}
               />

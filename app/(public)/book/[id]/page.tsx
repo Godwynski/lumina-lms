@@ -62,7 +62,7 @@ async function PublicBookDetailLoader({ params }: { params: Promise<{ id: string
           <div className="flex items-center text-sm text-muted-foreground">
             <Hash className="w-4 h-4 mr-2 text-muted-foreground shrink-0" />
             <span className="shrink-0 font-medium text-foreground mr-2">ISBN:</span>
-            <span>{book.isbn || 'Unknown'}</span>
+            <span>{book.isbn || 'Not recorded'}</span>
           </div>
           
           <div className="flex items-center text-sm text-muted-foreground">

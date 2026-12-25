@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { usePreferences } from "@/components/providers/PreferencesProvider";
 import { bustAvatarCache } from "@/lib/utils/avatar-cache";
+import { errorText } from "@/lib/action-error";
 import { hasImageSignature, validateImageFile } from "@/lib/image-utils";
 
 const ImageCropper = dynamic(
@@ -29,6 +30,7 @@ export function AvatarManager({ initialAvatarUrl, fullName }: AvatarManagerProps
   const router = useRouter();
   const [isUploading, setIsUploading] = useState(false);
   const [tempImage, setTempImage] = useState<string | null>(null);
+  const [fileProblem, setFileProblem] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { profile } = usePreferences();
 
@@ -41,16 +43,17 @@ export function AvatarManager({ initialAvatarUrl, fullName }: AvatarManagerProps
     if (!file) return;
     // Reset input value so the same file can be selected again
     if (fileInputRef.current) fileInputRef.current.value = '';
+    setFileProblem("");
 
     // Check type and size before reading the file so an oversized photo never reaches the cropper.
     const validationError = validateImageFile(file, { maxMB: MAX_AVATAR_MB });
     if (validationError) {
-      toast.error(validationError);
+      setFileProblem(validationError);
       return;
     }
     // A renamed non-image (e.g. notes.txt saved as photo.png) would open a blank cropper.
     if (!(await hasImageSignature(file))) {
-      toast.error("This file is not a readable image. Choose a JPG, PNG, GIF or WebP photo.");
+      setFileProblem("This file is not a readable image. Choose a JPG, PNG, GIF or WebP photo.");
       return;
     }
 
@@ -108,7 +111,7 @@ export function AvatarManager({ initialAvatarUrl, fullName }: AvatarManagerProps
       toast.success("Profile picture updated.");
     } catch (error: unknown) {
       console.error("Upload error:", error);
-      const message = error instanceof Error ? error.message : "Failed to update profile picture.";
+      const message = errorText(error, "Failed to update profile picture.");
       toast.error(message);
     } finally {
       setIsUploading(false);
@@ -132,7 +135,7 @@ export function AvatarManager({ initialAvatarUrl, fullName }: AvatarManagerProps
       router.refresh();
       toast.success("Profile picture removed.");
     } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : "Failed to remove profile picture.");
+      toast.error(errorText(error, "Failed to remove profile picture."));
     } finally {
       setIsUploading(false);
     }
@@ -170,7 +173,7 @@ export function AvatarManager({ initialAvatarUrl, fullName }: AvatarManagerProps
       </div>
       
       <div className="text-center space-y-1">
-        <p className="text-xs font-semibold text-foreground">Profile Identity</p>
+        <p className="text-xs font-semibold text-foreground">Profile photo</p>
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
@@ -179,6 +182,7 @@ export function AvatarManager({ initialAvatarUrl, fullName }: AvatarManagerProps
         >
           {isUploading ? "Processing..." : "Click to update photo"}
         </button>
+        {fileProblem && <p role="alert" className="!mt-3 text-xs font-medium text-destructive">{fileProblem}</p>}
         {rawAvatarUrl && !isUploading && (
           <button
             type="button"

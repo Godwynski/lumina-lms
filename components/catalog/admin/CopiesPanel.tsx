@@ -18,6 +18,7 @@ import type { Book, BookCopyWithReservation } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { AddCopiesForm } from './AddCopiesForm';
 import { CopyDetails } from './CopyDetails';
+import { errorText } from '@/lib/action-error';
 import { HoldTimeLeft } from './ReservationQueuePanel';
 
 const STATUSES: Record<string, { label: string; Icon: LucideIcon; icon: string; box: string }> = {
@@ -79,7 +80,7 @@ export function CopiesPanel({ book, copies, canManage, onChanged }: CopiesPanelP
       toast.success('Status updated');
     } catch (err) {
       // The server explains refusals (e.g. "This copy is borrowed. Use Return first.").
-      toast.error(err instanceof Error && err.message ? err.message : 'Status update failed');
+      toast.error(errorText(err, 'Status update failed'));
     }
   };
 

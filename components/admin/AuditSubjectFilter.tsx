@@ -62,7 +62,7 @@ export function AuditSubjectFilter({ kind, label, value, bookId, onChange }: {
           {data?.options.map(option => <button type="button" key={option.id} aria-pressed={value === option.id} className="block w-full rounded-md p-2 text-left hover:bg-accent focus-visible:bg-accent" onClick={() => { onChange(option); if (details.current) details.current.open = false; }}>
             <span className="block text-sm font-medium">{option.label}</span><span className="block break-words text-xs text-muted-foreground"><OptionDetails text={option.description} /></span>
           </button>)}
-          {data?.options.length === 0 && <p className="p-2 text-sm text-muted-foreground">No matches. Try another name or identifier.</p>}
+          {data?.options.length === 0 && <p className="p-2 text-sm text-muted-foreground">No matches. Try another name or ID.</p>}
           {(data?.options.length || 0) >= 20 && <p className="p-2 text-xs text-muted-foreground">Showing the first 20. Type more to narrow the choices.</p>}
         </div>
       </div>}

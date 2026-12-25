@@ -34,7 +34,7 @@ export function Hero({ user, role }: {
       if (error) throw error;
     } catch (error: unknown) {
       console.error(error);
-      toast.error('Microsoft sign-in failed');
+      toast.error('Microsoft sign-in did not start. Check your connection and try again.');
       setIsLoading(false);
     }
   };

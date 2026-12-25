@@ -228,7 +228,7 @@ describe('Circulation & History UI Components', () => {
 
       expect(handle.container).toHaveTextContent('Review Return');
       expect(handle.container).toHaveTextContent('Nov 01, 2026');
-      expect(handle.container).toHaveTextContent('Overdue Penalty: ₱35.00 (7 day(s) overdue)');
+      expect(handle.container).toHaveTextContent('Overdue Penalty: ₱35.00 (7 days overdue)');
 
       await handle.rerender(
         <ReviewStep
@@ -298,7 +298,7 @@ describe('Circulation & History UI Components', () => {
       await submitForm(form);
 
       expect(container).toHaveTextContent('Review Return');
-      expect(container).toHaveTextContent('Overdue Penalty: ₱40.00 (8 day(s) overdue)');
+      expect(container).toHaveTextContent('Overdue Penalty: ₱40.00 (8 days overdue)');
 
       // Click Confirm Return -> opens Overdue Penalty Settlement dialog
       await pickCondition(container);
@@ -334,6 +334,8 @@ describe('Circulation & History UI Components', () => {
         settleFine: false,
       });
       expect(container).toHaveTextContent('Return Complete');
+      expect(container).toHaveTextContent('Ana Reyes returned “System Design”.');
+      expect(container).toHaveTextContent('Overdue penalty₱40.00 · to pay later');
     });
 
     it('calls returnBook with settleFine: true, resolution, and remarks when Mark as Paid or Mark as Condoned is chosen in the modal', async () => {
@@ -477,6 +479,8 @@ describe('Circulation & History UI Components', () => {
         settleFine: false,
       });
       expect(container).toHaveTextContent('Return Complete');
+      expect(container).toHaveTextContent('Elena Cruz returned “On-Time Book”.');
+      expect(container).not.toHaveTextContent('Overdue penalty');
     });
 
     it('completes checkout wizard flow from student scan to book scan to confirmation', async () => {
@@ -516,6 +520,65 @@ describe('Circulation & History UI Components', () => {
       await pickCondition(container);
       await clickElement(findButtonByText(container, 'Confirm Borrow'));
 
+      // The last screen carries what staff still tell the patron, with no pop-up over it.
+      expect(container).toHaveTextContent('Borrow Complete');
+      expect(container).toHaveTextContent('Jose Rizal borrowed “Noli Me Tangere”.');
+      expect(container.querySelector('dl')).toHaveTextContent('Return byDec 10, 2026');
+      expect(mockToastSuccess).not.toHaveBeenCalled();
+    });
+
+    it('keeps a refused code at its field, ready to be scanned over, until it is corrected', async () => {
+      const { container } = await renderClient(<CirculationWizard />);
+      const input = container.querySelector('#circulation-code') as HTMLInputElement;
+      const refuse = async (code: string, error: string) => {
+        mockResolveScan.mockResolvedValueOnce({ success: false, error });
+        await typeIntoInput(input, code);
+        await submitForm(input.closest('form'));
+      };
+      expect(input).not.toHaveAttribute('aria-invalid');
+      expect(input).toHaveAttribute('autocomplete', 'off');
+
+      await refuse('LIB-WRONG', 'No library card matches.');
+      const alert = container.querySelector('[role="alert"]')!;
+      expect(alert).toHaveTextContent('No library card matches.');
+      expect(input.closest('form')!.nextElementSibling).toBe(alert);
+      expect(input).toHaveAttribute('aria-invalid', 'true');
+      expect(input.getAttribute('aria-describedby')!.split(' ')).toContain(alert.id);
+      expect(mockToastError).not.toHaveBeenCalled();
+      // The whole code is selected, so a barcode reader replaces it.
+      expect(input).toHaveValue('LIB-WRONG');
+      expect([input.selectionStart, input.selectionEnd]).toEqual([0, 'LIB-WRONG'.length]);
+
+      await typeIntoInput(input, 'LIB-WRON');
+      expect(container.querySelector('[role="alert"]')).toBeNull();
+      expect(input).not.toHaveAttribute('aria-invalid');
+
+      // Changing to returns leaves no old message behind.
+      await refuse('LIB-WRONG', 'No library card matches.');
+      await clickElement(findButtonByExactText(container, 'Return'));
+      expect(container.querySelector('[role="alert"]')).toBeNull();
+    });
+
+    it('keeps the reason a borrow failed beside its Confirm button and clears it on the next try', async () => {
+      mockResolveScan.mockResolvedValueOnce({ success: true, data: { type: 'student', data: { cardNumber: 'CARD-1', fullName: 'Jose Rizal', studentId: '1', status: 'ACTIVE' } } });
+      mockCheckoutBook
+        .mockResolvedValueOnce({ success: true, data: { book_title: 'Noli', due_date: '2026-12-10T00:00:00Z' } })
+        .mockResolvedValueOnce({ success: false, error: 'Copy was just borrowed.' })
+        .mockResolvedValueOnce({ success: true, data: {} });
+      const { container } = await renderClient(<CirculationWizard />);
+      for (const code of ['CARD-1', 'BK-1']) {
+        const input = container.querySelector('#circulation-code') as HTMLInputElement;
+        await typeIntoInput(input, code);
+        await submitForm(input.closest('form'));
+      }
+      await pickCondition(container);
+      await clickElement(findButtonByText(container, 'Confirm Borrow'));
+      const alert = container.querySelector('[role="alert"]')!;
+      expect(alert).toHaveTextContent('Copy was just borrowed.');
+      expect(alert.parentElement).toContainElement(findButtonByText(container, 'Confirm Borrow') as HTMLElement);
+
+      await clickElement(findButtonByText(container, 'Confirm Borrow'));
+      expect(container.querySelector('[role="alert"]')).toBeNull();
       expect(container).toHaveTextContent('Borrow Complete');
     });
 
@@ -654,7 +717,7 @@ describe('Circulation & History UI Components', () => {
         const invalidInput = handle.container.querySelector<HTMLInputElement>('#circulation-code')!;
         await typeIntoInput(invalidInput, 'INVALID-QR');
         await submitForm(invalidInput.closest('form'));
-        expect(mockToastError).toHaveBeenCalledWith('Item is not borrowed');
+        expect(handle.container.querySelector('[role="alert"]')).toHaveTextContent('Item is not borrowed');
         expect(returnButton).toHaveAttribute('aria-pressed', 'true');
         expect(invalidInput).toHaveValue('INVALID-QR');
         expect(handle.container.querySelector('footer')).toBeNull();
@@ -746,7 +809,13 @@ describe('Circulation & History UI Components', () => {
       expect(container).toHaveTextContent('Borrowing Restricted');
       expect(container).toHaveTextContent('₱15.00');
 
+      // Starting over is the strong button until staff choose to write an override.
+      const startOver = () => findButtonByText(container, 'Start over')!;
+      expect(startOver()).toHaveClass('bg-primary');
+      expect(findButtonByText(container, 'Override')).not.toHaveClass('bg-primary');
       await clickElement(findButtonByText(container, 'Override'));
+      expect(startOver()).not.toHaveClass('bg-primary');
+      expect(findButtonByText(container, 'Continue')).toHaveClass('bg-primary');
       const reasonTextarea = container.querySelector('textarea') as HTMLTextAreaElement;
       expect(reasonTextarea).toBeTruthy();
 
@@ -821,6 +890,7 @@ describe('Circulation & History UI Components', () => {
       records: BorrowingRecord[];
       statusFilter?: string;
       resolutionFilter?: string;
+      searchQuery?: string;
       userRole?: 'librarian' | 'patron';
       totalCount?: number;
     }) {
@@ -838,7 +908,7 @@ describe('Circulation & History UI Components', () => {
               page={1}
               statusFilter={props.statusFilter ?? 'all'}
               resolutionFilter={props.resolutionFilter}
-              searchQuery=""
+              searchQuery={props.searchQuery ?? ''}
               userRole={props.userRole ?? 'librarian'}
             />
           </Suspense>,
@@ -851,6 +921,32 @@ describe('Circulation & History UI Components', () => {
       });
       return handle;
     }
+
+    it('starts an empty history with the next step for the role, and offers to clear filters only when some are set', async () => {
+      const patron = await renderHistory({ records: [], userRole: 'patron' });
+      expect(patron.container).toHaveTextContent('No borrowing records yet');
+      expect(patron.container.querySelector('a[href="/student-catalog"]')).toHaveTextContent('Browse Catalog');
+      expect(findButtonByText(patron.container, 'Clear All Filters')).toBeFalsy();
+      expect(patron.container.querySelector('input[type="search"]')).toHaveAttribute('placeholder', 'Search book, barcode, or date');
+
+      const staff = await renderHistory({ records: [] });
+      expect(staff.container).toHaveTextContent('No borrowing records yet');
+      expect(staff.container.querySelector('a[href="/student-catalog"]')).toBeNull();
+      expect(findButtonByText(staff.container, 'Clear All Filters')).toBeFalsy();
+      expect(staff.container.querySelector('input[type="search"]')).toHaveAttribute('placeholder', 'Search borrower, book, barcode, or date');
+
+      const filtered = await renderHistory({ records: [], userRole: 'patron', statusFilter: 'OVERDUE' });
+      // No search was made, so it does not advise on searching
+      expect(filtered.container).toHaveTextContent('No records with this status');
+      expect(filtered.container).not.toHaveTextContent('Try searching');
+      expect(findButtonByText(filtered.container, 'Clear All Filters')).toBeTruthy();
+
+      const searched = await renderHistory({ records: [], userRole: 'patron', statusFilter: 'OVERDUE', searchQuery: 'zzz' });
+      expect(searched.container).toHaveTextContent('No matches found');
+      expect(searched.container).toHaveTextContent('Try searching for a book title, date');
+      expect(searched.container).not.toHaveTextContent('borrower name');
+      expect(findButtonByText(searched.container, 'Clear All Filters')).toBeTruthy();
+    });
 
     it('keeps the penalty and return control in a fixed-width desktop table with compact rows at smaller widths', async () => {
       const record = makeRecord({ books: { id: 'long-book', title: 'A very long catalog title '.repeat(15), author: 'Author', cover_url: null } });
@@ -1355,7 +1451,7 @@ describe('Circulation & History UI Components', () => {
     it('renders ScanStep and submits uppercased manual code', async () => {
       const onScan = vi.fn().mockResolvedValue(true);
       const { container } = await renderClient(
-        <ScanStep
+        <ScanStep hint="Scan or type a code."
           title="Scan student card"
           description="Scan student library card."
           placeholder="Enter Card ID"
@@ -1380,7 +1476,7 @@ describe('Circulation & History UI Components', () => {
       // 1. Camera unavailable (no navigator.mediaDevices)
       vi.stubGlobal('navigator', { ...navigator, mediaDevices: undefined });
       const handle = await renderClient(
-        <ScanStep
+        <ScanStep hint="Scan or type a code."
           title="Scan book copy"
           description="Scan book QR."
           placeholder="Enter Book QR"
@@ -1433,7 +1529,7 @@ describe('Circulation & History UI Components', () => {
 
       // 3. Processing state displays status spinner and disables submit
       await handle.rerender(
-        <ScanStep
+        <ScanStep hint="Scan or type a code."
           title="Scan book copy"
           description="Scan book QR."
           placeholder="Enter Book QR"
@@ -1473,7 +1569,7 @@ describe('Circulation & History UI Components', () => {
 
       // A copy came free while this reader is still in line.
       await rerender(<ReserveTitleButton bookId="book-reserve-1" isAvailable reservation={{ status: 'ACTIVE', queuePosition: 2 }} />);
-      expect(findButtonByText(container, 'Your Reserve')).toBeDisabled();
+      expect(findButtonByText(container, 'Reserved')).toBeDisabled();
       await rerender(<ReserveTitleButton bookId="book-reserve-1" isAvailable={false} reservation={{ status: 'READY', holdExpiresAt: null }} />);
       expect(container).toHaveTextContent('Ready for Pickup');
       expect(container.querySelector('button')).toBeNull();

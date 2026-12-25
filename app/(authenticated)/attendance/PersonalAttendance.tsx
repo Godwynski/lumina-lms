@@ -111,6 +111,7 @@ export function PersonalAttendance({ records }: { records: AttendanceRecord[] })
         sort={sort}
         onSortChange={applySort}
         isPersonal
+        isFiltered={Boolean(from || to)}
       />
     </AdminTableShell>
   );

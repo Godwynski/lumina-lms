@@ -20,6 +20,7 @@ import { ReportStart } from "./ReportStart";
 import { TemplatesPanel, useReportTemplates, type SavedTemplate } from "./ReportTemplates";
 import { SectionList } from "./SectionList";
 import { sectionName, SectionSettings, selectClass, summaryClass, type ReportDates } from "./SectionSettings";
+import { errorText } from "@/lib/action-error";
 import { previewKeyFor, useReportPreview } from "./use-report-preview";
 
 const FORMATS = {
@@ -148,7 +149,7 @@ export function ReportBuilder({ datasets, accountId, initialDates }: {
       }
       setExportMessage({ text: `${FORMATS[format].label} download started.` });
     } catch (error) {
-      setExportMessage({ error: true, text: error instanceof Error ? error.message : "Could not export the report. Try downloading again." });
+      setExportMessage({ error: true, text: errorText(error, "Could not export the report. Try downloading again.") });
     } finally {
       setExporting(false);
     }

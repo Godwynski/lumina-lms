@@ -311,13 +311,13 @@ describe('circulation server actions', () => {
       const scanRes = await resolveScan({ scanValue: 'UNKNOWN', isManual: false });
       expect(scanRes).toEqual({
         success: false,
-        error: 'Scanned QR is not recognized by the circulation system.',
+        error: 'This QR code is not a library card or book label. Scan the card, or the label on the book.',
       });
 
       const manualRes = await resolveScan({ scanValue: 'UNKNOWN', isManual: true });
       expect(manualRes).toEqual({
         success: false,
-        error: 'The identifier is not recognized by the circulation system.',
+        error: 'No library card or book copy matches this code. Check it and try again.',
       });
     });
 
@@ -496,7 +496,7 @@ describe('circulation server actions', () => {
       });
       expect(overdueRes).toEqual({
         success: false,
-        error: 'User has 2 overdue book(s). Please return them before borrowing more.',
+        error: 'User has 2 overdue books. Please return them before borrowing more.',
       });
       expect(adminMock.rpc).not.toHaveBeenCalled();
     });
@@ -521,7 +521,7 @@ describe('circulation server actions', () => {
 
       expect(await checkoutBook({ condition: GOOD_CONDITION, studentCardQr: 'LIB-1001', bookQr: 'QR-1' })).toEqual({
         success: false,
-        error: 'User has 1 overdue book(s). Please return them before borrowing more.',
+        error: 'User has 1 overdue book. Please return it before borrowing more.',
       });
 
       supaMock.setTableResponse('borrowing_records', [
@@ -684,7 +684,7 @@ describe('circulation server actions', () => {
       });
       expect(pastActiveRes).toEqual({
         success: false,
-        error: 'User has 1 overdue book(s) and ₱10.00 in unpaid fines. Please settle them before borrowing more.',
+        error: 'User has 1 overdue book and ₱10.00 in unpaid fines. Please settle them before borrowing more.',
       });
       expect(adminMock.rpc).not.toHaveBeenCalled();
 
@@ -872,7 +872,7 @@ describe('circulation server actions', () => {
       });
       expect(manualFail).toEqual({
         success: false,
-        error: 'The identifier is not recognized by the circulation system.',
+        error: 'No library card or book copy matches this code. Check it and try again.',
       });
     });
   });
@@ -1153,7 +1153,7 @@ describe('circulation server actions', () => {
       );
       expect(await returnBook({ condition: GOOD_CONDITION, bookQr: 'COPY-404', isManual: true })).toEqual({
         success: false,
-        error: 'The identifier is not recognized by the circulation system.',
+        error: 'No library card or book copy matches this code. Check it and try again.',
       });
     });
   });
@@ -1203,7 +1203,7 @@ describe('circulation server actions', () => {
       supaMock.setTableResponse('profiles', null);
       supaMock.setTableResponse('book_copies', null);
       const res = await resolveScan({ scanValue: 'stu-123457', expectedType: 'student', isManual: true });
-      expect(res).toEqual({ success: false, error: 'The identifier is not recognized by the circulation system.' });
+      expect(res).toEqual({ success: false, error: 'No library card or book copy matches this code. Check it and try again.' });
       expect(supaMock.getTableBuilder('profiles').eq).toHaveBeenCalledWith('student_id', 'STU-123457');
     });
   });

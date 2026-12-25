@@ -18,21 +18,21 @@ const FORMATS = [
 
 const COLUMNS = [
   { id: "book_title", label: "Book", description: "Book involved in the record" },
-  { id: "book_isbn", label: "ISBN", description: "Book identifier" },
+  { id: "book_isbn", label: "ISBN", description: "Number printed on the book" },
   { id: "copy_barcode", label: "Copy barcode", description: "Physical copy involved" },
   { id: "copy_accession", label: "Accession Number", description: "Library accession number of the copy" },
-  { id: "student_name", label: "Student", description: "Student involved, independently of the staff actor" },
-  { id: "student_number", label: "Patron ID", description: "School patron identifier" },
+  { id: "student_name", label: "Student", description: "Student the record is about" },
+  { id: "student_number", label: "Patron ID", description: "School ID of the patron" },
   { id: "created_at", label: "Timestamp", description: "Date and time of the event" },
-  { id: "full_name", label: "Admin Name", description: "Full name of performing admin" },
-  { id: "email", label: "Admin Email", description: "Email of performing admin" },
-  { id: "entity_type", label: "Entity Type", description: "Target model (e.g. book, profile)" },
-  { id: "entity_id", label: "Entity ID", description: "Unique UUID of target model" },
-  { id: "action", label: "Action Type", description: "Action performed (create, update, etc.)" },
+  { id: "full_name", label: "Admin Name", description: "Name of the person who did it" },
+  { id: "email", label: "Admin Email", description: "Email of the person who did it" },
+  { id: "entity_type", label: "Entity", description: "What was changed (e.g. book, profile)" },
+  { id: "entity_id", label: "Entity ID", description: "System ID of what was changed" },
+  { id: "action", label: "Action", description: "Action performed (create, update, etc.)" },
   { id: "reason", label: "Reason", description: "Reason entered by the administrator" },
-  { id: "old_value", label: "Old Value State", description: "State details before mutation" },
-  { id: "new_value", label: "New Value State", description: "State details after mutation" },
-  { id: "details", label: "Meta Details", description: "Additional raw JSON metadata" },
+  { id: "old_value", label: "Old Value", description: "Details before the change" },
+  { id: "new_value", label: "New Value", description: "Details after the change" },
+  { id: "details", label: "Details", description: "Other details saved with the record" },
 ];
 const ALL_COLUMNS = COLUMNS.map((column) => column.id);
 
@@ -225,7 +225,7 @@ export function AuditLogExportModal({ filters, sort, totalCount, onClose }: {
             <Button variant="outline" onClick={onClose} className="rounded-xl border border-border/20 text-xs">Cancel</Button>
             <Button onClick={download} disabled={!columns.length} className="h-auto min-h-9 whitespace-normal rounded-xl text-xs font-bold">
               <Download className="mr-2 size-3.5" aria-hidden="true" />
-              Download Backup File
+              Download
             </Button>
           </div>
         </div>

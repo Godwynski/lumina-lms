@@ -112,7 +112,7 @@ it('persists manage_inventory toggle on save for super_admin and disables permis
   expect(toggle).toHaveAttribute('aria-checked', 'false');
   await act(async () => toggle.click());
   expect(toggle).toHaveAttribute('aria-checked', 'true');
-  await act(async () => Array.from(document.body.querySelectorAll('button')).find(button => button.textContent?.includes('Confirm & Close'))!.click());
+  await act(async () => Array.from(document.body.querySelectorAll('button')).find(button => button.textContent?.includes('Done'))!.click());
 
   mocks.fetch.mockResolvedValueOnce({
     ok: true,
@@ -125,14 +125,14 @@ it('persists manage_inventory toggle on save for super_admin and disables permis
 
   await act(async () => Array.from(host.querySelectorAll('button')).find(button => button.textContent?.includes('Manage Assistant Permissions'))!.click());
   expect(document.querySelector<HTMLButtonElement>('[aria-labelledby="perm-manage_inventory-label"]')).toHaveAttribute('aria-checked', 'true');
-  await act(async () => Array.from(document.body.querySelectorAll('button')).find(button => button.textContent?.includes('Confirm & Close'))!.click());
+  await act(async () => Array.from(document.body.querySelectorAll('button')).find(button => button.textContent?.includes('Done'))!.click());
 
   // Librarian cannot toggle permissions and saves profile edits without sending permissions
   await act(async () => root.render(<UserDetailClient initialUser={initial} currentRole="librarian" />));
   await act(async () => Array.from(host.querySelectorAll('button')).find(button => button.textContent?.includes('Manage Assistant Permissions'))!.click());
   const libToggle = document.querySelector<HTMLButtonElement>('[aria-labelledby="perm-manage_inventory-label"]')!;
   expect(libToggle).toBeDisabled();
-  await act(async () => Array.from(document.body.querySelectorAll('button')).find(button => button.textContent?.includes('Confirm & Close'))!.click());
+  await act(async () => Array.from(document.body.querySelectorAll('button')).find(button => button.textContent?.includes('Done'))!.click());
 
   await edit('input[placeholder="Full name"]', 'Renamed Staff');
   mocks.fetch.mockResolvedValueOnce({
@@ -175,10 +175,16 @@ it('approves or archives without losing edits, stays open when the server refuse
 
   // A changed number that is too short is stopped here too, not only by Save Changes.
   await edit('input[placeholder="Contact number"]', '0917123');
-  await act(async () => button('Verify & Approve').click());
+  // Visible geometry, so the closing dialog could hand the focus back to its button.
+  button('Verify & Approve').getClientRects = () => [{ width: 100, height: 32 }] as unknown as DOMRectList;
+  await act(async () => { button('Verify & Approve').focus(); button('Verify & Approve').click(); });
   await act(async () => button('Confirm & Activate').click());
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
   expect(patches()).toHaveLength(0);
-  await act(async () => button('Cancel').click());
+  // The dialog closes on the field to correct.
+  expect(document.body).not.toHaveTextContent('ID Verification');
+  expect(document.activeElement).toBe(document.querySelector('input[placeholder="Contact number"]'));
+  expect(document.querySelector('[role="alert"]')).toHaveTextContent('Contact number must start with 09 and have 11 digits.');
   await edit('input[placeholder="Contact number"]', '');
 
   await act(async () => button('Verify & Approve').click());
@@ -197,7 +203,39 @@ it('approves or archives without losing edits, stays open when the server refuse
   mocks.fetch.mockResolvedValueOnce({ ok: true, json: async () => ({ ok: true, user: { ...pending, status: 'ARCHIVED' } }) });
   await act(async () => button('Archive').click());
   expect(patches().at(-1)).toMatchObject({ name: 'Assistant', status: 'ARCHIVED' });
-  expect(host).toHaveTextContent('Status ARCHIVED');
+  expect(host.querySelectorAll('select')[1]).toHaveValue('ARCHIVED');
+  expect(host).toHaveTextContent('Unsaved ChangesDisplay name');
   expect(host.querySelector('input[placeholder="Full name"]')).toHaveValue('Half-typed name');
   expect(save()).toBeEnabled();
+});
+
+it('names what changed, discards it in one step, and puts a refused value at its field', async () => {
+  await act(async () => root.render(<UserDetailClient initialUser={initial} currentRole="super_admin" />));
+  const discard = () => Array.from(host.querySelectorAll('button')).find(button => button.textContent === 'Discard');
+  const name = () => host.querySelector<HTMLInputElement>('input[placeholder="Full name"]')!;
+  expect(host).toHaveTextContent('No Unsaved Changes');
+  expect(host).toHaveTextContent('Status Active');
+  expect(discard()).toBeUndefined();
+
+  await edit('input[placeholder="Full name"]', 'Another name');
+  await edit('input[placeholder="Contact number"]', '0917123');
+  expect(host).toHaveTextContent('Unsaved Changes');
+  expect(host).toHaveTextContent('Display name, Phone number');
+
+  await act(async () => save().click());
+  expect(host.querySelector('[role="alert"]')).toHaveTextContent('Contact number must start with 09 and have 11 digits.');
+  expect(document.activeElement).toBe(host.querySelector('#user-phone'));
+  expect(host.querySelector('#user-phone')).toHaveAttribute('aria-invalid', 'true');
+
+  await act(async () => discard()!.click());
+  expect(name()).toHaveValue(initial.name);
+  expect(host).not.toHaveTextContent('Contact number must start with 09');
+  expect(host.querySelector('#user-phone')).not.toHaveAttribute('aria-invalid');
+  expect(save()).toBeDisabled();
+
+  await edit('input[placeholder="Full name"]', '  ');
+  await act(async () => save().click());
+  expect(host.querySelector('[role="alert"]')).toHaveTextContent('Display name is required.');
+  expect(document.activeElement).toBe(name());
+  expect(mocks.fetch.mock.calls.filter(([url]) => url === '/api/users')).toHaveLength(0);
 });

@@ -198,6 +198,7 @@ describe('lib/mail', () => {
     expect(res).toEqual({ success: true, messageId: 'msg-1' });
     const mailArg = mockSendMail.mock.calls[0][0];
     expect(mailArg.subject).toBe('URGENT: Your borrowed book is 1 day overdue');
+    expect(mailArg.text).toContain('is 1 day overdue. Please return it');
     expect(mailArg.html).toContain('&lt;script&gt;Ana&lt;/script&gt;');
     expect(mailArg.html).toContain('C++ &amp; &quot;Algorithms&quot;');
 

@@ -154,6 +154,7 @@ describe('B5 Inventory & Add Book UI', () => {
     );
 
     expect(handle.container).toHaveTextContent('No matches found');
+    expect(handle.container).toHaveTextContent('No books match your search or filters.');
     expect(handle.container).not.toHaveTextContent('Vault is Empty');
     expect(handle.container.querySelector('thead')).toBeNull();
 
@@ -166,6 +167,7 @@ describe('B5 Inventory & Add Book UI', () => {
 
     await handle.rerender(<InventoryTable books={[]} canManage={true} hasActiveFilters={false} />);
     expect(handle.container).toHaveTextContent('No books in inventory yet');
+    expect(handle.container).toHaveTextContent('Books added to the library will appear here.');
     expect(handle.container.querySelector('a[href="/inventory/add"]')).toHaveTextContent('Add Book');
   });
 

@@ -3,11 +3,11 @@
 import { useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { resolveScan, checkoutBook, returnBook } from '@/lib/actions/circulation';
-import { toast } from 'sonner';
 import { formatDisplayDate } from '@/lib/utils';
 import { useScanFeedback } from './use-scan-feedback';
 import { isBlocked } from '@/lib/borrowing-eligibility';
 import type { ActiveStudent } from '@/components/circulation/MemberPreview';
+import { errorText } from '@/lib/action-error';
 import { describeBookCondition, isBookConditionComplete, type BookConditionInput } from '@/lib/book-condition';
 
 // The RPCs return ISO timestamps; the review step shows them as-is.
@@ -60,6 +60,8 @@ export function useCirculationWizard() {
   const [isCommitting, setIsCommitting] = useState(false);
   const committingRef = useRef(false);
   const [isConfirmed, setIsConfirmed] = useState(false);
+  /** What went wrong with the last scan or confirmation. It stays on the desk, next to what has to be corrected. */
+  const [error, setError] = useState<string | null>(null);
   const [reservationData, setReservationData] = useState<{ ready: boolean; studentName?: string }>({ ready: false });
   const { playScanCue } = useScanFeedback();
 
@@ -85,6 +87,7 @@ export function useCirculationWizard() {
     setBookCondition(null);
     setIsProcessing(false);
     setIsConfirmed(false);
+    setError(null);
     setReservationData({ ready: false });
   };
 
@@ -101,11 +104,12 @@ export function useCirculationWizard() {
   const processScan = async (value: string, isManual = false): Promise<boolean> => {
     const isStale = startRequest();
     const refuse = (message: string) => {
-      toast.error(message);
+      setError(message);
       playScanCue('error');
       return false;
     };
     setIsProcessing(true);
+    setError(null);
 
     try {
       if (mode === 'return') {
@@ -144,16 +148,16 @@ export function useCirculationWizard() {
         setActiveStudent(student);
         setOverrideReason(null);
         if (isBlocked(student.block)) {
-          refuse('Patron has overdue books or unpaid fines. Borrowing is blocked.');
+          // The block panel says why and what can be done.
+          playScanCue('error');
           return true;
         }
-        toast.success('Patron verified. Please scan the item.');
       }
       playScanCue('success');
       return true;
     } catch (error) {
       if (isStale()) return false;
-      return refuse(error instanceof Error ? error.message : 'Process failed.');
+      return refuse(errorText(error, 'Process failed.'));
     } finally {
       if (!isStale()) setIsProcessing(false);
     }
@@ -162,17 +166,14 @@ export function useCirculationWizard() {
   const confirmAction = async (settleFine = false, resolution?: 'PAID' | 'CONDONED', remarks?: string) => {
     if (committingRef.current) return;
     if (!isBookConditionComplete(bookCondition)) {
-      toast.error('Check the book condition before confirming.');
+      setError('Check the book condition before confirming.');
       return;
     }
     committingRef.current = true;
     const isStale = startRequest();
     const confirmed = { previewOnly: false, isManual: true, condition: bookCondition };
-    const finish = () => {
-      setIsConfirmed(true);
-      toast.success('Transaction recorded', { description: 'Ensure the physical copy matches.' });
-    };
     setIsProcessing(true);
+    setError(null);
     setIsCommitting(true);
 
     try {
@@ -185,8 +186,8 @@ export function useCirculationWizard() {
           ...(overrideReason ? { overrideReason } : {}),
         });
         if (isStale()) return;
-        if (result.success) finish();
-        else toast.error(result.error || 'Failed to confirm borrow.');
+        if (result.success) setIsConfirmed(true);
+        else setError(result.error || 'Failed to confirm borrow.');
       } else if (mode === 'return' && pendingReturn) {
         const note = remarks?.trim();
         const result = await returnBook({
@@ -198,14 +199,14 @@ export function useCirculationWizard() {
         });
         if (isStale()) return;
         if (result.success) {
-          finish();
+          setIsConfirmed(true);
           if (result.data.reservation_ready) setReservationData({ ready: true, studentName: result.data.reserved_for });
         } else {
-          toast.error(result.error || 'Failed to confirm return.');
+          setError(result.error || 'Failed to confirm return.');
         }
       }
     } catch (error) {
-      if (!isStale()) toast.error(error instanceof Error ? error.message : 'Network failure during confirmation.');
+      if (!isStale()) setError(errorText(error, 'Network failure during confirmation.'));
     } finally {
       committingRef.current = false;
       setIsCommitting(false);
@@ -228,6 +229,8 @@ export function useCirculationWizard() {
     isProcessing,
     isCommitting,
     isConfirmed,
+    error,
+    clearError: () => setError(null),
     reservationData,
     switchMode,
     handleReset,

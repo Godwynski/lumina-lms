@@ -5,6 +5,8 @@ import { getAnalyticsDetail, type AnalyticsSelection, type AnalyticsDetailRow } 
 import { BookDetailModal } from '@/components/catalog/BookDetailModal';
 import { BorrowerDetailsModal, type BorrowerSummary } from '@/components/common/BorrowerDetailsModal';
 import { CompactPagination } from '@/components/ui/compact-pagination';
+import { count } from '@/lib/format-count';
+import { formatDisplayDate } from '@/lib/utils';
 export function AnalyticsDetailModal({ selection, onClose }: { selection: AnalyticsSelection; onClose: () => void }) {
   const [page, setPage] = useState(1);
   const [data, setData] = useState<{ rows: AnalyticsDetailRow[]; total: number } | null>(null);
@@ -26,11 +28,11 @@ export function AnalyticsDetailModal({ selection, onClose }: { selection: Analyt
       {/* A landscape phone has no room for a fixed header and footer, so the whole dialog scrolls there. */}
       <DialogContent className="flex max-h-[85dvh] flex-col overflow-hidden sm:max-w-2xl [@media(max-height:31.25rem)]:block [@media(max-height:31.25rem)]:max-h-[95dvh] [@media(max-height:31.25rem)]:space-y-3 [@media(max-height:31.25rem)]:overflow-y-auto">
         <DialogHeader className="shrink-0 pr-8"><DialogTitle>{selection.title}</DialogTitle>
-          <DialogDescription>{selection.from} – {selection.to} · Manila time</DialogDescription></DialogHeader>
+          <DialogDescription>{formatDisplayDate(selection.from)}{selection.to !== selection.from && ` – ${formatDisplayDate(selection.to)}`} · Manila time</DialogDescription></DialogHeader>
         <div ref={recordsRef} role="region" aria-label="Analytics records" tabIndex={0} className="-ml-1 min-h-0 overflow-y-auto overscroll-contain px-1 [@media(max-height:31.25rem)]:overflow-visible">
         {error ? <div role="alert" className="space-y-2 text-sm"><p>Records could not be loaded.</p><button type="button" className="underline touch:min-h-11" onClick={() => { setError(false); setAttempt(n => n + 1); }}>Retry</button></div>
           : !data ? <p role="status" className="text-sm text-muted-foreground">Loading records…</p>
-          : <><p className="text-sm text-muted-foreground">{data.total} records</p>
+          : <><p className="text-sm text-muted-foreground">{count(data.total, 'record')}</p>
             {!data.rows.length ? <p className="py-8 text-center text-sm">No records for this selection.</p> :
               <ul className="divide-y divide-border">{data.rows.map(row => <li key={row.id} className="space-y-1 py-3 text-sm">
                 <div className="flex flex-wrap justify-between gap-2">

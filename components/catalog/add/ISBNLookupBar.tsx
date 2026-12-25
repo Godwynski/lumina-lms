@@ -41,15 +41,16 @@ export function ISBNLookupBar({
         </div>
         <Button 
           type="button" 
+          variant="outline"
           onClick={onFetchData}
           disabled={isbnLoading || !isbn}
-          className="rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+          className="rounded-lg px-5 text-sm font-semibold"
         >
-          {isbnLoading ? 'Searching...' : 'Fetch Data'}
+          {isbnLoading ? 'Searching...' : 'Get Details'}
         </Button>
       </div>
 
-      <p className="text-xs text-muted-foreground">Enter an ISBN-10 or ISBN-13 to store with this book, or fetch title, author, and cover from Google Books and Open Library.</p>
+      <p className="text-xs text-muted-foreground">Enter an ISBN-10 or ISBN-13 to store with this book, or get its title, author, and cover from Google Books and Open Library.</p>
     </div>
   );
 }

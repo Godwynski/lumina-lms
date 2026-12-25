@@ -11,6 +11,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { isOutOfService, type BookDetail, type AvailabilityStatus } from '@/components/catalog/types';
 import { CatalogBookDetails } from '@/components/catalog/CatalogBookDetails';
+import { errorText } from '@/lib/action-error';
 import { CancelReservationDialog } from '@/components/catalog/CancelReservationDialog';
 
 interface Props {
@@ -63,7 +64,7 @@ export function StudentBookDetailClient({ bookPromise, availabilityPromise, id }
         toast.success('Reservation cancelled', { id: 'reservation-toast' });
         router.refresh();
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : 'Failed to cancel', { id: 'reservation-toast' });
+        toast.error(errorText(err, 'Failed to cancel'), { id: 'reservation-toast' });
       }
     });
   };

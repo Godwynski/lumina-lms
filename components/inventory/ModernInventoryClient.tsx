@@ -40,6 +40,7 @@ import {
 } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
+import { errorText } from "@/lib/action-error";
 import { toast } from "sonner";
 
 interface ModernInventoryClientProps {
@@ -107,7 +108,7 @@ export function ModernInventoryClient({
       await saveRowsAsExcel(report?.rows ?? []);
       toast.success("Catalog exported to Excel successfully!");
     } catch (err: unknown) {
-      toast.error(`Excel export failed: ${err instanceof Error ? err.message : String(err)}`);
+      toast.error(`Excel export failed: ${errorText(err, "Try again.")}`);
     } finally {
       setIsExportingExcel(false);
     }
@@ -198,7 +199,7 @@ export function ModernInventoryClient({
                 <div className="space-y-6">
                   {/* Status Selection */}
                   <div className="space-y-2.5">
-                    <label className="text-xs font-semibold text-muted-foreground">Availability Status</label>
+                    <label className="text-xs font-semibold text-muted-foreground">Catalog status</label>
                     <div className="grid grid-cols-3 gap-2">
                       {(["ACTIVE", "ARCHIVED", "ALL"] as const).map((s) => (
                         <Button
@@ -220,9 +221,9 @@ export function ModernInventoryClient({
 
                   {/* Sort Selection */}
                   <div className="space-y-2.5">
-                    <label className="text-xs font-semibold text-muted-foreground">Sorting Order</label>
+                    <label className="text-xs font-semibold text-muted-foreground">Sort by</label>
                     <Select value={sortBy} onValueChange={setSortBy}>
-                      <SelectTrigger aria-label="Sorting order" className="app-toolbar-control min-h-11 w-full border-border/50 bg-background">
+                      <SelectTrigger aria-label="Sort by" className="app-toolbar-control min-h-11 w-full border-border/50 bg-background">
                         <div className="flex items-center gap-2">
                           <ArrowUpDown className="h-3.5 w-3.5 text-muted-foreground" />
                           <SelectValue />
@@ -272,7 +273,7 @@ export function ModernInventoryClient({
                           categoryIds.length === 0 ? "bg-primary text-primary-foreground" : "bg-background border-border/50"
                         )}
                       >
-                        All Items
+                        All Categories
                       </Button>
                       {categories.map((cat) => {
                         const isSelected = categoryIds.includes(cat.id);
@@ -307,7 +308,7 @@ export function ModernInventoryClient({
                 </Button>
                 <SheetClose asChild>
                   <Button className="flex-1 rounded-lg text-sm font-semibold">
-                    Apply Filters
+                    Done
                   </Button>
                 </SheetClose>
               </div>

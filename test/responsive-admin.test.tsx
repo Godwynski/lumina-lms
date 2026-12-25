@@ -176,7 +176,7 @@ describe('audit log', () => {
     const clear = [...dialog.querySelectorAll('button')].find((b) => b.textContent === 'Clear')!;
     expect(classesOf(clear)).toContain('touch:min-w-11');
     await clickElement(clear);
-    const download = [...dialog.querySelectorAll('button')].find((b) => b.textContent?.includes('Download Backup File'))!;
+    const download = [...dialog.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Download')!;
     expect(download).toBeDisabled();
   });
 

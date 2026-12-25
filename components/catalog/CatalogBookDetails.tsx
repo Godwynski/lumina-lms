@@ -60,13 +60,14 @@ export function CatalogBookDetails({ book, availability, isAvailabilityLoading, 
                   )}
                 </>
               )}
+              {actions && <div className="mt-3">{actions}</div>}
             </div>
           </div>
         </div>
       </section>
 
-      <div className="flex flex-col gap-4 border-b border-border pb-4 sm:flex-row sm:items-end">
-        <dl className="grid min-w-0 flex-1 grid-cols-2 gap-4">
+      <div className="border-b border-border pb-4">
+        <dl className="grid min-w-0 grid-cols-2 gap-4">
           <div className="min-w-0">
             <dt className="text-xs font-medium text-muted-foreground">Shelf location</dt>
             <dd className="mt-0.5 break-words text-sm font-medium">{book.location || 'Not recorded'}</dd>
@@ -76,7 +77,6 @@ export function CatalogBookDetails({ book, availability, isAvailabilityLoading, 
             <dd className="mt-0.5 break-words text-sm font-medium">{book.section || 'Not recorded'}</dd>
           </div>
         </dl>
-        {actions}
       </div>
 
       {!!availability.otherPlaces?.length && (
@@ -100,8 +100,8 @@ export function CatalogBookDetails({ book, availability, isAvailabilityLoading, 
 
       <dl className="grid grid-cols-2 gap-4 border-t border-border pt-4 max-[18.6875rem]:grid-cols-1 sm:grid-cols-3">
         {[
-          { label: 'ISBN', value: book.isbn || 'N/A' },
-          { label: 'Call number', value: [book.dewey_decimal, book.author_number].filter(Boolean).join(' ') || 'N/A' },
+          { label: 'ISBN', value: book.isbn || 'Not recorded' },
+          { label: 'Call number', value: [book.dewey_decimal, book.author_number].filter(Boolean).join(' ') || 'Not recorded' },
           ...(book.edition ? [{ label: 'Edition or volume', value: book.edition }] : []),
           ...(book.publisher ? [{ label: 'Publisher', value: book.publisher }] : []),
           ...(book.copyright_text || book.published_year ? [{ label: 'Copyright', value: book.copyright_text || String(book.published_year) }] : []),

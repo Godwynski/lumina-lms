@@ -18,6 +18,7 @@ import { formatDisplayTime } from '@/lib/utils';
 import { ActivitySection } from './ActivitySection';
 import { AnnouncementBanner } from './AnnouncementBanner';
 import { LiveActivityTicker } from './LiveActivityTicker';
+import { errorText } from '@/lib/action-error';
 import { SupportSection } from './SupportSection';
 
 interface PersonalDashboardProps {
@@ -53,7 +54,7 @@ export function PersonalDashboard({ card, deskPermissions, borrows, reservations
         setPendingCancel(null);
         router.refresh();
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : 'Cancellation failed');
+        toast.error(errorText(error, 'Cancellation failed'));
       }
     });
   };

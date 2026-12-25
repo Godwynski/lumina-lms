@@ -123,7 +123,7 @@ export function BookStage({
                   <a
                     href="#how-borrowing-works"
                     onClick={toSteps}
-                    className="inline-flex min-h-11 items-center rounded-lg text-sm font-semibold text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                    className="inline-flex min-h-11 items-center rounded-lg text-sm font-semibold text-muted-foreground underline underline-offset-4 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
                   >
                     How borrowing works
                   </a>

@@ -13,6 +13,11 @@ interface ScanStepProps {
   description: string;
   label?: string;
   placeholder: string;
+  /** What to scan or type, under the field. */
+  hint: string;
+  /** Why the last code was refused. */
+  error?: string | null;
+  onEdit?: () => void;
   onScan: (value: string, isManual?: boolean) => Promise<boolean>;
   isProcessing: boolean;
   actionLabel: string;
@@ -23,6 +28,9 @@ export function ScanStep({
   description,
   label,
   placeholder,
+  hint,
+  error,
+  onEdit,
   onScan,
   isProcessing,
   actionLabel
@@ -30,6 +38,7 @@ export function ScanStep({
   const [manualValue, setManualValue] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
   const entryHintId = useId();
+  const errorId = useId();
   const fieldLabel = label ?? placeholder;
 
   useEffect(() => {
@@ -55,10 +64,9 @@ export function ScanStep({
 
   const handleManualSubmit = async () => {
     if (!manualValue.trim() || isProcessing) return;
-    const success = await onScan(manualValue.trim(), true);
-    if (success) {
-      setManualValue('');
-    }
+    if (await onScan(manualValue.trim(), true)) setManualValue('');
+    // The refused code stays to be checked, selected so the next scan replaces it.
+    else inputRef.current?.select();
   };
 
   const showCameraPreview = cameraOpen || isInitializing;
@@ -92,12 +100,17 @@ export function ScanStep({
           </Label>
           <form onSubmit={(event) => { event.preventDefault(); void handleManualSubmit(); }} className="flex flex-col sm:flex-row gap-2">
             <Input
-              aria-describedby={entryHintId}
+              aria-describedby={error ? `${errorId} ${entryHintId}` : entryHintId}
+              aria-invalid={error ? true : undefined}
+              autoComplete="off"
               id="circulation-code"
               ref={inputRef}
               maxLength={64}
               value={manualValue}
-              onChange={(e) => setManualValue(e.target.value.toUpperCase())}
+              onChange={(e) => {
+                setManualValue(e.target.value.toUpperCase());
+                if (error) onEdit?.();
+              }}
               placeholder={placeholder}
               className="min-w-0 flex-1 rounded-lg bg-background font-mono text-sm uppercase placeholder:normal-case"
             />
@@ -109,9 +122,10 @@ export function ScanStep({
               {isProcessing ? 'Verifying…' : actionLabel}
             </Button>
           </form>
+          {error && <p id={errorId} role="alert" className="text-sm font-medium text-destructive">{error}</p>}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p id={entryHintId} className="text-xs text-muted-foreground">
-              Scan with a barcode reader or type the identifier and press Enter.
+              {hint}
             </p>
             {isProcessing && !showCameraPreview && (
               <span role="status" className="inline-flex items-center gap-1.5 text-xs font-medium text-primary">
@@ -183,7 +197,7 @@ export function ScanStep({
             <div role="status" className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-background/70 backdrop-blur-sm">
               <Loader2 className="h-8 w-8 text-primary animate-spin mb-3" />
               {isProcessing && !isInitializing && <span className="sr-only">Verifying entry…</span>}
-              {isInitializing && <span className="text-xs font-semibold text-primary">Initializing camera…</span>}
+              {isInitializing && <span className="text-xs font-semibold text-primary">Starting camera…</span>}
             </div>
           )}
 

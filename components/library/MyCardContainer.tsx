@@ -68,7 +68,7 @@ async function downloadCard(fileName: string) {
   canvas.width = EXPORT_WIDTH * 2 + EXPORT_GAP + EXPORT_PADDING * 2;
   canvas.height = EXPORT_HEIGHT + EXPORT_PADDING * 2;
   const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Could not initialize export canvas");
+  if (!ctx) throw new Error("Could not create the card image. Try again.");
 
   const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
   gradient.addColorStop(0, "#f2f7ff");

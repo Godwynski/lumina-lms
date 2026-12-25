@@ -95,7 +95,7 @@ async function findCopy(supabase: SupabaseClient, value: string) {
 
 const one = <T>(related: T | T[]) => (Array.isArray(related) ? related[0] : related);
 
-const UNKNOWN_IDENTIFIER = 'The identifier is not recognized by the circulation system.';
+const UNKNOWN_IDENTIFIER = 'No library card or book copy matches this code. Check it and try again.';
 
 /** The database's reason, except that a typed code that matches nothing is called an identifier, not a scan. */
 const refusal = (reason: string, isManual: boolean) =>
@@ -158,7 +158,7 @@ export const resolveScan = createSafeAction(
       }
     }
 
-    throw new Error(isManual ? UNKNOWN_IDENTIFIER : 'Scanned QR is not recognized by the circulation system.');
+    throw new Error(isManual ? UNKNOWN_IDENTIFIER : 'This QR code is not a library card or book label. Scan the card, or the label on the book.');
   },
   DESK,
 );

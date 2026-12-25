@@ -16,7 +16,8 @@ import { NavigationGuard } from '@/components/layout/NavigationGuard';
 import { EMPTY_ACQUISITION } from '@/components/catalog/CopyAcquisitionFields';
 import { hasCopyAcquisition } from '@/lib/copy-acquisition';
 import { copyAcquisitionSchema } from '@/lib/validations/copies';
-import { actionErrorMessage } from '@/lib/action-error';
+import { actionErrorMessage, errorText } from '@/lib/action-error';
+import { focusField } from '@/lib/focus-field';
 
 const EMPTY_FORM = {
   title: '',
@@ -112,12 +113,16 @@ export function AddBookClient() {
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setValidationAttempted(true);
+    if (!e.currentTarget.checkValidity()) {
+      // The form is long: go to the first field that needs correcting.
+      focusField((Array.from(e.currentTarget.elements) as HTMLInputElement[]).find((field) => !field.checkValidity()));
+      return;
+    }
     const validation = copyAcquisitionSchema.safeParse(acquisition);
     if (!validation.success) {
       setAcquisitionError(validation.error.issues[0].message);
       return;
     }
-    if (!e.currentTarget.checkValidity()) return;
     setLoading(true);
 
     try {
@@ -157,7 +162,7 @@ export function AddBookClient() {
       router.refresh();
       router.push('/inventory');
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Failed to add book';
+      const message = errorText(err, 'Failed to add book');
       toast.error(message);
     } finally {
       setLoading(false);
@@ -197,21 +202,21 @@ export function AddBookClient() {
               acquisitionError={acquisitionError}
             />
 
-            <div className="flex flex-col-reverse sm:flex-row sm:flex-wrap gap-3 pt-6 border-t border-border/30 mt-8">
+            <div className="flex flex-col-reverse sm:flex-row sm:flex-wrap sm:justify-end gap-3 pt-6 border-t border-border/30 mt-8">
               <Button 
                 type="button" 
                 variant="outline"
                 asChild
-                className="w-full sm:w-auto rounded-lg px-6 text-sm font-semibold border-border/50 hover:bg-muted transition-colors sm:order-2"
+                className="w-full sm:w-auto rounded-lg px-6 text-sm font-semibold border-border/50 hover:bg-muted transition-colors"
               >
                 <Link href="/inventory">Cancel</Link>
               </Button>
               <Button 
                 type="submit" 
                 disabled={loading || isbnLoading}
-                className="w-full sm:flex-1 rounded-lg bg-primary text-sm font-semibold text-primary-foreground transition-all hover:bg-primary/90 sm:order-1"
+                className="w-full sm:w-auto rounded-lg bg-primary px-8 text-sm font-semibold text-primary-foreground transition-all hover:bg-primary/90"
               >
-                {loading ? 'Processing...' : (
+                {loading ? 'Saving...' : (
                   <div className="flex items-center gap-2">
                     <Save className="w-4 h-4" />
                     Save to Catalog

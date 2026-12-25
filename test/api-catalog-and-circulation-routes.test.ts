@@ -402,7 +402,6 @@ describe("Catalog, Circulation, Notifications & Cron API Routes", () => {
       ["TARGET_USER_NOT_FOUND", 404],
       ["DUPLICATE", 409],
       ["DUPLICATE_ACTIVE_RESERVATION", 409],
-      ["RESERVATION_LIMIT", 409],
       ["ACCOUNT_INACTIVE", 403],
       ["UNAUTHORIZED", 401],
       ["UNKNOWN_CODE", 400],
@@ -426,6 +425,24 @@ describe("Catalog, Circulation, Notifications & Cron API Routes", () => {
         message: `Error ${code}`,
         code,
       });
+    });
+
+    it.each([
+      ["the patron", "patron" as const, undefined, "You have reached your reservation limit. Cancel a reservation on your Dashboard to reserve this book."],
+      ["staff reserving for themselves", "library_staff" as const, VALID_USER_UUID, "You have reached your reservation limit. Cancel a reservation on your Dashboard to reserve this book."],
+      ["staff reserving for a patron", "library_staff" as const, OTHER_USER_UUID, "This patron has reached the reservation limit."],
+    ])("tells %s what the reservation limit means", async (_who, role, userId, message) => {
+      setupAuth(supabase, role, "ACTIVE", VALID_USER_UUID);
+      supabase.setRpcResponse({ ok: false, code: "RESERVATION_LIMIT", message: "Reservation limit reached." }, null, "create_reservation_atomic");
+
+      const res = await reservationsPost(
+        new Request("http://localhost/api/circulation/reservations", {
+          method: "POST",
+          body: JSON.stringify({ bookId: VALID_BOOK_UUID, userId }),
+        })
+      );
+      expect(res.status).toBe(409);
+      expect(await res.json()).toEqual({ ok: false, message, code: "RESERVATION_LIMIT" });
     });
 
     it("returns 500 when reservation RPC fails at database level", async () => {

@@ -3,6 +3,7 @@
 import { Download, Loader2, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { count } from "@/lib/format-count";
 import {
   Dialog,
   DialogContent,
@@ -83,7 +84,7 @@ export function InventoryReportPreview({
           <div className="border-b pb-2">
             <h1 className="text-lg font-bold">Lumina LMS — Inventory Catalog Report</h1>
             <p className="text-xs text-muted-foreground">
-              {filterSummary} · {rows.length} record(s)
+              {filterSummary} · {count(rows.length, "record")}
             </p>
           </div>
           <ReportPreviewTable rows={rows} columnHeaders={columnHeaders} />

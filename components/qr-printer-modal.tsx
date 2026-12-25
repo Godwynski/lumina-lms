@@ -110,7 +110,7 @@ export function QRPrinterModal({ qrString, accessionNumber, labels, bookTitle, t
           <DialogHeader>
             <DialogTitle>{items.length > 1 ? `Print ${items.length} QR Labels` : 'Print QR Label'}</DialogTitle>
             <DialogDescription>
-              {items.length > 1 ? `Print one QR label for each copy${items[0].title ? '' : ' of this book'}.` : 'Configure and print a QR code label for this book.'}
+              {items.length > 1 ? `Print one QR label for each copy${items[0].title ? '' : ' of this book'}.` : 'Print one QR label for this copy.'}
             </DialogDescription>
           </DialogHeader>
 

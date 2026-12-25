@@ -15,6 +15,8 @@ import {
 import { cn, timeAgo } from '@/lib/utils'
 import { getTargetUrl, typeConfig } from './NotificationItem'
 
+const TARGET_LABELS: Record<string, string> = { '/history': 'Open My Borrowing', '/student-catalog': 'Open Catalog' }
+
 interface NotificationDetailsDialogProps {
   notification: Notification | null
   onClose: () => void
@@ -40,9 +42,9 @@ export function NotificationDetailsDialog({ notification, onClose }: Notificatio
                   <Icon className="h-3.5 w-3.5" />
                   {shown.type.replace(/_/g, ' ')}
                 </span>
-                {shown.priority && (
+                {shown.priority === 'high' && (
                   <span className="text-[0.6875rem] font-semibold uppercase tracking-wider text-muted-foreground">
-                    {shown.priority} priority
+                    High priority
                   </span>
                 )}
                 <span className="text-xs text-muted-foreground">
@@ -60,7 +62,7 @@ export function NotificationDetailsDialog({ notification, onClose }: Notificatio
               </Button>
               {targetUrl && (
                 <Button asChild>
-                  <Link href={targetUrl} onClick={onClose}>Open</Link>
+                  <Link href={targetUrl} onClick={onClose}>{TARGET_LABELS[targetUrl]}</Link>
                 </Button>
               )}
             </DialogFooter>

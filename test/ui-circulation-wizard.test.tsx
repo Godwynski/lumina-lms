@@ -92,7 +92,7 @@ describe('B3 Circulation & Fines UI', () => {
   it('ScanStep auto-focuses #circulation-code, renders manual input before camera toggle, and collapses camera preview until started', async () => {
     const onScan = vi.fn().mockResolvedValue(true);
     const { container } = await renderClient(
-      <ScanStep
+      <ScanStep hint="Scan or type a code."
         title="Scan library card"
         description="Scan library card or enter number."
         label="Card or Patron ID"
@@ -134,7 +134,7 @@ describe('B3 Circulation & Fines UI', () => {
   it('CirculationWizard supplies concrete ID placeholder on initial step 1', async () => {
     const { container } = await renderClient(<CirculationWizard />);
     const input = container.querySelector('#circulation-code') as HTMLInputElement;
-    expect(input.placeholder).toContain('LIB-2026-0001');
+    expect(input.placeholder).toContain('LIB-2026-A1B2C3D4');
     expect(document.activeElement).toBe(input);
   });
 

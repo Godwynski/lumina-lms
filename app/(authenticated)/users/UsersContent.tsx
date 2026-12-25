@@ -28,6 +28,7 @@ import type { UserRole } from "@/lib/auth-helpers";
 import type { User } from "@/lib/types";
 import { getUsers, type UserDirectorySort } from "@/lib/actions/users";
 import { useSearchText } from "@/hooks/use-search-text";
+import { errorText } from "@/lib/action-error";
 import { useServerList } from "@/hooks/use-server-list";
 
 const sortOptions: { value: UserDirectorySort; label: string }[] = [
@@ -131,7 +132,7 @@ export function UsersContent({ users: initialUsers, count, currentRole, initialT
       <AdminTableShell
         className={cn("min-h-[calc(100svh-120px)]", tableStyles.area)}
         feedback={
-          error ? <div role="alert" className="status-danger rounded-lg px-3 py-2 text-sm">{error instanceof Error ? error.message : "Failed to load users"}</div> : null
+          error ? <div role="alert" className="status-danger rounded-lg px-3 py-2 text-sm">{errorText(error, "Failed to load users")}</div> : null
         }
         controls={(
           <div className="app-toolbar-row w-full">

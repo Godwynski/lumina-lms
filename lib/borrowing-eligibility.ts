@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { computeOverdueFine, parseFineRate } from '@/lib/fines';
+import { count } from '@/lib/format-count';
 
 /** What stops a patron from borrowing: late or lost books still out, and unpaid fines. */
 export interface BorrowingBlock {
@@ -42,9 +43,9 @@ export async function getBorrowingBlock(supabase: SupabaseClient, userId: string
 export const isBlocked = (block?: BorrowingBlock | null) => !!block && (block.overdueCount > 0 || block.receivableTotal > 0);
 
 export function blockMessage({ overdueCount, receivableTotal }: BorrowingBlock): string {
-  const books = `${overdueCount} overdue book(s)`;
+  const books = count(overdueCount, 'overdue book');
   const fines = `₱${receivableTotal.toFixed(2)} in unpaid fines`;
   if (!overdueCount) return `User has ${fines}. Please settle them before borrowing more.`;
-  if (!receivableTotal) return `User has ${books}. Please return them before borrowing more.`;
+  if (!receivableTotal) return `User has ${books}. Please return ${overdueCount === 1 ? 'it' : 'them'} before borrowing more.`;
   return `User has ${books} and ${fines}. Please settle them before borrowing more.`;
 }

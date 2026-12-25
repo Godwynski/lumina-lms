@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CompactPagination } from "@/components/ui/compact-pagination";
 import type { requestReport } from "@/lib/actions/reports";
+import { errorText } from "@/lib/action-error";
 import { REPORT_PREVIEW_ROWS, type ReportOutput, type ReportResult, type ReportResultSection } from "@/lib/report-builder";
 
 function ReportChart({ section, interactive }: { section: ReportResultSection; interactive: boolean }) {
@@ -162,7 +163,7 @@ export function PaginatedReportPreview({ title, section, format, loadPage }: {
       if (!response.success) throw new Error(response.error);
       setLoadedSection(response.report.sections[0]);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not load this page. Try again.");
+      setError(errorText(cause, "Could not load this page. Try again."));
     } finally {
       setLoadingPage(undefined);
     }

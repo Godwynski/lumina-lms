@@ -99,7 +99,7 @@ describe('circulation desk layout', () => {
   it('gives Start camera the full row on phones', async () => {
     const onScan = vi.fn().mockResolvedValue(true);
     const { container } = await renderClient(
-      <ScanStep title="Scan item" description="d" placeholder="p" actionLabel="Verify" isProcessing={false} onScan={onScan} />,
+      <ScanStep hint="Scan or type a code." title="Scan item" description="d" placeholder="p" actionLabel="Verify" isProcessing={false} onScan={onScan} />,
     );
     has(byText(container, 'button', 'Start camera'), 'max-sm:w-full');
   });

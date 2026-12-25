@@ -75,8 +75,13 @@ export const POST = withAuthApi(async (request, { supabase, user, profile }) => 
         ACCOUNT_INACTIVE: 403,
       };
 
+      // The database only names the limit. Say what to do about it.
+      const message = result.code !== "RESERVATION_LIMIT" ? result.message
+        : userId && userId !== user.id ? "This patron has reached the reservation limit."
+        : "You have reached your reservation limit. Cancel a reservation on your Dashboard to reserve this book.";
+
       return NextResponse.json(
-        { ok: false, message: result.message || "Reservation failed", code: result.code },
+        { ok: false, message: message || "Reservation failed", code: result.code },
         { status: statusByCode[result.code ?? ""] ?? 400 }
       );
     }

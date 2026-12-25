@@ -93,7 +93,7 @@ function describeEntry(log: AuditLog) {
     ...entry,
     time: log.created_at ? timestampFormat.format(new Date(log.created_at)) : "N/A",
     actor: log.profiles?.full_name || log.profiles?.email || "System",
-    action: ACTION_LABELS[log.action] ?? words(log.action),
+    action: (ACTION_LABELS[log.action] ?? words(log.action)).replace(/^./, (letter) => letter.toUpperCase()),
     tone: ACTION_TONES[log.action] ?? "bg-primary/10 text-primary",
     reason: toBorrowAuditReason(log.reason),
     hasDetails: Boolean(entry.added.length || entry.removed.length || entry.details.length || log.old_value || log.new_value),
@@ -184,7 +184,7 @@ function EntrySubject({ log, onOpenBook }: { log: AuditLog; onOpenBook: (bookId:
   const student = [log.student_name || "View student", log.student_number].filter(Boolean).join(" · ");
   const link = "tap-area block w-fit text-left text-primary hover:underline";
   return (
-    <div className="space-y-3 break-words text-xs text-muted-foreground xl:max-w-52 xl:space-y-1 xl:font-medium">
+    <div className="space-y-3 break-words text-xs text-muted-foreground xl:max-w-52 xl:space-y-2 xl:font-medium">
       {log.subject_book_id
         ? <button type="button" className={cn(link, "font-semibold")} onClick={(event) => { event.stopPropagation(); onOpenBook(log.subject_book_id!); }}>{log.book_title || "View book"}</button>
         : log.book_title && <span className="block text-foreground/90">{log.book_title}</span>}
@@ -265,7 +265,7 @@ export function AuditLogEntries({ logs, sort, onSortChange, onOpenBook }: {
               {["Performed by", "Action", "Book / student / copy", "Reason"].map((heading) => (
                 <th key={heading} scope="col" className="whitespace-nowrap px-4 py-3">{heading}</th>
               ))}
-              <th scope="col" className="sticky right-0 z-10 whitespace-nowrap bg-muted px-4 py-3 text-center shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.12)]">Diff</th>
+              <th scope="col" className="sticky right-0 z-10 whitespace-nowrap bg-muted px-4 py-3 text-center shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.12)]">Details</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border/15">

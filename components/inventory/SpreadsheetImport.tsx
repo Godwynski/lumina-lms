@@ -15,6 +15,7 @@ import { toCsv } from "@/lib/csv";
 import { downloadCsv } from "@/lib/download";
 import { parseRegisterJson, parseRegisterWorkbook, type RegisterParse } from "@/lib/register-import";
 import { RegisterImport } from "./RegisterImport";
+import { errorText } from "@/lib/action-error";
 import type { LabelRange } from "./PrintLabelsByAccession";
 
 interface ImportResult { imported: number; copiesAdded: number; rows: ImportRowOutcome[]; accessions?: LabelRange }
@@ -39,6 +40,7 @@ function RowList({ title, rows, tone = "", open = false }: { title: string; rows
 
 export function SpreadsheetImport({ onBusyChange, onSaved, onPrintLabels }: SpreadsheetImportProps) {
   const [file, setFile] = useState<File | null>(null);
+  const [fileProblem, setFileProblem] = useState("");
   const [rows, setRows] = useState<ParsedBook[]>([]);
   const [unused, setUnused] = useState<string[]>([]);
   const [register, setRegister] = useState<RegisterParse | null>(null);
@@ -75,6 +77,7 @@ export function SpreadsheetImport({ onBusyChange, onSaved, onPrintLabels }: Spre
   function clear() {
     parseId.current++;
     setFile(null);
+    setFileProblem("");
     setRows([]);
     setUnused([]);
     setRegister(null);
@@ -88,12 +91,12 @@ export function SpreadsheetImport({ onBusyChange, onSaved, onPrintLabels }: Spre
     // A read still running for an older file is ignored when it finishes.
     const id = parseId.current;
     const current = () => id === parseId.current;
-    const fail = (message: string) => { if (current()) { clear(); toast.error(message); } };
+    const fail = (message: string) => { if (current()) { clear(); setFileProblem(`${chosen.name}: ${message}`); } };
     setFile(chosen);
     setIsParsing(true);
 
     const type = chosen.name.split(".").pop()?.toLowerCase();
-    if (!["json", "csv", "xlsx", "xls"].includes(type ?? "")) return fail("Unsupported file format.");
+    if (!["json", "csv", "xlsx", "xls"].includes(type ?? "")) return fail("Unsupported file format. Choose an Excel, CSV or JSON file.");
     try {
       let books: ParsedBook[];
       let ignored: string[];
@@ -132,7 +135,7 @@ export function SpreadsheetImport({ onBusyChange, onSaved, onPrintLabels }: Spre
       setUnused(ignored);
       setIsParsing(false);
     } catch (error) {
-      fail(`Error reading file: ${error instanceof Error ? error.message : String(error)}`);
+      fail(error instanceof SyntaxError ? "The JSON in this file is not valid." : errorText(error, "This file could not be read. Check that it is an Excel, CSV or JSON file."));
     }
   }
 
@@ -142,7 +145,7 @@ export function SpreadsheetImport({ onBusyChange, onSaved, onPrintLabels }: Spre
       XLSX.writeFile(buildImportTemplateWorkbook(XLSX), "lumina_import_template.xlsx");
       toast.success("Import template downloaded!");
     } catch (error) {
-      toast.error(`Template download failed: ${error instanceof Error ? error.message : String(error)}`);
+      toast.error(`Template download failed: ${errorText(error, "Try again.")}`);
     }
   }
 
@@ -152,11 +155,11 @@ export function SpreadsheetImport({ onBusyChange, onSaved, onPrintLabels }: Spre
       const saved = await batchImportBooks(ready, { addCopiesToDuplicates: addCopies });
       if (!saved.success) throw new Error(saved.error);
       setResult(saved);
-      toast.success(`Import complete! Created ${saved.imported} books, added ${saved.copiesAdded} copies.`);
+      toast.success(`Import complete! Created ${count(saved.imported, "book")}, added ${count(saved.copiesAdded, "copy", "copies")}.`);
       onSaved();
       await refreshJobs(saved.enrichmentJobId);
     } catch (error) {
-      toast.error(`Import failed: ${error instanceof Error ? error.message : String(error)}`);
+      toast.error(`Import failed: ${errorText(error, "Try again.")}`);
     } finally {
       changeBusy(false);
     }
@@ -226,6 +229,7 @@ export function SpreadsheetImport({ onBusyChange, onSaved, onPrintLabels }: Spre
             </>
           )}
       </div>
+      {fileProblem && <p role="alert" className="break-words font-medium text-destructive">{fileProblem}</p>}
 
       {register && file && <RegisterImport fileName={file.name} register={register} onBusyChange={changeBusy} onSaved={onSaved} />}
 

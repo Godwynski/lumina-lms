@@ -30,6 +30,7 @@ import {
   PHONE_NUMBER_MESSAGE,
   sanitizePhoneInput,
 } from "@/lib/input-sanitizers";
+import { focusField } from "@/lib/focus-field";
 
 
 interface OnboardingFormProps {
@@ -43,11 +44,15 @@ interface OnboardingFormProps {
   };
 }
 
+const FieldError = ({ id, message }: { id: string; message?: string }) =>
+  message ? <p id={id} role="alert" className="text-sm font-medium text-destructive">{message}</p> : null;
+
 export function OnboardingForm({ initialData, activeAccount = false }: OnboardingFormProps) {
   const { logout, isLoggingOut } = useLogout();
   const [programs, setPrograms] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [errors, setErrors] = useState<{ address?: string; phone?: string; program?: string }>({});
   
   const [formData, setFormData] = useState({
     address: initialData?.address || "",
@@ -70,13 +75,16 @@ export function OnboardingForm({ initialData, activeAccount = false }: Onboardin
     
     const trimmedAddress = formData.address.trim();
     const cleanedPhone = sanitizePhoneInput(formData.phone);
-    if (!trimmedAddress || !cleanedPhone || (formData.patron_type === "student" && !formData.department.trim())) {
-      toast.error("Please fill in all required fields");
-      return;
-    }
-
-    if (!isValidPhoneNumber(cleanedPhone)) {
-      toast.error(PHONE_NUMBER_MESSAGE);
+    // Keyed by the id of the field, so the first one to correct can be focused.
+    const problems = {
+      ...(!trimmedAddress && { address: "Enter your home address." }),
+      ...(!isValidPhoneNumber(cleanedPhone) && { phone: PHONE_NUMBER_MESSAGE }),
+      ...(formData.patron_type === "student" && !formData.department.trim() && { program: "Select your program." }),
+    };
+    setErrors(problems);
+    const [first] = Object.keys(problems);
+    if (first) {
+      focusField(document.getElementById(first));
       return;
     }
 
@@ -106,6 +114,9 @@ export function OnboardingForm({ initialData, activeAccount = false }: Onboardin
     }
   };
 
+  const invalid = (field: keyof typeof errors) =>
+    errors[field] ? { "aria-invalid": true, "aria-describedby": `${field}-error` } : {};
+
   if (isSuccess) {
     return (
       <Card className="max-w-md w-full border-primary/20 shadow-2xl animate-in zoom-in duration-500">
@@ -116,7 +127,7 @@ export function OnboardingForm({ initialData, activeAccount = false }: Onboardin
           <div className="space-y-2">
             <CardTitle className="text-2xl font-bold tracking-tight">Information Received</CardTitle>
             <CardDescription className="text-base px-4">
-              Your profile has been updated successfully. Redirecting you to status page...
+              Your profile is saved. Opening your account status page...
             </CardDescription>
           </div>
         </CardHeader>
@@ -133,7 +144,9 @@ export function OnboardingForm({ initialData, activeAccount = false }: Onboardin
       <CardHeader className="space-y-1 pb-4">
         <CardTitle className="text-2xl font-bold tracking-tight">Complete Your Profile</CardTitle>
         <CardDescription>
-          Provide your details to enable your digital library card.
+          {activeAccount
+            ? "All fields are required. Your library card opens right after."
+            : "All fields are required. Next, show your school ID at the library desk to activate your account."}
         </CardDescription>
       </CardHeader>
       
@@ -150,10 +163,15 @@ export function OnboardingForm({ initialData, activeAccount = false }: Onboardin
               maxLength={250}
               placeholder="House No., Street, Brgy, City"
               value={formData.address}
-              onChange={(e) => setFormData(prev => ({ ...prev, address: e.target.value }))}
+              onChange={(e) => {
+                setErrors({});
+                setFormData(prev => ({ ...prev, address: e.target.value }));
+              }}
+              {...invalid("address")}
               className="h-11 rounded-xl transition-all focus-visible:ring-primary/20"
               required
             />
+            <FieldError id="address-error" message={errors.address} />
           </div>
 
           <div className="space-y-2">
@@ -170,11 +188,14 @@ export function OnboardingForm({ initialData, activeAccount = false }: Onboardin
               placeholder="e.g. 09123456789"
               value={formData.phone}
               onChange={(e) => {
+                setErrors({});
                 setFormData(prev => ({ ...prev, phone: sanitizePhoneInput(e.target.value) }));
               }}
+              {...invalid("phone")}
               className="h-11 rounded-xl transition-all focus-visible:ring-primary/20"
               required
             />
+            <FieldError id="phone-error" message={errors.phone} />
           </div>
 
           <div className="space-y-2">
@@ -204,10 +225,13 @@ export function OnboardingForm({ initialData, activeAccount = false }: Onboardin
             </Label>
             <Select 
               value={formData.department}
-              onValueChange={(val) => setFormData(prev => ({ ...prev, department: val }))}
+              onValueChange={(val) => {
+                setErrors({});
+                setFormData(prev => ({ ...prev, department: val }));
+              }}
               required
             >
-              <SelectTrigger wrap id="program" className="min-h-11 w-full rounded-xl transition-all focus-visible:ring-primary/20">
+              <SelectTrigger wrap id="program" {...invalid("program")} className="min-h-11 w-full rounded-xl transition-all focus-visible:ring-primary/20">
                 <SelectValue placeholder="Select your program" />
               </SelectTrigger>
               <SelectContent className="rounded-xl">
@@ -218,6 +242,7 @@ export function OnboardingForm({ initialData, activeAccount = false }: Onboardin
                 ))}
               </SelectContent>
             </Select>
+            <FieldError id="program-error" message={errors.program} />
           </div>
           )}
 

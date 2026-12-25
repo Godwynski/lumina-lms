@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { count } from "@/lib/format-count";
 import { Button } from "@/components/ui/button";
 import { getSavedRegisterCopies, importRegisterBatch } from "@/lib/actions/catalog";
+import { errorText } from "@/lib/action-error";
 import {
   buildReviewWorkbook, compareWithSaved, planRegisterBatches, withoutFlagged,
   type RegisterParse, type SavedCopy,
@@ -86,7 +87,7 @@ export function RegisterImport({ fileName, register, onBusyChange, onSaved }: Re
         total.copies += result.data.copies;
         setProgress({ ...total });
       } catch (error) {
-        failure = error instanceof Error && error.message ? error.message : "The connection failed.";
+        failure = errorText(error, "The connection failed.");
         break;
       }
     }

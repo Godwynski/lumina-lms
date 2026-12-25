@@ -158,7 +158,7 @@ describe('Custom Hooks Behavioral Suite', () => {
         ok = await api.processScan('BAD-CARD', true);
       });
       expect(ok).toBe(false);
-      expect(mockToastError).toHaveBeenCalledWith('Card not found');
+      expect(api.error).toBe('Card not found');
       expect(api.currentStep).toBe(1);
 
       // Valid student scan advances to step 2
@@ -180,7 +180,7 @@ describe('Custom Hooks Behavioral Suite', () => {
       expect(ok).toBe(true);
       expect(api.currentStep).toBe(2);
       expect(api.activeStudent?.fullName).toBe('Maria Clara');
-      expect(mockToastSuccess).toHaveBeenCalledWith('Patron verified. Please scan the item.');
+      expect(api.error).toBeNull();
 
       // Book preview failure stays on step 2
       mockCheckoutBook.mockResolvedValueOnce({ success: false, error: 'Copy already borrowed' });
@@ -189,7 +189,7 @@ describe('Custom Hooks Behavioral Suite', () => {
       });
       expect(ok).toBe(false);
       expect(api.currentStep).toBe(2);
-      expect(mockToastError).toHaveBeenCalledWith('Copy already borrowed');
+      expect(api.error).toBe('Copy already borrowed');
 
       // Book preview success advances to step 3
       mockCheckoutBook.mockResolvedValueOnce({
@@ -250,7 +250,7 @@ describe('Custom Hooks Behavioral Suite', () => {
 
       // No condition picked: nothing is sent.
       await act(async () => { await api.confirmAction(false); });
-      expect(mockToastError).toHaveBeenCalledWith('Check the book condition before confirming.');
+      expect(api.error).toBe('Check the book condition before confirming.');
       expect(mockReturnBook).toHaveBeenCalledTimes(1);
 
       // Other without remarks is still incomplete.
@@ -420,9 +420,7 @@ describe('Custom Hooks Behavioral Suite', () => {
       expect(ok).toBe(true);
       expect(api.currentStep).toBe(1);
       expect(api.isBlockedPendingOverride).toBe(true);
-      expect(mockToastError).toHaveBeenCalledWith(
-        'Patron has overdue books or unpaid fines. Borrowing is blocked.'
-      );
+      expect(api.error).toBeNull();
 
       expect(api.overrideReason).toBeNull();
 
@@ -509,13 +507,13 @@ describe('Custom Hooks Behavioral Suite', () => {
       expect(result).toBe(false);
       expect(api.activeStudent).toBeNull();
 
-      // Thrown error during return scan triggers toast.error
+      // Thrown error during return scan shows on the desk
       mockReturnBook.mockRejectedValueOnce(new Error('Network down'));
       await act(async () => {
         result = await api.processScan('ERR-QR', true);
       });
       expect(result).toBe(false);
-      expect(mockToastError).toHaveBeenCalledWith('Network down');
+      expect(api.error).toBe('Network down');
     });
 
     it('keeps the return review and mode URL in place while the transaction commits', async () => {

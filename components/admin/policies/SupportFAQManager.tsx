@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { count } from "@/lib/format-count";
 import { MAX_FAQ_ANSWER_LENGTH, MAX_FAQ_QUESTION_LENGTH, MAX_FAQS } from "@/lib/actions/policy-constants";
 
 type Faq = { question: string; answer: string };
@@ -41,7 +42,7 @@ export function SupportFAQManager({ value, initialValue, onChange, disabled }: {
 
   const store = (next: Faq[]) => {
     if (next.length > MAX_FAQS) {
-      toast.error(`The list can hold up to ${MAX_FAQS} entries.`);
+      toast.error(`The list can hold up to ${MAX_FAQS} questions.`);
       return false;
     }
     onChange(JSON.stringify(next));
@@ -73,12 +74,12 @@ export function SupportFAQManager({ value, initialValue, onChange, disabled }: {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-xs font-medium text-muted-foreground">{faqs.length} entries registered</p>
-        {!disabled && <Button type="button" size="sm" onClick={() => openDialog(null)}><Plus /> Add Entry</Button>}
+        <p className="text-xs font-medium text-muted-foreground">{count(faqs.length, "question")}</p>
+        {!disabled && <Button type="button" size="sm" onClick={() => openDialog(null)}><Plus /> Add FAQ</Button>}
       </div>
 
       {faqs.length === 0 && (
-        <p className="rounded-2xl border border-dashed border-border/60 bg-muted/5 p-12 text-center text-sm text-muted-foreground">No entries found</p>
+        <p className="rounded-2xl border border-dashed border-border/60 bg-muted/5 p-12 text-center text-sm text-muted-foreground">No FAQs yet. Add a question that patrons often ask.</p>
       )}
       <ul className="grid gap-2.5">
         {faqs.map((faq, index) => {
@@ -118,7 +119,7 @@ export function SupportFAQManager({ value, initialValue, onChange, disabled }: {
 
       {removedFaqs.length > 0 && (
         <section className="space-y-2.5 border-t border-border/50 pt-4">
-          <h3 className="text-xs font-semibold text-muted-foreground">Pending Removal</h3>
+          <h3 className="text-xs font-semibold text-muted-foreground">Removed when you save</h3>
           <ul className="grid gap-2.5">
             {removedFaqs.map((faq) => (
               <li key={faq.question} className="flex items-start gap-3 rounded-xl border border-border/60 bg-muted/20 p-4 text-xs text-muted-foreground">
@@ -164,7 +165,7 @@ export function SupportFAQManager({ value, initialValue, onChange, disabled }: {
             </FieldGroup>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>Cancel</Button>
-              <Button type="submit" disabled={!canSave}>{isNew ? "Add Entry" : "Save Changes"}</Button>
+              <Button type="submit" disabled={!canSave}>{isNew ? "Add FAQ" : "Save Changes"}</Button>
             </DialogFooter>
           </form>
         </DialogContent>

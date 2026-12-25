@@ -33,10 +33,10 @@ async function fetchLogs(url: string): Promise<{ logs: AuditLog[]; total: number
   const response = await fetch(url);
   if (response.ok) return response.json();
   if (response.status === 401 || response.status === 403) {
-    throw new Error("Access Denied: Please ensure your session is active and you have administrative permissions.");
+    throw new Error("Your session may have ended, or your account cannot view audit logs. Sign in again.");
   }
   const body = await response.json().catch(() => null);
-  throw new Error(body?.error || "An unexpected error occurred while communicating with the server.");
+  throw new Error(body?.error || "The records could not be loaded. Try again.");
 }
 
 /** Filters, sort and page live in the URL. Anything but a page change starts again from page 1. */
@@ -77,7 +77,6 @@ export function AuditLogClient() {
   const clearFilters = () => {
     search.clear();
     updateUrl(Object.fromEntries(AUDIT_FILTER_KEYS.map((key) => [key, ""])));
-    toast.success("All filters cleared");
   };
 
   return (
@@ -169,8 +168,8 @@ export function AuditLogClient() {
               noCard
               variant={hasFilters ? "no-results" : "first-use"}
               icon={Search}
-              title="No Entries Found"
-              description="Try adjusting your search or filters."
+              title={hasFilters ? "No Entries Found" : "No entries yet"}
+              description={hasFilters ? "Try adjusting your search or filters." : "Actions taken in the system will be recorded here."}
               action={hasFilters ? { label: "Clear all filters", onClick: clearFilters } : undefined}
             />
           )}

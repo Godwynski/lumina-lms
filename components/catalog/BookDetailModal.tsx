@@ -25,6 +25,7 @@ import { useBookDetailRealtime } from '@/hooks/use-book-detail-realtime';
 import { isOutOfService, type BookDetail, type AvailabilityStatus } from './types';
 import { CatalogBookDetails } from './CatalogBookDetails';
 import { CancelReservationDialog } from './CancelReservationDialog';
+import { errorText } from '@/lib/action-error';
 import type { ReservationQueueEntry } from './admin/ReservationQueuePanel';
 
 // ─── Types ─────────────────────────────────────────────────────────────────
@@ -115,7 +116,7 @@ function StudentModalContent({
         router.refresh();
         onClose();
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : 'Failed to cancel');
+        toast.error(errorText(err, 'Failed to cancel'));
       }
     });
   };
@@ -176,7 +177,7 @@ function BookDetailModalContent({ bookId, open, onOpenChange, variant, initialDa
       if (details.book) setLoaded(details as LoadedBook);
       else setError('Book not found');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load book details');
+      setError(errorText(err, 'Failed to load book details'));
     }
   }, [bookId, isInventory]);
 

@@ -42,7 +42,7 @@ export function ActivitySection({
             <BookOpen className="h-3.5 w-3.5 text-primary" />
             Current Borrows
           </h2>
-          <Link href="/history" className="touch:min-h-11 px-1 sm:px-0 text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 whitespace-nowrap">
+          <Link href="/history" className="min-h-6 touch:min-h-11 px-1 sm:px-0 text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 whitespace-nowrap">
             History <ArrowRight size={12} />
           </Link>
         </div>
@@ -50,7 +50,7 @@ export function ActivitySection({
           <div className="flex flex-col items-center justify-center py-10 border border-dashed border-border/40 rounded-xl bg-muted/10 text-muted-foreground">
             <BookOpen size={24} className="mb-2 text-muted-foreground/60" />
             <p className="text-xs font-medium">No active borrows</p>
-            <Link href="/student-catalog" className="mt-2 touch:min-h-11 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
+            <Link href="/student-catalog" className="mt-2 min-h-6 touch:min-h-11 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
               Browse catalog <ArrowRight size={12} />
             </Link>
           </div>
@@ -110,7 +110,7 @@ export function ActivitySection({
             <Ticket className="h-3.5 w-3.5" />
             Reservations
           </h2>
-          <Link href="/student-catalog" className="touch:min-h-11 px-1 sm:px-0 text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 whitespace-nowrap">
+          <Link href="/student-catalog" className="min-h-6 touch:min-h-11 px-1 sm:px-0 text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 whitespace-nowrap">
             Catalog <ArrowRight size={12} />
           </Link>
         </div>
@@ -125,31 +125,37 @@ export function ActivitySection({
             {reservations.map((res) => {
               const isReady = res.status === 'READY';
               return (
-                <Card key={res.id} className={`relative min-w-0 overflow-hidden border shadow-none transition-all ${isReady ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-border/30 bg-card/40'}`}>
+                <Card key={res.id} className={`group relative min-w-0 overflow-hidden border shadow-none transition-all hover:border-primary/20 ${isReady ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-border/30 bg-card/40'}`}>
                   <div className={`absolute left-0 top-0 bottom-0 w-1 ${isReady ? 'bg-emerald-500' : 'bg-primary/30'}`} />
                   <CardContent className="pl-4 pr-3 py-3 flex min-w-0 gap-3 items-center">
-                    <button
-                      type="button"
-                      onClick={() => onOpenBook(res.books?.id ?? '')}
-                      aria-label={`Open details for ${res.books?.title || 'this book'}`}
-                      className="flex shrink-0 items-center justify-center touch:-mx-2 touch:min-h-11 touch:w-11 group cursor-pointer rounded outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                    >
-                      <span className="relative block h-10 w-7 rounded bg-muted/30 overflow-hidden shadow-sm ring-1 ring-border/15 group-hover:ring-primary/30 transition-all">
-                        <BookCover sizes="28px" src={res.books?.cover_url} />
-                      </span>
-                    </button>
+                    <span className="relative block h-10 w-7 shrink-0 rounded bg-muted/30 overflow-hidden shadow-sm ring-1 ring-border/15 group-hover:ring-primary/30 transition-all">
+                      <BookCover sizes="28px" src={res.books?.cover_url} />
+                    </span>
 
                     <div className="flex-1 min-w-0">
-                      <p className="line-clamp-2 break-words text-xs font-semibold text-foreground leading-tight">
-                        {res.books?.title || 'Unknown Book'}
+                      <p className="line-clamp-2 break-words text-xs font-semibold text-foreground leading-tight group-hover:text-primary transition-colors">
+                        {/* The whole card opens the book, like the borrow cards; Cancel sits above it. */}
+                        <button
+                          type="button"
+                          onClick={() => onOpenBook(res.books?.id ?? '')}
+                          aria-label={`Open details for ${res.books?.title || 'this book'}`}
+                          className="cursor-pointer text-left outline-none after:absolute after:inset-0 focus-visible:after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-primary"
+                        >
+                          {res.books?.title || 'Unknown Book'}
+                        </button>
                       </p>
                       <p className={`text-xs font-medium ${isReady ? 'text-emerald-700' : 'text-muted-foreground'}`}>
                         {isReady ? 'Ready for Pickup' : `Queue Position #${res.queue_position}`}
                       </p>
+                      {isReady && res.hold_expires_at && (
+                        <p className="text-xs text-muted-foreground">
+                          Pick up by {formatDisplayDate(res.hold_expires_at, { weekday: 'short', month: 'short', day: 'numeric' })}
+                        </p>
+                      )}
                     </div>
 
                     <div className="flex flex-col items-end gap-1 shrink-0">
-                      <button type="button" aria-label={`Cancel reservation for ${res.books?.title || 'this book'}`} onClick={() => onCancelReservation(res.id, res.books?.title || 'Unknown Book')} disabled={isPending} className="touch:min-h-11 px-2 sm:px-0 text-xs font-medium text-muted-foreground hover:text-destructive inline-flex items-center gap-1 whitespace-nowrap disabled:opacity-40">
+                      <button type="button" aria-label={`Cancel reservation for ${res.books?.title || 'this book'}`} onClick={() => onCancelReservation(res.id, res.books?.title || 'Unknown Book')} disabled={isPending} className="relative z-10 min-h-8 touch:min-h-11 px-2 text-xs font-medium text-muted-foreground hover:text-destructive inline-flex items-center gap-1 whitespace-nowrap disabled:opacity-40">
                         <XCircle size={13} /> Cancel
                       </button>
                     </div>
@@ -168,7 +174,7 @@ export function ActivitySection({
             <Clock className="h-3.5 w-3.5 text-primary" />
             Recent Attendance
           </h2>
-          <Link href="/attendance" className="touch:min-h-11 px-1 sm:px-0 text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 whitespace-nowrap">
+          <Link href="/attendance" className="min-h-6 touch:min-h-11 px-1 sm:px-0 text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1 whitespace-nowrap">
             View all <ArrowRight size={12} />
           </Link>
         </div>
@@ -197,7 +203,7 @@ export function ActivitySection({
                       <div className="h-4 w-px bg-border/60" />
                       <div className="flex flex-col">
                         <span className="text-xs font-bold text-foreground whitespace-nowrap">
-                          {log.check_out_at ? formatDisplayTime(log.check_out_at) : 'Active'}
+                          {log.check_out_at ? formatDisplayTime(log.check_out_at) : '—'}
                         </span>
                         <span className="text-2xs font-semibold text-amber-700 uppercase">Out</span>
                       </div>
@@ -209,7 +215,7 @@ export function ActivitySection({
                     </Badge>
                   ) : (
                     <Badge className="bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/20 border-none text-xs font-semibold shrink-0 whitespace-nowrap">
-                      Live
+                      Still in library
                     </Badge>
                   )}
                 </CardContent>

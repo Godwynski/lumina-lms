@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { DEFAULT_POLICIES } from "@/lib/actions/policy-constants";
 import { sendJson } from "@/lib/send-json";
+import { errorText } from "@/lib/action-error";
 import type { PolicySetting } from "@/types/admin";
 
 /** `base` is the saved value when the edit began, to notice a change made by someone else. */
@@ -59,9 +60,9 @@ export function usePolicyEdits(settings: Pick<PolicySetting, "key" | "value">[])
         await sendJson("/api/admin/policy-settings", "POST", { key, value: values[key], description, reason }, "Failed to save some settings");
         done.push(key);
       }
-      toast.success("Changes synchronized");
+      toast.success("Changes saved");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to save some settings");
+      toast.error(errorText(error, "Failed to save some settings"));
     }
     setIsSaving(false);
     // Together with the refresh, so a saved field never jumps back to its old value on the way.

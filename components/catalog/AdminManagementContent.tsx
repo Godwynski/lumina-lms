@@ -58,8 +58,9 @@ export function AdminManagementContent({ initialBook, initialCopies, initialQueu
           <h2 className="break-words text-xl font-semibold leading-tight tracking-tight sm:text-2xl">{book.title}</h2>
           <p className="break-words text-sm text-muted-foreground">{book.author}</p>
           <p className="pt-1 text-sm tabular-nums">
-            <span className="font-semibold text-emerald-800">{book.available_copies ?? 0}</span>{' '}
-            <span className="text-emerald-800">available</span>
+            <span className={book.available_copies ? 'text-emerald-800' : 'text-destructive'}>
+              <span className="font-semibold">{book.available_copies ?? 0}</span> available
+            </span>
             <span className="text-muted-foreground"> of {book.total_copies ?? 0} copies</span>
             {book.is_active === false && <span className="ml-2 rounded-full px-2 py-0.5 text-xs status-warning">Archived</span>}
           </p>

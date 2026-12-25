@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useCallback, startTransition, type Compone
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  AlertCircle, Archive, Building, Calendar, CheckCircle2, Hash, Key, MapPin, Phone, Shield, Trash2, UserCheck, User as UserIcon,
+  AlertCircle, Archive, Building, Calendar, CheckCircle2, Key, MapPin, Phone, Shield, UserCheck, User as UserIcon,
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -22,7 +22,9 @@ import { isValidPhoneNumber, PHONE_INPUT_MAX_LENGTH, PHONE_NUMBER_MESSAGE, sanit
 import type { User } from "@/lib/types";
 import { bustAvatarCache } from "@/lib/utils/avatar-cache";
 import { ArchiveDialog, OtherInformationDialog, PermissionsDialog, VerifyDialog } from "./UserDialogs";
-import { keepEdits, profileForm, profilePatch, sameField, sameForm, type ProfileForm } from "./user-form";
+import { errorText } from "@/lib/action-error";
+import { focusField } from "@/lib/focus-field";
+import { changedFields, keepEdits, profileForm, profilePatch, sameField, type ProfileForm } from "./user-form";
 
 type Option = { id: string; label: string; icon: LucideIcon; disabled?: boolean };
 
@@ -52,12 +54,12 @@ function IconSelect({ label, value, options, disabled, onChange }: {
   );
 }
 
-function IconInput({ label, icon: Icon, ...input }: { label: string; icon: LucideIcon } & ComponentProps<typeof Input>) {
+function IconInput({ label, icon: Icon, error, ...input }: { label: string; icon: LucideIcon; error?: string } & ComponentProps<typeof Input>) {
   return (
-    <FieldGroup label={label}>
+    <FieldGroup label={label} htmlFor={input.id} error={error}>
       <div className="relative">
         <Icon className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-        <Input className="pl-9" {...input} />
+        <Input className="pl-9" autoComplete="off" aria-invalid={error ? true : undefined} {...input} />
       </div>
     </FieldGroup>
   );
@@ -76,6 +78,7 @@ export function UserDetailClient({
   const [user, setUser] = useState<User>(initialUser);
   const [form, setForm] = useState(() => profileForm(initialUser));
   const [isSaving, setIsSaving] = useState(false);
+  const [errors, setErrors] = useState<{ name?: string; phone?: string }>({});
   const [dialog, setDialog] = useState<"permissions" | "verify" | "other" | "archive" | null>(null);
 
   const savedUser = useRef(initialUser);
@@ -97,20 +100,34 @@ export function UserDetailClient({
   const isLibrarian = currentRole === "librarian";
   const isReadOnly = isLibrarian && (initialUser.role === "super_admin" || initialUser.role === "librarian");
   const savedForm = profileForm(user);
-  const isDirty = !sameForm(form, savedForm);
+  const changes = changedFields(form, savedForm);
+  const isDirty = changes.length > 0;
 
-  const change = (fields: Partial<ProfileForm>) => setForm(current => ({ ...current, ...fields }));
+  const change = (fields: Partial<ProfileForm>) => {
+    setErrors({});
+    setForm(current => ({ ...current, ...fields }));
+  };
+  /** Says what to correct under the field, and moves there. */
+  const refuse = (field: "name" | "phone", message: string) => {
+    setErrors({ [field]: message });
+    setDialog(null);
+  };
+  // After the render, once a closing dialog no longer holds the focus.
+  useEffect(() => {
+    const [field] = Object.keys(errors);
+    if (field) focusField(document.getElementById(`user-${field}`));
+  }, [errors]);
 
   /** Saves `values`, with `status` in place of theirs when given. */
   async function save(values: ProfileForm, done: string, status = values.status) {
     if (isSaving) return;
     if (!values.name.trim()) {
-      toast.error("Display name is required.");
+      refuse("name", "Display name is required.");
       return;
     }
     // Only a changed number is checked, so an older saved number does not block other edits.
     if (values.phone && !sameField("phone", values, savedForm) && !isValidPhoneNumber(values.phone)) {
-      toast.error(PHONE_NUMBER_MESSAGE);
+      refuse("phone", PHONE_NUMBER_MESSAGE);
       return;
     }
     setIsSaving(true);
@@ -128,7 +145,7 @@ export function UserDetailClient({
       toast.success(done);
       startTransition(() => router.refresh());
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to update profile");
+      toast.error(errorText(err, "Failed to update profile"));
     } finally {
       setIsSaving(false);
     }
@@ -189,9 +206,6 @@ export function UserDetailClient({
               <AvatarImage src={bustAvatarCache(user.avatarUrl, user.updatedAt)} alt={form.name} className="object-cover" />
               <AvatarFallback className="rounded-2xl bg-muted text-xl font-bold">{form.name.charAt(0).toUpperCase()}</AvatarFallback>
             </Avatar>
-            {(isAdmin || (isLibrarian && initialUser.role !== "super_admin")) && (
-              <Link href={`/audit?studentId=${initialUser.id}`} className="tap-area text-sm font-semibold text-primary hover:underline">View patron records</Link>
-            )}
             <div className="w-full space-y-3">
               <div className="px-1 text-center">
                 <p className="text-sm font-bold leading-tight text-foreground">{form.name}</p>
@@ -199,26 +213,26 @@ export function UserDetailClient({
               </div>
               <div className="space-y-1.5 pt-1">
                 <p className="text-center text-[0.6875rem] font-semibold uppercase tracking-wider text-muted-foreground">Institutional ID</p>
-                <div className="flex items-center justify-center gap-2 rounded-lg border border-border bg-background px-3 py-2 shadow-sm">
-                  <Hash className="h-3 w-3 shrink-0 text-muted-foreground/40" />
-                  <span className="font-mono text-xs font-bold text-foreground">{user.student_id || "—"}</span>
-                </div>
+                <p className="break-words text-center font-mono text-sm font-bold text-foreground">{user.student_id || "—"}</p>
               </div>
               <div className="flex items-center justify-center gap-2 pt-1 text-[0.6875rem] text-muted-foreground">
                 <Calendar className="h-3 w-3" />
                 <span>Since {user.joined || "N/A"}</span>
               </div>
             </div>
+            {(isAdmin || (isLibrarian && initialUser.role !== "super_admin")) && (
+              <Link href={`/audit?studentId=${initialUser.id}`} className="tap-area text-sm font-semibold text-primary underline underline-offset-4">View patron records</Link>
+            )}
           </div>
 
           <div className="min-w-0 flex-1 space-y-6">
             <div className="grid gap-4 sm:grid-cols-[repeat(auto-fit,minmax(max(9rem,40%),1fr))]">
-              <FieldGroup label="Display Name">
-                <Input maxLength={120} placeholder="Full name" value={form.name} disabled={isReadOnly} onChange={e => change({ name: e.target.value })} />
+              <FieldGroup label="Display Name" htmlFor="user-name" error={errors.name}>
+                <Input maxLength={120} autoComplete="off" aria-invalid={errors.name ? true : undefined} placeholder="Full name" value={form.name} disabled={isReadOnly} onChange={e => change({ name: e.target.value })} />
               </FieldGroup>
               <IconInput label="Department / Program" icon={Building} maxLength={120} placeholder="e.g. IT, Admin"
                 value={form.department} disabled={isReadOnly} onChange={e => change({ department: e.target.value })} />
-              <IconInput label="Phone Number" icon={Phone} type="tel" inputMode="numeric" maxLength={PHONE_INPUT_MAX_LENGTH} placeholder="Contact number"
+              <IconInput id="user-phone" error={errors.phone} label="Phone Number" icon={Phone} type="tel" inputMode="numeric" maxLength={PHONE_INPUT_MAX_LENGTH} placeholder="Contact number"
                 value={form.phone} disabled={isReadOnly} onChange={e => change({ phone: sanitizePhoneInput(e.target.value) })} />
               <IconInput label="Home Address" icon={MapPin} maxLength={250} placeholder="Street, City"
                 value={form.address} disabled={isReadOnly} onChange={e => change({ address: e.target.value })} />
@@ -249,7 +263,7 @@ export function UserDetailClient({
                   className="ml-auto gap-1.5 font-medium text-destructive hover:bg-destructive/10 hover:text-destructive"
                   onClick={() => setDialog("archive")}
                 >
-                  <Trash2 aria-hidden="true" />
+                  <Archive aria-hidden="true" />
                   Archive
                 </Button>
               )}
@@ -264,19 +278,26 @@ export function UserDetailClient({
             <UserCheck className="h-4 w-4 text-primary" />
           </div>
           <div className="min-w-0 space-y-0.5">
-            <p className="text-xs font-bold text-foreground">{isDirty ? "Pending Changes" : "No Unsaved Changes"}</p>
-            <p className="truncate text-[0.6875rem] text-muted-foreground">
-              Role <span className="font-medium text-foreground">{getRoleLabel(form.role)}</span> · Status <span className="font-medium text-foreground">{form.status}</span>
+            <p className="text-xs font-bold text-foreground">{isDirty ? "Unsaved Changes" : "No Unsaved Changes"}</p>
+            <p className="break-words text-[0.6875rem] text-muted-foreground">
+              {isDirty ? changes.join(", ") : <>
+                Role <span className="font-medium text-foreground">{getRoleLabel(form.role)}</span> · Status <span className="font-medium text-foreground">{statusOptions.find(({ id }) => id === form.status)?.label ?? form.status}</span>
+              </>}
             </p>
           </div>
         </div>
-        <Button
-          onClick={() => void save(form, "Account updated successfully")}
-          disabled={isSaving || !isDirty}
-          className="w-full shrink-0 px-8 font-bold shadow-md sm:w-auto"
-        >
-          {isSaving ? "Saving..." : "Save Changes"}
-        </Button>
+        <div className="flex shrink-0 flex-wrap gap-2">
+          {isDirty && (
+            <Button type="button" variant="ghost" disabled={isSaving} onClick={() => change(savedForm)} className="flex-auto sm:flex-none">Discard</Button>
+          )}
+          <Button
+            onClick={() => void save(form, "Account updated successfully")}
+            disabled={isSaving || !isDirty}
+            className="flex-auto px-8 font-bold shadow-md sm:flex-none"
+          >
+            {isSaving ? "Saving..." : "Save Changes"}
+          </Button>
+        </div>
       </div>
 
       {(isAdmin || isLibrarian) && (

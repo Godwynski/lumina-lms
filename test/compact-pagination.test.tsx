@@ -37,6 +37,13 @@ describe('CompactPagination labels', () => {
     expect(container.querySelector('[role="status"]')).toHaveTextContent('Page 2 of 6');
   });
 
+  it.each([['records', 'record'], ['copies', 'copy'], ['entries', 'entry'], ['books', 'book']])('says "1" with a singular noun for %s', async (plural, singular) => {
+    const one = await setup({ totalItems: 1, itemLabel: plural });
+    expect(one.container.querySelector('p')!.textContent).toBe(`Showing 1-1 of 1 ${singular}`);
+    const two = await setup({ totalItems: 2, itemLabel: plural });
+    expect(two.container.querySelector('p')!.textContent).toBe(`Showing 1-2 of 2 ${plural}`);
+  });
+
   it('defaults the noun to "items" and handles zero items', async () => {
     const { container, input } = await setup({ totalItems: 0 });
     expect(container.querySelector('p')).toHaveTextContent('0-0 of 0 items');
@@ -48,7 +55,10 @@ describe('CompactPagination labels', () => {
     const { container } = await setup({ pageSizeOptions: [24, 48], onPageSizeChange: vi.fn() });
     const label = Array.from(container.querySelectorAll('span')).find((s) => s.textContent === 'Per page')!;
     expect(label).not.toHaveClass('sr-only');
-    expect(container.querySelector('[aria-label="Items per page"]')).toHaveTextContent('24');
+    const picker = container.querySelector('[aria-label="Items per page"]');
+    expect(picker).toHaveTextContent('24');
+    // As wide as its number: a fixed width cut "24" to "2…"
+    expect(picker).toHaveClass('w-fit', 'shrink-0');
   });
 
   it('wraps to two rows on phones with the pager across the full width, one row from sm up', async () => {

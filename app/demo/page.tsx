@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { DemoAccess } from '@/components/demo-access';
 import { getDemoLoginUrl, isDemoModeEnabled, isLocalDemoEnabled } from '@/lib/demo/config';
 
@@ -21,6 +22,7 @@ export default function DemoPage() {
       ) : (
         <p className="text-muted-foreground">Demo sign-in is unavailable.</p>
       )}
+      <Link href="/" className="inline-flex min-h-11 items-center self-start text-sm font-semibold underline underline-offset-4">Back to Home</Link>
     </main>
   );
 }

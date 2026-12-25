@@ -756,9 +756,12 @@ describe('Dashboard Components', () => {
     expect(container.textContent).toContain('Overdue');
     expect(container.textContent).toContain('₱50.00');
     expect(container.textContent).toContain('Ready for Pickup');
+    expect(container.textContent).toContain('Pick up by Sun, Nov 15');
     expect(container.textContent).toContain('Queue Position #3');
+    expect(container.textContent?.match(/Pick up by/g)).toHaveLength(1);
     expect(container.textContent).toContain('2h 30m');
-    expect(container.textContent).toContain('Live');
+    expect(container.textContent).toContain('—Out');
+    expect(container.textContent).toContain('Still in library');
 
     // Image error fallback
     const firstImg = container.querySelector('img');
@@ -781,6 +784,10 @@ describe('Dashboard Components', () => {
     );
     await clickElement(resBookBtn);
     expect(onOpenBook).toHaveBeenCalledWith('book-3');
+    // The button covers its whole card, with Cancel above it.
+    expect(resBookBtn).toHaveClass('after:absolute', 'after:inset-0');
+    expect(container.querySelector('button[aria-label="Cancel reservation for Domain-Driven Design"]')).toHaveClass('relative', 'z-10');
+    onOpenBook.mockClear();
 
     // Cancel reservation
     const cancelBtn = container.querySelector(
@@ -788,6 +795,7 @@ describe('Dashboard Components', () => {
     );
     await clickElement(cancelBtn);
     expect(onCancelReservation).toHaveBeenCalledWith('res-1', 'Domain-Driven Design');
+    expect(onOpenBook).not.toHaveBeenCalled();
 
     // Pending state disables cancel button
     await rerender(
@@ -963,6 +971,10 @@ describe('Dashboard Components', () => {
     expect(taskLink('Card Applications')).toHaveTextContent('3 pending review');
     expect(taskLink('Overdue Borrows')).toHaveAttribute('href', '/history?view=logs&status=OVERDUE');
     expect(taskLink('Holds Ready')).toHaveAttribute('href', '/circulation');
+    const waiting = (stats: typeof staffStats) => stats.pendingApprovals + stats.overdueBorrows + stats.readyHolds;
+    expect(container).toHaveTextContent(`${waiting(staffStats)} pending tasks`);
+    expect(taskLink('Overdue Borrows')!.querySelector('svg')!.parentElement).toHaveClass('text-destructive');
+    expect(taskLink('Card Applications')!.querySelector('svg')!.parentElement).not.toHaveClass('text-destructive');
     expect(taskLink("Today's Visitors")).toHaveTextContent('42');
     expect(taskLink('Active Borrows')).toHaveTextContent('12');
     expect(taskLink('Inventory')).toHaveTextContent('500');
@@ -983,7 +995,8 @@ describe('Dashboard Components', () => {
     expect(taskLink('Holds Ready')).toBeDefined();
 
     await rerender(<StaffDashboard card={libraryCard} stats={{ ...staffStats, pendingApprovals: 0, overdueBorrows: 0, readyHolds: 0, recentBooks: [] }} />);
-    expect(container).toHaveTextContent('All caught up. No pending administrative actions.');
+    expect(container).toHaveTextContent('All caught up. No pending tasks.');
+    expect(container).not.toHaveTextContent(/\d pending task/);
     expect(container).toHaveTextContent('No recent additions');
   });
 
@@ -1805,7 +1818,7 @@ describe('Notification Components', () => {
     expect(document.body.textContent).toContain('Pick up your reserved book at Counter 1.');
     expect(document.body.textContent).toContain('RESERVATION');
     const openLink = document.body.querySelector('a[href="/student-catalog"]');
-    expect(openLink).not.toBeNull();
+    expect(openLink).toHaveTextContent('Open Catalog');
 
     // SYSTEM notification has no Open link
     await rerender(
@@ -1840,7 +1853,7 @@ describe('Notification Components', () => {
     expect(bellBtn?.textContent).toContain('9+');
 
     await clickElement(bellBtn);
-    expect(document.body.textContent).toContain('12 new events');
+    expect(document.body.textContent).toContain('12 unread');
     expect(document.body.textContent).toContain('Hold Ready');
 
     // Clicking unread item opens details dialog & marks read
@@ -2249,7 +2262,7 @@ describe('Landing, Hero & EnvVarWarning Components', () => {
     expect(sb.auth.signInWithOAuth).toHaveBeenCalledWith(
       expect.objectContaining({ provider: 'azure' })
     );
-    expect(mockToastError).toHaveBeenCalledWith('Microsoft sign-in failed');
+    expect(mockToastError).toHaveBeenCalledWith('Microsoft sign-in did not start. Check your connection and try again.');
 
     // OAuth success initiates redirect
     const sbOk = makeSupabaseMock();

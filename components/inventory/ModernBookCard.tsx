@@ -67,11 +67,6 @@ export function ModernBookCard({ book, priority = false, canManage = true }: Mod
 
             <div className="relative h-24 w-16 shrink-0 overflow-hidden rounded-lg border border-border bg-muted ring-1 ring-border/50 transition-transform duration-500 group-hover:scale-105 group-hover:rotate-2">
               <BookCover src={book.cover_url} alt={book.title} sizes="64px" priority={priority} />
-              {isOutOfStock && (
-                <div className="absolute inset-0 bg-background/60 backdrop-blur-[1px] flex items-center justify-center">
-                   <span className="text-[9px] font-black uppercase tracking-tighter text-destructive rotate-[-15deg] border-2 border-destructive px-1 py-0.5 rounded-sm">Out of Stock</span>
-                </div>
-              )}
             </div>
           </div>
 
@@ -89,7 +84,7 @@ export function ModernBookCard({ book, priority = false, canManage = true }: Mod
                     !isOutOfStock && "bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground"
                   )}
                 >
-                  {isOutOfStock ? "Out of Stock" : `${book.available_copies} / ${book.total_copies} In Pool`}
+                  {isOutOfStock ? "Out of Stock" : `${book.available_copies} / ${book.total_copies} available`}
                 </Badge>
               )}
             </div>

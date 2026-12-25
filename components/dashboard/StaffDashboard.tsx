@@ -12,6 +12,7 @@ import { useLiveRefresh } from '@/components/providers/RealtimeProvider';
 import { Card } from '@/components/ui/card';
 import { CardButton, CardLink } from '@/components/ui/card-action';
 import type { getDashboardStats } from '@/lib/actions/dashboard';
+import { count as countOf } from '@/lib/format-count';
 import { cn } from '@/lib/utils';
 import { LiveActivityTicker } from './LiveActivityTicker';
 
@@ -28,9 +29,10 @@ export function StaffDashboard({ stats, card }: StaffDashboardProps) {
 
   const tasks = [
     { label: 'Card Applications', count: stats.pendingApprovals, detail: 'pending review', href: '/users?tab=review', icon: Users },
-    { label: 'Overdue Borrows', count: stats.overdueBorrows, detail: 'to review', href: '/history?view=logs&status=OVERDUE', icon: AlertTriangle },
+    { label: 'Overdue Borrows', count: stats.overdueBorrows, detail: 'to review', href: '/history?view=logs&status=OVERDUE', icon: AlertTriangle, urgent: true },
     { label: 'Holds Ready', count: stats.readyHolds, detail: 'waiting for pickup', href: '/circulation', icon: BookMarked },
   ].filter((task) => task.count > 0);
+  const pending = tasks.reduce((total, task) => total + task.count, 0);
 
   const metrics = [
     { label: "Today's Visitors", value: stats.attendanceToday, href: '/attendance?view=logs', icon: UserCheck },
@@ -49,24 +51,24 @@ export function StaffDashboard({ stats, card }: StaffDashboardProps) {
             <div className={cn('h-1.5 w-1.5 rounded-full', tasks.length ? 'bg-foreground' : 'bg-muted-foreground/30')} />
             <h2 className="text-sm font-semibold text-foreground">Action Center</h2>
           </div>
-          <span className="text-xs text-muted-foreground">Pending tasks</span>
+          {pending > 0 && <span className="text-xs text-muted-foreground">{countOf(pending, 'pending task')}</span>}
         </div>
 
         {tasks.length === 0 ? (
           <p className="flex items-center gap-2.5 rounded-lg border border-border/40 bg-muted/20 p-3 text-xs text-muted-foreground">
             <Check size={14} aria-hidden="true" />
-            All caught up. No pending administrative actions.
+            All caught up. No pending tasks.
           </p>
         ) : (
           <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-[repeat(auto-fill,minmax(max(12rem,30%),1fr))]">
-            {tasks.map(({ label, count, detail, href, icon: Icon }) => (
+            {tasks.map(({ label, count, detail, href, icon: Icon, urgent }) => (
               <CardLink
                 key={label}
                 href={href}
                 className="group flex items-center justify-between rounded-lg border-border/40 p-3.5 shadow-none transition-colors hover:border-border hover:bg-muted/40"
               >
                 <span className="flex min-w-0 items-center gap-3">
-                  <span className="shrink-0 rounded-md bg-muted p-2 text-muted-foreground transition-colors group-hover:text-foreground">
+                  <span className={cn('shrink-0 rounded-md p-2 transition-colors', urgent ? 'bg-destructive/10 text-destructive' : 'bg-muted text-muted-foreground group-hover:text-foreground')}>
                     <Icon size={15} aria-hidden="true" />
                   </span>
                   <span className="min-w-0">

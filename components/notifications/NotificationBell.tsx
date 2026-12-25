@@ -66,7 +66,7 @@ export function NotificationBell() {
           <div className="flex flex-col gap-0.5">
             <DialogTitle className="text-sm font-bold text-foreground">Notifications</DialogTitle>
             {unreadCount > 0 && (
-              <span className="text-xs font-medium text-primary">{unreadCount} new events</span>
+              <span className="text-xs font-medium text-primary">{unreadCount} unread</span>
             )}
           </div>
           {unreadCount > 0 && (

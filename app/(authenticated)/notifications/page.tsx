@@ -95,7 +95,7 @@ export default function NotificationsPage() {
   const readNotifications = source.filter(n => n.is_read)
   const listLoading = loading || searching
   const listError = isSearching ? searchError : error
-  const noMatches = search ? 'No matches found. Try another search keyword.' : undefined
+  const noMatches = search ? 'No matches found. Try another search keyword.' : allowedTypes ? 'No notifications of this type.' : undefined
 
   const loadMoreButton = !isSearching && hasMore && !loading && (
     <div className="flex flex-col items-center gap-1 border-t border-border/40 p-3">
@@ -122,9 +122,8 @@ export default function NotificationsPage() {
             <TabsTrigger value="unread" className="touch:min-h-11 px-2 sm:px-3 text-xs sm:text-sm">
               Unread
               {unreadCount > 0 && (
-                <span className="ml-1.5 sm:ml-2 h-1.5 w-1.5 rounded-full bg-primary" aria-hidden="true" />
+                <span className="ml-1.5 min-w-5 rounded-full bg-primary px-1.5 text-center text-2xs font-semibold leading-5 text-primary-foreground tabular-nums">{unreadCount}</span>
               )}
-              {unreadCount > 0 && <span className="sr-only"> ({unreadCount})</span>}
             </TabsTrigger>
             <TabsTrigger value="read" className="touch:min-h-11 px-2 sm:px-3 text-xs sm:text-sm">
               History
@@ -143,7 +142,7 @@ export default function NotificationsPage() {
           <div className="app-toolbar-search max-md:basis-40 xl:ml-auto xl:max-w-80">
             <ToolbarSearchField
               label="Search all notifications"
-              placeholder="Filter events..."
+              placeholder="Search notifications"
               value={search}
               onChange={setSearch}
               onClear={() => setSearch('')}
@@ -167,6 +166,7 @@ export default function NotificationsPage() {
               variant="outline"
               size="sm"
               onClick={markAllAsRead}
+              title="Mark all as read. Nothing is deleted."
               className="app-toolbar-control hidden h-11 shrink-0 px-3 xl:inline-flex"
             >
               Clear unread
@@ -177,6 +177,7 @@ export default function NotificationsPage() {
               variant="outline"
               size="sm"
               onClick={handleClearRead}
+              title="Delete the notifications you have read"
               className="app-toolbar-control hidden h-11 shrink-0 px-3 xl:inline-flex"
             >
               Clear read

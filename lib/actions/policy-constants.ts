@@ -69,7 +69,7 @@ export const DEFAULT_POLICIES: Record<string, PolicyConfig> = {
   max_reservations_per_student: { 
     value: "2",
     label: "Maximum Active Holds",
-    description: "The maximum number of book hold requests a student can place at the same time.",
+    description: "The most books a student can have reserved at the same time.",
     example: "Example: 2 books.",
     category: "reservations",
     icon: "Ticket",
@@ -80,8 +80,8 @@ export const DEFAULT_POLICIES: Record<string, PolicyConfig> = {
     value: JSON.stringify([
       { question: "How do I borrow a book?", answer: "Open the catalog, find a title, then present your digital library card QR at the circulation desk to borrow it." },
       { question: "What if the catalog says available but I cannot find it?", answer: "Tell the circulation desk or a librarian so they can verify the shelf." },
-      { question: "Can I use the card on my phone only?", answer: "Yes. The QR on your digital card is valid. You can also export a copy from the My Card page if needed." },
-      { question: "Where can I see my current borrows?", answer: "Use My Borrowing from the dashboard quick actions to review active and past borrowing records." }
+      { question: "Can I use the card on my phone only?", answer: "Yes. The QR on your digital card is valid. You can also export a copy of it from your dashboard." },
+      { question: "Where can I see my current borrows?", answer: "Your dashboard lists them under Current Borrows. Open My Borrowing from the menu for past ones." }
     ]),
     label: "Help Center (FAQ)",
     description: "Helpful questions and answers shown in the student dashboard to guide them on borrowing, returns, and library cards.",
@@ -102,7 +102,7 @@ export const DEFAULT_POLICIES: Record<string, PolicyConfig> = {
   due_soon_reminder_days: {
     value: "1",
     label: "Due Date Reminder Timing",
-    description: "How many days before the due date the system will email a friendly reminder to the student.",
+    description: "How many days before the due date the system emails a reminder to the borrower.",
     example: "Example: 1 day before.",
     category: "broadcasts",
     icon: "Megaphone",

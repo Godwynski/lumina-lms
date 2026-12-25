@@ -527,6 +527,7 @@ describe('Admin, Catalog & Attendance UI Components', () => {
         page: 1, search: 'Earlier Patron', dateRange: { from: '2024-03-01', to: '2024-03-01' },
       });
       expect(container).toHaveTextContent('No logs found');
+      expect(container).toHaveTextContent('No visits match your search or dates.');
       expect(container).not.toHaveTextContent('Matching Patron');
       mockGetAttendanceHistoryPage.mockResolvedValueOnce(attendancePage([older]));
       await clickElement(toggle);
@@ -537,6 +538,21 @@ describe('Admin, Catalog & Attendance UI Components', () => {
       expect(toggle).toHaveTextContent('Date range');
       expect(document.activeElement).toBe(toggle);
       expect(search).toHaveValue('Earlier Patron');
+    });
+
+    it('starts an empty log with what will appear, and mentions dates only when some are set', async () => {
+      const staff = await renderStaffAttendance([]);
+      expect(staff.container).toHaveTextContent('No visits yet');
+      expect(staff.container).toHaveTextContent('Visits will appear here after a patron checks in.');
+      expect(staff.container).not.toHaveTextContent('match your search');
+
+      const patron = await renderClient(<PersonalAttendance records={[]} />);
+      expect(patron.container).toHaveTextContent('Your library visits will appear here after you check in.');
+      await typeIntoInput(patron.container.querySelector<HTMLInputElement>('input[type="date"]')!, '2026-11-01');
+      expect(patron.container).toHaveTextContent('No logs found');
+      expect(patron.container).toHaveTextContent('No visits match your search or dates.');
+      await clickElement(findButtonByText(patron.container, 'Clear dates'));
+      expect(patron.container).toHaveTextContent('No visits yet');
     });
 
     it('retries a failed date lookup and discards draft changes on Escape', async () => {
@@ -895,7 +911,7 @@ describe('Admin, Catalog & Attendance UI Components', () => {
         ['Active', 'status-success'],
         ['Suspended', 'status-danger'],
         ['Graduated', 'status-neutral'],
-        ['Active', 'status-warning'],
+        ['Active', 'status-neutral'],
         ['Overdue', 'status-danger'],
       ]);
       expect(container).toHaveTextContent('Super Admin');
@@ -1029,8 +1045,8 @@ describe('Admin, Catalog & Attendance UI Components', () => {
         '/api/circulation/reservations',
         expect.objectContaining({ method: 'POST', body: JSON.stringify({ bookId: 'book-1' }) })
       );
-      expect(mockToastSuccess).toHaveBeenCalledWith('Reserved! Your copy is ready for pickup.');
-      expect(handle.container).toHaveTextContent('Ready (Until 1 Dec)');
+      expect(mockToastSuccess).toHaveBeenCalledWith('Reserved! Your copy is ready for pickup. Pick it up by Dec 1.');
+      expect(handle.container).toHaveTextContent('Ready (until Dec 1)');
       expect(mockRouterRefresh).toHaveBeenCalledOnce();
 
       await handle.rerender(<ReserveTitleButton bookId="book-2" isAvailable={false} reservation={{ status: 'ACTIVE', queuePosition: 3 }} />);

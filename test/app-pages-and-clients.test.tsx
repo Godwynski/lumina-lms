@@ -238,6 +238,7 @@ vi.mock('xlsx', async (importOriginal) => {
   };
 });
 
+const tooltip = vi.hoisted(() => ({ value: 5 }));
 vi.mock('recharts', () => ({
   ResponsiveContainer: ({ children }: { children?: React.ReactNode }) => (
     <div data-testid="recharts-responsive">{children}</div>
@@ -310,7 +311,7 @@ vi.mock('recharts', () => ({
       <div data-testid="recharts-tooltip">
         {React.cloneElement(content as React.ReactElement<Record<string, unknown>>, {
           active: true,
-          payload: [{ value: 5, stroke: '#111' }],
+          payload: [{ value: tooltip.value, stroke: '#111' }],
           label: 'Mon',
         })}
       </div>
@@ -554,7 +555,7 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
       await act(async () => {
         await Promise.resolve();
       });
-      expect(archived.container).toHaveTextContent('Authentication Error');
+      expect(archived.container).toHaveTextContent('Could not sign you in');
       expect(archived.container).toHaveTextContent('Your account has been archived');
       expect(archived.container.querySelector('a[href="/"]')).toHaveTextContent('Back to Sign In');
       cleanupClients();
@@ -575,7 +576,7 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
       await act(async () => {
         await Promise.resolve();
       });
-      expect(pkce.container).toHaveTextContent('login session timed out');
+      expect(pkce.container).toHaveTextContent('Your sign-in was not finished');
       cleanupClients();
 
       const generic = await renderClient(
@@ -584,7 +585,7 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
       await act(async () => {
         await Promise.resolve();
       });
-      expect(generic.container).toHaveTextContent('Error: oauth_failed');
+      expect(generic.container).toHaveTextContent('give them this message: oauth_failed');
     });
   });
 
@@ -650,7 +651,7 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
               { label: 'Tue', count: 7 },
             ]}
           />
-          <TrendChart title="Empty Trend" color="#222" data={[]} />
+          <TrendChart title="Empty Trend" color="#222" onSelect={onTrendSelect} data={[]} />
           <CategoryPieChart
             title="Genre Popularity"
             onSelect={onCategorySelect}
@@ -675,12 +676,15 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
         </div>
       );
 
-      expect(container).toHaveTextContent('View Details');
+      // The hint says what to press. It is not styled as a link, and an empty chart has nothing to press.
+      expect(container.textContent!.match(/Select a point for details/g)).toHaveLength(1);
+      expect(container.textContent!.match(/Select a bar for details/g)).toHaveLength(1);
+      expect(container).not.toHaveTextContent('View Details');
       expect(container).toHaveTextContent('Mon: 4. View records');
       expect(container).toHaveTextContent('24'); // Total across 7 genres
       expect(container).toHaveTextContent('Sci-Fi');
       expect(container).toHaveTextContent('Music');
-      expect(container).toHaveTextContent('Waiting for activity...');
+      expect(container).toHaveTextContent('No borrowing in this period');
       expect(container).toHaveTextContent('09:00: 12. View records');
       expect(container).toHaveTextContent('Loading Chart');
 
@@ -753,9 +757,9 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
         await Promise.resolve();
       });
 
-      expect(container).toHaveTextContent('Visits10Check-ins in selected period');
+      expect(container).toHaveTextContent('Visits10In selected period');
       expect([...container.querySelectorAll('h1')].filter(heading => heading.textContent === 'Analytics')).toHaveLength(0);
-      expect(container).toHaveTextContent('Books borrowed5Books borrowed in selected period');
+      expect(container).toHaveTextContent('Books borrowed5In selected period');
       expect(container).toHaveTextContent('Inventory520Physical copies in collection');
       expect(container).toHaveTextContent('Active borrows14Currently out');
       expect(container).toHaveTextContent('Dune');
@@ -777,7 +781,7 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
         expect.objectContaining({ from: expect.any(String), to: expect.any(String) })
       );
       expect(btn7d).toHaveAttribute('aria-pressed', 'true');
-      expect(container).toHaveTextContent('No circulation data recorded');
+      expect(container).toHaveTextContent('No borrowing in this period');
 
       // Error + Retry flow when summary is cleared: remount with rejection
       cleanupClients();
@@ -871,7 +875,7 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
 
       const isbnInput = container.querySelector('input[placeholder="Enter ISBN-10 or ISBN-13"]') as HTMLInputElement;
       await typeIntoInput(isbnInput, '9780132350884');
-      await clickElement(findButtonByText(container, 'Fetch Data'));
+      await clickElement(findButtonByText(container, 'Get Details'));
 
       expect(mockFetchISBNDetails).toHaveBeenCalledWith('9780132350884');
       expect(mockToastSuccess).toHaveBeenCalledWith('Book details retrieved. Review them before saving.');
@@ -886,7 +890,7 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
         success: false,
         error: 'Book not found in any database. Please enter details manually.',
       });
-      await clickElement(findButtonByText(container, 'Fetch Data'));
+      await clickElement(findButtonByText(container, 'Get Details'));
       expect(mockToastError).toHaveBeenCalledWith(
         'Book not found in any database. Please enter details manually.'
       );
@@ -1207,7 +1211,7 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
       await clickElement(dialogArchiveBtn);
       expect(JSON.parse(String(fetchMock.mock.lastCall?.[1]?.body))).toMatchObject({ id: sampleUser.id, name: 'Juan Updated', status: 'ARCHIVED' });
       expect(mockToastSuccess).toHaveBeenCalledWith('Account archived');
-      expect(container).toHaveTextContent('Status ARCHIVED');
+      expect(container).toHaveTextContent('Status Archived');
       expect(container).toHaveTextContent('No Unsaved Changes');
 
       // Student assistant permissions modal
@@ -1228,7 +1232,7 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
       expect(document.body).toHaveTextContent('Allows borrowing library books, processing returns');
       expect(document.body).not.toHaveTextContent(/checking out/i);
       expect(document.querySelector('[aria-labelledby="perm-manage_inventory-label"]')).toHaveAttribute('aria-checked', 'false');
-      await clickElement(findButtonByText(document.body, 'Confirm & Close'));
+      await clickElement(findButtonByText(document.body, 'Done'));
 
       // Librarian viewing another librarian is read-only
       cleanupClients();
@@ -2067,8 +2071,26 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
       await clickElement(container.querySelector('[data-testid="recharts-bar"]'));
       expect(onBarSelect).toHaveBeenCalledWith('10:00');
 
-      expect(container).toHaveTextContent('units');
-      expect(container).toHaveTextContent('visits');
+      expect(container).toHaveTextContent('5 borrows');
+      expect(container).toHaveTextContent('5 visits');
+    });
+
+    it('counts one borrow and one visit in the singular', async () => {
+      tooltip.value = 1;
+      try {
+        const { container } = await renderClient(
+          <div>
+            <TrendChart title="Circulation" color="#111" data={[{ label: 'Mon', count: 1 }]} />
+            <PeakHoursBarChart title="Hours" color="#333" onSelect={vi.fn()} data={[{ hour: '10:00', count: 1 }]} />
+          </div>
+        );
+        const tips = Array.from(container.querySelectorAll('[data-testid="recharts-tooltip"]'), (tip) => tip.textContent);
+        expect(tips).toEqual(['Mon1 borrow', 'Mon1 visit']);
+        // Without a records view behind it, the trend chart does not promise one
+        expect(container).not.toHaveTextContent('Select a point for details');
+      } finally {
+        tooltip.value = 5;
+      }
     });
 
     it('validates custom date form, resets custom range, opens AnalyticsDetailModal from charts, and refreshes on realtime', async () => {
@@ -2372,9 +2394,15 @@ describe('App Router Pages, Clients & Loading Skeletons', () => {
       expect(container).toHaveTextContent('Searched User');
 
       // Open camera scanner modal -> Discard & Register Check-Out + cameraIssue/cameraOpen states
-      mockScannerRef.cameraIssue = 'Camera permission denied';
+      mockScannerRef.isInitializing = true;
       await clickElement(container.querySelector('button[aria-haspopup="dialog"]'));
       expect(document.body).toHaveTextContent('Gate Attendance Scanner');
+      expect(document.body).toHaveTextContent('Starting camera…');
+      mockScannerRef.isInitializing = false;
+      mockScannerRef.cameraIssue = 'Camera permission denied';
+      await clickElement(findButtonByText(document.body, 'Check-Out'));
+      await clickElement(findButtonByText(document.body, 'Check-In'));
+      expect(document.body).not.toHaveTextContent('Starting camera…');
       expect(document.body).toHaveTextContent('Camera permission denied');
       await clickElement(findButtonByText(document.body, 'Retry camera'));
       expect(mockScannerStart).toHaveBeenCalled();
