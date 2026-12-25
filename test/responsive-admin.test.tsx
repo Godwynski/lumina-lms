@@ -476,6 +476,23 @@ describe('other admin screens on small or short windows', () => {
     expect(classesOf(title)).not.toContain('truncate');
   });
 
+  it('drops the decorative card icons where very large text needs their room', async () => {
+    const { container } = await renderClient(
+      <AnalyticsClient role="librarian" statsPromise={Promise.resolve({ activeBorrows: 1, totalBooks: 2 })}
+        initialSummaryPromise={Promise.resolve({
+          attendanceTrends: [], borrowingTrends: [], peakHours: [], categoryDistribution: [], popularBooks: [],
+        } as never)} />,
+    );
+    await act(async () => { await new Promise((done) => setTimeout(done, 20)); });
+    for (const name of ['Visits', 'Books Borrowed', 'Inventory', 'Active Borrows']) {
+      const label = [...container.querySelectorAll('a p')].find((p) => p.textContent?.toLowerCase() === name.toLowerCase())!;
+      expect(classesOf(label)).toEqual(expect.arrayContaining(['pr-7', 'max-[14rem]:pr-0']));
+      const icon = label.closest('a')!.querySelector('svg')!;
+      expect(icon).toHaveAttribute('aria-hidden', 'true');
+      expect(classesOf(icon.parentElement)).toContain('max-[14rem]:hidden');
+    }
+  });
+
   it('wraps a long academic program name instead of cutting it', async () => {
     const name = 'BS Tourism and International Hospitality Management';
     const value = JSON.stringify([name]);

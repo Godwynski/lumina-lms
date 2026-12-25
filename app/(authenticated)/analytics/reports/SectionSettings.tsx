@@ -156,13 +156,13 @@ export function SectionSettings({ section, datasets, dates, change }: {
                 columns.splice(index + direction, 0, key);
                 change({ ...section, columns });
               }
-              return <div key={key} className="flex min-h-10 items-center justify-between gap-1">
-                <label className="flex min-h-10 min-w-0 flex-1 items-center gap-2 text-sm touch:min-h-11">
+              return <div key={key} className="flex min-h-10 items-center justify-between gap-1 max-[14rem]:flex-wrap">
+                <label className="flex min-h-10 min-w-0 flex-1 items-center gap-2 text-sm touch:min-h-11 max-[14rem]:min-w-fit">
                   <input type="checkbox" className="size-4 shrink-0 accent-primary" checked={selected} disabled={selected && section.columns.length === 1}
                     onChange={() => change({ ...section, columns: selected ? section.columns.filter(column => column !== key) : [...section.columns, key] })} />
                   {label}
                 </label>
-                {selected && section.columns.length > 1 && <div className="flex shrink-0">
+                {selected && section.columns.length > 1 && <div className="ml-auto flex shrink-0">
                   <Button variant="ghost" size="icon" className="size-10" type="button" aria-label={"Move " + label + " earlier"}
                     disabled={index === 0} onClick={() => moveColumn(-1)}><ChevronUp aria-hidden="true" /></Button>
                   <Button variant="ghost" size="icon" className="size-10" type="button" aria-label={"Move " + label + " later"}

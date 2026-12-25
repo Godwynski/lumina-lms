@@ -160,7 +160,11 @@ describe('attendance layout', () => {
     await clickElement(container.querySelector('button[aria-label="Scan QR"]'));
     const dialog = document.querySelector('[role=dialog]')!;
     has(dialog.querySelector('h2')!.parentElement, 'px-6');
-    has(dialog.querySelector('#scanner')!.parentElement, 'max-w-[min(280px,50dvh)]');
+    // Very large text on a short screen needs the full width back for the camera button.
+    has(dialog.querySelector('#scanner')!.parentElement, 'max-w-[min(280px,50dvh)]', '[@media(max-height:14rem)]:max-w-[280px]');
+    const modes = [...dialog.querySelectorAll('[aria-label="Scanner attendance mode"] button')];
+    expect(modes.map((item) => item.textContent)).toEqual(['Check-In', 'Check-Out']);
+    for (const item of modes) has(item.querySelector('svg'), 'max-[14rem]:hidden');
   });
 });
 
@@ -180,6 +184,15 @@ describe('inventory layout', () => {
     const author = byText(container, 'p', 'by First Author, Second Author');
     has(author, 'line-clamp-2');
     expect(author.className).not.toContain('truncate');
+  });
+
+  it('shows the whole section name on a book card, wrapping it instead of cutting it', async () => {
+    const section = 'Filipiniana, Theses and Special Collections';
+    const { container } = await renderClient(<ModernBookCard book={{ ...book, section }} />);
+    const label = byText(container, 'span', section);
+    has(label, 'min-w-0', 'break-words');
+    expect(label.className).not.toMatch(/truncate|line-clamp|max-w-/);
+    has(label.previousElementSibling, 'shrink-0'); // the copy count keeps its width
   });
 
   it('keeps the report preview inside narrow and short screens', async () => {

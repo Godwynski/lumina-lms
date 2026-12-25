@@ -200,10 +200,10 @@ export function AnalyticsClient({ statsPromise, initialSummaryPromise, initialDa
             href={stat.href}
             className="relative group bg-muted/5 border border-border/40 p-4 sm:p-6 rounded-2xl hover:bg-muted/10 hover:border-primary/20 transition-all duration-300 block cursor-pointer active:scale-[0.98]"
           >
-            <div className="absolute top-4 right-4 text-muted-foreground group-hover:text-primary/60 transition-colors">
+            <div className="absolute top-4 right-4 max-[14rem]:hidden text-muted-foreground group-hover:text-primary/60 transition-colors">
               <stat.icon aria-hidden="true" className="size-5 sm:size-6" strokeWidth={2.5} />
             </div>
-            <p className="mb-4 pr-7 text-[0.6875rem] font-black uppercase tracking-wider text-muted-foreground sm:tracking-[0.2em]">{stat.label}</p>
+            <p className="mb-4 pr-7 max-[14rem]:pr-0 text-[0.6875rem] font-black uppercase tracking-wider text-muted-foreground sm:tracking-[0.2em]">{stat.label}</p>
             <div className="flex flex-col gap-0.5">
               <p className="text-3xl font-black text-foreground tracking-tighter">{stat.value}</p>
               <p className="text-[0.6875rem] font-bold text-muted-foreground uppercase tracking-tight">{stat.desc}</p>

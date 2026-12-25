@@ -169,7 +169,12 @@ describe("Analytics Report Builder", () => {
     await clickElement(isbn?.querySelector("input"));
     await refreshPreview();
     expect(container.querySelector('table[aria-label="Book list"]')).toHaveTextContent("ISBN");
-    await clickElement(container.querySelector('button[aria-label="Move ISBN earlier"]'));
+    const moveIsbn = container.querySelector('button[aria-label="Move ISBN earlier"]');
+    // With very large text the arrows drop under the column name instead of covering it.
+    expect(moveIsbn?.parentElement).toHaveClass("ml-auto");
+    expect(moveIsbn?.parentElement?.parentElement).toHaveClass("max-[14rem]:flex-wrap");
+    expect(isbn).toHaveClass("max-[14rem]:min-w-fit");
+    await clickElement(moveIsbn);
     await refreshPreview();
     expect([...container.querySelectorAll('table[aria-label="Book list"] th')].slice(-2).map(cell => cell.textContent))
       .toEqual(["ISBN", "Available copies"]);

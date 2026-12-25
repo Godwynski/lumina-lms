@@ -75,8 +75,8 @@ export function ModernBookCard({ book, priority = false, canManage = true }: Mod
             </div>
           </div>
 
-          <div className="mt-auto flex items-center justify-between pt-3 border-t border-border/10">
-            <div className="flex items-center gap-1.5">
+          <div className="mt-auto flex items-center justify-between gap-3 pt-3 border-t border-border/10">
+            <div className="flex shrink-0 items-center gap-1.5">
               {!book.is_active ? (
                 <Badge variant="outline" className="whitespace-nowrap rounded-lg px-2 py-0.5 text-xs font-semibold bg-amber-500/10 text-amber-800 border-amber-500/30">
                   Archived
@@ -93,7 +93,7 @@ export function ModernBookCard({ book, priority = false, canManage = true }: Mod
                 </Badge>
               )}
             </div>
-            <span className="text-xs font-medium text-muted-foreground truncate max-w-[120px]">
+            <span className="min-w-0 break-words text-right text-xs font-medium text-muted-foreground">
               {book.section}
             </span>
           </div>

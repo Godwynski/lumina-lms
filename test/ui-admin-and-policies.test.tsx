@@ -76,6 +76,8 @@ import { PolicyField } from '@/components/admin/policies/PolicyField';
 import { PolicyLayout } from '@/components/admin/policies/PolicyLayout';
 import { PolicyCommitModal } from '@/components/admin/PolicyCommitModal';
 import { AuditLogClient } from '@/components/admin/AuditLogClient';
+// AuditLogClient loads this window on demand. Loading it here keeps a slow disk out of the tests' 1-second waits.
+import '@/components/catalog/BookDetailModal';
 import { readAuditFilters } from '@/components/admin/audit-filters';
 import { AuditLogExportModal } from '@/components/admin/AuditLogExportModal';
 import { AuditSubjectFilter, AuditSubjectChip } from '@/components/admin/AuditSubjectFilter';

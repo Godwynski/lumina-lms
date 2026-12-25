@@ -96,13 +96,13 @@ function ScannerPanel({ desk: { mode, setMode, isProcessing, isBlocked, warning,
               mode === value ? "bg-primary/10 font-semibold text-primary" : "text-muted-foreground hover:bg-background hover:text-foreground",
             )}
           >
-            <Icon className="size-4 shrink-0" aria-hidden="true" />
+            <Icon className="size-4 shrink-0 max-[14rem]:hidden" aria-hidden="true" />
             {label}
           </button>
         ))}
       </div>
 
-      <div className="relative aspect-square max-w-[min(280px,50dvh)] mx-auto w-full overflow-hidden rounded-xl border border-border bg-muted/30">
+      <div className="relative aspect-square max-w-[min(280px,50dvh)] [@media(max-height:14rem)]:max-w-[280px] mx-auto w-full overflow-hidden rounded-xl border border-border bg-muted/30">
         <div id={scannerId} className="h-full w-full [&>video]:object-cover [&>video]:h-full [&>video]:w-full" />
         <div aria-hidden="true" className="absolute inset-0 pointer-events-none border-[12px] border-background/20 rounded-2xl" />
 
